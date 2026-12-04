@@ -30,6 +30,7 @@ import ru.recoin.api.system.font.Fonts;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.entity.PlayerInventoryUtil;
 import ru.recoin.common.util.entity.ScreenWalkInventorySync;
+import ru.recoin.common.util.item.VortexTalismanMatcher;
 import ru.recoin.implement.events.keyboard.KeyEvent;
 import ru.recoin.implement.events.item.ClickSlotEvent;
 import ru.recoin.implement.screens.wheel.WheelKit;
@@ -56,6 +57,7 @@ public class AutoSwap extends Module {
             .selected("Default");
 
     BindSetting bind = new BindSetting("Item use key", "Uses item when pressed");
+    BindSetting vortexBind = new BindSetting("Вихрь", "Берет талисман Вихря во вторую руку");
 
     SelectSetting firstItem = new SelectSetting("First item", "Select first swap item.")
             .value("Shield", "Golden Apple", "Player Head", "Firework Rocket", "Totem of Undying", "Food");
@@ -91,7 +93,7 @@ public class AutoSwap extends Module {
         super("AutoSwap", "Auto Swap", ModuleCategory.COMBAT);
         firstItem.visible(() -> mode.isSelected("Default"));
         secondItem.visible(() -> mode.isSelected("Default"));
-        setup(mode, firstItem, secondItem, bind,
+        setup(mode, firstItem, secondItem, bind, vortexBind,
                 wheelSlotOne, wheelSlotTwo, wheelSlotThree);
     }
 
@@ -161,6 +163,31 @@ public class AutoSwap extends Module {
                 closeWheel();
             }
             wheelBindHeld = false;
+        }
+    }
+
+    public void onVortexKey(KeyEvent event) {
+        if (mc.player == null || mc.world == null || mc.interactionManager == null
+                || !event.isKeyDown(vortexBind.getKey(), event.screen() == null || event.screen() instanceof InventoryScreen)) {
+            return;
+        }
+        ScreenWalkInventorySync.whenIdle(this::equipVortexTalisman);
+    }
+
+    private void equipVortexTalisman() {
+        if (mc.player == null || mc.world == null || mc.interactionManager == null
+                || (mc.currentScreen != null && !(mc.currentScreen instanceof InventoryScreen))
+                || mc.player.currentScreenHandler != mc.player.playerScreenHandler
+                || !mc.player.currentScreenHandler.getCursorStack().isEmpty()
+                || VortexTalismanMatcher.matches(mc.player.getOffHandStack())) {
+            return;
+        }
+
+        var slot = PlayerInventoryUtil.getSlot(candidate -> candidate.inventory == mc.player.getInventory()
+                && candidate.getIndex() >= 0 && candidate.getIndex() < 36
+                && VortexTalismanMatcher.matches(candidate.getStack()));
+        if (slot != null) {
+            ScreenWalkInventorySync.swapHand(slot, Hand.OFF_HAND, true);
         }
     }
 

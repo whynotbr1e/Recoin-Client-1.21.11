@@ -209,7 +209,6 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
     private boolean shouldSlowDownHook(boolean original) {
         NoSlow noSlow = NoSlow.getInstance();
         return noSlow.isState()
-                && !noSlow.isGrimAllHurt()
                 && (!noSlow.itemMode.isSelected("Spooky") || noSlow.isSpookyBypass())
                 && !noSlow.isSneakInputActive()
                 ? false
@@ -329,7 +328,6 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
     public void shouldStopSprintingHook(CallbackInfoReturnable<Boolean> cir) {
         NoSlow noSlow = NoSlow.getInstance();
         if (noSlow.isState()
-                && !noSlow.isGrimAllHurt()
                 && (!noSlow.itemMode.isSelected("Spooky") || noSlow.isSpookyBypass())
                 && !noSlow.isSneakInputActive()) {
             cir.setReturnValue(false);
@@ -348,7 +346,6 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
     public void canStartSprintingHook(CallbackInfoReturnable<Boolean> cir) {
         NoSlow noSlow = NoSlow.getInstance();
         if (noSlow.isState()
-                && !noSlow.isGrimAllHurt()
                 && (!noSlow.itemMode.isSelected("Spooky") || noSlow.isSpookyBypass())
                 && !noSlow.isSneakInputActive()) {
             cir.setReturnValue(true);

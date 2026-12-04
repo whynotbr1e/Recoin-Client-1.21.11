@@ -7,6 +7,7 @@ import net.minecraft.util.math.Vec3d;
 import org.joml.Vector3d;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.Fx3D;
+import ru.recoin.implement.features.modules.render.TargetESP;
 
 public final class ThreadsTargetESP extends TargetFx {
     private static final int STRANDS = 3;
@@ -37,7 +38,8 @@ public final class ThreadsTargetESP extends TargetFx {
         this.height = height;
         radius = width * 0.62F + 0.10F;
         lowHealth = 1.0F - health();
-        hit = MathHelper.clamp(attached.hurtTime / 10.0F, 0.0F, 1.0F);
+        TargetESP esp = TargetESP.getInstance();
+        hit = (esp == null || esp.isHitEffectEnabled()) ? MathHelper.clamp(attached.hurtTime / 10.0F, 0.0F, 1.0F) : 0.0F;
     }
 
     @Override

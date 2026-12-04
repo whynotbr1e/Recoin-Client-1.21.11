@@ -87,7 +87,7 @@ public final class WardenSettingsScreen extends Screen {
             addDrawableChild(ButtonWidget.builder(Text.literal("→"), button -> { page++; rebuild(); }).dimensions(x + 40, footer, 36, 22).build());
         }
         int offset = settings.size() > 7 ? 82 : 0;
-        addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить и закрыть"), button -> close()).dimensions(x + offset, footer, 400 - offset, 22).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal(MenuKit.tr("Сохранить и закрыть", "Save and close")), button -> close()).dimensions(x + offset, footer, 400 - offset, 22).build());
     }
 
     private void rebuild() { clearChildren(); init(); }

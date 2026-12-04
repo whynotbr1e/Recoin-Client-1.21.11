@@ -33,17 +33,14 @@ public class ParticleBatchRenderer implements QuickImports {
         }
     }
 
-    private static final Queue<TexturedParticleData> TEXTURED_PARTICLES = new ArrayDeque<>();
     private static final Queue<CubeParticleData> CUBE_PARTICLES = new ArrayDeque<>();
     private static final Queue<PyramidParticleData> PYRAMID_PARTICLES = new ArrayDeque<>();
     private static final Queue<TextParticleData> TEXT_PARTICLES = new ArrayDeque<>();
     private static final Queue<BloomParticleData> BLOOM_PARTICLES = new ArrayDeque<>();
     private static final Queue<FireflyTrailData> FIREFLY_TRAILS = new ArrayDeque<>();
-    private static final Queue<BubbleParticleData> BUBBLE_PARTICLES = new ArrayDeque<>();
     private static final Queue<Line3DParticleData> LINE_3D_PARTICLES = new ArrayDeque<>();
 
     private static final Map<Identifier, List<TexturedParticleData>> TEXTURED_GROUPS = new HashMap<>();
-    private static final Map<Identifier, List<AmbientTexturedParticleData>> AMBIENT_GROUPS = new HashMap<>();
     private static final Map<Identifier, List<BubbleParticleData>> BUBBLE_GROUPS = new HashMap<>();
 
     private static final float SQRT_3 = (float) Math.sqrt(3);
@@ -66,18 +63,18 @@ public class ParticleBatchRenderer implements QuickImports {
     public static void queueTexturedParticle(MatrixStack matrices, Identifier texture, float size,
                                              float alpha, int color, boolean useVertexGradient,
                                              int[] gradientColors, IParticleModule module) {
-        TEXTURED_PARTICLES.add(new TexturedParticleData(
+        TEXTURED_GROUPS.computeIfAbsent(texture, key -> new ArrayList<>()).add(new TexturedParticleData(
                 acquireMatrix(matrices.peek().getPositionMatrix()),
-                texture, size, alpha, color, useVertexGradient, gradientColors, module
+                size, alpha, color, useVertexGradient, gradientColors
         ));
     }
 
 
     public static void queueTexturedParticle(Matrix4f matrix, float offsetX, float offsetY, Identifier texture,
                                              float size, float alpha, int color) {
-        TEXTURED_PARTICLES.add(new TexturedParticleData(
+        TEXTURED_GROUPS.computeIfAbsent(texture, key -> new ArrayList<>()).add(new TexturedParticleData(
                 acquireMatrix(matrix).translate(offsetX, offsetY, 0.0F),
-                texture, size, alpha, color, false, null, null
+                size, alpha, color, false, null
         ));
     }
 
@@ -117,9 +114,9 @@ public class ParticleBatchRenderer implements QuickImports {
 
     public static void queueBubble(MatrixStack matrices, Identifier texture, float scale,
                                    int color1, int color2, int color3, int color4) {
-        BUBBLE_PARTICLES.add(new BubbleParticleData(
+        BUBBLE_GROUPS.computeIfAbsent(texture, key -> new ArrayList<>()).add(new BubbleParticleData(
                 acquireMatrix(matrices.peek().getPositionMatrix()),
-                texture, scale, color1, color2, color3, color4
+                scale, color1, color2, color3, color4
         ));
     }
 
@@ -128,17 +125,13 @@ public class ParticleBatchRenderer implements QuickImports {
     }
 
     public static void clearFrameBatches() {
-        TEXTURED_PARTICLES.clear();
-        AMBIENT_TEXTURED_PARTICLES.clear();
         CUBE_PARTICLES.clear();
         PYRAMID_PARTICLES.clear();
         TEXT_PARTICLES.clear();
         BLOOM_PARTICLES.clear();
         FIREFLY_TRAILS.clear();
-        BUBBLE_PARTICLES.clear();
         LINE_3D_PARTICLES.clear();
         TEXTURED_GROUPS.clear();
-        AMBIENT_GROUPS.clear();
         BUBBLE_GROUPS.clear();
     }
 
@@ -147,12 +140,8 @@ public class ParticleBatchRenderer implements QuickImports {
             renderBloomBatch();
         }
 
-        if (!TEXTURED_PARTICLES.isEmpty()) {
+        if (!TEXTURED_GROUPS.isEmpty()) {
             renderTexturedBatch();
-        }
-
-        if (!AMBIENT_TEXTURED_PARTICLES.isEmpty()) {
-            renderAmbientTexturedBatch();
         }
 
         if (!FIREFLY_TRAILS.isEmpty()) {
@@ -171,7 +160,7 @@ public class ParticleBatchRenderer implements QuickImports {
             renderTextBatch();
         }
 
-        if (!BUBBLE_PARTICLES.isEmpty()) {
+        if (!BUBBLE_GROUPS.isEmpty()) {
             renderBubbleBatch();
         }
 
@@ -187,12 +176,6 @@ public class ParticleBatchRenderer implements QuickImports {
         LegacyRenderSystem.depthMask(false);
         LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
         LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
-
-        TEXTURED_GROUPS.clear();
-        while (!TEXTURED_PARTICLES.isEmpty()) {
-            TexturedParticleData data = TEXTURED_PARTICLES.poll();
-            TEXTURED_GROUPS.computeIfAbsent(data.texture, k -> new ArrayList<>()).add(data);
-        }
 
         TEXTURED_GROUPS.forEach((texture, particles) -> {
             LegacyRenderSystem.setShaderTexture(0, texture);
@@ -223,6 +206,7 @@ public class ParticleBatchRenderer implements QuickImports {
 
             BufferRenderer.drawWithGlobalProgram(bufferBuilder.end());
         });
+        TEXTURED_GROUPS.clear();
 
         LegacyRenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         LegacyRenderSystem.depthMask(true);
@@ -424,57 +408,6 @@ public class ParticleBatchRenderer implements QuickImports {
         LegacyRenderSystem.disableDepthTest();
     }
 
-    private static void renderAmbientTexturedBatch() {
-        LegacyRenderSystem.enableDepthTest();
-        LegacyRenderSystem.depthFunc(GL11.GL_LEQUAL);
-        LegacyRenderSystem.enableBlend();
-        LegacyRenderSystem.depthMask(false);
-        LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-        LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
-
-        AMBIENT_GROUPS.clear();
-        while (!AMBIENT_TEXTURED_PARTICLES.isEmpty()) {
-            AmbientTexturedParticleData data = AMBIENT_TEXTURED_PARTICLES.poll();
-            AMBIENT_GROUPS.computeIfAbsent(data.texture, k -> new ArrayList<>()).add(data);
-        }
-
-        AMBIENT_GROUPS.forEach((texture, particles) -> {
-            LegacyRenderSystem.setShaderTexture(0, texture);
-            BufferBuilder bufferBuilder = Tessellator.getInstance().begin(
-                    VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR
-            );
-
-            for (AmbientTexturedParticleData data : particles) {
-                if (data.useVertexGradient && data.gradientColors != null) {
-                    int col1 = ColorUtil.multDark(ParticleColorUtil.getVertexGradientColor(0, data.gradientColors, data.alpha), data.alpha);
-                    int col2 = ColorUtil.multDark(ParticleColorUtil.getVertexGradientColor(90, data.gradientColors, data.alpha), data.alpha);
-                    int col3 = ColorUtil.multDark(ParticleColorUtil.getVertexGradientColor(180, data.gradientColors, data.alpha), data.alpha);
-                    int col4 = ColorUtil.multDark(ParticleColorUtil.getVertexGradientColor(270, data.gradientColors, data.alpha), data.alpha);
-
-                    bufferBuilder.vertex(data.matrix, 0, data.size, 0).texture(0, 1).color(col1);
-                    bufferBuilder.vertex(data.matrix, data.size, data.size, 0).texture(1, 1).color(col2);
-                    bufferBuilder.vertex(data.matrix, data.size, 0, 0).texture(1, 0).color(col3);
-                    bufferBuilder.vertex(data.matrix, 0, 0, 0).texture(0, 0).color(col4);
-                } else {
-                    int col = ColorUtil.multDark(data.color, data.alpha);
-                    bufferBuilder.vertex(data.matrix, 0, data.size, 0).texture(0, 1).color(col);
-                    bufferBuilder.vertex(data.matrix, data.size, data.size, 0).texture(1, 1).color(col);
-                    bufferBuilder.vertex(data.matrix, data.size, 0, 0).texture(1, 0).color(col);
-                    bufferBuilder.vertex(data.matrix, 0, 0, 0).texture(0, 0).color(col);
-                }
-                releaseMatrix(data.matrix);
-            }
-
-            BufferRenderer.drawWithGlobalProgram(bufferBuilder.end());
-        });
-
-        LegacyRenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        LegacyRenderSystem.depthMask(true);
-        LegacyRenderSystem.depthFunc(GL11.GL_LESS);
-        LegacyRenderSystem.disableBlend();
-        LegacyRenderSystem.disableDepthTest();
-    }
-
     private static void renderFireflyBatch() {
         LegacyRenderSystem.setShaderTexture(0, FIREFLY_TEXTURE);
         LegacyRenderSystem.enableBlend();
@@ -509,22 +442,11 @@ public class ParticleBatchRenderer implements QuickImports {
     public static void queueAmbientTexturedParticle(MatrixStack matrices, Identifier texture, float size,
                                                     float alpha, int color, boolean useVertexGradient,
                                                     int[] gradientColors, IParticleModule module) {
-        AMBIENT_TEXTURED_PARTICLES.add(new AmbientTexturedParticleData(
-                acquireMatrix(matrices.peek().getPositionMatrix()),
-                texture, size, alpha, color, useVertexGradient, gradientColors, module
-        ));
+        queueTexturedParticle(matrices, texture, size, alpha, color, useVertexGradient, gradientColors, module);
     }
 
-    private static final Queue<AmbientTexturedParticleData> AMBIENT_TEXTURED_PARTICLES = new ArrayDeque<>();
-
-    private record TexturedParticleData(Matrix4f matrix, Identifier texture, float size, float alpha,
-                                        int color, boolean useVertexGradient, int[] gradientColors,
-                                        IParticleModule module) {
-    }
-
-    private record AmbientTexturedParticleData(Matrix4f matrix, Identifier texture, float size, float alpha,
-                                               int color, boolean useVertexGradient, int[] gradientColors,
-                                               IParticleModule module) {
+    private record TexturedParticleData(Matrix4f matrix, float size, float alpha,
+                                        int color, boolean useVertexGradient, int[] gradientColors) {
     }
 
     private record CubeParticleData(Matrix4f matrix, float size, float alpha, int color) {
@@ -544,7 +466,7 @@ public class ParticleBatchRenderer implements QuickImports {
     private record FireflyTrailData(Matrix4f matrix, float size, int color) {
     }
 
-    private record BubbleParticleData(Matrix4f matrix, Identifier texture, float scale,
+    private record BubbleParticleData(Matrix4f matrix, float scale,
                                       int color1, int color2, int color3, int color4) {
     }
 
@@ -609,12 +531,6 @@ public class ParticleBatchRenderer implements QuickImports {
         LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
         LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
 
-        BUBBLE_GROUPS.clear();
-        while (!BUBBLE_PARTICLES.isEmpty()) {
-            BubbleParticleData data = BUBBLE_PARTICLES.poll();
-            BUBBLE_GROUPS.computeIfAbsent(data.texture, k -> new ArrayList<>()).add(data);
-        }
-
         BUBBLE_GROUPS.forEach((texture, bubbles) -> {
             LegacyRenderSystem.setShaderTexture(0, texture);
             BufferBuilder bufferBuilder = Tessellator.getInstance().begin(
@@ -633,6 +549,7 @@ public class ParticleBatchRenderer implements QuickImports {
 
             BufferRenderer.drawWithGlobalProgram(bufferBuilder.end());
         });
+        BUBBLE_GROUPS.clear();
 
         LegacyRenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         LegacyRenderSystem.depthMask(true);

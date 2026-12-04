@@ -281,7 +281,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
     private void drawTopBar(MatrixStack matrix, int accent, float mx, float my) {
         rect(matrix, left, top + TOP_H, PANEL_W, 0.6F, 0.0F, LINE);
         MenuKit.icon(matrix, "\uE108", left + 19.0F, top + 19.0F, 14.0F, accent);
-        WheelKit.top(Fonts.getSize(21, Fonts.Type.INTER_BOLD), 19, matrix, "Редактор косметики", left + 31.0F, top + 14.0F, TEXT);
+        WheelKit.top(Fonts.getSize(21, Fonts.Type.INTER_BOLD), 19, matrix, MenuKit.tr("Редактор косметики", "Cosmetic Editor"), left + 31.0F, top + 14.0F, TEXT);
         float segX = left + 355.0F;
         rect(matrix, segX, top + 8.0F, 210.0F, 22.0F, 7.0F, 0x6503050A);
         outline(matrix, segX, top + 8.0F, 210.0F, 22.0F, 7.0F, 0.6F, ISLAND_LINE);
@@ -297,7 +297,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
             control(matrix, chip.getTitle(), icons[i], segX + 2.0F + i * 69.0F, top + 10.0F, 68.0F, 18.0F, type == chip ? 'w' : 'g', 5.0F, () -> switchType(chip), mx, my);
         }
         boolean fresh = System.currentTimeMillis() - statusAt < 3500L;
-        String info = fresh ? status : dirty ? "Не сохранено" : "";
+        String info = fresh ? status : dirty ? MenuKit.tr("Не сохранено", "Unsaved") : "";
         if (!info.isEmpty()) {
             FontRenderer small = Fonts.getSize(16, Fonts.Type.INTER_SEMI);
             String text = ellipsis(info, small, 300.0F);
@@ -313,11 +313,11 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         float previous = Render2DUtil.getRenderAlpha();
         Render2DUtil.setRenderAlpha(previous * amount);
         FontRenderer font = Fonts.getSize(16, Fonts.Type.INTER_SEMI);
-        float w = font.getStringWidth(option.title) + 12.0F;
+        float w = font.getStringWidth(option.title()) + 12.0F;
         float x = left + 48.0F;
         rect(matrix, x, toolHintY + 4.0F, w, 18.0F, 5.0F, 0xFA0A0C12);
         outline(matrix, x, toolHintY + 4.0F, w, 18.0F, 5.0F, 0.6F, ISLAND_LINE);
-        MenuKit.leftCentered(matrix, font, option.title, x + 6.0F, toolHintY + 13.0F, TEXT);
+        MenuKit.leftCentered(matrix, font, option.title(), x + 6.0F, toolHintY + 13.0F, TEXT);
         Render2DUtil.setRenderAlpha(previous);
     }
 
@@ -349,7 +349,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         if (armed) {
             rect(matrix, x + 4.0F, cy, 26.0F, 26.0F, 6.0F, ColorUtil.multAlpha(ERROR, 0.72F));
             FontRenderer font = Fonts.getSize(15, Fonts.Type.INTER_SEMI);
-            String text = "Точно? Нажми ещё раз";
+            String text = MenuKit.tr("Точно? Нажми ещё раз", "Sure? Click again");
             float w = font.getStringWidth(text) + 12.0F;
             rect(matrix, x + 38.0F, cy + 4.0F, w, 18.0F, 5.0F, ColorUtil.multAlpha(ERROR, 0.9F));
             MenuKit.leftCentered(matrix, font, text, x + 44.0F, cy + 13.0F, 0xFFFFFFFF);
@@ -394,7 +394,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         float x = left + 52.0F;
         float y = top + 48.0F;
         card(matrix, x, y, 287.0F, 26.0F);
-        String[] views = {"3D", "Спереди", "Сбоку", "Сверху"};
+        String[] views = {"3D", MenuKit.tr("Спереди", "Front"), MenuKit.tr("Сбоку", "Side"), MenuKit.tr("Сверху", "Top")};
         float[][] angles = {{35.0F, 24.0F}, {0.0F, 0.0F}, {90.0F, 0.0F}, {0.0F, 89.0F}};
         float[] xs = {3.0F, 31.0F, 80.0F, 122.0F};
         float[] ws = {26.0F, 47.0F, 40.0F, 45.0F};
@@ -404,14 +404,14 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
             control(matrix, views[i], null, x + xs[i], y + 3.0F, ws[i], 20.0F, active ? 'l' : 'g', 5.0F, () -> setView(angle[0], angle[1]), mx, my);
         }
         rect(matrix, x + 171.0F, y + 5.0F, 0.6F, 16.0F, 0.0F, LINE);
-        control(matrix, "Отмена", "\uE06D", x + 176.0F, y + 3.0F, 54.0F, 20.0F, 'g', 5.0F, this::undo, mx, my);
-        control(matrix, "Вернуть", "\uE06C", x + 231.0F, y + 3.0F, 53.0F, 20.0F, 'g', 5.0F, this::redo, mx, my);
+        control(matrix, MenuKit.tr("Отмена", "Undo"), "\uE06D", x + 176.0F, y + 3.0F, 54.0F, 20.0F, 'g', 5.0F, this::undo, mx, my);
+        control(matrix, MenuKit.tr("Вернуть", "Redo"), "\uE06C", x + 231.0F, y + 3.0F, 53.0F, 20.0F, 'g', 5.0F, this::redo, mx, my);
 
         float cx = left + 608.0F;
         card(matrix, cx, y, 120.0F, 26.0F);
         boolean limit = voxelCount >= VoxelMesh.MAX_VOXELS;
         FontRenderer small = Fonts.getSize(13, Fonts.Type.INTER_SEMI);
-        WheelKit.top(small, 12, matrix, "Вокселей", cx + 8.0F, y + 5.0F, MUTED);
+        WheelKit.top(small, 12, matrix, MenuKit.tr("Вокселей", "Voxels"), cx + 8.0F, y + 5.0F, MUTED);
         FontRenderer count = Fonts.getSize(14, Fonts.Type.INTER_SEMI);
         String value = voxelCount + " / " + VoxelMesh.MAX_VOXELS;
         WheelKit.top(count, 13, matrix, value, cx + 112.0F - count.getStringWidth(value), y + 5.0F, limit ? ERROR : TEXT);
@@ -424,7 +424,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         rect(matrix, lx + 7.0F, ly + 7.5F, 22.0F, 11.0F, 5.5F, layerMode ? ColorUtil.multAlpha(accent, 0.8F) : 0xBF08090C);
         rect(matrix, layerMode ? lx + 19.5F : lx + 9.0F, ly + 9.5F, 7.0F, 7.0F, 3.5F, layerMode ? 0xFFFFFFFF : 0xFFB6BAC5);
         FontRenderer label = Fonts.getSize(16, Fonts.Type.INTER_SEMI);
-        MenuKit.leftCentered(matrix, label, "По слою", lx + 34.0F, ly + 13.0F, layerMode ? TEXT : SOFT);
+        MenuKit.leftCentered(matrix, label, MenuKit.tr("По слою", "By layer"), lx + 34.0F, ly + 13.0F, layerMode ? TEXT : SOFT);
         hits.add(new Hit(lx + 4.0F, ly + 3.0F, 70.0F, 20.0F, Kind.BUTTON, () -> layerMode = !layerMode, null));
         control(matrix, "−", null, lx + 76.0F, ly + 4.0F, 18.0F, 18.0F, 's', 5.0F, () -> moveLayer(-1), mx, my);
         int axis = layerAxis();
@@ -435,15 +435,17 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         float hx = left + 216.0F;
         card(matrix, hx, ly, 512.0F, 26.0F);
         MenuKit.centered(matrix, Fonts.getSize(14, Fonts.Type.INTER_SEMI),
-                "ЛКМ рисовать    ПКМ вращать, клик стирает    Shift+ПКМ сдвиг    Колесо зум    СКМ пипетка    Ctrl+Колесо и [ ] слой",
+                MenuKit.tr(
+                        "ЛКМ рисовать    ПКМ вращать, клик стирает    Shift+ПКМ сдвиг    Колесо зум    СКМ пипетка    Ctrl+Колесо и [ ] слой",
+                        "LMB draw    RMB orbit, click erase    Shift+RMB pan    Scroll zoom    MMB pick    Ctrl+Scroll & [ ] layer"),
                 hx + 256.0F, ly + 13.0F, MUTED);
     }
 
     private void drawEmptyViewport(MatrixStack matrix, int accent, float mx, float my) {
         float cx = left + 395.0F;
         float cy = top + 240.0F;
-        MenuKit.centered(matrix, Fonts.getSize(28, Fonts.Type.INTER_BOLD), "Новая модель", cx, cy, TEXT);
-        MenuKit.centered(matrix, Fonts.getSize(16, Fonts.Type.INTER_SEMI), "Начни с заготовки или перетащи сюда .bbmodel / .json", cx, cy + 18.0F, MUTED);
+        MenuKit.centered(matrix, Fonts.getSize(28, Fonts.Type.INTER_BOLD), MenuKit.tr("Новая модель", "New model"), cx, cy, TEXT);
+        MenuKit.centered(matrix, Fonts.getSize(16, Fonts.Type.INTER_SEMI), MenuKit.tr("Начни с заготовки или перетащи сюда .bbmodel / .json", "Start from a template or drop a .bbmodel / .json here"), cx, cy + 18.0F, MUTED);
         int[] order = {2, 1, 0};
         String[] icons = {"\uE052", "\uE096", "\uE0C1"};
         for (int i = 0; i < 3; i++) {
@@ -467,7 +469,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         context.getMatrices().popMatrix();
         context.drawDeferredElements();
         boolean failed = repository.imported(working) == null;
-        String text = failed ? "Файл не загрузился" : "Из файла";
+        String text = failed ? MenuKit.tr("Файл не загрузился", "Failed to load file") : MenuKit.tr("Из файла", "From file");
         FontRenderer font = Fonts.getSize(15, Fonts.Type.INTER_SEMI);
         float w = font.getStringWidth(text) + 32.0F;
         float x = left + 395.0F - w / 2.0F;
@@ -483,12 +485,12 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         float y = top + 48.0F;
         float alpha = disabled ? 0.4F : 1.0F;
         card(matrix, x, y, 172.0F, 212.0F);
-        WheelKit.top(Fonts.getSize(14, Fonts.Type.INTER_SEMI), 13, matrix, "ЦВЕТ", x + 8.0F, y + 7.0F, ColorUtil.multAlpha(MUTED, alpha));
+        WheelKit.top(Fonts.getSize(14, Fonts.Type.INTER_SEMI), 13, matrix, MenuKit.tr("ЦВЕТ", "COLOR"), x + 8.0F, y + 7.0F, ColorUtil.multAlpha(MUTED, alpha));
         rect(matrix, x + 7.0F, y + 18.0F, 32.0F, 32.0F, 7.0F, ColorUtil.multAlpha(color, alpha));
         outline(matrix, x + 7.0F, y + 18.0F, 32.0F, 32.0F, 7.0F, 0.6F, ColorUtil.multAlpha(0x59FFFFFF, alpha));
         rect(matrix, x + 44.0F, y + 18.0F, 121.0F, 32.0F, 6.0F, ColorUtil.multAlpha(0x6503050A, alpha));
         WheelKit.top(Fonts.getSize(21, Fonts.Type.INTER_BOLD), 19, matrix, String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF), x + 51.0F, y + 23.0F, ColorUtil.multAlpha(TEXT, alpha));
-        WheelKit.top(Fonts.getSize(13, Fonts.Type.INTER_SEMI), 12, matrix, "Текущий цвет кисти", x + 51.0F, y + 37.0F, ColorUtil.multAlpha(MUTED, alpha));
+        WheelKit.top(Fonts.getSize(13, Fonts.Type.INTER_SEMI), 12, matrix, MenuKit.tr("Текущий цвет кисти", "Current brush color"), x + 51.0F, y + 37.0F, ColorUtil.multAlpha(MUTED, alpha));
         for (int i = 0; i < PALETTE.length; i++) {
             int value = PALETTE[i];
             float sx = x + 7.0F + (i % 8) * 20.0F;
@@ -499,15 +501,15 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
             if (active || hovered) outline(matrix, sx, sy, 18.0F, 18.0F, 4.0F, active ? 1.2F : 0.7F, active ? 0xFFFFFFFF : 0x90FFFFFF);
             if (!disabled) hits.add(new Hit(sx, sy, 18.0F, 18.0F, Kind.BUTTON, () -> setColor(value), null));
         }
-        stepped(matrix, "Оттенок", Math.round(hue * 360.0F) + "°", x + 7.0F, y + 120.0F, hue, 24, t -> Color.HSBtoRGB(t, 0.85F, 0.95F), value -> {
+        stepped(matrix, MenuKit.tr("Оттенок", "Hue"), Math.round(hue * 360.0F) + "°", x + 7.0F, y + 120.0F, hue, 24, t -> Color.HSBtoRGB(t, 0.85F, 0.95F), value -> {
             hue = value;
             updateColorFromHsb();
         }, alpha, disabled);
-        stepped(matrix, "Насыщенность", Math.round(saturation * 100.0F) + "%", x + 7.0F, y + 151.0F, saturation, 16, t -> Color.HSBtoRGB(hue, t, brightness), value -> {
+        stepped(matrix, MenuKit.tr("Насыщенность", "Saturation"), Math.round(saturation * 100.0F) + "%", x + 7.0F, y + 151.0F, saturation, 16, t -> Color.HSBtoRGB(hue, t, brightness), value -> {
             saturation = value;
             updateColorFromHsb();
         }, alpha, disabled);
-        stepped(matrix, "Яркость", Math.round(brightness * 100.0F) + "%", x + 7.0F, y + 182.0F, brightness, 16, t -> Color.HSBtoRGB(hue, saturation, t), value -> {
+        stepped(matrix, MenuKit.tr("Яркость", "Brightness"), Math.round(brightness * 100.0F) + "%", x + 7.0F, y + 182.0F, brightness, 16, t -> Color.HSBtoRGB(hue, saturation, t), value -> {
             brightness = value;
             updateColorFromHsb();
         }, alpha, disabled);
@@ -533,35 +535,35 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         float x = left + 738.0F;
         float y = top + 266.0F;
         card(matrix, x, y, 172.0F, 224.0F);
-        WheelKit.top(Fonts.getSize(14, Fonts.Type.INTER_SEMI), 13, matrix, "МОДЕЛЬ", x + 8.0F, y + 7.0F, MUTED);
+        WheelKit.top(Fonts.getSize(14, Fonts.Type.INTER_SEMI), 13, matrix, MenuKit.tr("МОДЕЛЬ", "MODEL"), x + 8.0F, y + 7.0F, MUTED);
         FontRenderer label = Fonts.getSize(16, Fonts.Type.INTER_SEMI);
         if (working == null) {
-            WheelKit.top(label, 15, matrix, "Нет модели", x + 8.0F, y + 22.0F, MUTED);
+            WheelKit.top(label, 15, matrix, MenuKit.tr("Нет модели", "No model"), x + 8.0F, y + 22.0F, MUTED);
             return;
         }
         textField(matrix, x + 7.0F, y + 18.0F, 158.0F, 22.0F, accent, mx, my);
-        MenuKit.leftCentered(matrix, label, "Размер", x + 8.0F, y + 59.0F, SOFT);
+        MenuKit.leftCentered(matrix, label, MenuKit.tr("Размер", "Scale"), x + 8.0F, y + 59.0F, SOFT);
         control(matrix, "−", null, x + 79.0F, y + 48.0F, 22.0F, 22.0F, 's', 6.0F, () -> changeScale(-0.1F), mx, my);
         rect(matrix, x + 103.0F, y + 48.0F, 38.0F, 22.0F, 6.0F, 0x6503050A);
         MenuKit.centered(matrix, label, format(working.scale) + "x", x + 122.0F, y + 59.0F, TEXT);
         control(matrix, "+", null, x + 143.0F, y + 48.0F, 22.0F, 22.0F, 's', 6.0F, () -> changeScale(0.1F), mx, my);
         boolean imported = working.isImported();
         if (!imported) {
-            MenuKit.leftCentered(matrix, label, "Хват", x + 8.0F, y + 87.0F, SOFT);
+            MenuKit.leftCentered(matrix, label, MenuKit.tr("Хват", "Grip"), x + 8.0F, y + 87.0F, SOFT);
             MenuKit.icon(matrix, "\uE048", x + 36.0F, y + 87.0F, 11.0F, GRIP_COLOR);
-            control(matrix, working.grip == null ? "Авто" : "Сбросить в авто", working.grip == null ? "\uE00E" : null, x + 79.0F, y + 76.0F, 86.0F, 22.0F, working.grip == null ? 'l' : 's', 6.0F, this::resetGrip, mx, my);
+            control(matrix, working.grip == null ? MenuKit.tr("Авто", "Auto") : MenuKit.tr("Сбросить в авто", "Reset to auto"), working.grip == null ? "\uE00E" : null, x + 79.0F, y + 76.0F, 86.0F, 22.0F, working.grip == null ? 'l' : 's', 6.0F, this::resetGrip, mx, my);
         }
         boolean worn = isWorn();
         float wy = imported ? y + 78.0F : y + 106.0F;
         rect(matrix, x + 7.0F, wy, 158.0F, 48.0F, 7.0F, worn ? ColorUtil.multAlpha(AMBER, 0.08F) : 0x6503050A);
         MenuKit.icon(matrix, "\uE01E", x + 19.0F, wy + 12.0F, 10.0F, worn ? AMBER : MUTED);
-        WheelKit.top(label, 15, matrix, worn ? "Надето: " + working.type.getTitle().toLowerCase(Locale.ROOT) : "Сейчас не надета", x + 29.0F, wy + 7.0F, worn ? AMBER : SOFT);
-        WheelKit.top(Fonts.getSize(13, Fonts.Type.INTER_SEMI), 12, matrix, worn ? "Сохранение сразу обновит её" : "«Надеть» сохранит и выберет её", x + 29.0F, wy + 21.0F, MUTED);
-        WheelKit.top(Fonts.getSize(13, Fonts.Type.INTER_SEMI), 12, matrix, worn ? "на персонаже" : "модель", x + 29.0F, wy + 32.0F, MUTED);
-        control(matrix, "Сохранить", "\uE030", x + 7.0F, y + 163.0F, 102.0F, 22.0F, 's', 6.0F, this::save, mx, my);
+        WheelKit.top(label, 15, matrix, worn ? MenuKit.tr("Надето: ", "Equipped: ") + working.type.getTitle().toLowerCase(Locale.ROOT) : MenuKit.tr("Сейчас не надета", "Not equipped"), x + 29.0F, wy + 7.0F, worn ? AMBER : SOFT);
+        WheelKit.top(Fonts.getSize(13, Fonts.Type.INTER_SEMI), 12, matrix, worn ? MenuKit.tr("Сохранение сразу обновит её", "Saving updates it right away") : MenuKit.tr("«Надеть» сохранит и выберет её", "\"Equip\" saves & selects this"), x + 29.0F, wy + 21.0F, MUTED);
+        WheelKit.top(Fonts.getSize(13, Fonts.Type.INTER_SEMI), 12, matrix, worn ? MenuKit.tr("на персонаже", "on your character") : MenuKit.tr("модель", "model"), x + 29.0F, wy + 32.0F, MUTED);
+        control(matrix, MenuKit.tr("Сохранить", "Save"), "\uE030", x + 7.0F, y + 163.0F, 102.0F, 22.0F, 's', 6.0F, this::save, mx, my);
         boolean armed = System.currentTimeMillis() - deleteArmedAt < 2500L;
-        control(matrix, armed ? "Точно?" : "Удалить", armed ? null : "\uE0B6", x + 113.0F, y + 163.0F, 52.0F, 22.0F, armed ? 'a' : 'd', 6.0F, this::deleteModel, mx, my);
-        control(matrix, "Надеть", "\uE05A", x + 7.0F, y + 189.0F, 158.0F, 27.0F, 'p', 6.0F, this::apply, mx, my);
+        control(matrix, armed ? MenuKit.tr("Точно?", "Sure?") : MenuKit.tr("Удалить", "Delete"), armed ? null : "\uE0B6", x + 113.0F, y + 163.0F, 52.0F, 22.0F, armed ? 'a' : 'd', 6.0F, this::deleteModel, mx, my);
+        control(matrix, MenuKit.tr("Надеть", "Equip"), "\uE05A", x + 7.0F, y + 189.0F, 158.0F, 27.0F, 'p', 6.0F, this::apply, mx, my);
     }
 
     private boolean isWorn() {
@@ -575,12 +577,12 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         card(matrix, x, y, 718.0F, 70.0F);
         List<UserCosmetic> models = models();
         FontRenderer caption = Fonts.getSize(14, Fonts.Type.INTER_SEMI);
-        WheelKit.top(caption, 13, matrix, "МОДЕЛИ", x + 8.0F, y + 5.0F, MUTED);
+        WheelKit.top(caption, 13, matrix, MenuKit.tr("МОДЕЛИ", "MODELS"), x + 8.0F, y + 5.0F, MUTED);
         WheelKit.top(caption, 13, matrix, String.valueOf(models.size()), x + 42.0F, y + 5.0F, SOFT);
         setRect(listRect, x, y, 718.0F, 70.0F);
         listScroll = MathHelper.clamp(listScroll, 0, Math.max(0, models.size() - SHELF_SLOTS));
         if (models.isEmpty()) {
-            WheelKit.top(Fonts.getSize(16, Fonts.Type.INTER_SEMI), 15, matrix, "Пусто. Создай первую модель справа", x + 8.0F, y + 34.0F, MUTED);
+            WheelKit.top(Fonts.getSize(16, Fonts.Type.INTER_SEMI), 15, matrix, MenuKit.tr("Пусто. Создай первую модель справа", "Empty. Create your first model on the right"), x + 8.0F, y + 34.0F, MUTED);
         }
         FontRenderer name = Fonts.getSize(14, Fonts.Type.INTER_SEMI);
         FontRenderer meta = Fonts.getSize(12, Fonts.Type.INTER_SEMI);
@@ -596,7 +598,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
             if (model.isImported()) MenuKit.icon(matrix, "\uE058", sx + 34.0F, sy + 16.0F, 13.0F, MUTED);
             else drawThumb(context, model, sx + 34.0F, sy + 3.0F, 26.0F);
             MenuKit.centered(matrix, name, ellipsis(model.name, name, 62.0F), sx + 34.0F, sy + 34.0F, selected ? TEXT : SOFT);
-            MenuKit.centered(matrix, meta, model.isImported() ? "файл" : model.isVoxel() ? String.valueOf(model.voxels.length / 4) : "", sx + 34.0F, sy + 43.0F, MUTED);
+            MenuKit.centered(matrix, meta, model.isImported() ? MenuKit.tr("файл", "file") : model.isVoxel() ? String.valueOf(model.voxels.length / 4) : "", sx + 34.0F, sy + 43.0F, MUTED);
             Cosmetics cosmetics = Cosmetics.getInstance();
             if (cosmetics != null && isWorn(cosmetics, model.type, UserCosmeticRepository.PREFIX + model.name)) {
                 MenuKit.icon(matrix, "\uE01E", sx + 60.0F, sy + 8.0F, 8.0F, AMBER);
@@ -608,14 +610,14 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         rect(matrix, nx, sy, 51.0F, 49.0F, 7.0F, ColorUtil.multAlpha(accent, templatesOpen ? 0.26F : 0.14F));
         rect(matrix, nx + 25.0F - 5.5F, sy + 16.0F - 0.5F, 11.0F, 1.0F, 0.0F, accent);
         rect(matrix, nx + 25.0F - 0.5F, sy + 16.0F - 5.5F, 1.0F, 11.0F, 0.0F, accent);
-        MenuKit.centered(matrix, name, "Новая", nx + 25.5F, sy + 34.0F, TEXT);
-        MenuKit.centered(matrix, meta, "5 заготовок", nx + 25.5F, sy + 43.0F, MUTED);
+        MenuKit.centered(matrix, name, MenuKit.tr("Новая", "New"), nx + 25.5F, sy + 34.0F, TEXT);
+        MenuKit.centered(matrix, meta, MenuKit.tr("5 заготовок", "5 presets"), nx + 25.5F, sy + 43.0F, MUTED);
         hits.add(new Hit(nx, sy, 51.0F, 49.0F, Kind.BUTTON, () -> templatesOpen = !templatesOpen, null));
         float fx = x + 657.0F;
         rect(matrix, fx, sy, 54.0F, 49.0F, 7.0F, picking ? ColorUtil.multAlpha(accent, 0.14F) : 0x6503050A);
         outline(matrix, fx, sy, 54.0F, 49.0F, 7.0F, 0.6F, picking ? ColorUtil.multAlpha(accent, 0.6F) : ISLAND_LINE);
         MenuKit.icon(matrix, "\uE0AA", fx + 27.0F, sy + 16.0F, 12.0F, picking ? accent : SOFT);
-        MenuKit.centered(matrix, name, picking ? "Выбор…" : "Из файла", fx + 27.0F, sy + 34.0F, picking ? TEXT : SOFT);
+        MenuKit.centered(matrix, name, picking ? MenuKit.tr("Выбор…", "Picking…") : MenuKit.tr("Из файла", "From file"), fx + 27.0F, sy + 34.0F, picking ? TEXT : SOFT);
         MenuKit.centered(matrix, meta, ".bbmodel .json", fx + 27.0F, sy + 43.0F, MUTED);
         hits.add(new Hit(fx, sy, 54.0F, 49.0F, Kind.BUTTON, this::chooseFile, null));
     }
@@ -628,7 +630,13 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         rect(matrix, x, y, w, h, 10.0F, 0xF50A0C12);
         outline(matrix, x, y, w, h, 10.0F, 0.6F, 0x1AFFFFFF);
         String[] icons = {"\uE0C1", "\uE096", "\uE052", "\uE059", "\uE0BC"};
-        String[] hints = {"Включает режим «По слою»", "Вкладка Меч", "Вкладка Меч", "Вкладка Булава", "Вкладка Тотем"};
+        String[] hints = {
+                MenuKit.tr("Включает режим «По слою»", "Enables \"By layer\" mode"),
+                MenuKit.tr("Вкладка Меч", "Sword tab"),
+                MenuKit.tr("Вкладка Меч", "Sword tab"),
+                MenuKit.tr("Вкладка Булава", "Mace tab"),
+                MenuKit.tr("Вкладка Тотем", "Totem tab")
+        };
         for (int i = 0; i < VoxelTemplates.NAMES.length; i++) {
             int template = i;
             float ry = y + 4.0F + i * 31.0F;
@@ -741,7 +749,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
                 WheelKit.hoverFill(matrix, x, y, w, h, round, WheelKit.hover(title + x, hovered));
             }
         }
-        int size = h >= 27.0F ? 17 : title.equals("Esc") ? 12 : title.length() == 1 ? 18 : w == 68.0F || title.equals("Сохранить") || title.equals("Удалить") || title.equals("Точно?") ? 15 : 14;
+        int size = h >= 27.0F ? 17 : title.equals("Esc") ? 12 : title.length() == 1 ? 18 : w == 68.0F || title.equals(MenuKit.tr("Сохранить", "Save")) || title.equals(MenuKit.tr("Удалить", "Delete")) || title.equals(MenuKit.tr("Точно?", "Sure?")) ? 15 : 14;
         if (title.equals("Esc")) textColor = MUTED;
         FontRenderer font = Fonts.getSize(Math.round(size * 1.087F), Fonts.Type.INTER_SEMI);
         float tw = font.getStringWidth(title);
@@ -1158,7 +1166,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
                         voxelCount++;
                         changed = true;
                     } else if (grid[index] == 0) {
-                        setStatus("Лимит вокселей", true);
+                        setStatus(MenuKit.tr("Лимит вокселей", "Voxel limit reached"), true);
                     }
                 }
                 case ERASER -> {
@@ -1180,7 +1188,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
                 case GRIP -> {
                     working.grip = new int[]{cell[0], cell[1], cell[2]};
                     dirty = true;
-                    setStatus("Хват установлен", false);
+                    setStatus(MenuKit.tr("Хват установлен", "Grip set"), false);
                 }
             }
         }
@@ -1567,7 +1575,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         open(repository.get(saved));
         ensureVisible();
         if (template == 0) layerMode = true;
-        setStatus("Создано", false);
+        setStatus(MenuKit.tr("Создано", "Created"), false);
     }
 
     private void clearModel() {
@@ -1598,7 +1606,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         dirty = false;
         List<UserCosmetic> models = models();
         open(models.isEmpty() ? null : models.getFirst());
-        setStatus("Удалено", false);
+        setStatus(MenuKit.tr("Удалено", "Deleted"), false);
     }
 
     private void save() {
@@ -1614,7 +1622,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         dirty = false;
         refreshCosmetics();
         if (worn) cosmetics.applyUserModel(repository.get(saved));
-        setStatus("Сохранено", false);
+        setStatus(MenuKit.tr("Сохранено", "Saved"), false);
     }
 
     private void autosave() {
@@ -1624,13 +1632,13 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
     private void apply() {
         if (working == null) return;
         if (!working.isImported() && voxelCount == 0) {
-            setStatus("Модель пустая", true);
+            setStatus(MenuKit.tr("Модель пустая", "Model is empty"), true);
             return;
         }
         save();
         Cosmetics cosmetics = Cosmetics.getInstance();
         if (cosmetics != null) cosmetics.applyUserModel(repository.get(originalName));
-        setStatus("Надето: " + working.name, false);
+        setStatus(MenuKit.tr("Надето: ", "Equipped: ") + working.name, false);
     }
 
     private void changeScale(float delta) {
@@ -1643,7 +1651,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         if (working == null || working.grip == null) return;
         working.grip = null;
         dirty = true;
-        setStatus("Хват: авто", false);
+        setStatus(MenuKit.tr("Хват: авто", "Grip: auto"), false);
     }
 
     private void pushUndo() {
@@ -1748,7 +1756,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
                 filters.put(stack.UTF8("*.bbmodel"));
                 filters.put(stack.UTF8("*.json"));
                 filters.flip();
-                result = TinyFileDialogs.tinyfd_openFileDialog("Выбери модель Blockbench", null, filters,
+                result = TinyFileDialogs.tinyfd_openFileDialog(MenuKit.tr("Выбери модель Blockbench", "Choose a Blockbench model"), null, filters,
                         "Blockbench (*.bbmodel, *.json)", true);
             } catch (Throwable throwable) {
                 LoggerUtil.error("Unable to open file dialog", throwable);
@@ -1769,14 +1777,14 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
         for (Path path : paths) {
             if (!ImportedModelLoader.isSupported(path)) {
                 if (!path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".png")) {
-                    error = path.getFileName() + ": нужен .bbmodel или .json";
+                    error = path.getFileName() + MenuKit.tr(": нужен .bbmodel или .json", ": requires .bbmodel or .json");
                 }
                 continue;
             }
             try {
                 last = repository.importModel(path, type);
             } catch (Exception exception) {
-                error = path.getFileName() + ": " + (exception.getMessage() == null ? "ошибка" : exception.getMessage());
+                error = path.getFileName() + ": " + (exception.getMessage() == null ? MenuKit.tr("ошибка", "error") : exception.getMessage());
                 LoggerUtil.error("Unable to import cosmetic " + path, exception);
             }
         }
@@ -1787,7 +1795,7 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
             ensureVisible();
         }
         if (error != null) setStatus(error, true);
-        else if (last != null) setStatus("Загружено: " + last.name, false);
+        else if (last != null) setStatus(MenuKit.tr("Загружено: ", "Loaded: ") + last.name, false);
     }
 
     private void ensureVisible() {
@@ -1957,16 +1965,22 @@ public final class CosmeticEditorScreen extends Screen implements QuickImports {
     }
 
     private enum Tool {
-        BRUSH("Кисть"),
-        ERASER("Ластик"),
-        PAINT("Краска"),
-        PICKER("Пипетка"),
-        GRIP("Хват");
+        BRUSH("Кисть", "Brush"),
+        ERASER("Ластик", "Eraser"),
+        PAINT("Краска", "Paint"),
+        PICKER("Пипетка", "Picker"),
+        GRIP("Хват", "Grip");
 
-        private final String title;
+        private final String titleRu;
+        private final String titleEn;
 
-        Tool(String title) {
-            this.title = title;
+        Tool(String titleRu, String titleEn) {
+            this.titleRu = titleRu;
+            this.titleEn = titleEn;
+        }
+
+        String title() {
+            return MenuKit.tr(titleRu, titleEn);
         }
     }
 

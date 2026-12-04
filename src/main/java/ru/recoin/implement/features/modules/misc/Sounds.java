@@ -21,7 +21,26 @@ public final class Sounds extends Module {
             .value("Type 1", "Type 2", "Type 3", "Default", "Puk", "Pum",
                     "DeltaPuk", "Cin", "Tutu", "Bubbles", "Celestial",
                     "Slide", "Droplet", "Heavy", "Pop", "VL",
-                    "On-Off", "Client").selected("Type 1");
+                    "On-Off", "Client", "Custom").selected("Type 1");
+    public final TextSetting enableSound = new TextSetting("Enable Sound File", "Selected audio file for module enable")
+            .setText("");
+    public final TextSetting disableSound = new TextSetting("Disable Sound File", "Selected audio file for module disable")
+            .setText("");
+    public final ButtonSetting chooseEnableSound = new ButtonSetting("Enable Sound", "Choose an audio file for module enable")
+            .setButtonName("Select")
+            .setRunnable(() -> SoundManager.chooseCustomAudio(enableSound))
+            .visible(() -> type.isSelected("Custom"));
+    public final ButtonSetting chooseDisableSound = new ButtonSetting("Disable Sound", "Choose an audio file for module disable")
+            .setButtonName("Select")
+            .setRunnable(() -> SoundManager.chooseCustomAudio(disableSound))
+            .visible(() -> type.isSelected("Custom"));
+    public final ButtonSetting clearToggleSounds = new ButtonSetting("Reset Toggle Sounds", "Clear custom module toggle sounds")
+            .setButtonName("Reset")
+            .setRunnable(() -> {
+                enableSound.setText("");
+                disableSound.setText("");
+            })
+            .visible(() -> type.isSelected("Custom"));
     public final ValueSetting volume = new ValueSetting("Volume", "Volume of client sounds")
             .setValue(100.0F).range(0.0F, 100.0F).step(1.0F);
     public final BooleanSetting interfaceEnabled = new BooleanSetting("Interface Sounds", "Play click sounds in client menus")
@@ -49,8 +68,11 @@ public final class Sounds extends Module {
 
     public Sounds() {
         super("Sounds", ModuleCategory.MISC);
-        setup(type, volume, interfaceEnabled, interfaceVolume, interfacePitch, totemSound, hitSound,
+        setup(type, chooseEnableSound, chooseDisableSound, clearToggleSounds, enableSound, disableSound,
+                volume, interfaceEnabled, interfaceVolume, interfacePitch, totemSound, hitSound,
                 chooseTotemSound, chooseHitSound, clearTotemSound, clearHitSound);
+        enableSound.setVisible(() -> false);
+        disableSound.setVisible(() -> false);
         totemSound.setVisible(() -> false);
         hitSound.setVisible(() -> false);
         state = true;
@@ -61,7 +83,15 @@ public final class Sounds extends Module {
 
     public static Sounds getInstance() { return Instance.get(Sounds.class); }
     public boolean type2() { return type.isSelected("Type 2"); }
+    public boolean isCustomToggle() { return type.isSelected("Custom"); }
     public float volume() { return volume.getValue() / 100.0F; }
+
+    public String customToggleSoundPath(boolean enabled) {
+        String primary = enabled ? enableSound.getText() : disableSound.getText();
+        if (primary != null && !primary.isBlank()) return primary;
+        String fallback = enabled ? disableSound.getText() : enableSound.getText();
+        return fallback != null && !fallback.isBlank() ? fallback : null;
+    }
 
     public String toggleWaveFile(boolean enabled) {
         return switch (type.getSelected()) {

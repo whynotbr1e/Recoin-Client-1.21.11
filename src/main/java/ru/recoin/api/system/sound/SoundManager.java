@@ -64,6 +64,7 @@ public class SoundManager implements QuickImports {
 
     public SoundEvent moduleToggle(boolean enabled) {
         Sounds sounds = Sounds.getInstance();
+        if (sounds != null && sounds.isCustomToggle() && hasCustomToggleSound(sounds, enabled)) return null;
         if (sounds != null && sounds.toggleWaveFile(enabled) != null) return null;
         boolean type2 = sounds != null && sounds.type2();
         return enabled ? (type2 ? ENABLE_MODULE_2 : ENABLE_MODULE_1)
@@ -73,9 +74,23 @@ public class SoundManager implements QuickImports {
     public void playModuleToggleWave(boolean enabled) {
         Sounds sounds = Sounds.getInstance();
         if (sounds == null) return;
+        if (sounds.isCustomToggle()) {
+            Path custom = resolveCustomAudio(sounds.customToggleSoundPath(enabled));
+            if (custom != null && Files.isRegularFile(custom)) {
+                float vol = sounds.volume();
+                if (vol <= 0.0F) return;
+                CUSTOM_SOUND_EXECUTOR.execute(() -> playAudioFile(custom, vol));
+                return;
+            }
+        }
         String file = sounds.toggleWaveFile(enabled);
         if (file == null) return;
         playBundledWave("/assets/minecraft/sounds/" + file, sounds.volume());
+    }
+
+    private boolean hasCustomToggleSound(Sounds sounds, boolean enabled) {
+        Path file = resolveCustomAudio(sounds.customToggleSoundPath(enabled));
+        return file != null && Files.isRegularFile(file);
     }
 
     public void playSearchTyping() {
@@ -190,6 +205,10 @@ public class SoundManager implements QuickImports {
         chooseCustomSound(setting, "WAV audio (*.wav)|*.wav");
     }
 
+    public void chooseCustomAudio(TextSetting setting) {
+        chooseCustomSound(setting, "Audio files (*.wav;*.mp3)|*.wav;*.mp3|WAV audio (*.wav)|*.wav|MP3 audio (*.mp3)|*.mp3");
+    }
+
     public void chooseMp3Sound(TextSetting setting) {
         chooseCustomSound(setting, "MP3 audio (*.mp3)|*.mp3");
     }
@@ -252,6 +271,55 @@ public class SoundManager implements QuickImports {
         Path file = (configured.isAbsolute() ? configured : root.resolve(configured)).normalize();
         String lower = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
         return lower.endsWith(".wav") ? file : null;
+    }
+
+    private Path resolveCustomAudio(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            return null;
+        }
+        try {
+            Path root = customSoundDirectory().toAbsolutePath().normalize();
+            Path configured = Path.of(fileName.trim());
+            Path file = (configured.isAbsolute() ? configured : root.resolve(configured)).normalize();
+            String lower = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+            return (lower.endsWith(".wav") || lower.endsWith(".mp3")) ? file : null;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private void playAudioFile(Path file, float volume) {
+        String lower = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        if (lower.endsWith(".mp3")) {
+            playMp3(file, volume);
+        } else {
+            playWave(file, volume);
+        }
+    }
+
+    private void playMp3(Path file, float volume) {
+        float clamped = Math.max(0.0F, Math.min(1.0F, volume));
+        if (clamped <= 0.0F) return;
+        new Thread(() -> {
+            try (var input = new BufferedInputStream(Files.newInputStream(file))) {
+                var device = new javazoom.jl.player.JavaSoundAudioDevice() {
+                    @Override
+                    protected void writeImpl(short[] samples, int offs, int len) throws javazoom.jl.decoder.JavaLayerException {
+                        if (clamped < 0.999F) {
+                            short[] scaled = new short[len];
+                            for (int i = 0; i < len; i++) {
+                                scaled[i] = (short) Math.round(samples[offs + i] * clamped);
+                            }
+                            super.writeImpl(scaled, 0, len);
+                        } else {
+                            super.writeImpl(samples, offs, len);
+                        }
+                    }
+                };
+                new javazoom.jl.player.Player(input, device).play();
+            } catch (Exception ignored) {
+            }
+        }, "Recoin custom mp3").start();
     }
 
     private Path customSoundDirectory() {

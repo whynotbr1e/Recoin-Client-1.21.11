@@ -13,6 +13,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import ru.recoin.implement.screens.menu.MenuKit;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +23,8 @@ public final class InventoryViewScreen extends Screen {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
             EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND
     };
-    private static final String[] SLOT_NAMES = {"Шлем", "Нагрудник", "Поножи", "Ботинки", "Правая рука", "Левая рука"};
+    private static final String[] SLOT_NAMES_RU = {"Шлем", "Нагрудник", "Поножи", "Ботинки", "Правая рука", "Левая рука"};
+    private static final String[] SLOT_NAMES_EN = {"Helmet", "Chestplate", "Leggings", "Boots", "Main hand", "Offhand"};
     private static final int WIDTH = 320;
     private static final int ROW = 26;
     private static final int HEADER = 30;
@@ -38,7 +40,7 @@ public final class InventoryViewScreen extends Screen {
     private PlayerEntity target;
 
     public InventoryViewScreen(PlayerEntity target) {
-        super(Text.literal("Инвентарь " + target.getName().getString()));
+        super(Text.literal(MenuKit.tr("Инвентарь ", "Inventory ") + target.getName().getString()));
         this.target = target;
         this.targetName = target.getName().getString();
         for (int i = 0; i < snapshot.length; i++) snapshot[i] = ItemStack.EMPTY;
@@ -75,7 +77,7 @@ public final class InventoryViewScreen extends Screen {
 
         Text title = Text.literal(targetName).formatted(Formatting.WHITE);
         context.drawTextWithShadow(font, title, left + PAD, top + 10, 0xFFFFFFFF);
-        String status = target == null ? "вне зоны видимости" : healthText(target);
+        String status = target == null ? MenuKit.tr("вне зоны видимости", "out of range") : healthText(target);
         context.drawTextWithShadow(font, status, left + WIDTH - PAD - font.getWidth(status), top + 10,
                 target == null ? 0xFFFF6B80 : MUTED);
         context.fill(left + PAD, top + HEADER - 6, left + WIDTH - PAD, top + HEADER - 5, BORDER);
@@ -102,7 +104,7 @@ public final class InventoryViewScreen extends Screen {
             int textX = slotX + 24;
             int maxText = rowsRight - textX;
             if (stack.isEmpty()) {
-                context.drawTextWithShadow(font, SLOT_NAMES[i] + ": пусто", textX, rowTop + 8, MUTED);
+                context.drawTextWithShadow(font, MenuKit.tr(SLOT_NAMES_RU[i], SLOT_NAMES_EN[i]) + MenuKit.tr(": пусто", ": empty"), textX, rowTop + 8, MUTED);
                 continue;
             }
             context.drawItem(stack, slotX + 1, slotY + 1);
@@ -123,7 +125,7 @@ public final class InventoryViewScreen extends Screen {
             matrices.pushMatrix();
             matrices.translate(textX, rowTop + 13);
             matrices.scale(0.8F, 0.8F);
-            String shown = enchants.isEmpty() ? "без чар" : font.trimToWidth(enchants, (int) (maxText / 0.8F));
+            String shown = enchants.isEmpty() ? MenuKit.tr("без чар", "no enchants") : font.trimToWidth(enchants, (int) (maxText / 0.8F));
             if (!enchants.isEmpty() && shown.length() < enchants.length()) {
                 shown = font.trimToWidth(enchants, (int) (maxText / 0.8F) - font.getWidth("...")) + "...";
             }

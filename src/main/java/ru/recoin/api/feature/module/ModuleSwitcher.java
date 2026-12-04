@@ -10,7 +10,7 @@ import ru.recoin.common.QuickImports;
 import ru.recoin.implement.events.keyboard.KeyEvent;
 import ru.recoin.common.util.logger.LoggerUtil;
 import ru.recoin.common.QuickLogger;
-import ru.recoin.implement.features.modules.combat.Aura;
+import ru.recoin.implement.features.modules.combat.AutoSwap;
 
 import java.util.List;
 
@@ -26,8 +26,8 @@ public class ModuleSwitcher implements QuickLogger, QuickImports {
     @EventHandler
     public void onKey(KeyEvent event) {
         for (Module module : modules) {
-            if (module instanceof Aura aura) {
-                aura.onVortexKey(event);
+            if (module instanceof AutoSwap autoSwap) {
+                autoSwap.onVortexKey(event);
             }
             if (event.isKeyDown(module.getKey()) || event.isKeyReleased(module.getKey())) {
                 try {

@@ -8,6 +8,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.Fx3D;
+import ru.recoin.implement.features.modules.render.TargetESP;
 
 public final class HourglassTargetESP extends TargetFx {
     private static final int SEGMENTS = 32;
@@ -62,7 +63,9 @@ public final class HourglassTargetESP extends TargetFx {
         position = center.add(0.0D, height * 0.5D, 0.0D);
         size = MathHelper.clamp(height * 0.62F, 0.65F, 1.15F);
         positioned = true;
-        boolean hit = attached.hurtTime > lastHurt || attached.getHealth() < lastHealth - 0.001F;
+        TargetESP esp = TargetESP.getInstance();
+        boolean hit = (esp == null || esp.isHitEffectEnabled())
+                && (attached.hurtTime > lastHurt || attached.getHealth() < lastHealth - 0.001F);
         if (hit) {
             if (flipping) flipQueued = true;
             else startFlip();

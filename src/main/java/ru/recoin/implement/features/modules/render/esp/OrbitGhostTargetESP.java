@@ -49,7 +49,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
     }
 
     public void render(MatrixStack matrices, LivingEntity target, float animation, float hurt, float speed,
-                       int style, float radiusScale, float sizeScale, float swingSpeed, boolean worldTrails, boolean redGhosts) {
+                       boolean redGhosts, int style, float radiusScale, float sizeScale, float swingSpeed, boolean worldTrails) {
         if (target == null || target == mc.player || mc.world == null || animation <= 0.0F) {
             reset();
             return;
@@ -86,7 +86,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
         try {
             BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
             if (style == 3) {
-                renderArcs(buffer, base, camera, cameraPos, center, target, alpha, hurt, radiusScale, sizeScale, redGhosts);
+                renderArcs(buffer, base, camera, cameraPos, center, target, alpha, hurt, redGhosts, radiusScale, sizeScale);
             } else {
                 boolean souls = style != 0;
                 Vec3d[][] trails = souls ? soulTrails : ghostTrails;
@@ -106,7 +106,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
                     }
                     Vec3d head = center.add(Math.sin(orbitPhase + phase) * radius, vertical, Math.cos(orbitPhase + phase) * radius);
                     updateTrail(trails[orbit], head.subtract(origin), souls ? 0.03 : 0.018);
-                    int color = redGhosts ? 0xFFFF2424 : tint(ColorUtil.fade(orbit * 360 / trails.length), hurt);
+                    int color = tint(ColorUtil.fade(orbit * 360 / trails.length), hurt, redGhosts);
                     if (souls) {
                         for (int segment = 1; segment < trails[orbit].length; segment++) {
                             if (trails[orbit][segment] == null) continue;
@@ -170,7 +170,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
     }
 
     private void renderArcs(BufferBuilder buffer, Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d center,
-                            LivingEntity target, int alpha, float hurt, float radiusScale, float sizeScale, boolean redGhosts) {
+                            LivingEntity target, int alpha, float hurt, boolean redGhosts, float radiusScale, float sizeScale) {
         double radius = target.getWidth() * radiusScale;
         for (int orbit = 0; orbit < 4; orbit++) {
             double phase = orbit * Math.PI * 0.5;
@@ -182,7 +182,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
                 float progress = segment / 14.0F;
                 float blend = (float) ((Math.sin(segment * 0.24434609527920614 - elapsed * 2.0) + 1.0) * 0.5);
                 int color = ColorUtil.overCol(ColorUtil.fade(segment * 12), ColorUtil.fade(segment * 12 + 180), blend);
-                quad(buffer, base, camera, cameraPos, position, 0.4F * sizeScale * (0.5F + progress), redGhosts ? 0xFFFF2424 : tint(color, hurt), alpha);
+                quad(buffer, base, camera, cameraPos, position, 0.4F * sizeScale * (0.5F + progress), tint(color, hurt, redGhosts), alpha);
             }
         }
     }
@@ -202,9 +202,9 @@ public final class OrbitGhostTargetESP implements QuickImports {
         }
     }
 
-    private static int tint(int color, float hurt) {
-        int channel = (int) (200.0F * (1.0F - hurt * 0.6F));
-        return ColorUtil.overCol(color, 0xFFFF0000 | channel << 8 | channel, hurt * 0.5F);
+    private static int tint(int color, float hurt, boolean redGhosts) {
+        int baseColor = redGhosts ? 0xFFFF2424 : color;
+        return ColorUtil.multRed(baseColor, 1.0F + hurt * 10.0F);
     }
 
     private void quad(BufferBuilder buffer, Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d position,

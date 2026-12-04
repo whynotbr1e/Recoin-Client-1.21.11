@@ -159,14 +159,14 @@ public final class SystemAtmosphereFrame {
 
     private void mood(SystemAtmosphereSettings s, AtmosphereUniforms u, int kind, AtmosphereWorld world, Vec3d camera) {
         float[] p = PALETTES[kind];
-        copy(u, "SkyTop", p, 1, 3);
-        copy(u, "SkyHorizon", p, 4, 3);
-        copy(u, "SkySun", p, 7, 3);
-        copy(u, "HazeColor", p, 10, 3);
-        copy(u, "ParticleColor", p, 13, 3);
-        copy(u, "ShadowTint", p, 16, 3);
-        copy(u, "LightTint", p, 19, 3);
-        copy(u, "GradeParams", p, 22, 4);
+        u.putRange("SkyTop", p, 1, 3);
+        u.putRange("SkyHorizon", p, 4, 3);
+        u.putRange("SkySun", p, 7, 3);
+        u.putRange("HazeColor", p, 10, 3);
+        u.putRange("ParticleColor", p, 13, 3);
+        u.putRange("ShadowTint", p, 16, 3);
+        u.putRange("LightTint", p, 19, 3);
+        u.putRange("GradeParams", p, 22, 4);
         u.put("Rays", p[26]);
         u.put("Shimmer", p[27]);
         u.put("SkyMix", p[28]);
@@ -174,7 +174,7 @@ public final class SystemAtmosphereFrame {
         u.put("Lights", p[30]);
         sun.set(p[31], p[32], p[33]).normalize();
         u.put("LightDir", sun.x, sun.y, sun.z);
-        copy(u, "LightGain", p, 37, 3);
+        u.putRange("LightGain", p, 37, 3);
         u.put("Relight", p[40]);
         u.put("Occlusion", p[41]);
         u.put("SnowCover", p[42]);
@@ -521,10 +521,6 @@ public final class SystemAtmosphereFrame {
         float period = 5.0F / amount;
         float phase = time % period;
         return phase < 1.0F ? phase : -1.0F;
-    }
-
-    private static void copy(AtmosphereUniforms uniforms, String key, float[] source, int offset, int count) {
-        uniforms.put(key, Arrays.copyOfRange(source, offset, offset + count));
     }
 
     private static void color(AtmosphereUniforms uniforms, String key, int color, float scale) {

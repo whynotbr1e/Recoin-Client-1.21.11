@@ -39,10 +39,13 @@ public final class RotationBuilderScreen extends Screen implements QuickImports 
     private static final int MUTED = 0xFF9096A2;
     private static final int SOFT = 0xFFC4C8D4;
     private static final int AMBER = 0xFFE8C46A;
-    private static final String[] STYLE_NAMES = {"FunTime", "ReallyWorld", "Spooky", "Holy", "Smooth", "Snap", "Свой"};
-    private static final String[] STYLE_HINTS = {"Готовый", "Готовый", "Готовый", "Готовый", "Плавный", "Резкий", "Настрой сам"};
+    private static final String[] STYLE_NAMES_RU = {"FunTime", "ReallyWorld", "Spooky", "Holy", "Smooth", "Snap", "Свой"};
+    private static final String[] STYLE_NAMES_EN = {"FunTime", "ReallyWorld", "Spooky", "Holy", "Smooth", "Snap", "Custom"};
+    private static final String[] STYLE_HINTS_RU = {"Готовый", "Готовый", "Готовый", "Готовый", "Плавный", "Резкий", "Настрой сам"};
+    private static final String[] STYLE_HINTS_EN = {"Preset", "Preset", "Preset", "Preset", "Smooth", "Snappy", "Customize"};
     private static final String[] POINTS = {"Multipoint", "Center", "Eyes", "Closest"};
-    private static final String[] POINT_NAMES = {"Мульти", "Центр", "Глаза", "Ближняя"};
+    private static final String[] POINT_NAMES_RU = {"Мульти", "Центр", "Глаза", "Ближняя"};
+    private static final String[] POINT_NAMES_EN = {"Multi", "Center", "Eyes", "Closest"};
     private static final float[][][] POINT_MARKS = {
             {{0, 6}, {-6, 16}, {6, 16}, {0, 30}}, {{0, 16}}, {{0, 5}}, {{6, 10}}
     };
@@ -180,50 +183,50 @@ public final class RotationBuilderScreen extends Screen implements QuickImports 
         MenuStyle.fill(matrix, left, top, PANEL_W, PANEL_H, round, MenuStyle.surface());
         MenuStyle.outline(matrix, left, top, PANEL_W, PANEL_H, round, 0.6F, MenuStyle.border());
         MenuKit.icon(matrix, "\uE108", px(38.0F), py(38.0F), 28.0F * K, MenuStyle.accent());
-        label(matrix, "Конструктор ротаций", 62.0F, 27.0F, 19, true, TEXT);
-        topButton(matrix, "Сбросить", "", 1612.0F, 136.0F, 14, mx, my, this::reset);
+        label(matrix, MenuKit.tr("Конструктор ротаций", "Rotation Builder"), 62.0F, 27.0F, 19, true, TEXT);
+        topButton(matrix, MenuKit.tr("Сбросить", "Reset"), "", 1612.0F, 136.0F, 14, mx, my, this::reset);
         topButton(matrix, "Esc", "", 1760.0F, 60.0F, 12, mx, my, this::close);
 
         drawTarget(matrix, mx, my, live);
 
-        group(matrix, "Скорость", COLUMNS[1], GROUP_Y, 346.0F, !live);
+        group(matrix, MenuKit.tr("Скорость", "Speed"), COLUMNS[1], GROUP_Y, 346.0F, !live);
         float y = GROUP_Y + 66.0F;
         float x = COLUMNS[1] + 18.0F;
         y = range(matrix, "Yaw", "Yaw Speed Min", "Yaw Speed Max", x, y, 0.0F, live);
         y = range(matrix, "Pitch", "Pitch Speed Min", "Pitch Speed Max", x, y, 0.0F, live);
-        y = slider(matrix, "Yaw при ударе", value("Attack Yaw Speed"), "", x, y, 0.0F, live, false);
-        y = slider(matrix, "Pitch при ударе", value("Attack Pitch Speed"), "", x, y, 0.0F, live, false);
-        slider(matrix, "Возврат", value("Return Speed"), "", x, y, 0.0F, live, false);
+        y = slider(matrix, MenuKit.tr("Yaw при ударе", "Attack Yaw"), value("Attack Yaw Speed"), "", x, y, 0.0F, live, false);
+        y = slider(matrix, MenuKit.tr("Pitch при ударе", "Attack Pitch"), value("Attack Pitch Speed"), "", x, y, 0.0F, live, false);
+        slider(matrix, MenuKit.tr("Возврат", "Return"), value("Return Speed"), "", x, y, 0.0F, live, false);
 
-        group(matrix, "Дрожание", COLUMNS[2], GROUP_Y, 346.0F, !live);
+        group(matrix, MenuKit.tr("Дрожание", "Jitter"), COLUMNS[2], GROUP_Y, 346.0F, !live);
         y = GROUP_Y + 66.0F;
         x = COLUMNS[2] + 18.0F;
-        y = slider(matrix, "Шум Yaw", value("Yaw Random"), "°", x, y, 0.0F, live, false);
-        y = slider(matrix, "Шум Pitch", value("Pitch Random"), "°", x, y, 0.0F, live, false);
-        y = slider(matrix, "Колебание X", value("Oscillate X"), "", x, y, 0.0F, live, false);
-        y = slider(matrix, "Колебание Y", value("Oscillate Y"), "", x, y, 0.0F, live, false);
-        slider(matrix, "Скорость колебания", value("Oscillate Speed"), "x", x, y, 0.0F, live, false);
+        y = slider(matrix, MenuKit.tr("Шум Yaw", "Yaw Noise"), value("Yaw Random"), "°", x, y, 0.0F, live, false);
+        y = slider(matrix, MenuKit.tr("Шум Pitch", "Pitch Noise"), value("Pitch Random"), "°", x, y, 0.0F, live, false);
+        y = slider(matrix, MenuKit.tr("Колебание X", "Oscillate X"), value("Oscillate X"), "", x, y, 0.0F, live, false);
+        y = slider(matrix, MenuKit.tr("Колебание Y", "Oscillate Y"), value("Oscillate Y"), "", x, y, 0.0F, live, false);
+        slider(matrix, MenuKit.tr("Скорость колебания", "Oscillate Speed"), value("Oscillate Speed"), "x", x, y, 0.0F, live, false);
 
         drawPreview(context, matrix, live);
 
-        group(matrix, "Углы и взгляд", COLUMNS[3], GROUP_Y, 760.0F, false);
+        group(matrix, MenuKit.tr("Углы и взгляд", "Angles & Look"), COLUMNS[3], GROUP_Y, 760.0F, false);
         y = GROUP_Y + 66.0F;
         x = COLUMNS[3] + 18.0F;
         float extra = 16.0F;
-        y = segment(matrix, "Pitch", select("Pitch Follow"), new String[]{"Smooth", "Static", "Locked"}, new String[]{"Плавно", "Статично", "Блок"}, x, y, extra, mx, my, live);
-        y = slider(matrix, "Смещение Yaw", value("Yaw Offset"), "°", x, y, extra, live, true);
-        y = slider(matrix, "Смещение Pitch", value("Pitch Offset"), "°", x, y, extra, live, true);
-        y = range(matrix, "Пределы Pitch", "Pitch Min", "Pitch Max", x, y, extra, live);
-        y = toggle(matrix, "Взгляд в сторону", bool("Look Away"), x, y, extra, live);
-        y = slider(matrix, "Угол взгляда", value("Look Away Angle"), "°", x, y, extra, live, false);
-        y = slider(matrix, "Интервал взгляда", value("Look Away Interval"), " с", x, y, extra, live, false);
-        y = slider(matrix, "Сглаживание наложения", value("Overlay Lerp"), "", x, y, extra, true, false);
-        slider(matrix, "Скорость наложения", value("Overlay Aim Speed"), "x", x, y, extra, true, false);
+        y = segment(matrix, "Pitch", select("Pitch Follow"), new String[]{"Smooth", "Static", "Locked"}, new String[]{MenuKit.tr("Плавно", "Smooth"), MenuKit.tr("Статично", "Static"), MenuKit.tr("Блок", "Locked")}, x, y, extra, mx, my, live);
+        y = slider(matrix, MenuKit.tr("Смещение Yaw", "Yaw Offset"), value("Yaw Offset"), "°", x, y, extra, live, true);
+        y = slider(matrix, MenuKit.tr("Смещение Pitch", "Pitch Offset"), value("Pitch Offset"), "°", x, y, extra, live, true);
+        y = range(matrix, MenuKit.tr("Пределы Pitch", "Pitch Limits"), "Pitch Min", "Pitch Max", x, y, extra, live);
+        y = toggle(matrix, MenuKit.tr("Взгляд в сторону", "Look Away"), bool("Look Away"), x, y, extra, live);
+        y = slider(matrix, MenuKit.tr("Угол взгляда", "Look Angle"), value("Look Away Angle"), "°", x, y, extra, live, false);
+        y = slider(matrix, MenuKit.tr("Интервал взгляда", "Look Interval"), value("Look Away Interval"), MenuKit.tr(" с", " s"), x, y, extra, live, false);
+        y = slider(matrix, MenuKit.tr("Сглаживание наложения", "Overlay Smooth"), value("Overlay Lerp"), "", x, y, extra, true, false);
+        slider(matrix, MenuKit.tr("Скорость наложения", "Overlay Speed"), value("Overlay Aim Speed"), "x", x, y, extra, true, false);
     }
 
     private void drawTarget(MatrixStack matrix, float mx, float my, boolean live) {
         float gx = COLUMNS[0];
-        group(matrix, "Куда целиться", gx, GROUP_Y, 760.0F, false);
+        group(matrix, MenuKit.tr("Куда целиться", "Aim Target"), gx, GROUP_Y, 760.0F, false);
         float x = gx + 18.0F;
         float y = GROUP_Y + 66.0F;
         float extra = 16.0F;
@@ -244,24 +247,24 @@ public final class RotationBuilderScreen extends Screen implements QuickImports 
                 MenuStyle.fill(matrix, dx - r - 0.5F, dy - r - 0.5F, r * 2.0F + 1.0F, r * 2.0F + 1.0F, r + 0.5F, 0xFFFFFFFF);
                 MenuStyle.fill(matrix, dx - r, dy - r, r * 2.0F, r * 2.0F, r, MenuStyle.accent());
             }
-            WheelKit.topCentered(Fonts.getSize(14, Fonts.Type.INTER_SEMI), 14, matrix, POINT_NAMES[i], mid, py(y + 86.0F), TEXT);
+            WheelKit.topCentered(Fonts.getSize(14, Fonts.Type.INTER_SEMI), 14, matrix, MenuKit.tr(POINT_NAMES_RU[i], POINT_NAMES_EN[i]), mid, py(y + 86.0F), TEXT);
             hits.add(new Hit(px(cx), py(y), bw * K, 112.0F * K, () -> mode.setSelected(point), null));
         }
         y += 124.0F + extra;
-        y = segment(matrix, "Порядок точек", select("Multipoint Mode"), new String[]{"Cycle", "Closest", "Random"}, new String[]{"Цикл", "Ближняя", "Случайно"}, x, y, extra, mx, my, true);
-        y = slider(matrix, "Задержка на точке", value("Point Dwell"), " с", x, y, extra, true, false);
-        y = slider(matrix, "Смена точки", value("Point Switch Speed"), "x", x, y, extra, true, false);
-        y = slider(matrix, "Упреждение", value("Head Lead"), "", x, y, extra, true, false);
-        y = slider(matrix, "Смещение вбок", value("Side Point Offset"), "", x, y, extra, live, false);
-        toggle(matrix, "Двигать голову", bool("Move Head"), x, y, extra, true);
+        y = segment(matrix, MenuKit.tr("Порядок точек", "Point Order"), select("Multipoint Mode"), new String[]{"Cycle", "Closest", "Random"}, new String[]{MenuKit.tr("Цикл", "Cycle"), MenuKit.tr("Ближняя", "Closest"), MenuKit.tr("Случайно", "Random")}, x, y, extra, mx, my, true);
+        y = slider(matrix, MenuKit.tr("Задержка на точке", "Point Dwell"), value("Point Dwell"), MenuKit.tr(" с", " s"), x, y, extra, true, false);
+        y = slider(matrix, MenuKit.tr("Смена точки", "Point Switch"), value("Point Switch Speed"), "x", x, y, extra, true, false);
+        y = slider(matrix, MenuKit.tr("Упреждение", "Head Lead"), value("Head Lead"), "", x, y, extra, true, false);
+        y = slider(matrix, MenuKit.tr("Смещение вбок", "Side Offset"), value("Side Point Offset"), "", x, y, extra, live, false);
+        toggle(matrix, MenuKit.tr("Двигать голову", "Move Head"), bool("Move Head"), x, y, extra, true);
     }
 
     private void drawPreview(DrawContext context, MatrixStack matrix, boolean live) {
         float gx = COLUMNS[1];
         float gy = GROUP_Y + 358.0F;
         island(matrix, gx, gy, 894.0F, 402.0F);
-        label(matrix, "Как прицел идёт к цели", gx + 18.0F, gy + 16.0F, 19, true, TEXT);
-        label(matrix, "Схема для примера", gx + 18.0F, gy + 44.0F, 14, false, MUTED);
+        label(matrix, MenuKit.tr("Как прицел идёт к цели", "How Aim Tracks Target"), gx + 18.0F, gy + 16.0F, 19, true, TEXT);
+        label(matrix, MenuKit.tr("Схема для примера", "Example preview"), gx + 18.0F, gy + 44.0F, 14, false, MUTED);
         float cx = gx + 650.0F;
         float figureTop = gy + 46.0F;
         figure(matrix, px(cx), py(figureTop), 10.4F * K);
@@ -288,7 +291,7 @@ public final class RotationBuilderScreen extends Screen implements QuickImports 
         }
         float ring = 14.0F * K;
         MenuStyle.outline(matrix, px(bx) - ring, py(by) - ring, ring * 2.0F, ring * 2.0F, ring, 2.0F * K, MenuStyle.accent());
-        String caption = live ? "Быстро доводит прицел, немного дрожит и перебирает точки на цели."
+        String caption = live ? MenuKit.tr("Быстро доводит прицел, немного дрожит и перебирает точки на цели.", "Quickly snaps to target, adds slight jitter and cycles aim points.")
                 : "";
         FontRenderer font = Fonts.getSize(14, Fonts.Type.INTER_SEMI);
         float maxWidth = 480.0F * K;

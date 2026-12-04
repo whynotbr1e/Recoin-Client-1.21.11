@@ -64,8 +64,6 @@ public final class DebudaGhostTargetESP implements QuickImports {
         float scale = MathHelper.clamp(anim, 0.0F, 1.0F);
         int maxAlpha = Math.round(255.0F * scale);
         long elapsed = System.currentTimeMillis() - startedAt;
-        int channel = (int) (200.0F * (1.0F - hurt * 0.6F));
-        int redTint = 0xFFC70000 | channel << 8 | channel;
         Matrix4f base = matrices.peek().getPositionMatrix();
 
         LegacyRenderSystem.enableBlend();
@@ -94,8 +92,8 @@ public final class DebudaGhostTargetESP implements QuickImports {
                             .scale(scale)
                             .translate((float) x - SIZE / 2.0F, (float) y - SIZE / 2.0F, (float) z)
                             .rotate(camera.getRotation());
-                    int color = redGhosts ? 0xFFFF2424
-                            : ColorUtil.overCol(ColorUtil.fade(segment * 10 + colorOffset), redTint, hurt * 0.5F);
+                    int baseColor = redGhosts ? 0xFFFF2424 : ColorUtil.fade(segment * 10 + colorOffset);
+                    int color = ColorUtil.multRed(baseColor, 1.0F + hurt * 10.0F);
                     quad(buffer, matrix, ColorUtil.replAlpha(color, alpha));
                 }
             }

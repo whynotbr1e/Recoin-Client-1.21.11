@@ -20,20 +20,20 @@ public final class WardenLootScreen extends Screen {
     private String query = "";
 
     public WardenLootScreen(Screen parent) {
-        super(Text.literal("AutoWarden · Предметы лута"));
+        super(Text.literal(MenuKit.tr("AutoWarden · Предметы лута", "AutoWarden · Loot Items")));
         this.parent = parent;
     }
 
     @Override
     protected void init() {
         int x = width / 2 - 180, y = Math.max(35, height / 2 - 140);
-        TextFieldWidget search = new TextFieldWidget(textRenderer, x, y, 250, 20, Text.literal("Поиск предмета"));
+        TextFieldWidget search = new TextFieldWidget(textRenderer, x, y, 250, 20, Text.literal(MenuKit.tr("Поиск предмета", "Search item")));
         search.setText(query);
-        search.setPlaceholder(Text.literal("Название предмета или Minecraft ID"));
+        search.setPlaceholder(Text.literal(MenuKit.tr("Название предмета или Minecraft ID", "Item name or Minecraft ID")));
         search.setChangedListener(value -> query = value);
         addDrawableChild(search);
-        addDrawableChild(ButtonWidget.builder(Text.literal("Найти"), button -> { page = 0; rebuild(); }).dimensions(x + 256, y, 104, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal(filter.isOnlyListed() ? "Брать только из списка" : "Брать всё, кроме списка"), button -> {
+        addDrawableChild(ButtonWidget.builder(Text.literal(MenuKit.tr("Найти", "Search")), button -> { page = 0; rebuild(); }).dimensions(x + 256, y, 104, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal(filter.isOnlyListed() ? MenuKit.tr("Брать только из списка", "Loot only listed") : MenuKit.tr("Брать всё, кроме списка", "Loot all except listed")), button -> {
             filter.setOnlyListed(!filter.isOnlyListed());
             rebuild();
         }).dimensions(x, y + 26, 360, 20).build());
@@ -46,12 +46,12 @@ public final class WardenLootScreen extends Screen {
         }
         addDrawableChild(ButtonWidget.builder(Text.literal("←"), button -> { page = Math.max(0, page - 1); rebuild(); }).dimensions(x, y + 205, 35, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("→"), button -> { page++; rebuild(); }).dimensions(x + 40, y + 205, 35, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Добавить из руки"), button -> {
+        addDrawableChild(ButtonWidget.builder(Text.literal(MenuKit.tr("Добавить из руки", "Add from hand")), button -> {
             if (client.player != null) status = filter.addFromHand(client.player.getMainHandStack());
             rebuild();
         }).dimensions(x + 80, y + 205, 150, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("По умолчанию"), button -> { filter.resetToDefaults(); rebuild(); }).dimensions(x + 235, y + 205, 125, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close()).dimensions(x, y + 231, 360, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal(MenuKit.tr("По умолчанию", "Defaults")), button -> { filter.resetToDefaults(); rebuild(); }).dimensions(x + 235, y + 205, 125, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal(MenuKit.tr("Готово", "Done")), button -> close()).dimensions(x, y + 231, 360, 20).build());
     }
 
     private List<Entry> entries() {
@@ -66,7 +66,7 @@ public final class WardenLootScreen extends Screen {
         }
         if (search.isEmpty()) {
             for (var rule : List.copyOf(filter.getNamed())) result.add(new Entry("[✓] " + rule.name(), () -> filter.removeNamed(rule)));
-            for (String enchant : List.copyOf(filter.getBooks())) result.add(new Entry("[✓] Книга: " + enchant, () -> filter.toggleBook(enchant)));
+            for (String enchant : List.copyOf(filter.getBooks())) result.add(new Entry("[✓] " + MenuKit.tr("Книга: ", "Book: ") + enchant, () -> filter.toggleBook(enchant)));
             for (String custom : List.copyOf(filter.getCustom())) result.add(new Entry("[✓] " + custom, () -> filter.toggleCustom(custom)));
         }
         return result;

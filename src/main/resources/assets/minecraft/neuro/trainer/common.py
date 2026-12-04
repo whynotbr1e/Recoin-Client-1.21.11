@@ -1,5 +1,7 @@
 import json
+import math
 import os
+import tempfile
 
 import numpy as np
 import torch
@@ -15,6 +17,8 @@ AUTO_CAP = 1200
 BATCH = 256
 LR = 1e-2
 MIX = 3
+TCN_DILATIONS = (1, 2)
+TCN_KERNEL = 3
 
 
 def wrap(a):
@@ -34,16 +38,35 @@ def unsquash(value):
 
 
 class Policy(nn.Module):
-    def __init__(self, features, hidden, mix=MIX):
+    def __init__(self, features, hidden, mix=MIX, kind="gru"):
         super().__init__()
         self.hidden = hidden
         self.mix = mix
-        self.gru = nn.GRU(features, hidden, batch_first=True)
+        self.kind = kind
+        if kind == "gru":
+            self.gru = nn.GRU(features, hidden, batch_first=True)
+        else:
+            self.tcn = nn.ModuleList(
+                nn.Conv1d(features if i == 0 else hidden, hidden, TCN_KERNEL, dilation=dilation)
+                for i, dilation in enumerate(TCN_DILATIONS))
         self.head = nn.Linear(hidden, 1 + 6 * mix)
 
+    def logits(self, x, state=None):
+        if self.kind == "gru":
+            out, state = self.gru(x, state)
+            return self.head(out), state
+        length = x.size(1)
+        if state is not None:
+            x = torch.cat((state, x), dim=1)
+        context = (TCN_KERNEL - 1) * sum(TCN_DILATIONS)
+        out = x.transpose(1, 2)
+        for layer in self.tcn:
+            pad = (layer.kernel_size[0] - 1) * layer.dilation[0]
+            out = torch.relu(layer(nn.functional.pad(out, (pad, 0))))
+        return self.head(out.transpose(1, 2)[:, -length:]), x[:, -context:]
+
     def forward(self, x, state=None):
-        out, state = self.gru(x, state)
-        head = self.head(out)
+        head, state = self.logits(x, state)
         parts = head[..., 1:].unflatten(-1, (self.mix, 6))
         return (parts[..., 1:3], parts[..., 3:5].clamp(-4.0, 1.5), head[..., 0:1],
                 torch.tanh(parts[..., 5]) * RHO_LIMIT,
@@ -54,7 +77,7 @@ def loss_of(mu, log_sigma, extra, rho, logw, y):
     z = (y[..., 0:4:2].unsqueeze(-2) - mu) / log_sigma.exp()
     d = (1.0 - rho ** 2).clamp(min=1e-4)
     per = ((z[..., 0] ** 2 - 2 * rho * z[..., 0] * z[..., 1] + z[..., 1] ** 2) / (2 * d)
-           + log_sigma.sum(-1) + 0.5 * torch.log(d))
+           + log_sigma.sum(-1) + 0.5 * torch.log(d) + math.log(2 * math.pi))
     alive = y[..., 1]
     live = (-torch.logsumexp(logw - per, dim=-1) * alive).sum() / alive.sum().clamp(min=1.0)
     valid = y[..., 5]
@@ -66,7 +89,7 @@ def loss_of(mu, log_sigma, extra, rho, logw, y):
 def chunk(sequences):
     xs, ys = [], []
     for x, y in sequences:
-        for i in range(0, len(x) - 16, SEQ):
+        for i in range(0, len(x) - 15, SEQ):
             piece = x[i:i + SEQ]
             if len(piece) < 16:
                 continue
@@ -76,16 +99,14 @@ def chunk(sequences):
     return torch.tensor(np.array(xs)), torch.tensor(np.array(ys))
 
 
-def train_policy(sequences, features, hidden, epochs, seed, quiet=False, mix=MIX):
+def train_policy(sequences, validation, features, hidden, epochs, seed, quiet=False, mix=MIX, kind="gru"):
     torch.manual_seed(seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     x, y = chunk(sequences)
-    x, y = x.to(device), y.to(device)
-    order = torch.randperm(len(x), generator=torch.Generator().manual_seed(seed)).to(device)
-    split = max(1, int(len(x) * 0.15))
-    val, tr = order[:split], order[split:]
+    xv, yv = chunk(validation)
+    x, y, xv, yv = (tensor.to(device) for tensor in (x, y, xv, yv))
 
-    model = Policy(features, hidden, mix).to(device)
+    model = Policy(features, hidden, mix, kind).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=LR, weight_decay=1e-5)
     auto = epochs <= 0
     limit = AUTO_CAP if auto else epochs
@@ -93,7 +114,7 @@ def train_policy(sequences, features, hidden, epochs, seed, quiet=False, mix=MIX
     best, best_state, stall = float("inf"), None, 0
     for epoch in range(limit):
         model.train()
-        perm = tr[torch.randperm(len(tr), device=device)]
+        perm = torch.randperm(len(x), device=device)
         for i in range(0, len(perm), BATCH):
             idx = perm[i:i + BATCH]
             opt.zero_grad()
@@ -102,7 +123,7 @@ def train_policy(sequences, features, hidden, epochs, seed, quiet=False, mix=MIX
             opt.step()
         model.eval()
         with torch.no_grad():
-            v = loss_of(*model(x[val])[:-1], y[val]).item()
+            v = loss_of(*model(xv)[:-1], yv).item()
         stall = 0 if v < best - 1e-3 else stall + 1
         if v < best:
             best, best_state = v, {k: t.clone() for k, t in model.state_dict().items()}
@@ -112,7 +133,8 @@ def train_policy(sequences, features, hidden, epochs, seed, quiet=False, mix=MIX
             print(f"прогресс {mark} эпоха {epoch + 1} val {v:.4f} лучший {best:.4f}")
         if done:
             break
-    model.load_state_dict(best_state)
+    if best_state is not None:
+        model.load_state_dict(best_state)
     return model.to("cpu"), best
 
 
@@ -223,53 +245,70 @@ def compare(name_a, stats_a, name_b, stats_b):
 
 
 def verify(model, path, feats):
-    payload = json.load(open(path, encoding="utf-8"))
-    h, mix = payload["hidden"], payload["mix"]
-    wi, wh = np.array(payload["gru"]["wi"]), np.array(payload["gru"]["wh"])
-    bi, bh = np.array(payload["gru"]["bi"]), np.array(payload["gru"]["bh"])
-    head_w, head_b = np.array(payload["out"]["w"]), np.array(payload["out"]["b"])
-    state, mine = np.zeros(h), []
-    for row in feats:
-        gi, gh = wi @ np.asarray(row, dtype=np.float64) + bi, wh @ state + bh
-        r = 1.0 / (1.0 + np.exp(-(gi[:h] + gh[:h])))
-        z = 1.0 / (1.0 + np.exp(-(gi[h:2 * h] + gh[h:2 * h])))
-        n = np.tanh(gi[2 * h:] + r * gh[2 * h:])
-        state = (1.0 - z) * n + z * state
-        mine.append(head_w @ state + head_b)
-    mine = np.array(mine)
-
+    with open(path, encoding="utf-8") as fh:
+        payload = json.load(fh)
+    h = payload["hidden"]
+    if model.kind == "gru":
+        weights = payload["gru"]
+        wi, wh, bi, bh = (np.array(weights[key]) for key in ("wi", "wh", "bi", "bh"))
+        state = np.zeros(h)
+        states = []
+        for row in feats:
+            gi, gh = wi @ row + bi, wh @ state + bh
+            r = 1.0 / (1.0 + np.exp(-(gi[:h] + gh[:h])))
+            z = 1.0 / (1.0 + np.exp(-(gi[h:2 * h] + gh[h:2 * h])))
+            n = np.tanh(gi[2 * h:] + r * gh[2 * h:])
+            state = (1.0 - z) * n + z * state
+            states.append(state)
+    else:
+        states = np.asarray(feats, dtype=np.float64)
+        for layer in payload["tcn"]:
+            dilation = layer["dilation"]
+            weights = np.array(layer["w"]).reshape(h, states.shape[1], TCN_KERNEL)
+            padded = np.pad(states, (((TCN_KERNEL - 1) * dilation, 0), (0, 0)))
+            states = np.maximum(0, layer["b"] + sum(
+                padded[k * dilation:k * dilation + len(states)] @ weights[:, :, k].T
+                for k in range(TCN_KERNEL)))
+    mine = np.asarray(states) @ np.asarray(payload["out"]["w"]).T + payload["out"]["b"]
     with torch.no_grad():
-        mu, log_sigma, extra, rho, logw, _ = model(
-            torch.from_numpy(np.asarray(feats, dtype=np.float32)).unsqueeze(0))
-    slots = [1 + 6 * m for m in range(mix)]
-    logits = mine[:, slots]
-    gap = max(
-        np.abs(mine[:, 0] - extra[0, :, 0].numpy()).max(),
-        np.abs(logits - logits.max(1, keepdims=True)
-               - np.log(np.exp(logits - logits.max(1, keepdims=True)).sum(1, keepdims=True))
-               - logw[0].numpy()).max(),
-        np.abs(mine[:, [s + 1 for s in slots]] - mu[0, :, :, 0].numpy()).max(),
-        np.abs(mine[:, [s + 2 for s in slots]] - mu[0, :, :, 1].numpy()).max(),
-        np.abs(np.clip(mine[:, [s + 3 for s in slots]], -4.0, 1.5) - log_sigma[0, :, :, 0].numpy()).max(),
-        np.abs(np.clip(mine[:, [s + 4 for s in slots]], -4.0, 1.5) - log_sigma[0, :, :, 1].numpy()).max(),
-        np.abs(np.tanh(mine[:, [s + 5 for s in slots]]) * RHO_LIMIT - rho[0].numpy()).max(),
-    )
+        inputs = torch.from_numpy(np.asarray(feats, dtype=np.float32)).unsqueeze(0)
+        batch, _ = model.logits(inputs)
+        state, streamed = None, []
+        for row in inputs.split(1, dim=1):
+            output, state = model.logits(row, state)
+            streamed.append(output)
+    gap = max(np.abs(mine - batch[0].numpy()).max(),
+              (torch.cat(streamed, dim=1) - batch).abs().max().item())
     assert gap < 1e-4, f"раскладка головы разошлась с torch: {gap:.2e}"
     return gap
 
 
-def export(model, path, features, limits, knob, freeze_cut, error=None, units="deg"):
-    m = lambda t: [[round(v, 6) for v in row] for row in t.detach().numpy().tolist()]
-    v = lambda t: [round(x, 6) for x in t.detach().numpy().tolist()]
+def export(model, path, features, limits, knob, freeze_cut, feats, error=None, units="deg"):
+    m = lambda t: [[round(v, 8) for v in row] for row in t.detach().numpy().tolist()]
+    v = lambda t: [round(x, 8) for x in t.detach().numpy().tolist()]
     payload = dict(
-        kind="gru", features=features, hidden=model.hidden, mix=model.mix,
+        kind=model.kind, features=features, hidden=model.hidden, mix=model.mix,
         squash="sinh", units=units, limits=list(limits),
         knob=[list(k) for k in knob], freezeCut=freeze_cut,
         error=[] if error is None else [round(float(x), 6) for x in error],
-        gru=dict(wi=m(model.gru.weight_ih_l0), wh=m(model.gru.weight_hh_l0),
-                 bi=v(model.gru.bias_ih_l0), bh=v(model.gru.bias_hh_l0)),
         out=dict(w=m(model.head.weight), b=v(model.head.bias)))
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh)
-    return sum(p.numel() for p in model.parameters())
+    if model.kind == "gru":
+        payload["gru"] = dict(wi=m(model.gru.weight_ih_l0), wh=m(model.gru.weight_hh_l0),
+                              bi=v(model.gru.bias_ih_l0), bh=v(model.gru.bias_hh_l0))
+    else:
+        payload["tcn"] = [dict(dilation=layer.dilation[0], w=m(layer.weight.flatten(1)),
+                               b=v(layer.bias)) for layer in model.tcn]
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
+                                         suffix=".tmp", delete=False) as fh:
+            temporary = fh.name
+            json.dump(payload, fh, allow_nan=False)
+        gap = verify(model, temporary, feats)
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None and os.path.exists(temporary):
+            os.remove(temporary)
+    return sum(p.numel() for p in model.parameters()), gap

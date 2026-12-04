@@ -19,38 +19,43 @@ public final class MenuKit {
     public static final int AMBER = 0xFFE8C46A;
     public static final int RED = 0xFFFF6B78;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM", java.util.Locale.forLanguageTag("ru"));
+    private static final DateTimeFormatter DAY_RU = DateTimeFormatter.ofPattern("d MMM", java.util.Locale.forLanguageTag("ru"));
+    private static final DateTimeFormatter DAY_EN = DateTimeFormatter.ofPattern("MMM d", java.util.Locale.ENGLISH);
 
     private MenuKit() {
+    }
+
+    public static String tr(String ru, String en) {
+        return MenuDescriptionLocalizer.isRussian() ? ru : en;
     }
 
     public enum Kind { PRIMARY, SECONDARY, DANGER }
 
     public static void caption(MatrixStack matrix, String text, float x, float y) {
-        MenuStyle.font(6.5F).drawString(matrix, text.toUpperCase(java.util.Locale.ROOT), x, y, ColorUtil.multAlpha(MenuStyle.MUTED, 0.8F));
+        MenuStyle.font(8.5F).drawString(matrix, text.toUpperCase(java.util.Locale.ROOT), x, y, ColorUtil.multAlpha(MenuStyle.MUTED, 0.85F));
     }
 
     public static void captionRight(MatrixStack matrix, String text, float right, float y) {
         String upper = text.toUpperCase(java.util.Locale.ROOT);
-        FontRenderer font = MenuStyle.font(6.5F);
-        font.drawString(matrix, upper, right - font.getStringWidth(upper), y, ColorUtil.multAlpha(MenuStyle.MUTED, 0.8F));
+        FontRenderer font = MenuStyle.font(8.5F);
+        font.drawString(matrix, upper, right - font.getStringWidth(upper), y, ColorUtil.multAlpha(MenuStyle.MUTED, 0.85F));
     }
 
     public static void field(MatrixStack matrix, float x, float y, float w, float h, String value, String placeholder,
                              boolean focused, boolean selectAll) {
         MenuStyle.fill(matrix, x, y, w, h, 6, FIELD);
         MenuStyle.outline(matrix, x, y, w, h, 6, 0.6F, focused ? ColorUtil.multAlpha(MenuStyle.accent(), 0.8F) : MenuStyle.border());
-        FontRenderer font = MenuStyle.font(8.5F);
+        FontRenderer font = MenuStyle.font(10.0F);
         boolean empty = value.isEmpty();
         String shown = empty && !focused ? placeholder : value;
         int color = empty && !focused ? ColorUtil.multAlpha(MenuStyle.MUTED, 0.75F) : MenuStyle.TEXT;
-        String fitted = MenuStyle.fit(shown, w - 16, 8.5F);
+        String fitted = MenuStyle.fit(shown, w - 16, 10.0F);
         if (focused && selectAll && !empty) {
             MenuStyle.fill(matrix, x + 7, y + h / 2 - 5.5F, font.getStringWidth(fitted), 11, 2, ColorUtil.multAlpha(MenuStyle.accent(), 0.35F));
         }
         leftCentered(matrix, font, fitted, x + 8, y + h / 2, color);
         if (focused && !selectAll && System.currentTimeMillis() % 1000 < 520) {
-            float caret = x + 8 + font.getStringWidth(MenuStyle.fit(value, w - 16, 8.5F)) + 0.5F;
+            float caret = x + 8 + font.getStringWidth(MenuStyle.fit(value, w - 16, 10.0F)) + 0.5F;
             MenuStyle.fill(matrix, caret, y + h / 2 - 5, 0.8F, 10, 0, MenuStyle.TEXT);
         }
     }
@@ -76,7 +81,7 @@ public final class MenuKit {
         }
         MenuStyle.fill(matrix, x, y, w, h, 6, fill);
         if (kind == Kind.SECONDARY) MenuStyle.outline(matrix, x, y, w, h, 6, 0.6F, MenuStyle.border());
-        centered(matrix, MenuStyle.medium(8.5F), label, x + w / 2, y + h / 2, text);
+        centered(matrix, MenuStyle.medium(10.0F), label, x + w / 2, y + h / 2, text);
     }
 
     public static void iconButton(MatrixStack matrix, float x, float y, float size, String glyph, int color, float hover) {
@@ -89,18 +94,18 @@ public final class MenuKit {
     }
 
     public static float keycap(MatrixStack matrix, String key, float x, float cy) {
-        FontRenderer font = MenuStyle.medium(6.5F);
-        float w = font.getStringWidth(key) + 8;
-        MenuStyle.outline(matrix, x, cy - 6, w, 12, 3.5F, 0.6F, MenuStyle.border());
-        MenuStyle.fill(matrix, x, cy - 6, w, 12, 3.5F, 0x0AFFFFFF);
+        FontRenderer font = MenuStyle.medium(8.0F);
+        float w = font.getStringWidth(key) + 9;
+        MenuStyle.outline(matrix, x, cy - 6.5F, w, 13, 3.5F, 0.6F, MenuStyle.border());
+        MenuStyle.fill(matrix, x, cy - 6.5F, w, 13, 3.5F, 0x0AFFFFFF);
         centered(matrix, font, key, x + w / 2, cy, MenuStyle.MUTED);
         return w;
     }
 
     public static float tag(MatrixStack matrix, String text, float x, float cy, int color) {
-        FontRenderer font = MenuStyle.medium(6.5F);
-        float w = font.getStringWidth(text) + 9;
-        MenuStyle.fill(matrix, x, cy - 5.5F, w, 11, 3, ColorUtil.multAlpha(color, 0.14F));
+        FontRenderer font = MenuStyle.medium(8.0F);
+        float w = font.getStringWidth(text) + 10;
+        MenuStyle.fill(matrix, x, cy - 6.0F, w, 12, 3, ColorUtil.multAlpha(color, 0.14F));
         centered(matrix, font, text, x + w / 2, cy, color);
         return w;
     }
@@ -114,18 +119,20 @@ public final class MenuKit {
     }
 
     public static String when(Instant instant) {
+        boolean ru = MenuDescriptionLocalizer.isRussian();
         var zone = ZoneId.systemDefault();
         LocalDate day = instant.atZone(zone).toLocalDate();
         LocalDate today = LocalDate.now(zone);
         String time = TIME.format(instant.atZone(zone));
-        if (day.equals(today)) return "сегодня, " + time;
-        if (day.equals(today.minusDays(1))) return "вчера, " + time;
-        return DAY.format(day) + ", " + time;
+        if (day.equals(today)) return (ru ? "сегодня, " : "today, ") + time;
+        if (day.equals(today.minusDays(1))) return (ru ? "вчера, " : "yesterday, ") + time;
+        return (ru ? DAY_RU : DAY_EN).format(day) + ", " + time;
     }
 
     public static String compact(long value) {
-        if (value >= 1_000_000) return trim(value / 1_000_000.0) + "М";
-        if (value >= 1_000) return trim(value / 1_000.0) + "К";
+        boolean ru = MenuDescriptionLocalizer.isRussian();
+        if (value >= 1_000_000) return trim(value / 1_000_000.0) + (ru ? "М" : "M");
+        if (value >= 1_000) return trim(value / 1_000.0) + (ru ? "К" : "K");
         return Long.toString(value);
     }
 

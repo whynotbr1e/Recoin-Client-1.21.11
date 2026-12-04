@@ -15,6 +15,8 @@ import ru.recoin.common.util.stats.ClientStats;
 import ru.recoin.implement.features.draggables.HudKit;
 import ru.recoin.implement.features.draggables.HudStyle;
 
+import static ru.recoin.implement.screens.menu.MenuKit.tr;
+
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -48,7 +50,7 @@ final class StatsScreen extends Screen implements QuickImports, RecoinPostGuiScr
     private long lastFrameNanos;
 
     StatsScreen(Screen parent) {
-        super(Text.literal("Статистика"));
+        super(Text.literal(tr("Статистика", "Statistics")));
         this.parent = parent;
     }
 
@@ -102,18 +104,18 @@ final class StatsScreen extends Screen implements QuickImports, RecoinPostGuiScr
     }
 
     private void drawHeader(MatrixStack matrix, MenuKit kit, ClientStats.Data stats) {
-        kit.textCenter(matrix, kit.bold(30.0F), "Статистика", kit.x(960.0F), kit.y(110.0F), kit.line(30.0F), MenuKit.WHITE);
-        String since = "С нами с " + DATE_FORMAT.format(Instant.ofEpochMilli(stats.firstLaunch).atZone(ZoneId.systemDefault()));
+        kit.textCenter(matrix, kit.bold(30.0F), tr("Статистика", "Statistics"), kit.x(960.0F), kit.y(110.0F), kit.line(30.0F), MenuKit.WHITE);
+        String since = tr("С нами с ", "With us since ") + DATE_FORMAT.format(Instant.ofEpochMilli(stats.firstLaunch).atZone(ZoneId.systemDefault()));
         kit.textCenter(matrix, kit.medium(15.0F), since, kit.x(960.0F), kit.y(156.0F), kit.line(15.0F), MenuKit.SOFT);
     }
 
     private void drawTiles(MatrixStack matrix, MenuKit kit, ClientStats.Data stats) {
-        drawTile(matrix, kit, 0, 0, HudKit.LOGO, "В клиенте", duration(stats.clientMs));
-        drawTile(matrix, kit, 1, 0, HudKit.CLOCK, "В игре", duration(stats.playMs));
-        drawTile(matrix, kit, 2, 0, HudKit.PLAY, "Запусков", Long.toString(stats.launches));
-        drawTile(matrix, kit, 0, 1, HudKit.SWORD, "Ударов", Long.toString(stats.hits));
-        drawTile(matrix, kit, 1, 1, HudKit.SHIELD, "Смертей / тотемов", stats.deaths + " / " + stats.totems);
-        drawTile(matrix, kit, 2, 1, HudKit.RUNNING, "Пройдено", distance(stats.distance));
+        drawTile(matrix, kit, 0, 0, HudKit.LOGO, tr("В клиенте", "In client"), duration(stats.clientMs));
+        drawTile(matrix, kit, 1, 0, HudKit.CLOCK, tr("В игре", "In game"), duration(stats.playMs));
+        drawTile(matrix, kit, 2, 0, HudKit.PLAY, tr("Запусков", "Launches"), Long.toString(stats.launches));
+        drawTile(matrix, kit, 0, 1, HudKit.SWORD, tr("Ударов", "Hits"), Long.toString(stats.hits));
+        drawTile(matrix, kit, 1, 1, HudKit.SHIELD, tr("Смертей / тотемов", "Deaths / totems"), stats.deaths + " / " + stats.totems);
+        drawTile(matrix, kit, 2, 1, HudKit.RUNNING, tr("Пройдено", "Traveled"), distance(stats.distance));
     }
 
     private void drawTile(MatrixStack matrix, MenuKit kit, int column, int row, String icon, String label, String value) {
@@ -139,11 +141,11 @@ final class StatsScreen extends Screen implements QuickImports, RecoinPostGuiScr
         float y = kit.y(LOWER_Y);
         float w = kit.s(COLUMN_WIDTH);
         kit.glass(matrix, x, y, w, kit.s(LOWER_HEIGHT), kit.s(15.0F), MenuKit.GLASS, MenuKit.GLASS_OUTLINE);
-        drawPanelTitle(matrix, kit, HudKit.WIFI, "Серверы", x, y);
+        drawPanelTitle(matrix, kit, HudKit.WIFI, tr("Серверы", "Servers"), x, y);
 
         List<Map.Entry<String, Long>> servers = ClientStats.topServers(SERVER_ROWS);
         if (servers.isEmpty()) {
-            kit.text(matrix, kit.medium(14.0F), "Пока нигде не играли", x + kit.s(22.0F), y + kit.s(66.0F), kit.line(14.0F), MenuKit.SOFT);
+            kit.text(matrix, kit.medium(14.0F), tr("Пока нигде не играли", "No servers played yet"), x + kit.s(22.0F), y + kit.s(66.0F), kit.line(14.0F), MenuKit.SOFT);
             return;
         }
         long longest = Math.max(1L, servers.getFirst().getValue());
@@ -167,16 +169,16 @@ final class StatsScreen extends Screen implements QuickImports, RecoinPostGuiScr
         float y = kit.y(LOWER_Y);
         float w = kit.s(COLUMN_WIDTH);
         kit.glass(matrix, x, y, w, kit.s(LOWER_HEIGHT), kit.s(15.0F), MenuKit.GLASS, MenuKit.GLASS_OUTLINE);
-        drawPanelTitle(matrix, kit, HudKit.GEM, "Достижения", x, y);
+        drawPanelTitle(matrix, kit, HudKit.GEM, tr("Достижения", "Achievements"), x, y);
 
         Achievement[] achievements = {
-                new Achievement(HudKit.CLOCK, "Новичок", "10 часов в игре", stats.playMs / HOUR_MS, 10L),
-                new Achievement(HudKit.USER, "Живёт тут", "100 часов в игре", stats.playMs / HOUR_MS, 100L),
-                new Achievement(HudKit.SWORD, "Боец", "1000 ударов", stats.hits, 1000L),
-                new Achievement(HudKit.AXE, "Машина", "50 000 ударов", stats.hits, 50_000L),
-                new Achievement(HudKit.SHIELD, "Везунчик", "100 тотемов", stats.totems, 100L),
-                new Achievement(HudKit.RUNNING, "Марафонец", "100 км пешком", (long) (stats.distance / 1000.0D), 100L),
-                new Achievement(HudStyle.GLYPH_MUSIC, "Артист", "1000 эмоций", stats.emotes, 1000L)
+                new Achievement(HudKit.CLOCK, tr("Новичок", "Newcomer"), tr("10 часов в игре", "10 hours in game"), stats.playMs / HOUR_MS, 10L),
+                new Achievement(HudKit.USER, tr("Живёт тут", "Lives here"), tr("100 часов в игре", "100 hours in game"), stats.playMs / HOUR_MS, 100L),
+                new Achievement(HudKit.SWORD, tr("Боец", "Fighter"), tr("1000 ударов", "1,000 hits"), stats.hits, 1000L),
+                new Achievement(HudKit.AXE, tr("Машина", "Machine"), tr("50 000 ударов", "50,000 hits"), stats.hits, 50_000L),
+                new Achievement(HudKit.SHIELD, tr("Везунчик", "Lucky"), tr("100 тотемов", "100 totems"), stats.totems, 100L),
+                new Achievement(HudKit.RUNNING, tr("Марафонец", "Marathoner"), tr("100 км пешком", "100 km on foot"), (long) (stats.distance / 1000.0D), 100L),
+                new Achievement(HudStyle.GLYPH_MUSIC, tr("Артист", "Performer"), tr("1000 эмоций", "1,000 emotes"), stats.emotes, 1000L)
         };
         FontRenderer titleFont = kit.medium(14.0F);
         FontRenderer detailFont = kit.medium(12.0F);
@@ -193,7 +195,7 @@ final class StatsScreen extends Screen implements QuickImports, RecoinPostGuiScr
             kit.text(matrix, titleFont, achievement.title, textX, rowY, kit.line(14.0F), done ? MenuKit.GOLD : MenuKit.WHITE);
             float titleWidth = kit.width(titleFont, achievement.title);
             kit.text(matrix, detailFont, achievement.detail, textX + titleWidth + kit.s(10.0F), rowY + kit.s(1.0F), kit.line(12.0F), MenuKit.SOFT);
-            String progress = done ? "Готово" : achievement.current + " / " + achievement.goal;
+            String progress = done ? tr("Готово", "Done") : achievement.current + " / " + achievement.goal;
             float progressWidth = kit.width(detailFont, progress);
             kit.text(matrix, detailFont, progress, textX + inner - progressWidth, rowY + kit.s(1.0F), kit.line(12.0F), done ? MenuKit.GOLD : MenuKit.SOFT);
             bar(matrix, kit, textX, rowY + kit.s(25.0F), inner, achievement.current / (float) achievement.goal, accent);
@@ -217,18 +219,18 @@ final class StatsScreen extends Screen implements QuickImports, RecoinPostGuiScr
         lastFrameNanos = now;
         float hover = backHover.update(MenuKit.inside(mouseX, mouseY, x, y, w, h) ? 1.0F : 0.0F, 1.15F, seconds);
         kit.glass(matrix, x, y, w, h, kit.s(15.0F), MenuKit.mix(MenuKit.GLASS, MenuKit.ACCENT, hover), MenuKit.GLASS_OUTLINE);
-        kit.textCenter(matrix, kit.medium(16.0F), "Назад", x + w / 2.0F, y, h, MenuKit.mix(MenuKit.SOFT, MenuKit.WHITE, hover));
+        kit.textCenter(matrix, kit.medium(16.0F), tr("Назад", "Back"), x + w / 2.0F, y, h, MenuKit.mix(MenuKit.SOFT, MenuKit.WHITE, hover));
     }
 
     private static String duration(long millis) {
         long minutes = millis / 60_000L;
-        if (minutes < 60L) return minutes + " мин";
-        return minutes / 60L + " ч " + minutes % 60L + " мин";
+        if (minutes < 60L) return minutes + tr(" мин", " min");
+        return minutes / 60L + tr(" ч ", " h ") + minutes % 60L + tr(" мин", " min");
     }
 
     private static String distance(double blocks) {
-        if (blocks < 1000.0D) return Math.round(blocks) + " бл";
-        return String.format(java.util.Locale.ROOT, "%.1f км", blocks / 1000.0D);
+        if (blocks < 1000.0D) return Math.round(blocks) + tr(" бл", " bl");
+        return String.format(java.util.Locale.ROOT, tr("%.1f км", "%.1f km"), blocks / 1000.0D);
     }
 
     @Override

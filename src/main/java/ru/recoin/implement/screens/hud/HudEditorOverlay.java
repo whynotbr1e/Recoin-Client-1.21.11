@@ -24,6 +24,7 @@ import ru.recoin.implement.features.draggables.ServerHelperBinds;
 import ru.recoin.implement.features.draggables.TargetHud;
 import ru.recoin.implement.features.draggables.Watermark;
 import ru.recoin.implement.features.modules.render.Hud;
+import ru.recoin.implement.screens.menu.components.implement.other.DropdownMenuComponent;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -173,13 +174,15 @@ public final class HudEditorOverlay implements QuickImports {
             float right = panel.x + panel.w - PAD - 0.5F;
 
             float headerTop = panel.y + PAD + 0.5F;
+            boolean russian = Hud.getInstance().isRussianLanguage();
             HudStyle.icon(matrix, HudStyle.GLYPH_KEYS, left, headerTop, HudStyle.LINE, HudStyle.accent());
-            String hint = "ПКМ";
+            String hint = russian ? "ПКМ" : "RMB";
             float hintWidth = HudStyle.textWidth(font, hint);
             HudStyle.text(matrix, font, hint, right - hintWidth, headerTop, HudStyle.LINE, HudStyle.MUTED);
             FontRenderer titleFont = HudStyle.title();
             float titleX = left + HudStyle.ICON + 3.5F;
-            HudStyle.text(matrix, titleFont, fitText(draggable.getName(), right - hintWidth - 4.0F - titleX, titleFont),
+            String title = russian ? DropdownMenuComponent.optionName(draggable.getName()) : draggable.getName();
+            HudStyle.text(matrix, titleFont, fitText(title, right - hintWidth - 4.0F - titleX, titleFont),
                     titleX, headerTop, HudStyle.LINE, HudStyle.TEXT);
             float dividerY = headerTop + HudStyle.LINE + GAP;
             HudStyle.rect(matrix, left, dividerY, right - left, 0.5F, 0.0F, HudStyle.BORDER);
@@ -201,10 +204,10 @@ public final class HudEditorOverlay implements QuickImports {
             float actionsTop = panel.y + panel.actionsTop;
             HudStyle.rect(matrix, left, actionsTop - GAP - 0.5F, right - left, 0.5F, 0.0F, HudStyle.BORDER);
             float buttonWidth = (right - left - 3.0F) / 2.0F;
-            drawButton(matrix, font, "Сброс", left, actionsTop, buttonWidth,
+            drawButton(matrix, font, russian ? "Сброс" : "Reset", left, actionsTop, buttonWidth,
                     HudStyle.RAISED, HudStyle.TEXT, isInside(mouseX, mouseY, left, actionsTop, buttonWidth, BUTTON_H));
             float hideX = left + buttonWidth + 3.0F;
-            drawButton(matrix, font, "Скрыть", hideX, actionsTop, buttonWidth,
+            drawButton(matrix, font, russian ? "Скрыть" : "Hide", hideX, actionsTop, buttonWidth,
                     ColorUtil.multAlpha(HudStyle.DANGER, 0.14F), HudStyle.DANGER,
                     isInside(mouseX, mouseY, hideX, actionsTop, buttonWidth, BUTTON_H));
 
@@ -241,7 +244,7 @@ public final class HudEditorOverlay implements QuickImports {
 
     private static void drawScaleSlider(MatrixStack matrix, FontRenderer font, AbstractDraggable draggable,
                                         float left, float right, float top) {
-        HudStyle.text(matrix, font, "Масштаб", left, top, HudStyle.LINE, HudStyle.TEXT);
+        HudStyle.text(matrix, font, Hud.getInstance().isRussianLanguage() ? "Масштаб" : "Scale", left, top, HudStyle.LINE, HudStyle.TEXT);
         String value = Math.round(draggable.getElementScale() * 100.0F) + "%";
         HudStyle.text(matrix, font, value, right - HudStyle.textWidth(font, value), top, HudStyle.LINE, HudStyle.MUTED);
         float trackY = top + HudStyle.LINE + 3.5F;
@@ -269,8 +272,9 @@ public final class HudEditorOverlay implements QuickImports {
     }
 
     private static void drawHint(MatrixStack matrix, FontRenderer font, AbstractDraggable d, float alpha) {
-        String first = "ЛКМ перемещать";
-        String second = "\u041f\u041a\u041c \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f";
+        boolean ru = Hud.getInstance().isRussianLanguage();
+        String first = ru ? "ЛКМ перемещать" : "LMB to move";
+        String second = ru ? "ПКМ действия" : "RMB for options";
         boolean movable = d.canDragX() || d.canDragY();
         boolean configurable = !options(d).isEmpty();
         if (!movable && !configurable) return;
@@ -358,66 +362,76 @@ public final class HudEditorOverlay implements QuickImports {
 
     private static List<Option> options(AbstractDraggable draggable) {
         Hud hud = Hud.getInstance();
+        boolean ru = hud.isRussianLanguage();
         List<Option> result = new ArrayList<>();
         result.add(Option.scaleAction());
         if (draggable instanceof TargetHud) {
-            result.add(bool("Краснеть при ударе", hud.targetRedOnHit));
-            result.add(bool("Партиклы при ударе", hud.targetHitParticles));
-            result.add(bool("Отображать при наводке", hud.targetShowOnHover));
-            result.add(bool("Прочность брони FunTime", hud.targetFunTimeDurability));
-            result.add(bool("Кулдауны противника", hud.targetEnemyCooldowns));
-            result.add(bool("Система Win/Lose", hud.targetWinLose));
-            result.add(bool("Еда и таймер на голове", hud.targetEating));
-            result.add(mode("Здоровье вокруг головы", hud.targetHealthStyle, "Ring"));
-            result.add(mode("Здоровье тонкой полоской", hud.targetHealthStyle, "Bar"));
-            result.add(mode("Здоровье толстой полоской", hud.targetHealthStyle, "Thick Bar"));
-            result.add(mode("Здоровье кругом", hud.targetHealthStyle, "Circle"));
+            result.add(bool(ru ? "Краснеть при ударе" : "Red Tint on Hit", hud.targetRedOnHit));
+            result.add(bool(ru ? "Партиклы при ударе" : "Hit Particles", hud.targetHitParticles));
+            result.add(bool(ru ? "Отображать при наводке" : "Show on Hover", hud.targetShowOnHover));
+            result.add(bool(ru ? "Прочность брони FunTime" : "FunTime Armor Durability", hud.targetFunTimeDurability));
+            result.add(bool(ru ? "Кулдауны противника" : "Enemy Cooldowns", hud.targetEnemyCooldowns));
+            result.add(bool(ru ? "Система Win/Lose" : "Win/Lose Indicator", hud.targetWinLose));
+            result.add(bool(ru ? "Еда и таймер на голове" : "Head Food & Timer", hud.targetEating));
+            result.add(mode(ru ? "Здоровье вокруг головы" : "Ring Health", hud.targetHealthStyle, "Ring"));
+            result.add(mode(ru ? "Здоровье тонкой полоской" : "Thin Bar Health", hud.targetHealthStyle, "Bar"));
+            result.add(mode(ru ? "Здоровье толстой полоской" : "Thick Bar Health", hud.targetHealthStyle, "Thick Bar"));
+            result.add(mode(ru ? "Здоровье кругом" : "Circle Health", hud.targetHealthStyle, "Circle"));
         } else if (draggable instanceof Notifications) {
-            result.add(bool("Окончание КД в чат", hud.cooldownReadyChat));
-            result.add(multi("Подбор донат предметов", "Item Pick Up"));
-            result.add(multi("Окончание эффектов", "Potion Expire"));
-            result.add(multi("Ломание щита", "Break Shield"));
-            result.add(multi("Использование предметов (КД, ошибки)", "Item Cooldown"));
-            result.add(multi("Снесение тотемов", "Totem Pop"));
-            result.add(multi("Заход модератора", "Staff Join"));
-            result.add(multi("Низкая прочность", "Low Durability"));
+            result.add(bool(ru ? "Окончание КД в чат" : "Cooldown Ready in Chat", hud.cooldownReadyChat));
+            result.add(multi(ru ? "Подбор донат предметов" : "Donor Item Pickup", "Item Pick Up"));
+            result.add(multi(ru ? "Окончание эффектов" : "Potion Expire", "Potion Expire"));
+            result.add(multi(ru ? "Ломание щита" : "Shield Break", "Break Shield"));
+            result.add(multi(ru ? "Использование предметов (КД, ошибки)" : "Item Cooldowns & Warnings", "Item Cooldown"));
+            result.add(multi(ru ? "Снесение тотемов" : "Totem Pop", "Totem Pop"));
+            result.add(multi(ru ? "Заход модератора" : "Staff Join", "Staff Join"));
+            result.add(multi(ru ? "Низкая прочность" : "Low Durability", "Low Durability"));
         } else if (draggable instanceof MediaPlayer) {
-            result.add(bool("Текст песни", hud.mediaPlayerLyrics));
-            result.add(mode("Без задержки текста", hud.mediaPlayerLyricsDelay, "0"));
-            result.add(mode("Задержка 0.3 с", hud.mediaPlayerLyricsDelay, "300"));
-            result.add(mode("Задержка 0.6 с", hud.mediaPlayerLyricsDelay, "600"));
-            result.add(mode("Задержка 1 с", hud.mediaPlayerLyricsDelay, "1000"));
-            result.add(mode("Задержка 1.5 с", hud.mediaPlayerLyricsDelay, "1500"));
+            result.add(bool(ru ? "Текст песни" : "Synced Lyrics", hud.mediaPlayerLyrics));
+            result.add(mode(ru ? "Без задержки текста" : "No Lyrics Delay", hud.mediaPlayerLyricsDelay, "0"));
+            result.add(mode(ru ? "Задержка 0.3 с" : "Delay 0.3 s", hud.mediaPlayerLyricsDelay, "300"));
+            result.add(mode(ru ? "Задержка 0.6 с" : "Delay 0.6 s", hud.mediaPlayerLyricsDelay, "600"));
+            result.add(mode(ru ? "Задержка 1 с" : "Delay 1.0 s", hud.mediaPlayerLyricsDelay, "1000"));
+            result.add(mode(ru ? "Задержка 1.5 с" : "Delay 1.5 s", hud.mediaPlayerLyricsDelay, "1500"));
         } else if (draggable instanceof ServerHelperBinds) {
             var style = hud.hudStyleSetting.isSelected("Nursultan HUD") ? hud.nursultanBindsStyle : hud.serverHelperBindsStyle;
-            result.add(mode("Общей панелью", style, "Combined"));
-            result.add(mode("Раздельно", style, "Separate"));
+            result.add(mode(ru ? "Общей панелью" : "Combined Panel", style, "Combined"));
+            result.add(mode(ru ? "Раздельно" : "Separate Chips", style, "Separate"));
         } else if (draggable instanceof Potions) {
-            result.add(bool("Боковое отображение", hud.potionsSide));
+            result.add(bool(ru ? "Боковое отображение" : "Side Layout", hud.potionsSide));
         } else if (draggable instanceof Armor || draggable instanceof ArmorPiece) {
-            result.add(mode("Прочность в процентах", hud.armorDurabilityMode, "Percent"));
-            result.add(mode("Прочность в единицах", hud.armorDurabilityMode, "Units"));
-            result.add(mode("Только полоска", hud.armorDurabilityMode, "None"));
-            result.add(mode("Вид 1", hud.armorHudStyle, "Вид 1"));
-            result.add(mode("Вид 2", hud.armorHudStyle, "Вид 2"));
-            result.add(mode("Слоты в ряд", hud.armorHudOrientation, "Horizontal"));
-            result.add(mode("Слоты столбцом", hud.armorHudOrientation, "Vertical"));
-            result.add(bool("Разъединить слоты", hud.armorHudSeparateSlots));
+            result.add(mode(ru ? "Прочность в процентах" : "Durability Percent", hud.armorDurabilityMode, "Percent"));
+            result.add(mode(ru ? "Прочность в единицах" : "Durability Units", hud.armorDurabilityMode, "Units"));
+            result.add(mode(ru ? "Только полоска" : "Bar Only", hud.armorDurabilityMode, "None"));
+            result.add(mode(ru ? "Вид 1" : "Style 1", hud.armorHudStyle, "Вид 1"));
+            result.add(mode(ru ? "Вид 2" : "Style 2", hud.armorHudStyle, "Вид 2"));
+            result.add(mode(ru ? "Слоты в ряд" : "Horizontal Slots", hud.armorHudOrientation, "Horizontal"));
+            result.add(mode(ru ? "Слоты столбцом" : "Vertical Slots", hud.armorHudOrientation, "Vertical"));
+            result.add(bool(ru ? "Разъединить слоты" : "Separate Slots", hud.armorHudSeparateSlots));
         } else if (draggable instanceof Watermark) {
-            result.add(bool("По центру сверху", hud.watermarkCentered));
+            result.add(bool(ru ? "По центру сверху" : "Top Center", hud.watermarkCentered));
+            result.add(bool(ru ? "Надпись Recoin" : "Recoin Text", hud.watermarkRecoinText));
             if (hud.hudStyleSetting.isSelected("Nursultan HUD")) {
-                result.add(part("Логотип", hud.nursultanWatermarkParts, "Logo"));
-                result.add(part("Надпись Release", hud.nursultanWatermarkParts, "Release"));
-                result.add(part("Имя", hud.nursultanWatermarkParts, "Name"));
-                result.add(part("Сервер", hud.nursultanWatermarkParts, "Server"));
+                result.add(part(ru ? "Логотип" : "Logo", hud.nursultanWatermarkParts, "Logo"));
+                result.add(part(ru ? "Надпись Release" : "Release Label", hud.nursultanWatermarkParts, "Release"));
+                result.add(part(ru ? "Имя" : "Name", hud.nursultanWatermarkParts, "Name"));
+                result.add(part(ru ? "Сервер" : "Server", hud.nursultanWatermarkParts, "Server"));
                 result.add(part("FPS", hud.watermarkMetrics, "FPS"));
-                result.add(part("Пинг", hud.watermarkMetrics, "PING"));
-                result.add(part("Время", hud.watermarkMetrics, "TIME"));
+                result.add(part(ru ? "Пинг" : "Ping", hud.watermarkMetrics, "PING"));
+                result.add(part(ru ? "Время" : "Time", hud.watermarkMetrics, "TIME"));
                 result.add(part("TPS", hud.watermarkMetrics, "TPS"));
                 result.add(part("BPS", hud.watermarkMetrics, "BPS"));
-                result.add(part("Координаты", hud.watermarkMetrics, "COORDS"));
+                result.add(part(ru ? "Координаты" : "Coordinates", hud.watermarkMetrics, "COORDS"));
             } else {
-                for (String metric : hud.watermarkMetrics.getList()) result.add(part(metric, hud.watermarkMetrics, metric));
+                for (String metric : hud.watermarkMetrics.getList()) {
+                    String label = switch (metric) {
+                        case "PING" -> ru ? "Пинг" : "Ping";
+                        case "TIME" -> ru ? "Время" : "Time";
+                        case "COORDS" -> ru ? "Координаты" : "Coordinates";
+                        default -> metric;
+                    };
+                    result.add(part(label, hud.watermarkMetrics, metric));
+                }
             }
         }
         return result;
@@ -446,7 +460,7 @@ public final class HudEditorOverlay implements QuickImports {
 
     private record Option(String name, java.util.function.BooleanSupplier state, Runnable toggle, boolean scale) {
         static Option scaleAction() {
-            return new Option("\u041c\u0430\u0441\u0448\u0442\u0430\u0431", () -> true, () -> {}, true);
+            return new Option(Hud.getInstance().isRussianLanguage() ? "Масштаб" : "Scale", () -> true, () -> {}, true);
         }
 
         boolean enabled() { return state.getAsBoolean(); }

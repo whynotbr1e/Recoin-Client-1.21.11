@@ -132,14 +132,6 @@ public class RotationController implements QuickImports {
             Angle resetAngle = activePlan.getResetAngle(clientAngle);
             double differenceFromCurrentToPlayer = computeRotationDifference(serverAngle, resetAngle);
             if (activePlan.getTicksUntilReset() <= resetTicks && differenceFromCurrentToPlayer < activePlan.getResetThreshold()) {
-                if (activePlan.getAngleSmooth() instanceof ru.recoin.implement.features.modules.combat.killaura.rotation.angle.EblanSmoothMode mode
-                        && mc.player != null && mode.hasPendingReset()) {
-                    Aura aura = Aura.getInstance();
-                    if (aura != null && aura.isRenderCameraRotationActive()) {
-                        applyPlayerRotation(aura.getRenderCameraRotation(1.0F));
-                    }
-                    mode.onResetComplete();
-                }
                 setRotation(null);
                 lastRotationPlan = null;
                 lastRotationProvider = null;
@@ -272,11 +264,8 @@ public class RotationController implements QuickImports {
     private void applyCameraRotation(Angle angle) {
         if (lastRotationProvider instanceof ru.recoin.implement.features.modules.misc.ClickAction) return;
         Aura aura = Aura.getInstance();
-        boolean eblanReset = aura != null && aura.getTarget() == null
-                && aura.getSmoothMode() instanceof ru.recoin.implement.features.modules.combat.killaura.rotation.angle.EblanSmoothMode mode
-                && mode.hasPendingReset();
         if (mc.player != null && aura != null && aura.isState() && aura.isCameraRotationEnabled()
-                && (aura.getTarget() != null || eblanReset)) {
+                && aura.getTarget() != null) {
             if (aura.isRenderCameraRotationActive()) return;
             mc.player.setYaw(angle.getYaw());
             mc.player.setPitch(angle.getPitch());

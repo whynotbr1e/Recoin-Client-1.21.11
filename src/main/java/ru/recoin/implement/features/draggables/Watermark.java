@@ -87,7 +87,9 @@ public class Watermark extends AbstractDraggable {
         int iconColor = ColorUtil.overCol(NursultanHud.themeAccent(), 0xFFFFFFFF, 0.30F);
         var parts = hud.nursultanWatermarkParts;
         boolean showLogo = parts.isSelected("Logo");
+        boolean showBrandText = hud.watermarkRecoinText.isValue();
         boolean showRelease = parts.isSelected("Release");
+        String brandText = "Recoin";
         String edition = "Release";
         String identity = parts.isSelected("Name") ? userName() : "";
         var server = mc.getCurrentServerEntry();
@@ -106,6 +108,7 @@ public class Watermark extends AbstractDraggable {
         boolean showBottom = metricsBottomWidth > 0.0F;
         if (showBottom) metricsBottomWidth += CLASSIC_MARK_WIDTH;
         float editionWidth = (showLogo ? CLASSIC_MARK_WIDTH : 0.0F)
+                + (showBrandText ? HudKit.width(font, brandText) + (showLogo ? 4.5F : 7.0F) : 0.0F)
                 + (showRelease ? HudKit.width(font, edition) + 7.0F : 0.0F);
         float identityWidth = identity.isEmpty() ? 0.0F : 12.5F + HudKit.width(font, identity);
         float infoWidth = identityWidth + metricsTopWidth;
@@ -130,13 +133,20 @@ public class Watermark extends AbstractDraggable {
             return;
         }
         if (editionWidth > 0.0F) NursultanHud.panel(matrix, x, y, editionWidth, CLASSIC_HEIGHT, 2.1F);
+        float editionCursor = x;
         if (showLogo) {
-            HudKit.iconCenter(context, HudKit.LOGO, x + CLASSIC_MARK_WIDTH * 0.5F, y + CLASSIC_HEIGHT * 0.5F,
+            HudKit.iconCenter(context, HudKit.LOGO, editionCursor + CLASSIC_MARK_WIDTH * 0.5F, y + CLASSIC_HEIGHT * 0.5F,
                     5.5F, iconColor);
+            editionCursor += CLASSIC_MARK_WIDTH;
+        }
+        if (showBrandText) {
+            float brandX = editionCursor + (showLogo ? 1.0F : 3.5F);
+            drawBrandGradientText(matrix, font, brandText, brandX, y, CLASSIC_HEIGHT, NursultanHud.TEXT, NursultanHud.themeAccent());
+            editionCursor = brandX + HudKit.width(font, brandText) + 3.5F;
         }
         if (showRelease) {
-            drawReleaseShimmer(matrix, font, edition, x + (showLogo ? CLASSIC_MARK_WIDTH + 3.5F : 3.5F), y);
-            if (showLogo) NursultanHud.divider(matrix, x + CLASSIC_MARK_WIDTH, y, CLASSIC_HEIGHT, 0x35FFFFFF);
+            if (editionCursor > x) NursultanHud.divider(matrix, editionCursor, y, CLASSIC_HEIGHT, 0x35FFFFFF);
+            drawReleaseShimmer(matrix, font, edition, editionCursor + 3.5F, y);
         }
 
         float identityX = x + topWidth - infoWidth;
@@ -229,14 +239,39 @@ public class Watermark extends AbstractDraggable {
         }
     }
 
+    private static void drawBrandGradientText(MatrixStack matrix, FontRenderer font, String text,
+                                              float x, float top, float boxHeight, int baseColor, int accentColor) {
+        float baseline = HudStyle.textY(font, text, top, boxHeight);
+        float start = x - font.getStringBounds(text).x();
+        float totalWidth = Math.max(1.0F, font.getStringWidth(text));
+        double time = System.nanoTime() / 1_000_000_000.0D;
+        float advance = 0.0F;
+        for (int i = 0; i < text.length(); i++) {
+            String glyph = text.substring(i, i + 1);
+            float glyphWidth = font.getStringWidth(glyph);
+            float pos = (advance + glyphWidth * 0.5F) / totalWidth;
+            float wave = 0.5F + 0.5F * (float) Math.sin(time * 5.4D - pos * Math.PI * 1.7D);
+            wave = wave * wave * (3.0F - 2.0F * wave);
+            int color = ColorUtil.overCol(baseColor, accentColor, wave);
+            font.drawString(matrix, glyph, start + advance, baseline, color);
+            advance += glyphWidth;
+        }
+    }
+
     private void drawCompact(DrawContext context, MatrixStack matrix, Hud hud) {
         FontRenderer brandFont = HudKit.font(11);
         FontRenderer valueFont = HudKit.font(10);
         FontRenderer unitFont = HudKit.font(7);
         refreshMetrics(hud);
 
+        boolean showBrandText = hud.watermarkRecoinText.isValue();
+        String brandText = "Recoin";
+        float brandTextWidth = HudKit.width(brandFont, brandText);
         String user = userName();
-        float brandWidth = LOGO_W + 2.5F + ICON + 1.5F + HudKit.width(brandFont, user);
+        float brandLeadWidth = showBrandText
+                ? LOGO_W + 2.5F + brandTextWidth + GAP + 0.5F + GAP
+                : LOGO_W + 2.5F;
+        float brandWidth = brandLeadWidth + ICON + 1.5F + HudKit.width(brandFont, user);
         float width = PAD + brandWidth;
         if (!metrics.isEmpty()) width += GAP + 0.5F;
         for (Metric metric : metrics) width += GAP + compactWidth(metric, valueFont, unitFont);
@@ -260,6 +295,12 @@ public class Watermark extends AbstractDraggable {
         drawLogoGlow(context, cx, centerY - LOGO_H * 0.5F);
         HudKit.icon(context, HudKit.LOGO, cx, centerY - LOGO_H * 0.5F, LOGO_W, LOGO_H, HudKit.accent());
         cx += LOGO_W + 2.5F;
+        if (showBrandText) {
+            drawBrandGradientText(matrix, brandFont, brandText, cx, y, HEIGHT, HudKit.TEXT_BRAND, HudKit.accent());
+            cx += brandTextWidth + GAP;
+            HudKit.rect(matrix, cx, centerY - 3.0F, 0.5F, 6.0F, 0.0F, 0x17EDF2FC);
+            cx += 0.5F + GAP;
+        }
         HudKit.iconCenter(context, HudKit.USER, cx + ICON * 0.5F, centerY, ICON, HudKit.accent());
         HudStyle.text(matrix, brandFont, user, cx + ICON + 1.5F, y, HEIGHT, HudKit.TEXT_BRAND);
         cx = x + PAD + brandWidth;

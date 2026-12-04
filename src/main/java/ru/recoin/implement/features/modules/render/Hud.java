@@ -95,7 +95,9 @@ public class Hud extends Module {
             .value("Horizontal", "Vertical").selected("Horizontal").visible(() -> false);
     public BooleanSetting armorHudSeparateSlots = new BooleanSetting("Separate Armor Slots", "Add spacing between armor slots")
             .setValue(false).visible(() -> false);
-    public BooleanSetting watermarkCentered =new BooleanSetting("Watermark Centered", "Place watermark at the top center").visible(() -> false);
+    public BooleanSetting watermarkCentered = new BooleanSetting("Watermark Centered", "Place watermark at the top center").visible(() -> false);
+    public BooleanSetting watermarkRecoinText = new BooleanSetting("Watermark Recoin Text", "Show Recoin title after watermark logo")
+            .setValue(true).visible(() -> false);
     public BooleanSetting watermarkSeparateElements = new BooleanSetting("Separate Watermark Elements",
             "Render watermark metrics as separate blocks").visible(() -> false);
     public MultiSelectSetting watermarkMetrics = new MultiSelectSetting("Watermark Metrics", "Visible watermark metrics")
@@ -226,7 +228,7 @@ public class Hud extends Module {
                 targetRedOnHit, targetHitParticles, targetShowOnHover, targetFunTimeDurability, targetEnemyCooldowns,
                 targetWinLose, targetEating, targetHealthStyle,
                 serverHelperBindsStyle, nursultanBindsStyle, mediaPlayerLyrics, mediaPlayerLyricsDelay, potionsSide, armorDurabilityMode, armorHudStyle, armorHudOrientation, armorHudSeparateSlots,
-                watermarkCentered, watermarkSeparateElements, watermarkMetrics, nursultanWatermarkParts,
+                watermarkCentered, watermarkRecoinText, watermarkSeparateElements, watermarkMetrics, nursultanWatermarkParts,
                 disableBlurSetting, disableBlurTargets,
                 disableShadowsSetting, disableShadowsTargets,
                 disableOutlineSetting, disableOutlineTargets,

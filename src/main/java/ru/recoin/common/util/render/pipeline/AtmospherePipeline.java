@@ -231,12 +231,15 @@ public final class AtmospherePipeline implements AutoCloseable {
     }
 
     private void ensure() {
-        if (uniforms != null) return;
-        uniforms = new AtmosphereUniforms();
-        uniformBuffer = RenderSystem.getDevice().createBuffer(() -> "recoin:system_atmosphere_uniforms",
-                GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, uniforms.data().capacity());
-        vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "recoin:system_atmosphere_vertices",
-                GpuBuffer.USAGE_VERTEX, ByteBuffer.allocateDirect(4));
+        if (uniforms == null) uniforms = new AtmosphereUniforms();
+        if (uniformBuffer == null) {
+            uniformBuffer = RenderSystem.getDevice().createBuffer(() -> "recoin:system_atmosphere_uniforms",
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, uniforms.data().capacity());
+        }
+        if (vertexBuffer == null) {
+            vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "recoin:system_atmosphere_vertices",
+                    GpuBuffer.USAGE_VERTEX, ByteBuffer.allocateDirect(4));
+        }
     }
 
     public void reset() {
@@ -265,7 +268,7 @@ public final class AtmospherePipeline implements AutoCloseable {
         GpuTextureView view;
 
         void ensure(int width, int height, TextureFormat format, boolean render) {
-            if (texture != null && texture.getWidth(0) == width && texture.getHeight(0) == height && texture.getFormat() == format) return;
+            if (view != null && texture.getWidth(0) == width && texture.getHeight(0) == height && texture.getFormat() == format) return;
             close();
             int usage = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
             if (render) usage |= GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_SRC;

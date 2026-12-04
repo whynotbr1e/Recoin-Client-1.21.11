@@ -1,9 +1,13 @@
 package ru.recoin.implement.screens.mainmenu;
 
+import ru.recoin.implement.screens.menu.MenuDescriptionLocalizer;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+
+import static ru.recoin.implement.screens.menu.MenuKit.tr;
 
 final class AltukhaTalk {
     static final List<String> AMBIENT = List.of(
@@ -13,9 +17,19 @@ final class AltukhaTalk {
             "Я бы сейчас чего-нибудь поела",
             "Эта стена просит картину",
             "Включи что-нибудь послушать");
+    private static final List<String> AMBIENT_EN = List.of(
+            "It's cozy in here",
+            "Maybe we should buy more plants?",
+            "Who scattered the balls again?",
+            "I could really eat something right now",
+            "This wall is begging for a painting",
+            "Put on some music");
     static final List<String> COOKING = List.of("Подай соль!", "Пахнет отлично", "Только не сожги", "Питомцы уже сбежались");
+    private static final List<String> COOKING_EN = List.of("Pass the salt!", "Smells great", "Just don't burn it", "The pets are already gathering");
     static final List<String> MUSIC = List.of("Обожаю этот трек", "Сделай погромче!", "Давай следующую потом", "Вот это басы");
+    private static final List<String> MUSIC_EN = List.of("I love this track", "Turn it up!", "Next one after this", "What a bassline");
     static final List<String> MOVIE = List.of("Смотри, смотри!", "Я так и знала", "Сейчас будет лучший момент", "Кто это вообще?");
+    private static final List<String> MOVIE_EN = List.of("Look, look!", "I knew it", "Here comes the best part", "Who even is that?");
     static final List<String> COUPLE_AMBIENT = List.of(
             "Иди сюда, соскучилась",
             "Давай сегодня поужинаем вместе",
@@ -23,8 +37,17 @@ final class AltukhaTalk {
             "Ты сегодня какой-то красивый",
             "Посидим вечером вдвоём?",
             "Не забудь покормить питомцев, милый");
+    private static final List<String> COUPLE_AMBIENT_EN = List.of(
+            "Come here, I missed you",
+            "Let's have dinner together tonight",
+            "I love our home",
+            "You look extra handsome today",
+            "Want to hang out together tonight?",
+            "Don't forget to feed the pets, sweetheart");
     static final List<String> DATE = List.of("Хорошо тут с тобой", "Расскажи что-нибудь", "Давай почаще так", "Я рада, что мы вместе");
+    private static final List<String> DATE_EN = List.of("It's so nice here with you", "Tell me something", "Let's do this more often", "I'm glad we're together");
     static final List<String> PLAY = List.of("Лови!", "Смотри, как радуется", "Кто тут хороший?", "Ещё разок!");
+    private static final List<String> PLAY_EN = List.of("Catch!", "Look how happy they are", "Who's a good pet?", "One more time!");
 
     private static final List<Topic> TOPICS = List.of(
             new Topic("Мне двадцать три, а я до сих пор не умею нормально варить суп.", List.of(
@@ -142,34 +165,191 @@ final class AltukhaTalk {
                     new Reply("Что ты кормишь питомцев", "Хоть кто-то их кормит.", 1),
                     new Reply("Сложный вопрос", "Неправильный ответ!", -1))));
 
+    private static final List<Topic> TOPICS_EN = List.of(
+            new Topic("I'm twenty-three and I still can't make a proper soup.", List.of(
+                    new Reply("We'll learn together", "Deal. But you handle the salt.", 2),
+                    new Reply("Soup is overrated", "Now that's a stance.", 1),
+                    new Reply("Yeah, that's sad", "Thanks for the support.", -1))),
+            new Topic("Which pet do you like the most?", List.of(
+                    new Reply("All of them equally", "Diplomat.", 1),
+                    new Reply("Whichever is closest right now", "They'll remember that.", 2),
+                    new Reply("The menu cat", "He's not even ours, he just showed up.", 1))),
+            new Topic("Would you ever move out of this house?", List.of(
+                    new Reply("No, everything I have is here", "I get it. I'm used to it too.", 2),
+                    new Reply("Only to a higher floor", "Adding that to the renovation plan.", 1),
+                    new Reply("Even tomorrow", "What about me? And the pets?", -1))),
+            new Topic("I spent half the day staring out the window. It's raining again.", List.of(
+                    new Reply("I love this weather", "Me too. Great for sleeping.", 2),
+                    new Reply("Let's switch the view to space", "We could do that?!", 1),
+                    new Reply("Go find something to do", "Well, thanks.", -1))),
+            new Topic("Why do you have so many chests?", List.of(
+                    new Reply("Just in case", "Classic hoarder answer.", 1),
+                    new Reply("There's a surprise inside", "I hate surprises. Show me.", 2),
+                    new Reply("Don't ask questions", "Now I'm definitely looking.", 0))),
+            new Topic("What was your dumbest loss?", List.of(
+                    new Reply("Bet everything on the rocket", "And it exploded right away?", 1),
+                    new Reply("Fell off a ladder in a fight", "I just pictured that. Thanks.", 2),
+                    new Reply("I don't lose", "Sure, sure.", 0))),
+            new Topic("If this house had a name, what would you call it?", List.of(
+                    new Reply("The Den", "Fits. It's always a mess in here.", 2),
+                    new Reply("Headquarters", "HQ of what? Food bowls?", 1),
+                    new Reply("Just a house", "What a romantic you are.", 0))),
+            new Topic("I moved the armchair and you didn't even notice.", List.of(
+                    new Reply("I noticed, it's better now", "You're lying, but it's sweet.", 2),
+                    new Reply("Sorry, I'll put it how you like", "Fine, forgiven.", 1),
+                    new Reply("What armchair?", "That's it, conversation over.", -1))),
+            new Topic("What would you cook if you could cook anything?", List.of(
+                    new Reply("Pizza", "Solid choice, no arguments.", 2),
+                    new Reply("A golden apple", "That's not food, that's a tax.", 1),
+                    new Reply("I'd order takeout", "Why do I even ask.", 0))),
+            new Topic("Don't you think we need more light in here?", List.of(
+                    new Reply("Let's buy a floor lamp", "Yes! A warm one.", 2),
+                    new Reply("We have a fireplace", "You can't read by a fireplace.", 1),
+                    new Reply("I can see just fine", "You live like a mole.", 0))),
+            new Topic("Do you think the pets understand when we talk about them?", List.of(
+                    new Reply("Of course, look at them", "Now I feel awkward.", 2),
+                    new Reply("Only when it's about food", "Sounds believable.", 1),
+                    new Reply("No", "You just offended them.", 0))),
+            new Topic("What will we do when we get tired of all this?", List.of(
+                    new Reply("Build another floor", "You're hopeless.", 2),
+                    new Reply("Go on a trip somewhere", "I'm holding you to that.", 2),
+                    new Reply("I'll never get tired", "I envy you.", 1))),
+            new Topic("Do you ever sleep? I saw you on the auction house at 3 AM.", List.of(
+                    new Reply("Best prices are at night", "Fair. You still need sleep though.", 2),
+                    new Reply("None of your business", "Alright, alright, don't get mad.", -1),
+                    new Reply("I'll sleep when roulette ends", "So never.", 1))),
+            new Topic("Which room of ours turned out best, do you think?", List.of(
+                    new Reply("The one with the fireplace", "Agreed. Best spot in the evening.", 2),
+                    new Reply("Whichever one you're in", "Flatterer.", 2),
+                    new Reply("They're all meh", "Hey, I helped decorate here!", -1))),
+            new Topic("If the pets could talk, what would they say?", List.of(
+                    new Reply("Feed me", "Definitely. First thing.", 2),
+                    new Reply("Stop petting me", "No way, they love it.", 1),
+                    new Reply("Nothing, they're dumb", "Don't say that in front of them!", -2))),
+            new Topic("What music do you listen to while playing?", List.of(
+                    new Reply("Phonk", "Of course it's phonk.", 1),
+                    new Reply("Pigstep on repeat", "Good taste, respect.", 2),
+                    new Reply("Nothing, just hit sounds", "A bit creepy, but okay.", 0))),
+            new Topic("I have an idea: repaint the walls. What do you say?", List.of(
+                    new Reply("Let's go with purpur", "Bold. I like it.", 2),
+                    new Reply("You pick", "Now I really like you as a roommate.", 2),
+                    new Reply("The walls are fine as is", "You're boring.", -1))),
+            new Topic("Have you ever pulled something rare on the first try?", List.of(
+                    new Reply("Happened once", "Lucky. Gonna hang it in a frame?", 2),
+                    new Reply("Never, only pain", "Relatable. Hang in there.", 1),
+                    new Reply("Of course, I always hit", "Right, so where are the coins?", 0))),
+            new Topic("What are we doing tonight?", List.of(
+                    new Reply("Let's cook something", "I'm in. Just need a furnace.", 2),
+                    new Reply("Watch TV", "Deal, popcorn's on you.", 2),
+                    new Reply("I'm busy", "Fine, I'll play with the pets then.", -1))),
+            new Topic("Thanks for letting me stay here. It's really nice.", List.of(
+                    new Reply("Stay as long as you want", "Thank you. That means a lot.", 3),
+                    new Reply("We'll talk rent later", "Haha. Very funny.", 0),
+                    new Reply("Just don't touch my chest", "Too late.", 1))));
+
+    private static final List<Topic> COUPLE_TOPICS_EN = List.of(
+            new Topic("Remember when I first moved in? You were so serious.", List.of(
+                    new Reply("I was shy", "Sure, sure. That's cute though.", 3),
+                    new Reply("I'm still serious", "Especially when you pet the animals.", 1),
+                    new Reply("I don't remember", "Typical.", -1))),
+            new Topic("Let's not go anywhere this weekend and just stay home?", List.of(
+                    new Reply("Perfect plan", "I'll take the kitchen, you grab a blanket.", 3),
+                    new Reply("Only if you cook", "We'll cook together.", 2),
+                    new Reply("I have auctions to check", "Again?", -1))),
+            new Topic("I love how you talk to the pets when you think I can't hear.", List.of(
+                    new Reply("You heard all of that?!", "Every word. Especially 'best boy'.", 3),
+                    new Reply("Those are business talks", "Of course, pure business.", 2),
+                    new Reply("I don't do that", "You totally do.", 0))),
+            new Topic("What should our next floor be like?", List.of(
+                    new Reply("Whatever you want", "Careful, I'll bankrupt you on rugs.", 3),
+                    new Reply("With a huge window", "And a sunset view.", 2),
+                    new Reply("Enough floors", "You're no fun. Kidding.", 0))),
+            new Topic("Thanks for tonight.", List.of(
+                    new Reply("Thank you too", "Hug me later.", 3),
+                    new Reply("Let's do it again tomorrow", "I'll remember that.", 2),
+                    new Reply("Wait, what happened?", "Are you kidding me?", -2))),
+            new Topic("You know, I feel at ease with you. Even when you spin roulette all day.", List.of(
+                    new Reply("Same with you", "Good.", 2),
+                    new Reply("Just one more spin", "I see everything.", 0),
+                    new Reply("I'll quit roulette for you", "Don't lie, but that's sweet.", 1))),
+            new Topic("Want to watch the sunset tonight? Even if it's from the window.", List.of(
+                    new Reply("Of course, let's go", "I'll make some tea then.", 2),
+                    new Reply("Let's buy a better window", "Romantic of the year.", 1),
+                    new Reply("Maybe tomorrow", "You said that yesterday too.", -1))),
+            new Topic("What do you like most about me?", List.of(
+                    new Reply("The way you laugh", "Stop it, I'm blushing.", 3),
+                    new Reply("That you feed the pets", "At least someone feeds them.", 1),
+                    new Reply("Tough question", "Wrong answer!", -1))));
+
     private AltukhaTalk() {
     }
 
+    static List<String> ambient() {
+        return MenuDescriptionLocalizer.isRussian() ? AMBIENT : AMBIENT_EN;
+    }
+
+    static List<String> cooking() {
+        return MenuDescriptionLocalizer.isRussian() ? COOKING : COOKING_EN;
+    }
+
+    static List<String> music() {
+        return MenuDescriptionLocalizer.isRussian() ? MUSIC : MUSIC_EN;
+    }
+
+    static List<String> movie() {
+        return MenuDescriptionLocalizer.isRussian() ? MOVIE : MOVIE_EN;
+    }
+
+    static List<String> coupleAmbient() {
+        return MenuDescriptionLocalizer.isRussian() ? COUPLE_AMBIENT : COUPLE_AMBIENT_EN;
+    }
+
+    static List<String> date() {
+        return MenuDescriptionLocalizer.isRussian() ? DATE : DATE_EN;
+    }
+
+    static List<String> play() {
+        return MenuDescriptionLocalizer.isRussian() ? PLAY : PLAY_EN;
+    }
+
     static Topic next(Random random, boolean couple, List<String> pets, Set<String> seen) {
+        boolean russian = MenuDescriptionLocalizer.isRussian();
+        List<Topic> primary = russian ? TOPICS : TOPICS_EN;
+        List<Topic> romantic = russian ? COUPLE_TOPICS : COUPLE_TOPICS_EN;
         List<Topic> fresh = new ArrayList<>();
-        for (Topic topic : TOPICS) if (!seen.contains(topic.line())) fresh.add(topic);
-        if (couple) for (Topic topic : COUPLE_TOPICS) if (!seen.contains(topic.line())) fresh.add(topic);
+        for (Topic topic : primary) if (!seen.contains(topic.line())) fresh.add(topic);
+        if (couple) for (Topic topic : romantic) if (!seen.contains(topic.line())) fresh.add(topic);
         Topic topic = null;
-        if (!fresh.isEmpty() && random.nextInt(3) == 0) topic = fresh.get(random.nextInt(fresh.size()));
-        for (int attempt = 0; topic == null && attempt < 2000; attempt++) {
-            Topic candidate = AltukhaTalkGenerator.generate(random, couple, pets);
-            if (!seen.contains(candidate.line())) topic = candidate;
+        if (russian) {
+            if (!fresh.isEmpty() && random.nextInt(3) == 0) topic = fresh.get(random.nextInt(fresh.size()));
+            for (int attempt = 0; topic == null && attempt < 2000; attempt++) {
+                Topic candidate = AltukhaTalkGenerator.generate(random, couple, pets);
+                if (!seen.contains(candidate.line())) topic = candidate;
+            }
+            if (topic == null) topic = fresh.isEmpty() ? AltukhaTalkGenerator.generate(random, couple, pets) : fresh.getFirst();
+        } else {
+            if (!fresh.isEmpty()) {
+                topic = fresh.get(random.nextInt(fresh.size()));
+            } else {
+                List<Topic> all = new ArrayList<>(primary);
+                if (couple) all.addAll(romantic);
+                topic = all.get(random.nextInt(all.size()));
+            }
         }
-        if (topic == null) topic = fresh.isEmpty() ? AltukhaTalkGenerator.generate(random, couple, pets) : fresh.getFirst();
         seen.add(topic.line());
         return topic;
     }
 
     static String level(int bond, boolean couple) {
-        if (couple) return "Пара";
+        if (couple) return tr("Пара", "Couple");
         return level(bond);
     }
 
     static String level(int bond) {
-        if (bond >= 80) return "Лучшие друзья";
-        if (bond >= 50) return "Друзья";
-        if (bond >= 20) return "Приятели";
-        return "Знакомые";
+        if (bond >= 80) return tr("Лучшие друзья", "Best friends");
+        if (bond >= 50) return tr("Друзья", "Friends");
+        if (bond >= 20) return tr("Приятели", "Pals");
+        return tr("Знакомые", "Acquaintances");
     }
 
     record Reply(String text, String answer, int bond) {

@@ -4,14 +4,15 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import lombok.experimental.UtilityClass;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.util.BufferAllocator;
-import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import com.google.common.collect.MapMaker;
 
 import java.util.ArrayDeque;
+import java.util.Map;
 
 @UtilityClass
 public class RingBuilders {
 	private final int DEFAULT_SIZE = 64 << 10;
-	private final Reference2IntOpenHashMap<RenderLayer> SIZES = new Reference2IntOpenHashMap<>();
+	private final Map<RenderLayer, Integer> SIZES = new MapMaker().weakKeys().makeMap();
 	private final ArrayDeque<BufferAllocator> FREE = new ArrayDeque<>();
 	public RenderLayer current;
 
@@ -26,7 +27,8 @@ public class RingBuilders {
 		if (type == null || type.isTranslucent()) {
 			return null;
 		}
-		int size = SIZES.getOrDefault(type, DEFAULT_SIZE);
+		Integer rememberedSize = SIZES.get(type);
+		int size = rememberedSize == null ? DEFAULT_SIZE : rememberedSize;
 		long address = ImmediateRing.reserveBuilder(type.getVertexFormat(), size);
 		if (address == 0) {
 			return null;

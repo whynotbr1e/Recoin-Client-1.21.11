@@ -92,8 +92,18 @@ public final class ConfigPanel {
             }
             hover.keySet().removeIf(key -> key.contains(":") && !files.contains(key.substring(key.indexOf(':') + 1)));
         } catch (IOException error) {
-            say("Не удалось прочитать папку с конфигами", MenuKit.RED);
+            say(MenuDescriptionLocalizer.isRussian() ? "Не удалось прочитать папку с конфигами" : "Failed to read configs folder", MenuKit.RED);
         }
+    }
+
+    private static String sourceLabel(String key) {
+        if (MenuDescriptionLocalizer.isRussian()) return key;
+        return switch (key) {
+            case "Локальные" -> "Local";
+            case "Облако" -> "Cloud";
+            case "Маркет" -> "Market";
+            default -> key;
+        };
     }
 
     public void render(DrawContext context, MatrixStack matrix, float x, float y, float width, float height,
@@ -101,21 +111,22 @@ public final class ConfigPanel {
         sourceTabs.clear();
         float tabX = x;
         for (String tab : List.of("Локальные", "Облако", "Маркет")) {
-            Rect bounds = new Rect(tabX, y, 90, 22);
+            Rect bounds = new Rect(tabX, y, 94, 23);
             sourceTabs.put(tab, bounds);
-            MenuKit.button(matrix, tabX, y, 90, 22, tab,
+            MenuKit.button(matrix, tabX, y, 94, 23, sourceLabel(tab),
                     source.equals(tab) ? MenuKit.Kind.PRIMARY : MenuKit.Kind.SECONDARY, true,
                     progress("Source:" + tab, bounds.hover(mouseX, mouseY)));
-            tabX += 96;
+            tabX += 100;
         }
         pageFade.render(source, () -> {
-            if (source.equals("Локальные")) renderLocal(context, matrix, x, y + 29, width, height - 29, mouseX, mouseY, query);
-            else sitePanel.render(context, matrix, x, y + 29, width, height - 29, mouseX, mouseY, query);
+            if (source.equals("Локальные")) renderLocal(context, matrix, x, y + 30, width, height - 30, mouseX, mouseY, query);
+            else sitePanel.render(context, matrix, x, y + 30, width, height - 30, mouseX, mouseY, query);
         });
     }
 
     private void renderLocal(DrawContext context, MatrixStack matrix, float x, float y, float width, float height,
                              int mouseX, int mouseY, String query) {
+        boolean ru = MenuDescriptionLocalizer.isRussian();
         if (!initialized) refresh();
         panel = new Rect(x, y, width, height);
         long now = System.nanoTime();
@@ -126,31 +137,33 @@ public final class ConfigPanel {
         buttons.clear();
 
         float barH = MenuKit.CONTROL_H;
-        float saveW = 86;
+        float saveW = 94;
         input = new Rect(x + 4, y + 2, width - 8 - saveW - 6 - barH - 4, barH);
-        MenuKit.field(matrix, input.x, input.y, input.width, input.height, name, "Имя нового конфига", editing, selectName);
+        MenuKit.field(matrix, input.x, input.y, input.width, input.height, name,
+                ru ? "Имя нового конфига" : "New config name", editing, selectName);
         boolean overwrite = !pendingSave.isEmpty() && System.currentTimeMillis() - pendingSaveTime <= 5000;
         Rect save = new Rect(input.x + input.width + 6, input.y, saveW, barH);
         buttons.put("Save", save);
-        MenuKit.button(matrix, save.x, save.y, save.width, save.height, overwrite ? "Перезаписать" : "Сохранить",
+        MenuKit.button(matrix, save.x, save.y, save.width, save.height,
+                overwrite ? (ru ? "Перезаписать" : "Overwrite") : (ru ? "Сохранить" : "Save"),
                 MenuKit.Kind.PRIMARY, true, progress("Save", save.hover(mouseX, mouseY)));
         Rect folder = new Rect(save.x + save.width + 4, input.y, barH, barH);
         buttons.put("Folder", folder);
         MenuStyle.outline(matrix, folder.x, folder.y, folder.width, folder.height, 6, 0.6F, MenuStyle.border());
         MenuKit.iconButton(matrix, folder.x, folder.y, barH, "", MenuStyle.MUTED, progress("Folder", folder.hover(mouseX, mouseY)));
 
-        float tableTop = y + barH + 16;
+        float tableTop = y + barH + 15;
         float dateX = x + width * 0.46F;
-        MenuKit.caption(matrix, "Конфиг", x + 14, tableTop);
-        MenuKit.caption(matrix, "Изменён", dateX, tableTop);
-        MenuStyle.separator(matrix, x + 4, tableTop + 11, width - 8, false);
-        list = new Rect(x + 4, tableTop + 14, width - 8, Math.max(32, y + height - 22 - (tableTop + 14)));
+        MenuKit.caption(matrix, ru ? "Конфиг" : "Config", x + 14, tableTop);
+        MenuKit.caption(matrix, ru ? "Изменён" : "Modified", dateX, tableTop);
+        MenuStyle.separator(matrix, x + 4, tableTop + 12, width - 8, false);
+        list = new Rect(x + 4, tableTop + 15, width - 8, Math.max(32, y + height - 22 - (tableTop + 15)));
         if (!query.equals(filteredQuery)) {
             filteredFiles = files.stream().filter(file -> MenuSearch.matches(file, query)).toList();
             filteredQuery = query;
         }
         List<String> shown = filteredFiles;
-        float rowH = 28;
+        float rowH = 30;
         float contentHeight = shown.size() * rowH;
         float maximum = Math.max(0, contentHeight - list.height);
         scroll = Math.max(-maximum, Math.min(0, scroll));
@@ -170,13 +183,13 @@ public final class ConfigPanel {
                 MenuStyle.fill(matrix, row.x, row.y, row.width, row.height, 6,
                         ColorUtil.multAlpha(0xFFFFFFFF, rowHover * 0.04F + pick * 0.045F));
                 float cy = row.y + row.height / 2;
-                FontRenderer nameFont = MenuStyle.medium(9);
-                String fitted = MenuStyle.fitMedium(file.substring(0, file.length() - 5), dateX - row.x - 70, 9);
-                MenuSearch.draw(matrix, nameFont, fitted, row.x + 10, cy - 4.5F, MenuStyle.TEXT, query);
+                FontRenderer nameFont = MenuStyle.medium(11);
+                String fitted = MenuStyle.fitMedium(file.substring(0, file.length() - 5), dateX - row.x - 80, 11);
+                MenuSearch.draw(matrix, nameFont, fitted, row.x + 10, cy - 5.5F, MenuStyle.TEXT, query);
                 if (file.equals(loaded)) {
-                    MenuKit.tag(matrix, "загружен", row.x + 16 + nameFont.getStringWidth(fitted), cy, MenuKit.GREEN);
+                    MenuKit.tag(matrix, ru ? "загружен" : "loaded", row.x + 16 + nameFont.getStringWidth(fitted), cy, MenuKit.GREEN);
                 }
-                MenuKit.leftCentered(matrix, MenuStyle.font(8), dates.getOrDefault(file, ""), dateX, cy, MenuStyle.MUTED);
+                MenuKit.leftCentered(matrix, MenuStyle.font(9.5F), dates.getOrDefault(file, ""), dateX, cy, MenuStyle.MUTED);
 
                 float actions = Math.max(rowHover, pick);
                 if (actions > 0.02F) {
@@ -186,11 +199,12 @@ public final class ConfigPanel {
                     boolean armed = file.equals(pendingDelete) && System.currentTimeMillis() - pendingDeleteTime <= 5000;
                     Rect delete = new Rect(right - 20, cy - 10, 20, 20);
                     Rect overwriteIcon = new Rect(delete.x - 22, delete.y, 20, 20);
-                    Rect load = new Rect(overwriteIcon.x - 70, cy - 9, 66, 18);
+                    Rect load = new Rect(overwriteIcon.x - 74, cy - 9.5F, 70, 19);
                     buttons.put("Delete:" + file, delete);
                     buttons.put("Save:" + file, overwriteIcon);
                     buttons.put("Load:" + file, load);
-                    MenuKit.button(matrix, load.x, load.y, load.width, load.height, "Загрузить", MenuKit.Kind.SECONDARY, true,
+                    MenuKit.button(matrix, load.x, load.y, load.width, load.height,
+                            ru ? "Загрузить" : "Load", MenuKit.Kind.SECONDARY, true,
                             progress("Load:" + file, load.hover(mouseX, mouseY)));
                     MenuKit.iconButton(matrix, overwriteIcon.x, overwriteIcon.y, 20, "", MenuStyle.MUTED,
                             progress("Save:" + file, overwriteIcon.hover(mouseX, mouseY)));
@@ -203,10 +217,15 @@ public final class ConfigPanel {
                 float cx = list.x + list.width / 2;
                 float cy = list.y + list.height / 2;
                 MenuKit.icon(matrix, "", cx, cy - 18, 14, ColorUtil.multAlpha(MenuStyle.MUTED, 0.45F));
-                MenuKit.centered(matrix, MenuStyle.medium(9), query.isBlank() ? "Пока ни одного конфига" : "Ничего не найдено",
+                MenuKit.centered(matrix, MenuStyle.medium(11),
+                        query.isBlank()
+                                ? (ru ? "Пока ни одного конфига" : "No configs yet")
+                                : (ru ? "Ничего не найдено" : "Nothing found"),
                         cx, cy + 2, MenuStyle.TEXT);
                 if (query.isBlank()) {
-                    MenuKit.centered(matrix, MenuStyle.font(8), "Введи имя сверху и сохрани текущие настройки", cx, cy + 15, MenuStyle.MUTED);
+                    MenuKit.centered(matrix, MenuStyle.font(9.5F),
+                            ru ? "Введите имя сверху и сохраните текущие настройки" : "Enter a name above to save your current settings",
+                            cx, cy + 17, MenuStyle.MUTED);
                 }
             }
         } finally {
@@ -216,13 +235,14 @@ public final class ConfigPanel {
 
         float footY = y + height - 8;
         MenuStyle.separator(matrix, x + 4, footY - 10, width - 8, false);
-        MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), files.size() + " " + plural(files.size()), x + 10, footY, MenuStyle.MUTED);
+        MenuKit.leftCentered(matrix, MenuStyle.font(9.0F), files.size() + " " + plural(files.size(), ru), x + 10, footY, MenuStyle.MUTED);
         if (!status.isEmpty() && System.currentTimeMillis() - statusTime < 6000) {
-            MenuKit.rightCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(status, width * 0.7F, 7.5F), x + width - 10, footY, statusColor);
+            MenuKit.rightCentered(matrix, MenuStyle.font(9.0F), MenuStyle.fit(status, width * 0.7F, 9.0F), x + width - 10, footY, statusColor);
         }
     }
 
-    private static String plural(int count) {
+    private static String plural(int count, boolean ru) {
+        if (!ru) return count == 1 ? "config" : "configs";
         int mod10 = count % 10, mod100 = count % 100;
         if (mod10 == 1 && mod100 != 11) return "конфиг";
         if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "конфига";
@@ -290,14 +310,18 @@ public final class ConfigPanel {
     }
 
     private String destination() {
+        boolean ru = MenuDescriptionLocalizer.isRussian();
         String value = name.strip();
         if (!value.matches("[\\p{L}\\p{N}_ -]{1,48}")
                 || value.endsWith(" ") || value.matches("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])"))
-            throw new IllegalArgumentException("Имя: до 48 букв, цифр, пробелов, дефисов или _");
+            throw new IllegalArgumentException(ru
+                    ? "Имя: до 48 букв, цифр, пробелов, дефисов или _"
+                    : "Name: up to 48 letters, digits, spaces, - or _");
         return value + ".json";
     }
 
     private void perform(String action) {
+        boolean ru = MenuDescriptionLocalizer.isRussian();
         try {
             if (!action.equals("Delete")) pendingDelete = "";
             if (action.equals("Folder")) {
@@ -307,11 +331,12 @@ public final class ConfigPanel {
                 return;
             }
             if (action.equals("Delete")) {
-                if (selected.isEmpty()) throw new IllegalArgumentException("Выбери конфиг в списке");
+                if (selected.isEmpty()) throw new IllegalArgumentException(ru ? "Выберите конфиг в списке" : "Select a config from the list");
                 if (!pendingDelete.equals(selected) || System.currentTimeMillis() - pendingDeleteTime > 5000) {
                     pendingDelete = selected;
                     pendingDeleteTime = System.currentTimeMillis();
-                    say("Нажми ещё раз, чтобы удалить " + selected.substring(0, selected.length() - 5), MenuKit.AMBER);
+                    String shortName = selected.substring(0, selected.length() - 5);
+                    say(ru ? "Нажмите ещё раз, чтобы удалить " + shortName : "Click again to delete " + shortName, MenuKit.AMBER);
                     return;
                 }
                 Path source = resolve(selected);
@@ -320,7 +345,8 @@ public final class ConfigPanel {
                 if (Files.isSymbolicLink(trash)) throw new IOException("Invalid trash directory");
                 Files.createDirectories(trash);
                 Files.move(source, trash.resolve(System.currentTimeMillis() + "-" + selected));
-                say(selected.substring(0, selected.length() - 5) + " перенесён в .trash", MenuStyle.MUTED);
+                String shortName = selected.substring(0, selected.length() - 5);
+                say(shortName + (ru ? " перенесён в .trash" : " moved to .trash"), MenuStyle.MUTED);
                 if (selected.equals(loaded)) loaded = "";
                 pendingDelete = "";
                 pendingSave = "";
@@ -328,11 +354,12 @@ public final class ConfigPanel {
                 return;
             }
             if (action.equals("Load")) {
-                if (selected.isEmpty()) throw new IllegalArgumentException("Выбери конфиг в списке");
+                if (selected.isEmpty()) throw new IllegalArgumentException(ru ? "Выберите конфиг в списке" : "Select a config from the list");
                 if (!Files.isRegularFile(resolve(selected), LinkOption.NOFOLLOW_LINKS)) throw new IOException("Configuration not found");
                 Main.getInstance().getFileController().loadFile(selected);
                 loaded = selected;
-                say("Загружен " + selected.substring(0, selected.length() - 5), MenuKit.GREEN);
+                String shortName = selected.substring(0, selected.length() - 5);
+                say((ru ? "Загружен " : "Loaded ") + shortName, MenuKit.GREEN);
                 return;
             }
             if (!action.equals("Save")) return;
@@ -341,7 +368,7 @@ public final class ConfigPanel {
             if (Files.exists(path) && (!pendingSave.equals(target) || System.currentTimeMillis() - pendingSaveTime > 5000)) {
                 pendingSave = target;
                 pendingSaveTime = System.currentTimeMillis();
-                say("Такой уже есть. Нажми «Перезаписать», чтобы заменить", MenuKit.AMBER);
+                say(ru ? "Такой уже есть. Нажмите «Перезаписать», чтобы заменить" : "Already exists. Click 'Overwrite' to replace", MenuKit.AMBER);
                 return;
             }
             Files.createDirectories(directory());
@@ -350,11 +377,11 @@ public final class ConfigPanel {
             selected = target;
             loaded = target;
             refresh();
-            say("Сохранён " + target.substring(0, target.length() - 5), MenuKit.GREEN);
+            say((ru ? "Сохранён " : "Saved ") + target.substring(0, target.length() - 5), MenuKit.GREEN);
         } catch (IllegalArgumentException error) {
             say(error.getMessage(), MenuKit.AMBER);
         } catch (Exception error) {
-            say("Ошибка: " + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()), MenuKit.RED);
+            say((ru ? "Ошибка: " : "Error: ") + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()), MenuKit.RED);
         }
     }
 

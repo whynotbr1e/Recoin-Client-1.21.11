@@ -83,6 +83,11 @@ public abstract class WorldRendererMixin {
         }
     }
 
+    @Inject(method = {"reload()V", "setWorld", "close"}, at = @At("HEAD"))
+    private void recoin$clearMovingBlockCache(CallbackInfo ci) {
+        ru.recoin.api.mods.zakoopt.block.MovingBlockCache.clear();
+    }
+
     @Inject(method = "close", at = @At("TAIL"))
     private void recoin$closeShaderEspGlow(CallbackInfo ci) {
         recoin$shaderEspGlow.close();

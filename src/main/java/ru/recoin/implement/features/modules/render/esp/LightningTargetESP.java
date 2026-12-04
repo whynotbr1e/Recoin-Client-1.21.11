@@ -66,6 +66,10 @@ public class LightningTargetESP implements QuickImports {
     }
 
     public void render(MatrixStack matrices, float tickDelta, LivingEntity target, float animProgress, float width) {
+        render(matrices, tickDelta, target, animProgress, width, true);
+    }
+
+    public void render(MatrixStack matrices, float tickDelta, LivingEntity target, float animProgress, float width, boolean hitEffect) {
         if (target == null || animProgress <= 0.01F || mc.gameRenderer == null || mc.world == null || mc.player == null) return;
         long nowNano = System.nanoTime();
         float delta = lastLightningNano == 0L ? 0.01666F : Math.min((float) (nowNano - lastLightningNano) / 1.0E9F, 0.05F);
@@ -86,7 +90,7 @@ public class LightningTargetESP implements QuickImports {
         float height = target.getHeight();
         float radius = target.getWidth() * 0.75F + 0.16F;
 
-        float hurt = Math.max(0.0F, target.hurtTime - tickDelta);
+        float hurt = hitEffect ? Math.max(0.0F, target.hurtTime - tickDelta) : 0.0F;
         float hurtFactor = (float) Math.sin(hurt * (Math.PI / 10)) * 0.5F;
         int baseColor = ColorUtil.getClientColor();
         int col = blendColors(baseColor, rgba(255, 0, 0, (baseColor >> 24) & 0xFF), hurtFactor);
