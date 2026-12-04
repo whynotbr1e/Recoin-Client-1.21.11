@@ -1,0 +1,17 @@
+{
+  "id": "skin:peter-griffin",
+  "offset": 74057886,
+  "end": 74177899,
+  "directory": "skin/peter-griffin",
+  "textures": [
+    {
+      "name": "Peter_Griffin.texture",
+      "file": "textures/Peter_Griffin.texture.png",
+      "width": 128,
+      "height": 128
+    }
+  ],
+  "scripts": [
+    "scripts/script.lua"
+  ]
+}

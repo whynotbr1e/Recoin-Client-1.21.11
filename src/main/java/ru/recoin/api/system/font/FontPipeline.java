@@ -1,0 +1,745 @@
+package ru.recoin.api.system.font;
+
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.shaders.ShaderType;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.ScreenRect;
+import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
+import net.minecraft.client.gl.GpuSampler;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gl.UniformType;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.texture.AbstractTexture;
+import net.minecraft.client.texture.TextureSetup;
+import net.minecraft.util.Identifier;
+import org.joml.Matrix4f;
+import org.joml.Vector2f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import org.lwjgl.system.MemoryUtil;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import ru.recoin.mixins.DrawContextAccessor;
+import ru.recoin.core.Main;
+import ru.recoin.implement.screens.menu.MenuScreen;
+
+public class FontPipeline {
+    private static final Identifier PIPELINE_ID = Identifier.of("recoin", "pipeline/msdf");
+    private static final Identifier SHADER_ID = Identifier.of("minecraft", "core/msdf");
+    private static final Identifier GUI_PIPELINE_ID = Identifier.of("recoin", "pipeline/msdf_gui");
+    private static final Identifier GUI_SHADER_ID = Identifier.of("minecraft", "core/msdf_gui");
+    private static final float FIXED_GUI_SCALE = 2.0F;
+    private static final int MAX_CHARS = 256;
+    private static final int BUFFER_SIZE = 64 + MAX_CHARS * 64;
+    private static final Vector4f COLOR_MODULATOR = new Vector4f(1F, 1F, 1F, 1F);
+    private static final Vector3f MODEL_OFFSET = new Vector3f();
+    private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
+    private static final int[] LEGACY_COLORS = new int[32];
+
+    private static final RenderPipeline PIPELINE = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+                    .withLocation(PIPELINE_ID)
+                    .withVertexShader(SHADER_ID)
+                    .withFragmentShader(SHADER_ID)
+                    .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
+                    .withUniform("FontData", UniformType.UNIFORM_BUFFER)
+                    .withSampler("Sampler0")
+                    .withBlend(BlendFunction.TRANSLUCENT)
+                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                    .withDepthWrite(false)
+                    .withCull(false)
+                    .build());
+
+    private static final RenderPipeline GUI_PIPELINE = RenderPipelines.register(
+            RenderPipeline.builder()
+                    .withLocation(GUI_PIPELINE_ID)
+                    .withVertexShader(GUI_SHADER_ID)
+                    .withFragmentShader(GUI_SHADER_ID)
+                    .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, VertexFormat.DrawMode.QUADS)
+                    .withSampler("Sampler0")
+                    .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                    .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                    .withBlend(BlendFunction.TRANSLUCENT)
+                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                    .withDepthWrite(false)
+                    .withCull(false)
+                    .build());
+
+    private static final RenderPipeline GUI_GLOW_PIPELINE = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+                    .withLocation(Identifier.of("recoin", "pipeline/msdf_gui_glow"))
+                    .withVertexShader(GUI_SHADER_ID)
+                    .withFragmentShader(GUI_SHADER_ID)
+                    .withShaderDefine("MSDF_GLOW")
+                    .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, VertexFormat.DrawMode.QUADS)
+                    .withSampler("Sampler0")
+                    .withBlend(new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE))
+                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                    .withDepthWrite(false)
+                    .withCull(false)
+                    .build());
+
+    static {
+        for (int i = 0; i < 16; i++) {
+            int shadow = (i >> 3 & 1) * 85;
+            int r = (i >> 2 & 1) * 170 + shadow;
+            int g = (i >> 1 & 1) * 170 + shadow;
+            int b = (i & 1) * 170 + shadow;
+            if (i == 6) r += 85;
+            LEGACY_COLORS[i] = (255 << 24) | (r << 16) | (g << 8) | b;
+            LEGACY_COLORS[i + 16] = ((r & 0xFCFCFC) >> 2 << 24) | (r << 16) | (g << 8) | b;
+        }
+    }
+
+    private static boolean menuTextBatchActive = false;
+
+    public static void prepareLoadingGuiPipeline() throws IOException {
+        String transforms = readLoadingShader("include/dynamictransforms.glsl").replaceAll("(?m)^#version[^\\r\\n]*", "");
+        String projection = readLoadingShader("include/projection.glsl").replaceAll("(?m)^#version[^\\r\\n]*", "");
+        String vertex = readLoadingShader("core/msdf_gui.vsh")
+                .replace("#moj_import <minecraft:dynamictransforms.glsl>", transforms)
+                .replace("#moj_import <minecraft:projection.glsl>", projection);
+        String fragment = readLoadingShader("core/msdf_gui.fsh")
+                .replace("#moj_import <minecraft:dynamictransforms.glsl>", transforms);
+        if (!RenderSystem.getDevice().precompilePipeline(GUI_PIPELINE,
+                (id, type) -> type == ShaderType.VERTEX ? vertex : fragment).isValid()) {
+            throw new IOException("Loading MSDF shader compilation failed");
+        }
+    }
+
+    private static String readLoadingShader(String path) throws IOException {
+        try (InputStream stream = FontPipeline.class.getResourceAsStream("/assets/minecraft/shaders/" + path)) {
+            if (stream == null) throw new IOException("Missing loading font shader: " + path);
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    public static void setMenuTextBatchActive(boolean active) {
+        menuTextBatchActive = active;
+    }
+
+    public static boolean isMenuTextBatchActive() {
+        return menuTextBatchActive;
+    }
+
+    private final List<CharData> charBatch = new ArrayList<>();
+    private GpuBuffer uniformBuffer;
+    private GpuBuffer dummyVertexBuffer;
+    private ByteBuffer dataBuffer;
+    private boolean initialized;
+    private FontAtlas currentAtlas;
+    private float currentOutlineWidth;
+    private int currentOutlineColor;
+    private final List<GuiTextBatch> guiTextBatches = new ArrayList<>();
+    private final GuiGlyphBuffer queuedCharScratch = new GuiGlyphBuffer();
+    private final Vector2f queuedGlyphP0 = new Vector2f();
+    private final Vector2f queuedGlyphP1 = new Vector2f();
+    private final Vector2f queuedGlyphP2 = new Vector2f();
+    private final Vector2f queuedGlyphP3 = new Vector2f();
+
+    private record CharData(float x, float y, float width, float height, float u0, float v0, float u1, float v1,
+                            int color, float rotation, float pivotX, float pivotY, float glyphScale) {
+    }
+
+    private static final class GuiTextBatch {
+        private final Identifier texture;
+        private final ScreenRect scissor;
+        private final GuiGlyphBuffer chars = new GuiGlyphBuffer();
+        private float minX = Float.MAX_VALUE;
+        private float minY = Float.MAX_VALUE;
+        private float maxX = -Float.MAX_VALUE;
+        private float maxY = -Float.MAX_VALUE;
+
+        private GuiTextBatch(Identifier texture, ScreenRect scissor) {
+            this.texture = texture;
+            this.scissor = scissor;
+        }
+
+        private void add(GuiGlyphBuffer newChars, float minX, float minY, float maxX, float maxY) {
+            chars.addAll(newChars);
+            this.minX = Math.min(this.minX, minX);
+            this.minY = Math.min(this.minY, minY);
+            this.maxX = Math.max(this.maxX, maxX);
+            this.maxY = Math.max(this.maxY, maxY);
+        }
+
+        private ScreenRect bounds() {
+            return new ScreenRect((int) Math.floor(minX), (int) Math.floor(minY),
+                    Math.max(1, (int) Math.ceil(maxX) - (int) Math.floor(minX)),
+                    Math.max(1, (int) Math.ceil(maxY) - (int) Math.floor(minY)));
+        }
+    }
+
+    private record MsdfGuiElement(GuiGlyphBuffer chars, Identifier texture, ScreenRect bounds, ScreenRect scissor, boolean glow)
+            implements SimpleGuiElementRenderState {
+        private MsdfGuiElement(GuiGlyphBuffer chars, Identifier texture, ScreenRect bounds, ScreenRect scissor) {
+            this(chars, texture, bounds, scissor, false);
+        }
+
+        @Override
+        public void setupVertices(VertexConsumer vertexConsumer) {
+            for (int i = 0; i < chars.size(); i++) {
+                int packedRange = Math.round(chars.value(i, 13) * 100.0F);
+                int color = chars.color(i);
+                float u0 = chars.value(i, 8), v0 = chars.value(i, 9), u1 = chars.value(i, 10), v1 = chars.value(i, 11);
+                vertexConsumer.vertex(chars.value(i, 0), chars.value(i, 1), 0.0F).texture(u0, v0).color(color).light(packedRange, 0);
+                vertexConsumer.vertex(chars.value(i, 2), chars.value(i, 3), 0.0F).texture(u0, v1).color(color).light(packedRange, 2);
+                vertexConsumer.vertex(chars.value(i, 4), chars.value(i, 5), 0.0F).texture(u1, v1).color(color).light(packedRange, 3);
+                vertexConsumer.vertex(chars.value(i, 6), chars.value(i, 7), 0.0F).texture(u1, v0).color(color).light(packedRange, 1);
+            }
+        }
+
+        @Override
+        public RenderPipeline pipeline() {
+            if (glow) {
+                ru.recoin.common.util.render.HudLayer.noteHudAdditive();
+                return GUI_GLOW_PIPELINE;
+            }
+            return GUI_PIPELINE;
+        }
+
+        @Override
+        public TextureSetup textureSetup() {
+            AbstractTexture abstractTexture = MinecraftClient.getInstance().getTextureManager().getTexture(texture);
+            return ru.recoin.common.util.render.GuiTextureCache.get(abstractTexture.getGlTextureView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+        }
+
+        @Override
+        public ScreenRect scissorArea() {
+            return scissor;
+        }
+    }
+
+    private int getFixedScaledWidth() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || client.getWindow() == null) return 960;
+        return client.getWindow().getScaledWidth();
+    }
+
+    private int getFixedScaledHeight() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || client.getWindow() == null) return 540;
+        return client.getWindow().getScaledHeight();
+    }
+
+    private float getFixedGuiScale() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || client.getWindow() == null) return 2.0F;
+        return (float) client.getWindow().getScaleFactor();
+    }
+
+    private void ensureInitialized() {
+        if (initialized) return;
+        dataBuffer = MemoryUtil.memAlloc(BUFFER_SIZE);
+        ByteBuffer dummyData = MemoryUtil.memAlloc(4);
+        dummyData.putInt(0);
+        dummyData.flip();
+        dummyVertexBuffer = RenderSystem.getDevice().createBuffer(
+                () -> "recoin:font_dummy_vertex",
+                GpuBuffer.USAGE_VERTEX,
+                dummyData);
+        MemoryUtil.memFree(dummyData);
+        initialized = true;
+    }
+
+    public void drawText(FontAtlas atlas, String text, float x, float y, float size, int color) {
+        drawText(atlas, text, x, y, size, color, 0, 0, 0);
+    }
+
+    public void drawTextQueued(DrawContext context, FontAtlas atlas, String text, float x, float y, float size, int color) {
+        drawTextQueued(context, atlas, text, x, y, size, color, false);
+    }
+
+    public void drawTextGlowQueued(DrawContext context, FontAtlas atlas, String text, float x, float y, float size, int color) {
+        drawTextQueued(context, atlas, text, x, y, size, color, true);
+    }
+
+    private void drawTextQueued(DrawContext context, FontAtlas atlas, String text, float x, float y, float size, int color, boolean glow) {
+        if (context == null || text == null || text.isEmpty()) return;
+        atlas.ensureLoaded();
+        if (atlas.getGlyphCount() == 0) return;
+
+        GuiGlyphBuffer chars = queuedCharScratch;
+        chars.clear();
+        float scale = size / atlas.getFontSize();
+        float pxRange = atlas.getDistanceRange();
+        float cursorX = x;
+        float cursorY = y;
+        int currentColor = color;
+        int prevCodePoint = -1;
+        var matrices = context.getMatrices();
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE;
+        float maxY = -Float.MAX_VALUE;
+
+        for (int i = 0; i < text.length(); ) {
+            int codePoint = text.codePointAt(i);
+            int charCount = Character.charCount(codePoint);
+            FormatResult format = readFormat(text, i, charCount, color);
+            if (format.consumed > 0) {
+                if (format.hasColor) currentColor = format.color;
+                i += format.consumed;
+                continue;
+            }
+
+            if (codePoint == '\n') {
+                cursorX = x;
+                cursorY += atlas.getLineHeight() * scale;
+                prevCodePoint = -1;
+                i += charCount;
+                continue;
+            }
+
+            boolean syntheticUnderscore = false;
+            MsdfGlyph glyph = atlas.getGlyph(codePoint);
+            if (glyph == null && codePoint == '_') {
+                glyph = atlas.getGlyph('-');
+                syntheticUnderscore = glyph != null;
+            }
+            if (glyph == null) glyph = atlas.getGlyph('?');
+            if (glyph == null) {
+                cursorX += size * 0.5F;
+                i += charCount;
+                continue;
+            }
+
+            cursorX += atlas.getKerning(prevCodePoint, codePoint) * scale;
+            prevCodePoint = codePoint;
+            float yOffset = glyph.yOffset * scale + (syntheticUnderscore ? size * 0.35F : 0.0F);
+            Vector2f p0 = matrices.transformPosition(cursorX + glyph.xOffset * scale,
+                    cursorY + yOffset, queuedGlyphP0);
+            Vector2f p1 = matrices.transformPosition(cursorX + glyph.xOffset * scale,
+                    cursorY + yOffset + glyph.height * scale, queuedGlyphP1);
+            Vector2f p2 = matrices.transformPosition(cursorX + glyph.xOffset * scale + glyph.width * scale,
+                    cursorY + yOffset + glyph.height * scale, queuedGlyphP2);
+            Vector2f p3 = matrices.transformPosition(cursorX + glyph.xOffset * scale + glyph.width * scale,
+                    cursorY + yOffset, queuedGlyphP3);
+            if (glyph.width > 0 && glyph.height > 0) {
+                chars.add(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y,
+                        glyph.u0, glyph.v0, glyph.u1, glyph.v1, currentColor, pxRange);
+                minX = Math.min(minX, Math.min(Math.min(p0.x, p1.x), Math.min(p2.x, p3.x)));
+                minY = Math.min(minY, Math.min(Math.min(p0.y, p1.y), Math.min(p2.y, p3.y)));
+                maxX = Math.max(maxX, Math.max(Math.max(p0.x, p1.x), Math.max(p2.x, p3.x)));
+                maxY = Math.max(maxY, Math.max(Math.max(p0.y, p1.y), Math.max(p2.y, p3.y)));
+            }
+            cursorX += glyph.xAdvance * scale;
+            i += charCount;
+        }
+
+        if (!chars.isEmpty()) {
+            ScreenRect bounds = new ScreenRect((int) Math.floor(minX), (int) Math.floor(minY),
+                    Math.max(1, (int) Math.ceil(maxX) - (int) Math.floor(minX)),
+                    Math.max(1, (int) Math.ceil(maxY) - (int) Math.floor(minY)));
+            ScreenRect scissor = Main.getInstance().getScissorManager().currentScreenRect();
+            if (menuTextBatchActive && !glow) {
+                queueGuiText(atlas.getTextureId(), scissor, chars, minX, minY, maxX, maxY);
+            } else {
+                ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new MsdfGuiElement(new GuiGlyphBuffer(chars), atlas.getTextureId(), bounds, scissor, glow));
+            }
+        }
+        chars.clear();
+    }
+
+    public void flushQueuedText(DrawContext context) {
+        flushQueuedText(context, List.of());
+    }
+
+    public void flushQueuedText(DrawContext context, List<FontRenderer.TextOcclusion> occlusions) {
+        if (context == null || guiTextBatches.isEmpty()) {
+            guiTextBatches.clear();
+            return;
+        }
+
+        for (GuiTextBatch batch : guiTextBatches) {
+            GuiGlyphBuffer visible = batch.chars;
+            for (FontRenderer.TextOcclusion occlusion : occlusions) {
+                GuiGlyphBuffer clipped = new GuiGlyphBuffer(visible.size());
+                for (int i = 0; i < visible.size(); i++) clipped.addOutside(visible, i, occlusion.x(), occlusion.y(), occlusion.width(), occlusion.height());
+                visible = clipped;
+                if (visible.isEmpty()) break;
+            }
+            if (!visible.isEmpty()) {
+                ((DrawContextAccessor) context).recoin$getState().addSimpleElement(
+                        new MsdfGuiElement(visible, batch.texture, batch.bounds(), batch.scissor));
+            }
+        }
+        guiTextBatches.clear();
+    }
+
+    private void queueGuiText(Identifier texture, ScreenRect scissor, GuiGlyphBuffer chars,
+                              float minX, float minY, float maxX, float maxY) {
+        for (GuiTextBatch batch : guiTextBatches) {
+            if (batch.texture.equals(texture) && Objects.equals(batch.scissor, scissor)) {
+                batch.add(chars, minX, minY, maxX, maxY);
+                return;
+            }
+        }
+
+        GuiTextBatch batch = new GuiTextBatch(texture, scissor);
+        batch.add(chars, minX, minY, maxX, maxY);
+        guiTextBatches.add(batch);
+    }
+
+    public void drawText(FontAtlas atlas, String text, float x, float y, float size, int color,
+                         float outlineWidth, int outlineColor, float rotation) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || client.getFramebuffer() == null || text == null || text.isEmpty()) return;
+        atlas.ensureLoaded();
+        if (atlas.getGlyphCount() == 0) return;
+        ensureInitialized();
+
+        if (currentAtlas != null && (currentAtlas != atlas || currentOutlineWidth != outlineWidth || currentOutlineColor != outlineColor)) {
+            flush();
+        }
+
+        currentAtlas = atlas;
+        currentOutlineWidth = outlineWidth;
+        currentOutlineColor = outlineColor;
+
+        float scale = size / atlas.getFontSize();
+        float cursorX = x;
+        float cursorY = y;
+        float pivotX = x + getTextWidth(atlas, text, size) / 2F;
+        float pivotY = y + getTextHeight(atlas, text, size) / 2F;
+        float rotationRad = (float) Math.toRadians(rotation);
+        int currentColor = color;
+        int prevCodePoint = -1;
+
+        for (int i = 0; i < text.length(); ) {
+            int codePoint = text.codePointAt(i);
+            int charCount = Character.charCount(codePoint);
+
+            FormatResult format = readFormat(text, i, charCount, color);
+            if (format.consumed > 0) {
+                if (format.hasColor) currentColor = format.color;
+                i += format.consumed;
+                continue;
+            }
+
+            if (codePoint == '\n') {
+                cursorX = x;
+                cursorY += atlas.getLineHeight() * scale;
+                prevCodePoint = -1;
+                i += charCount;
+                continue;
+            }
+
+            boolean syntheticUnderscore = false;
+            MsdfGlyph glyph = atlas.getGlyph(codePoint);
+            if (glyph == null && codePoint == '_') {
+                glyph = atlas.getGlyph('-');
+                syntheticUnderscore = glyph != null;
+            }
+            if (glyph == null) glyph = atlas.getGlyph('?');
+            if (glyph == null) {
+                cursorX += size * 0.5F;
+                i += charCount;
+                continue;
+            }
+
+            cursorX += atlas.getKerning(prevCodePoint, codePoint) * scale;
+            prevCodePoint = codePoint;
+            float glyphX = cursorX + glyph.xOffset * scale;
+            float glyphY = cursorY + glyph.yOffset * scale + (syntheticUnderscore ? size * 0.35F : 0.0F);
+            float glyphW = glyph.width * scale;
+            float glyphH = glyph.height * scale;
+
+            if (glyph.width > 0 && glyph.height > 0) {
+                charBatch.add(new CharData(glyphX, glyphY, glyphW, glyphH, glyph.u0, glyph.v0, glyph.u1, glyph.v1,
+                        currentColor, rotationRad, pivotX, pivotY, scale));
+            }
+            cursorX += glyph.xAdvance * scale;
+
+            if (charBatch.size() >= MAX_CHARS) {
+                flush();
+                currentAtlas = atlas;
+                currentOutlineWidth = outlineWidth;
+                currentOutlineColor = outlineColor;
+            }
+            i += charCount;
+        }
+
+        if (!charBatch.isEmpty() && currentAtlas != null) flush();
+    }
+
+    public void flush() {
+        if (charBatch.isEmpty() || currentAtlas == null) {
+            charBatch.clear();
+            currentAtlas = null;
+            return;
+        }
+
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.getFramebuffer() == null) {
+            charBatch.clear();
+            currentAtlas = null;
+            return;
+        }
+
+        AbstractTexture texture = client.getTextureManager().getTexture(currentAtlas.getTextureId());
+        GpuTexture gpuTexture;
+        try {
+            gpuTexture = texture.getGlTexture();
+        } catch (Exception exception) {
+            charBatch.clear();
+            currentAtlas = null;
+            return;
+        }
+
+        prepareUniformData(currentAtlas, currentOutlineWidth, currentOutlineColor);
+        int size = dataBuffer.remaining();
+        if (uniformBuffer == null || uniformBuffer.size() < size) {
+            if (uniformBuffer != null) uniformBuffer.close();
+            uniformBuffer = RenderSystem.getDevice().createBuffer(
+                    () -> "recoin:font_uniform",
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
+                    size);
+        }
+
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        encoder.writeToBuffer(uniformBuffer.slice(), dataBuffer);
+        GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
+                .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+        GpuSampler sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
+        GpuTextureView textureView = RenderSystem.getDevice().createTextureView(gpuTexture);
+
+        try (RenderPass renderPass = encoder.createRenderPass(
+                () -> "recoin:font_pass",
+                client.getFramebuffer().getColorAttachmentView(),
+                OptionalInt.empty(),
+                client.getFramebuffer().getDepthAttachmentView(),
+                OptionalDouble.empty())) {
+            renderPass.setPipeline(PIPELINE);
+            renderPass.setVertexBuffer(0, dummyVertexBuffer);
+            renderPass.bindTexture("Sampler0", textureView, sampler);
+            RenderSystem.bindDefaultUniforms(renderPass);
+            renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+            renderPass.setUniform("FontData", uniformBuffer);
+            renderPass.draw(0, charBatch.size() * 6);
+        }
+
+        textureView.close();
+        charBatch.clear();
+        currentAtlas = null;
+    }
+
+    private void prepareUniformData(FontAtlas atlas, float outlineWidth, int outlineColor) {
+        dataBuffer.clear();
+        dataBuffer.putFloat(getFixedScaledWidth());
+        dataBuffer.putFloat(getFixedScaledHeight());
+        dataBuffer.putFloat(getFixedGuiScale());
+        dataBuffer.putFloat(outlineWidth);
+        putColor(outlineColor);
+        dataBuffer.putFloat(atlas.getAtlasWidth());
+        dataBuffer.putFloat(atlas.getAtlasHeight());
+        dataBuffer.putFloat(atlas.getDistanceRange());
+        dataBuffer.putFloat(atlas.getFontSize());
+        dataBuffer.putInt(charBatch.size());
+        dataBuffer.putInt(0);
+        dataBuffer.putInt(0);
+        dataBuffer.putInt(0);
+
+        for (CharData data : charBatch) {
+            dataBuffer.putFloat(data.x);
+            dataBuffer.putFloat(data.y);
+            dataBuffer.putFloat(data.width);
+            dataBuffer.putFloat(data.height);
+            dataBuffer.putFloat(data.u0);
+            dataBuffer.putFloat(data.v0);
+            dataBuffer.putFloat(data.u1);
+            dataBuffer.putFloat(data.v1);
+            putColor(data.color);
+            dataBuffer.putFloat(data.rotation);
+            dataBuffer.putFloat(data.pivotX);
+            dataBuffer.putFloat(data.pivotY);
+            dataBuffer.putFloat(data.glyphScale);
+        }
+
+        dataBuffer.flip();
+    }
+
+    private void putColor(int color) {
+        dataBuffer.putFloat(((color >> 16) & 0xFF) / 255.0F);
+        dataBuffer.putFloat(((color >> 8) & 0xFF) / 255.0F);
+        dataBuffer.putFloat((color & 0xFF) / 255.0F);
+        dataBuffer.putFloat(((color >> 24) & 0xFF) / 255.0F);
+    }
+
+    public float getTextWidth(FontAtlas atlas, String text, float size) {
+        atlas.ensureLoaded();
+        float scale = size / atlas.getFontSize();
+        float width = 0;
+        float maxWidth = 0;
+        int prevCodePoint = -1;
+
+        for (int i = 0; i < text.length(); ) {
+            int codePoint = text.codePointAt(i);
+            int charCount = Character.charCount(codePoint);
+            FormatResult format = readFormat(text, i, charCount, 0);
+            if (format.consumed > 0) {
+                i += format.consumed;
+                continue;
+            }
+            if (codePoint == '\n') {
+                maxWidth = Math.max(maxWidth, width);
+                width = 0;
+                prevCodePoint = -1;
+                i += charCount;
+                continue;
+            }
+            MsdfGlyph glyph = atlas.getGlyph(codePoint);
+            if (glyph == null && codePoint == '_') glyph = atlas.getGlyph('-');
+            if (glyph == null) glyph = atlas.getGlyph('?');
+            if (glyph != null) {
+                width += (atlas.getKerning(prevCodePoint, codePoint) + glyph.xAdvance) * scale;
+                prevCodePoint = codePoint;
+            } else {
+                width += size * 0.5F;
+                prevCodePoint = -1;
+            }
+            i += charCount;
+        }
+
+        return Math.max(maxWidth, width);
+    }
+
+    public FontRenderer.TextBounds getTextBounds(FontAtlas atlas, String text, float size) {
+        atlas.ensureLoaded();
+        float scale = size / atlas.getFontSize();
+        float cursorX = 0.0F;
+        float cursorY = 0.0F;
+        float minX = Float.POSITIVE_INFINITY;
+        float minY = Float.POSITIVE_INFINITY;
+        float maxX = Float.NEGATIVE_INFINITY;
+        float maxY = Float.NEGATIVE_INFINITY;
+        int prevCodePoint = -1;
+        for (int i = 0; i < text.length();) {
+            int codePoint = text.codePointAt(i);
+            int charCount = Character.charCount(codePoint);
+            FormatResult format = readFormat(text, i, charCount, 0);
+            if (format.consumed > 0) {
+                i += format.consumed;
+                continue;
+            }
+            i += charCount;
+            if (codePoint == '\n') {
+                cursorX = 0.0F;
+                cursorY += atlas.getLineHeight() * scale;
+                prevCodePoint = -1;
+                continue;
+            }
+            boolean syntheticUnderscore = false;
+            MsdfGlyph glyph = atlas.getGlyph(codePoint);
+            if (glyph == null && codePoint == '_') {
+                glyph = atlas.getGlyph('-');
+                syntheticUnderscore = glyph != null;
+            }
+            if (glyph == null) glyph = atlas.getGlyph('?');
+            if (glyph == null) {
+                cursorX += size * 0.5F;
+                continue;
+            }
+            cursorX += atlas.getKerning(prevCodePoint, codePoint) * scale;
+            prevCodePoint = codePoint;
+            if (glyph.width > 0 && glyph.height > 0) {
+                float x = cursorX + glyph.xOffset * scale;
+                float y = cursorY + glyph.yOffset * scale + (syntheticUnderscore ? size * 0.35F : 0.0F);
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x + glyph.width * scale);
+                maxY = Math.max(maxY, y + glyph.height * scale);
+            }
+            cursorX += glyph.xAdvance * scale;
+        }
+        return Float.isFinite(minX) ? new FontRenderer.TextBounds(minX, minY, maxX - minX, maxY - minY)
+                : new FontRenderer.TextBounds(0, 0, 0, 0);
+    }
+
+    public float getTextHeight(FontAtlas atlas, String text, float size) {
+        atlas.ensureLoaded();
+        float scale = size / atlas.getFontSize();
+        int lines = 1;
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == '\n') lines++;
+        }
+        return lines * atlas.getLineHeight() * scale;
+    }
+
+    private FormatResult readFormat(String text, int index, int charCount, int defaultColor) {
+        int codePoint = text.codePointAt(index);
+        if (codePoint != '\u00A7' && codePoint != '&' && codePoint != '\uFFFD' && codePoint != '\u23CF' && codePoint != '\u0412') {
+            return FormatResult.NONE;
+        }
+
+        if (codePoint == '\u0412' && index + charCount < text.length() && text.codePointAt(index + charCount) == '\u00A7') {
+            charCount += Character.charCount('\u00A7');
+            codePoint = '\u00A7';
+        }
+
+        if ((codePoint == '\u00A7' || codePoint == '&' || codePoint == '\uFFFD') && index + charCount < text.length()) {
+            int next = text.codePointAt(index + charCount);
+            if (next == '#' && index + charCount + 7 <= text.length()) {
+                try {
+                    String hex = text.substring(index + charCount + 1, index + charCount + 7);
+                    return new FormatResult(charCount + 7, true, inheritAlpha((0xFF << 24) | Integer.parseInt(hex, 16), defaultColor));
+                } catch (Exception ignored) {
+                }
+            }
+            int code = "0123456789abcdefklmnor".indexOf(Character.toLowerCase((char) next));
+            if (code >= 0) {
+                int consumed = charCount + Character.charCount(next);
+                if (code < 16) return new FormatResult(consumed, true, inheritAlpha(LEGACY_COLORS[code], defaultColor));
+                if (code == 21) return new FormatResult(consumed, true, defaultColor);
+                return new FormatResult(consumed, false, 0);
+            }
+        }
+
+        if (codePoint == '\u23CF') {
+            int end = text.indexOf('\u23CF', index + charCount);
+            if (end > index) {
+                try {
+                    return new FormatResult(end - index + 1, true, inheritAlpha(Integer.parseInt(text.substring(index + charCount, end)), defaultColor));
+                } catch (NumberFormatException ignored) {
+                    return new FormatResult(end - index + 1, false, 0);
+                }
+            }
+        }
+
+        return FormatResult.NONE;
+    }
+
+    private int inheritAlpha(int color, int defaultColor) {
+        int inheritedAlpha = (defaultColor >>> 24) & 0xFF;
+        int colorAlpha = (color >>> 24) & 0xFF;
+        int alpha = colorAlpha * inheritedAlpha / 255;
+        return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
+    private record FormatResult(int consumed, boolean hasColor, int color) {
+        private static final FormatResult NONE = new FormatResult(0, false, 0);
+    }
+}

@@ -1,0 +1,235 @@
+package ru.recoin.common.util.render.pipeline;
+
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.gl.GpuSampler;
+import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gl.UniformType;
+import net.minecraft.client.render.VertexFormats;
+import net.minecraft.util.Identifier;
+import org.lwjgl.system.MemoryUtil;
+
+import java.nio.ByteBuffer;
+import java.util.OptionalInt;
+
+public final class ShaderEspGlowPipeline {
+    private static final int MAX_RADIUS = 12;
+    private static final int GLOW_DATA_SIZE = 80;
+    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_shader_esp_glow");
+    private static final RenderPipeline MODEL_SOURCE = sourcePipeline("source", null);
+    private static final RenderPipeline MODEL_REDUCED_SOURCE = sourcePipeline("source_reduced", "DOWNSAMPLED_SOURCE");
+    private static final RenderPipeline MODEL_STRIP = sourcePipeline("strip", "STRIP_GLOW_MODELS");
+    private static final RenderPipeline MODEL_BLUR = bloomPipeline("blur", "HORIZONTAL", false);
+    private static final RenderPipeline MODEL_BLUR_VERTICAL = bloomPipeline("blur_vertical", "VERTICAL", false);
+    private static final RenderPipeline MODEL_BLOOM = bloomPipeline("bloom", null, true);
+    private static final RenderPipeline MODEL_RESOLVED_BLOOM = bloomPipeline("bloom_resolved", "RESOLVED", true);
+    private GpuBuffer vertex;
+    private ByteBuffer data;
+    private GpuTexture modelMask;
+    private GpuTextureView modelMaskView;
+    private GpuTexture modelSource;
+    private GpuTextureView modelSourceView;
+    private GpuTexture modelBlur;
+    private GpuTextureView modelBlurView;
+    private boolean modelCaptured;
+    private int blurDivisor;
+    private final float[] pairedTaps = new float[MAX_RADIUS];
+    private float cachedRadius = Float.NaN;
+    private int cachedDivisor;
+    private float centerWeight;
+    private int pairCount;
+
+    private static RenderPipeline sourcePipeline(String name, String define) {
+        RenderPipeline.Builder builder = RenderPipeline.builder()
+                .withLocation(Identifier.of("recoin", "pipeline/shader_esp_model_" + name))
+                .withVertexShader(SHADER)
+                .withFragmentShader(Identifier.of("minecraft", "core/recoin_shader_esp_source"))
+                .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
+                .withSampler("MaskSampler")
+                .withBlend(new BlendFunction(SourceFactor.ONE, DestFactor.ZERO, SourceFactor.ONE, DestFactor.ZERO))
+                .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                .withDepthWrite(false).withCull(false);
+        if (define != null) builder.withShaderDefine(define);
+        if (!name.equals("strip")) builder.withUniform("GlowSourceData", UniformType.UNIFORM_BUFFER);
+        return RenderPipelines.register(builder.build());
+    }
+
+    private static RenderPipeline bloomPipeline(String name, String define, boolean composite) {
+        RenderPipeline.Builder builder = RenderPipeline.builder()
+                .withLocation(Identifier.of("recoin", "pipeline/shader_esp_model_" + name))
+                .withVertexShader(SHADER)
+                .withFragmentShader(Identifier.of("minecraft", "core/recoin_shader_esp_bloom"))
+                .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
+                .withUniform("GlowData", UniformType.UNIFORM_BUFFER)
+                .withSampler("GlowSampler")
+                .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                .withDepthWrite(false).withCull(false);
+        if (define != null) builder.withShaderDefine(define);
+        if (composite) builder.withSampler("MaskSampler").withBlend(BlendFunction.ADDITIVE);
+        return RenderPipelines.register(builder.build());
+    }
+
+    public void beginFrame() {
+        modelCaptured = false;
+    }
+
+    public void captureModels(Framebuffer outline, boolean customColor, int color, int divisor) {
+        modelCaptured = false;
+        if (outline == null || outline.getColorAttachment() == null) return;
+        int width = outline.textureWidth;
+        int height = outline.textureHeight;
+        if (width <= 0 || height <= 0) return;
+        ensure();
+        if (modelMaskView == null || modelMaskView.getWidth(0) != width || modelMaskView.getHeight(0) != height
+                || blurDivisor != divisor) {
+            releaseModelTextures();
+            blurDivisor = divisor;
+            int blurWidth = Math.ceilDiv(width, divisor);
+            int blurHeight = Math.ceilDiv(height, divisor);
+            modelMask = RenderSystem.getDevice().createTexture(() -> "recoin:shader_esp_model_mask",
+                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                    TextureFormat.RGBA8, width, height, 1, 1);
+            modelMaskView = RenderSystem.getDevice().createTextureView(modelMask);
+            modelSource = RenderSystem.getDevice().createTexture(() -> "recoin:shader_esp_model_source",
+                    GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,
+                    TextureFormat.RGBA8, blurWidth, blurHeight, 1, 1);
+            modelSourceView = RenderSystem.getDevice().createTextureView(modelSource);
+            modelBlur = RenderSystem.getDevice().createTexture(() -> "recoin:shader_esp_model_blur",
+                    GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,
+                    TextureFormat.RGBA8, blurWidth, blurHeight, 1, 1);
+            modelBlurView = RenderSystem.getDevice().createTextureView(modelBlur);
+        }
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        encoder.copyTextureToTexture(outline.getColorAttachment(), modelMask, 0, 0, 0, 0, 0, width, height);
+        data.clear();
+        data.putFloat(((color >> 16) & 0xFF) / 255.0F);
+        data.putFloat(((color >> 8) & 0xFF) / 255.0F);
+        data.putFloat((color & 0xFF) / 255.0F);
+        data.putFloat(((color >>> 24) & 0xFF) / 255.0F);
+        data.putFloat(customColor ? 1.0F : 0.0F).putFloat(divisor).putFloat(0.0F).putFloat(0.0F).flip();
+        drawModelSource(encoder, divisor == 1 ? MODEL_SOURCE : MODEL_REDUCED_SOURCE, modelSourceView, EffectUniforms.write(data));
+        drawModelSource(encoder, MODEL_STRIP, outline.getColorAttachmentView(), null);
+        modelCaptured = true;
+    }
+
+    private void drawModelSource(CommandEncoder encoder, RenderPipeline pipeline, GpuTextureView target, GpuBufferSlice sourceUniforms) {
+        try (RenderPass pass = encoder.createRenderPass(() -> "recoin:shader_esp_model_source", target, OptionalInt.empty())) {
+            pass.setPipeline(pipeline);
+            pass.setVertexBuffer(0, vertex);
+            pass.bindTexture("MaskSampler", modelMaskView, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
+            if (sourceUniforms != null) pass.setUniform("GlowSourceData", sourceUniforms);
+            pass.draw(0, 6);
+        }
+    }
+
+    public void drawModels(Framebuffer main, float radius, float intensity, boolean fill) {
+        if (!modelCaptured || main == null || main.getColorAttachmentView() == null) return;
+        modelCaptured = false;
+        int width = main.textureWidth;
+        int height = main.textureHeight;
+        if (modelMaskView.getWidth(0) != width || modelMaskView.getHeight(0) != height) return;
+        updateBlurKernel(radius, blurDivisor);
+        data.clear();
+        data.putFloat(modelBlurView.getWidth(0)).putFloat(modelBlurView.getHeight(0)).putFloat(0.0F).putFloat(intensity);
+        data.putFloat(fill ? 1.0F : 0.0F).putFloat(centerWeight).putFloat(pairCount).putFloat(blurDivisor);
+        for (float tap : pairedTaps) data.putFloat(tap);
+        data.flip();
+        GpuBufferSlice uniforms = EffectUniforms.write(data);
+        GpuSampler sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        drawBlur(encoder, MODEL_BLUR, modelSourceView, modelBlurView, sampler, uniforms);
+        boolean reduced = blurDivisor != 1;
+        if (reduced) {
+            drawBlur(encoder, MODEL_BLUR_VERTICAL, modelBlurView, modelSourceView, sampler, uniforms);
+        }
+        try (RenderPass pass = encoder
+                .createRenderPass(() -> "recoin:shader_esp_model_bloom", main.getColorAttachmentView(), OptionalInt.empty())) {
+            pass.setPipeline(reduced ? MODEL_RESOLVED_BLOOM : MODEL_BLOOM);
+            pass.setVertexBuffer(0, vertex);
+            pass.bindTexture("MaskSampler", modelMaskView, sampler);
+            pass.bindTexture("GlowSampler", reduced ? modelSourceView : modelBlurView, sampler);
+            pass.setUniform("GlowData", uniforms);
+            pass.draw(0, 6);
+        }
+    }
+
+    private void drawBlur(CommandEncoder encoder, RenderPipeline pipeline, GpuTextureView from, GpuTextureView to,
+                          GpuSampler sampler, GpuBufferSlice uniforms) {
+        try (RenderPass pass = encoder.createRenderPass(() -> "recoin:shader_esp_blur", to, OptionalInt.empty())) {
+            pass.setPipeline(pipeline);
+            pass.setVertexBuffer(0, vertex);
+            pass.bindTexture("GlowSampler", from, sampler);
+            pass.setUniform("GlowData", uniforms);
+            pass.draw(0, 6);
+        }
+    }
+
+    private void updateBlurKernel(float radius, int divisor) {
+        if (cachedRadius == radius && cachedDivisor == divisor) return;
+        cachedRadius = radius;
+        cachedDivisor = divisor;
+        int taps = Math.clamp((int) Math.ceil(radius / divisor), 1, MAX_RADIUS);
+        double sigma = Math.max(1.0, radius * 0.5) / divisor;
+        double falloff = -0.5 / (sigma * sigma);
+        double total = 1.0;
+        pairCount = 0;
+        for (int tap = 1; tap <= taps; tap += 2) {
+            double first = Math.exp(falloff * tap * tap);
+            double second = tap < taps ? Math.exp(falloff * (tap + 1) * (tap + 1)) : 0.0;
+            double weight = first + second;
+            pairedTaps[pairCount * 2] = (float) (tap + second / weight);
+            pairedTaps[pairCount * 2 + 1] = (float) weight;
+            total += 2.0 * weight;
+            pairCount++;
+        }
+        centerWeight = (float) (1.0 / total);
+        for (int pair = 0; pair < pairCount; pair++) pairedTaps[pair * 2 + 1] /= (float) total;
+    }
+
+    private void releaseModelTextures() {
+        if (modelMaskView != null) modelMaskView.close();
+        if (modelMask != null) modelMask.close();
+        if (modelSourceView != null) modelSourceView.close();
+        if (modelSource != null) modelSource.close();
+        if (modelBlurView != null) modelBlurView.close();
+        if (modelBlur != null) modelBlur.close();
+        modelMaskView = null;
+        modelMask = null;
+        modelSourceView = null;
+        modelSource = null;
+        modelBlurView = null;
+        modelBlur = null;
+        modelCaptured = false;
+    }
+
+    public void close() {
+        releaseModelTextures();
+        if (vertex != null) vertex.close();
+        if (data != null) MemoryUtil.memFree(data);
+        vertex = null;
+        data = null;
+    }
+
+    private void ensure() {
+        if (data != null) return;
+        data = MemoryUtil.memAlloc(GLOW_DATA_SIZE);
+        ByteBuffer dummy = MemoryUtil.memAlloc(4).putInt(0).flip();
+        vertex = RenderSystem.getDevice().createBuffer(() -> "recoin:shader_esp_glow_vertex",
+                GpuBuffer.USAGE_VERTEX, dummy);
+        MemoryUtil.memFree(dummy);
+    }
+}

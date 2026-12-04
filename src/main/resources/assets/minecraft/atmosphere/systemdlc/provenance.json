@@ -1,0 +1,145 @@
+{
+  "source": "SystemDLC_Portable_BetaFix.zip/systemdlc.offline.dll",
+  "sha256": "063951076a6d65126a6b7dfe1e0b07cd41d0c1a8707c0f0cbe0acda1fe923b8b",
+  "settings": 141,
+  "modes": [
+    "dawn",
+    "dust",
+    "snow",
+    "japan",
+    "autumn",
+    "fireflies",
+    "halloween",
+    "storm"
+  ],
+  "originalShaders": [
+    {
+      "file": "dawn.fsh",
+      "samplers": [
+        "Sampler0",
+        "Sampler1"
+      ],
+      "originalSha256": "77f94071f087267bb97cd2a0bb49b7a405ea72beaa7d1a6d1360299d45da5e16"
+    },
+    {
+      "file": "fullscreen.vsh",
+      "samplers": [],
+      "originalSha256": "9fc14f10c43f870e71ed59cb98294dab7996a4caa79fc3297b90e8fb42c0face"
+    },
+    {
+      "file": "mood_autumn.fsh",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ],
+      "originalSha256": "7596c6ff95fba88566ae65cff4fbc395fe5e817c93e27f54224dc59b1be0c2bf"
+    },
+    {
+      "file": "mood_bokeh.fsh",
+      "samplers": [
+        "Sampler0"
+      ],
+      "originalSha256": "3809afb2a55412901748f6adedde9c3006c0a88567a83b38bce44378f3e6f154"
+    },
+    {
+      "file": "mood_dust.fsh",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ],
+      "originalSha256": "7a641f7040ff36fffe0a3a4c8b2f530836f36f25fc8874fa619d8514623e70f6"
+    },
+    {
+      "file": "mood_fireflies.fsh",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ],
+      "originalSha256": "3037333d371fbbabf2501e75f8c26a5dd266d2623dcd153a6ccaf2fe2b51f47f"
+    },
+    {
+      "file": "mood_halloween.fsh",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ],
+      "originalSha256": "f87dff34a4d7adf9083c6b9b28b6ecd7e527892ffe6e19ed7855f0131811ae00"
+    },
+    {
+      "file": "mood_japan.fsh",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ],
+      "originalSha256": "9ca16fccf610856dc379aa889ee50ab8eb14570208d7bd2c37df778b88389339"
+    },
+    {
+      "file": "mood_lights.fsh",
+      "samplers": [
+        "Sampler0",
+        "Sampler1"
+      ],
+      "originalSha256": "614390e707157593bb830f0c7b221375ada1470ab6a938bebc27c390106e809c"
+    },
+    {
+      "file": "mood_snow.fsh",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ],
+      "originalSha256": "561ff8b72f1e0a4ed918606698a55df86655369d6269c8cbdfb9c827289330c2"
+    },
+    {
+      "file": "mood_storm.fsh",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ],
+      "originalSha256": "a4c597942fb50a41ba0bcf12bdfd7cc5cb10f362c95fc0b2ed3ac2ff94699498"
+    },
+    {
+      "file": "mood_streak.fsh",
+      "samplers": [
+        "Sampler0",
+        "Sampler1"
+      ],
+      "originalSha256": "d62c4d1ef0de909563edac4acd68ff2ed07797c8087eb7684653294d1e54878e"
+    },
+    {
+      "file": "precip.fsh",
+      "samplers": [
+        "Scene"
+      ],
+      "originalSha256": "a3aad3481c2ff26824b4576bfd51edd116ae2e4fd5994d4fa6a0129b26a22756"
+    },
+    {
+      "file": "precip.vsh",
+      "samplers": [
+        "Columns"
+      ],
+      "originalSha256": "d1f17227f1b8a0d1ed3a4dee30045a82e5359cab8949577ec4d6e6ae785628e6"
+    },
+    {
+      "file": "prop.fsh",
+      "samplers": [],
+      "originalSha256": "4988c62a13c404afca2f8112f1d7b519facb716d44d8fc53b96f1e4d58590a73"
+    },
+    {
+      "file": "prop.vsh",
+      "samplers": [],
+      "originalSha256": "2fa8e12bbb6cd4b359984eb2195feaa0a11408701f242532131a58b501273c4c"
+    }
+  ],
+  "adaptations": [
+    "Shared std140 uniform block for Minecraft RenderPipeline",
+    "Lossless packed heightmap columns for RGBA8 texture format",
+    "Fullscreen quad replaced with an oversized triangle for Minecraft TRIANGLES draw mode"
+  ]
+}

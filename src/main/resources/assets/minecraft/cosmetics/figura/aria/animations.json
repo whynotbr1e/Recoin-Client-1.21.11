@@ -1,0 +1,31 @@
+[
+  {
+    "mdl": "model",
+    "name": "idle_1",
+    "loop": "loop",
+    "len": 4
+  },
+  {
+    "mdl": "model",
+    "name": "idle_2",
+    "loop": "loop",
+    "len": 2
+  },
+  {
+    "mdl": "model",
+    "name": "idle_3",
+    "loop": "loop",
+    "len": 2
+  },
+  {
+    "mdl": "model",
+    "name": "idle_4",
+    "loop": "loop",
+    "len": 1
+  },
+  {
+    "mdl": "model",
+    "name": "blink",
+    "len": 1.5199999809265137
+  }
+]

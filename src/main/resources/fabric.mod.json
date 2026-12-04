@@ -1,0 +1,48 @@
+
+{
+  "schemaVersion": 1,
+  "accessWidener": "matebal.accesswidener",
+  "id": "insidethesystem",
+  "version": "2.0",
+  "name": "Inside The System",
+  "description": "Minecraft Modification",
+  "authors": [
+    "dregir5"
+  ],
+  "icon": "insidethesystem-icon.png",
+  "contact": {
+    "website": "https://recoindlc.fun",
+    "repo": "none"
+  },
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "ru.recoin.core.Main"
+    ],
+    "sodium:config_api_user": [
+      "ru.recoin.api.mods.zakoopt.SodiumOptions"
+    ],
+    "modmenu": [
+      "ru.recoin.api.mods.zakoopt.ModMenuEntry"
+    ]
+  },
+  "mixins": [
+    "mixins.json",
+    "zakoopt.mixins.json"
+  ],
+  "custom": {
+    "badoptimizations:cache_hooks": {
+      "lightmap": "ru.recoin.common.compat.BadOptimizationsLightmapHook"
+    }
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "baritone": "=1.9.5",
+    "fabric": "*",
+    "minecraft": "~1.21.11"
+  },
+  "suggests": {
+    "mcef-modern": "*"
+  }
+}

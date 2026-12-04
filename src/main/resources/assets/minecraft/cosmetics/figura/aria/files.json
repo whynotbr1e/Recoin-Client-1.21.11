@@ -1,0 +1,27 @@
+{
+  "id": "skin:aria",
+  "offset": 72523937,
+  "end": 72856154,
+  "directory": "skin/aria",
+  "textures": [
+    {
+      "name": "eyes",
+      "file": "textures/eyes.png",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "name": "texture",
+      "file": "textures/texture.png",
+      "width": 128,
+      "height": 128
+    }
+  ],
+  "scripts": [
+    "scripts/lib.SquAPI.lua",
+    "scripts/lib.SquAssets.lua",
+    "scripts/lib.swinging_physics.lua",
+    "scripts/license.lua",
+    "scripts/script.lua"
+  ]
+}

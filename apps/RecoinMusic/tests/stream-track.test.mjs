@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {streamTrack} from '../dist/stream-track.mjs';
+test('reuse full metadata from the library and public search results',()=>{const saved={id:'soundcloud:https://soundcloud.com/kaiangel-9mice/gladiator',permalink:'https://soundcloud.com/kaiangel-9mice/gladiator',title:'gladiator',artist:'Kai Angel',duration:99,artwork:'https://example.com/cover.jpg'};assert.equal(streamTrack(saved.permalink+'?si=tracking',[saved]),saved);assert.equal(streamTrack('https://m.soundcloud.com/kaiangel-9mice/gladiator',[saved]),saved);});
+test('direct links start with metadata pending and do not require another HTTP call',()=>{const track=streamTrack('https://soundcloud.com/forss/flickermood');assert.equal(track.pendingMetadata,true);assert.equal(track.id,'soundcloud:https://soundcloud.com/forss/flickermood');assert.equal(track.soundcloud,true);assert.equal(track.permalink,'https://soundcloud.com/forss/flickermood');});
+test('reject unrelated origins, credentials, playlist links and service routes',()=>{for(const url of ['https://soundcloud.com.evil.com/a/b','https://example.com/a/b','https://user:pass@soundcloud.com/a/b','javascript:alert(1)','https://soundcloud.com/search/sounds?q=test','https://soundcloud.com/user/sets/album'])assert.throws(()=>streamTrack(url));});

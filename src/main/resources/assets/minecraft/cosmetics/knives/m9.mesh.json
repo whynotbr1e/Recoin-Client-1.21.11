@@ -1,0 +1,43 @@
+{
+  "source": "https://csgoskins.gg/items/m9-bayonet-vanilla",
+  "mesh_source": "https://cdn.csgoskins.gg/public/images/objects/v6/static/assets/weapons/models/knife_m9/mesh.glb",
+  "sha256": "bede81e28f5c82c802d12d3751a8440354a5a7d450f7c6046099332e3381c194",
+  "vertices": 8749,
+  "texture_source": "https://cdn.csgoskins.gg/public/images/objects/v6/static/assets/vanilla/knife_m9_bay_color_psd_a4b8e53b.png",
+  "texture_sha256": "e077dff2a0875abf9e944c1740a76704a87d34516fb738a00fcf710d91994e39",
+  "triangles": 10124,
+  "parts": [
+    "weapon"
+  ],
+  "offset_pixels": [
+    0.04436899690995835,
+    9.237523801134145,
+    0.2767534558414758
+  ],
+  "axes": [
+    [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      -1.0
+    ]
+  ],
+  "grip": {
+    "bone": "weapon",
+    "position_pixels": [
+      0.04436899690995835,
+      9.237523801134145,
+      2.0767534558414757
+    ],
+    "idle_error_pixels": 8.881784197001252e-16
+  }
+}

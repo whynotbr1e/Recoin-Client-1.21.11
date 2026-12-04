@@ -1,0 +1,10 @@
+const {app,BrowserWindow}=require('electron');
+const path=require('node:path');
+const fs=require('node:fs');
+const os=require('node:os');
+const assert=require('node:assert/strict');
+const {createMusicSearch}=require('../desktop/music-search.cjs');
+const profile=fs.mkdtempSync(path.join(os.tmpdir(),'recoin-memory-'));app.setPath('userData',profile);app.setPath('sessionData',profile);
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const snapshot=()=>({privateKB:app.getAppMetrics().reduce((sum,process)=>sum+(process.memory.privateBytes||0),0),processes:app.getAppMetrics().length,windows:BrowserWindow.getAllWindows().length});
+app.whenReady().then(async()=>{let owner;try{owner=new BrowserWindow({show:false,width:1280,height:1000,webPreferences:{offscreen:true,sandbox:true,backgroundThrottling:false}});await owner.loadURL('about:blank');const oldModule=path.join(__dirname,'../release/win-unpacked/resources/app.asar/desktop/music-search.cjs');const previous=require(oldModule).createMusicSearch(owner);await previous.search({query:'phonk',limit:24});await wait(1500);const before=snapshot();previous.close();await wait(1200);const optimized=createMusicSearch(owner);await optimized.search({query:'phonk',limit:24});await wait(1500);const after=snapshot();assert.equal(optimized.stats().activeBrowser,false);assert.equal(after.windows,1);assert.ok(after.privateKB<before.privateKB);console.log(JSON.stringify({before,after,savedMB:Math.round((before.privateKB-after.privateKB)/1024),scope:'same test process, one completed catalogue search'},null,2));optimized.close();owner.destroy();app.exit(0);}catch(error){console.error(error.stack);if(owner&&!owner.isDestroyed())owner.destroy();app.exit(1);}});

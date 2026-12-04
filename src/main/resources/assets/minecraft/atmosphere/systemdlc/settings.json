@@ -1,0 +1,2421 @@
+[
+  {
+    "key": "mode",
+    "type": "select",
+    "nativeCallOffset": 3780013,
+    "label": "Режим",
+    "description": "Какую пору суток или какое настроение рисует атмосфера",
+    "localizationHashes": [
+      "7953d675bb68732c",
+      "9ec0293e5ffca60a"
+    ],
+    "options": [
+      "dawn",
+      "dust",
+      "snow",
+      "japan",
+      "autumn",
+      "fireflies",
+      "halloween",
+      "storm"
+    ],
+    "default": "dawn",
+    "nativeMemberOffset": 448,
+    "id": "field_1c0",
+    "parent": null
+  },
+  {
+    "key": "density",
+    "type": "number",
+    "default": 0.35,
+    "min": 0.05,
+    "max": 0.8,
+    "step": 0.01,
+    "nativeCallOffset": 3780241,
+    "label": "Плотность",
+    "description": "Насколько густой слой",
+    "localizationHashes": [
+      "783a42c78c63540b",
+      "75e3a86fe2e87d17"
+    ],
+    "nativeMemberOffset": 760,
+    "id": "field_2f8",
+    "parent": null
+  },
+  {
+    "key": "scatter_height",
+    "type": "number",
+    "default": 76,
+    "min": 60,
+    "max": 120,
+    "step": 1,
+    "nativeCallOffset": 3780457,
+    "label": "Высота рассеивания",
+    "description": "На какой высоте туман рассеивается",
+    "localizationHashes": [
+      "11f082ce04101eef",
+      "64cf5d27663d8425"
+    ],
+    "nativeMemberOffset": 1080,
+    "id": "field_438",
+    "parent": null
+  },
+  {
+    "key": "god_rays",
+    "type": "number",
+    "default": 75,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "nativeCallOffset": 3780672,
+    "label": "Лучи света",
+    "description": "Насколько заметны лучи от солнца",
+    "localizationHashes": [
+      "234ee8484cadaa3f",
+      "9828633b1ecbde46"
+    ],
+    "nativeMemberOffset": 1400,
+    "id": "field_578",
+    "parent": null
+  },
+  {
+    "key": "softness",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "nativeCallOffset": 3780862,
+    "label": "Мягкость",
+    "description": "Насколько картинка размывается в тумане",
+    "localizationHashes": [
+      "d020590aca32dc98",
+      "7d8e472fa9428462"
+    ],
+    "nativeMemberOffset": 1720,
+    "id": "field_6b8",
+    "parent": null
+  },
+  {
+    "key": "dawn_color",
+    "type": "color",
+    "default": "0xffffad7a",
+    "nativeCallOffset": 3781000,
+    "label": "Цвет зари",
+    "description": "Тёплая половина неба и тумана",
+    "localizationHashes": [
+      "6cd59c59e2ba08c3",
+      "bb43da8b51e7151d"
+    ],
+    "nativeMemberOffset": 2040,
+    "id": "field_7f8",
+    "parent": null
+  },
+  {
+    "key": "amount",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "nativeCallOffset": 3781199,
+    "label": "Частицы",
+    "description": "Сколько частиц в воздухе",
+    "localizationHashes": [
+      "e39dfcef78018108",
+      "74347c98241edcf0"
+    ],
+    "nativeMemberOffset": 2296,
+    "id": "field_8f8",
+    "parent": null
+  },
+  {
+    "key": "ground",
+    "type": "number",
+    "default": 100,
+    "min": 0,
+    "max": 200,
+    "step": 5,
+    "nativeCallOffset": 3781411,
+    "label": "На земле",
+    "description": "Сколько снега, лепестков или листьев лежит на земле; 0 — ничего",
+    "localizationHashes": [
+      "51c8fbdaf2a25bd5",
+      "3fb3e570556e8b9c"
+    ],
+    "nativeMemberOffset": 2616,
+    "id": "field_a38",
+    "parent": null
+  },
+  {
+    "key": "speed",
+    "type": "number",
+    "default": 100,
+    "min": 10,
+    "max": 300,
+    "step": 5,
+    "nativeCallOffset": 3781617,
+    "label": "Скорость",
+    "description": "Как быстро движутся ветер и частицы",
+    "localizationHashes": [
+      "91c718195c073b95",
+      "0c49c7687b96d047"
+    ],
+    "nativeMemberOffset": 2936,
+    "id": "field_b78",
+    "parent": null
+  },
+  {
+    "key": "haze",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "nativeCallOffset": 3781813,
+    "label": "Дымка",
+    "description": "Насколько густой воздух",
+    "localizationHashes": [
+      "fdcdbbd5cb78a3c2",
+      "9c12bd93aba4b35d"
+    ],
+    "nativeMemberOffset": 3256,
+    "id": "field_cb8",
+    "parent": null
+  },
+  {
+    "key": "grade",
+    "type": "number",
+    "default": 70,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "nativeCallOffset": 3782012,
+    "label": "Тонировка",
+    "description": "Насколько сильно кадр уходит в цвета настроения",
+    "localizationHashes": [
+      "9da0453a86fda999",
+      "2fc77a9e02384747"
+    ],
+    "nativeMemberOffset": 3576,
+    "id": "field_df8",
+    "parent": null
+  },
+  {
+    "key": "vignette",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "nativeCallOffset": 3782217,
+    "label": "Виньетка",
+    "description": "Затемнение по углам; в пыли — блики и пыль на линзе",
+    "localizationHashes": [
+      "a11bb6569ba79fcc",
+      "d805c57b23e4d249"
+    ],
+    "nativeMemberOffset": 3896,
+    "id": "field_f38",
+    "parent": null
+  },
+  {
+    "key": "frost",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3782406,
+    "label": "Иней",
+    "description": "Иней на линзе по углам экрана; 0 — нет",
+    "localizationHashes": [
+      "38bb53644fd4e558",
+      "4adf4c15de05efc8"
+    ],
+    "nativeMemberOffset": 4216,
+    "id": "field_1078",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "shelter",
+    "type": "number",
+    "default": 10,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3782601,
+    "label": "Под навесом",
+    "description": "Сколько снега ложится под крышей и под кроной; 0 — ничего",
+    "localizationHashes": [
+      "cfe339015d2a65d6",
+      "a2a3cdafc163f796"
+    ],
+    "nativeMemberOffset": 4536,
+    "id": "field_11b8",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "cold_shadows",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3782790,
+    "label": "Холодные тени",
+    "description": "Насколько синеют углы и впадины в снегу; 0 — нет",
+    "localizationHashes": [
+      "cd2edeaaa30649b7",
+      "833f6b8fde3fa948"
+    ],
+    "nativeMemberOffset": 4856,
+    "id": "field_12f8",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "drifts",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3782985,
+    "label": "Сугробы у стен",
+    "description": "Сугробы с подветренной стороны стен и деревьев; 0 — нет",
+    "localizationHashes": [
+      "18348cb26c52c1f8",
+      "e6fcfdf1bfa91ebc"
+    ],
+    "nativeMemberOffset": 5176,
+    "id": "field_1438",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "thickness",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3783174,
+    "label": "Толщина",
+    "description": "Сколько снега свисает с краёв блоков; 0 — нет",
+    "localizationHashes": [
+      "dbddb7c9719cb826",
+      "a50fd52b6b3a20d7"
+    ],
+    "nativeMemberOffset": 5496,
+    "id": "field_1578",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "texture",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3783369,
+    "label": "Фактура",
+    "description": "Зерно и рябь от ветра на снегу; 0 — гладкий",
+    "localizationHashes": [
+      "ef3a7f8840f0db30",
+      "60378be7eb476b1f"
+    ],
+    "nativeMemberOffset": 5816,
+    "id": "field_16b8",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "sparkle",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3783561,
+    "label": "Искры",
+    "description": "Как снег вспыхивает искрами, пока идёшь; 0 — нет",
+    "localizationHashes": [
+      "218d1546a54980ab",
+      "07582adc187e79ba"
+    ],
+    "nativeMemberOffset": 6136,
+    "id": "field_17f8",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "leaves",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3783759,
+    "label": "Снег на листве",
+    "description": "Снег на боках листвы; 0 — только сверху",
+    "localizationHashes": [
+      "e2392beb02c7226f",
+      "d39b0b4f9a80ddbd"
+    ],
+    "nativeMemberOffset": 6456,
+    "id": "field_1938",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "ice",
+    "type": "number",
+    "default": 85,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3783958,
+    "label": "Лёд",
+    "description": "Лёд на стоячей воде; 0 — вода открыта",
+    "localizationHashes": [
+      "41f3ab527f5abd61",
+      "cde8d6dcfd241468"
+    ],
+    "nativeMemberOffset": 6776,
+    "id": "field_1a78",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "cloud_shadows",
+    "type": "number",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3784169,
+    "label": "Тени облаков",
+    "description": "Тени облаков, плывущие по земле; 0 — нет",
+    "localizationHashes": [
+      "5404b20e5b5f0a8d",
+      "b5cc8c1e3e6eaf31"
+    ],
+    "nativeMemberOffset": 7096,
+    "id": "field_1bb8",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "daytime",
+    "type": "boolean",
+    "default": true,
+    "nativeCallOffset": 3784300,
+    "label": "Время суток",
+    "description": "Небо и дымка темнеют к ночи вместе с миром",
+    "localizationHashes": [
+      "a424f54498de04f3",
+      "b86fc20c8bf2b07c"
+    ],
+    "nativeMemberOffset": 7416,
+    "id": "field_1cf8",
+    "parent": "snow_cover"
+  },
+  {
+    "key": "snow_cover",
+    "type": "group",
+    "nativeCallOffset": 3784649,
+    "label": "Снег",
+    "description": "Что лежит: иней, сугробы, лёд и искры",
+    "localizationHashes": [
+      "b73ac76245ed2296",
+      "3418f405a3ccc7a9"
+    ],
+    "nativeMemberOffset": 7664,
+    "id": "field_1df0",
+    "parent": null
+  },
+  {
+    "key": "flake_size",
+    "type": "number",
+    "default": 100,
+    "min": 50,
+    "max": 200,
+    "step": 5,
+    "nativeCallOffset": 3784843,
+    "label": "Размер хлопьев",
+    "description": "Насколько крупные снежинки",
+    "localizationHashes": [
+      "3aeffa980185ee59",
+      "dcdf91c0d67bffa0"
+    ],
+    "nativeMemberOffset": 7952,
+    "id": "field_1f10",
+    "parent": "snowfall"
+  },
+  {
+    "key": "clumps",
+    "type": "number",
+    "default": 25,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3785050,
+    "label": "Крупные хлопья",
+    "description": "Сколько снежинок слиплось в хлопья; 0 — только мелкие",
+    "localizationHashes": [
+      "8625c4335d7f04a3",
+      "f71f64d4e29ed0de"
+    ],
+    "nativeMemberOffset": 8272,
+    "id": "field_2050",
+    "parent": "snowfall"
+  },
+  {
+    "key": "wind",
+    "type": "number",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3785249,
+    "label": "Ветер",
+    "description": "Сила ветра: косой снегопад, позёмка, тени облаков",
+    "localizationHashes": [
+      "86a08d596423ee34",
+      "54dd3bb471913063"
+    ],
+    "nativeMemberOffset": 8592,
+    "id": "field_2190",
+    "parent": "snowfall"
+  },
+  {
+    "key": "spindrift",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3785454,
+    "label": "Позёмка",
+    "description": "Снег, который порывы гонят по земле; 0 — нет",
+    "localizationHashes": [
+      "934a562eba377be6",
+      "089d6a227c87fb79"
+    ],
+    "nativeMemberOffset": 8912,
+    "id": "field_22d0",
+    "parent": "snowfall"
+  },
+  {
+    "key": "far_snow",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3785653,
+    "label": "Снег вдали",
+    "description": "Снегопад дальше ближних снежинок; 0 — нет",
+    "localizationHashes": [
+      "edcfb93be1fee1e6",
+      "0be54f5dfdf2cd94"
+    ],
+    "nativeMemberOffset": 9232,
+    "id": "field_2410",
+    "parent": "snowfall"
+  },
+  {
+    "key": "snowfall",
+    "type": "group",
+    "nativeCallOffset": 3785925,
+    "label": "Снегопад",
+    "description": "Что падает: хлопья, ветер и позёмка",
+    "localizationHashes": [
+      "e39e9b941b228a3d",
+      "6909f60c486ce492"
+    ],
+    "nativeMemberOffset": 9552,
+    "id": "field_2550",
+    "parent": null
+  },
+  {
+    "key": "gusts",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3786125,
+    "label": "Порывы ветра",
+    "description": "Порывы, что гонят листья и клонят пламя; 0 — тихо",
+    "localizationHashes": [
+      "a6a75f56ac44e40f",
+      "91852ae9d377df8a"
+    ],
+    "nativeMemberOffset": 9840,
+    "id": "field_2670",
+    "parent": null
+  },
+  {
+    "key": "quality",
+    "type": "select",
+    "nativeCallOffset": 3786540,
+    "label": "Качество",
+    "description": "Сколько деталей рисует Хэллоуин: облака, туман, тыквы, паутина; ниже — быстрее",
+    "localizationHashes": [
+      "ff3b79c5e14da5bc",
+      "da515483c5e5f63b"
+    ],
+    "options": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "default": "medium",
+    "nativeMemberOffset": 10160,
+    "id": "field_27b0",
+    "parent": null
+  },
+  {
+    "key": "moon",
+    "type": "toggle_color",
+    "default": true,
+    "color": "0xfff3e6cc",
+    "nativeCallOffset": 3786707,
+    "label": "Луна",
+    "description": "Полная луна: её свет на мире, ореол и лучи",
+    "localizationHashes": [
+      "0ff96a5f40b19130",
+      "fe98ebaa41320eb1"
+    ],
+    "nativeMemberOffset": 10472,
+    "id": "field_28e8",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "moon_size",
+    "type": "number",
+    "default": 100,
+    "min": 40,
+    "max": 250,
+    "step": 5,
+    "nativeCallOffset": 3786917,
+    "label": "Размер луны",
+    "description": "Насколько велика луна на небе",
+    "localizationHashes": [
+      "909c79722a599d1f",
+      "796498dd26a8b882"
+    ],
+    "nativeMemberOffset": 11216,
+    "id": "field_2bd0",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "moon_height",
+    "type": "number",
+    "default": 18,
+    "min": 6,
+    "max": 60,
+    "step": 1,
+    "nativeCallOffset": 3787129,
+    "label": "Высота луны",
+    "description": "Как высоко над горизонтом стоит луна",
+    "localizationHashes": [
+      "47276d6226a49a83",
+      "b62e819a7dacd900"
+    ],
+    "nativeMemberOffset": 11536,
+    "id": "field_2d10",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "halo",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3787334,
+    "label": "Ореол",
+    "description": "Свечение вокруг луны и кольцо гало; 0 — нет",
+    "localizationHashes": [
+      "52db861c1cae8fbd",
+      "b73b660947803f0c"
+    ],
+    "nativeMemberOffset": 11856,
+    "id": "field_2e50",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "moon_rays",
+    "type": "number",
+    "default": 45,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3787540,
+    "label": "Лучи луны",
+    "description": "Лучи лунного света в тумане и дымке; 0 — нет",
+    "localizationHashes": [
+      "c5e46c5e4e080e20",
+      "acb3e9ff373364f8"
+    ],
+    "nativeMemberOffset": 12176,
+    "id": "field_2f90",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "stars",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3787737,
+    "label": "Звёзды",
+    "description": "Сколько звёзд видно; у луны их меньше; 0 — нет",
+    "localizationHashes": [
+      "3c83892283fbfac5",
+      "bf2dc139b005fe5b"
+    ],
+    "nativeMemberOffset": 12496,
+    "id": "field_30d0",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "meteors",
+    "type": "number",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3787949,
+    "label": "Метеоры",
+    "description": "Как часто по небу чиркает метеор; 0 — никогда",
+    "localizationHashes": [
+      "ac7daa8b2dfb4b7a",
+      "9b9e489f50de5763"
+    ],
+    "nativeMemberOffset": 12816,
+    "id": "field_3210",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "clouds",
+    "type": "number",
+    "default": 45,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3788157,
+    "label": "Облака",
+    "description": "Рваные облака с серебристой каймой; 0 — ясно",
+    "localizationHashes": [
+      "ec1d94b6f0790338",
+      "9d919b26a5f96a5d"
+    ],
+    "nativeMemberOffset": 13136,
+    "id": "field_3350",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "cloud_shadows",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3788364,
+    "label": "Тени облаков",
+    "description": "Как облака, закрывая луну, затемняют землю; 0 — нет",
+    "localizationHashes": [
+      "c2c8cba72f7b9f85",
+      "b5cc8c1e3e6eaf31"
+    ],
+    "nativeMemberOffset": 13456,
+    "id": "field_3490",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "lightning",
+    "type": "number",
+    "default": 20,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3788580,
+    "label": "Зарницы",
+    "description": "Как часто вдали беззвучно вспыхивают облака; 0 — никогда",
+    "localizationHashes": [
+      "e56601c614f1a2ba",
+      "e278edc2e47e6fb7"
+    ],
+    "nativeMemberOffset": 13776,
+    "id": "field_35d0",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "silhouettes",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3788791,
+    "label": "Силуэты",
+    "description": "Холмы и голые деревья на горизонте; 0 — нет",
+    "localizationHashes": [
+      "75f6fc1ef7a8d18d",
+      "d7edab5f94650598"
+    ],
+    "nativeMemberOffset": 14096,
+    "id": "field_3710",
+    "parent": "halloween_sky"
+  },
+  {
+    "key": "halloween_sky",
+    "type": "group",
+    "nativeCallOffset": 3789147,
+    "label": "Небо",
+    "description": "Луна, облака, звёзды, зарницы и горизонт",
+    "localizationHashes": [
+      "2a391f0df42d0642",
+      "72b6600bd0d8798a"
+    ],
+    "nativeMemberOffset": 14416,
+    "id": "field_3850",
+    "parent": null
+  },
+  {
+    "key": "ground_fog",
+    "type": "number",
+    "default": 55,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3789358,
+    "label": "Низкий туман",
+    "description": "Туман, лежащий в низинах; 0 — нет",
+    "localizationHashes": [
+      "ea2404cfd11573ec",
+      "ba8ab2a0b39293b4"
+    ],
+    "nativeMemberOffset": 14704,
+    "id": "field_3970",
+    "parent": "halloween_fog"
+  },
+  {
+    "key": "fog_height",
+    "type": "number",
+    "default": 2,
+    "min": 0.5,
+    "max": 6,
+    "step": 0.5,
+    "nativeCallOffset": 3789590,
+    "label": "Высота тумана",
+    "description": "До какой высоты над низиной поднимается туман",
+    "localizationHashes": [
+      "77344a625be5a974",
+      "603c8efd46e37192"
+    ],
+    "nativeMemberOffset": 15024,
+    "id": "field_3ab0",
+    "parent": "halloween_fog"
+  },
+  {
+    "key": "fog_tendrils",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3789785,
+    "label": "Клубы",
+    "description": "Насколько туман рваный и как он плывёт; 0 — ровная пелена",
+    "localizationHashes": [
+      "37666f1252c2f70d",
+      "67da43cdea1411cf"
+    ],
+    "nativeMemberOffset": 15344,
+    "id": "field_3bf0",
+    "parent": "halloween_fog"
+  },
+  {
+    "key": "fog_color",
+    "type": "color",
+    "default": "0xff59667a",
+    "nativeCallOffset": 3789926,
+    "label": "Цвет тумана",
+    "description": "Оттенок тумана и дымки в лунном свете",
+    "localizationHashes": [
+      "8f6413521bdcee07",
+      "e4003eda4f785325"
+    ],
+    "nativeMemberOffset": 15664,
+    "id": "field_3d30",
+    "parent": "halloween_fog"
+  },
+  {
+    "key": "halloween_fog",
+    "type": "group",
+    "nativeCallOffset": 3790167,
+    "label": "Туман",
+    "description": "Туман, лежащий в низинах",
+    "localizationHashes": [
+      "08c3287e3dc9fb8e",
+      "eed24b5b011591a6"
+    ],
+    "nativeMemberOffset": 15920,
+    "id": "field_3e30",
+    "parent": null
+  },
+  {
+    "key": "always_night",
+    "type": "boolean",
+    "default": true,
+    "nativeCallOffset": 3790297,
+    "label": "Ночь всегда",
+    "description": "Держит ночь и ясную погоду, пока включён Хэллоуин; выключено — время мира как есть",
+    "localizationHashes": [
+      "c7a03396488924f1",
+      "c94902ec515c7e77"
+    ],
+    "nativeMemberOffset": 16208,
+    "id": "field_3f50",
+    "parent": "halloween_world"
+  },
+  {
+    "key": "moonlight",
+    "type": "number",
+    "default": 100,
+    "min": 0,
+    "max": 200,
+    "step": 5,
+    "nativeCallOffset": 3790501,
+    "label": "Лунный свет",
+    "description": "Сила холодного света луны на мире",
+    "localizationHashes": [
+      "0240d131e104114f",
+      "94351e09dece7b23"
+    ],
+    "nativeMemberOffset": 16456,
+    "id": "field_4048",
+    "parent": "halloween_world"
+  },
+  {
+    "key": "cold_shadows",
+    "type": "number",
+    "default": 65,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3790705,
+    "label": "Холодные тени",
+    "description": "Насколько глубоки синие тени в углах; 0 — нет",
+    "localizationHashes": [
+      "14eac9596b9f5172",
+      "833f6b8fde3fa948"
+    ],
+    "nativeMemberOffset": 16776,
+    "id": "field_4188",
+    "parent": "halloween_world"
+  },
+  {
+    "key": "blue_night",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3790903,
+    "label": "Синева ночи",
+    "description": "Как глаз видит в темноте: тёмное синеет и теряет цвет; 0 — нет",
+    "localizationHashes": [
+      "9810859cfb22fbf1",
+      "bcd8660d0d5ad467"
+    ],
+    "nativeMemberOffset": 17096,
+    "id": "field_42c8",
+    "parent": "halloween_world"
+  },
+  {
+    "key": "wither",
+    "type": "number",
+    "default": 70,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3791103,
+    "label": "Увядание",
+    "description": "Насколько пожухли трава и листва; 0 — как есть",
+    "localizationHashes": [
+      "b222c37e6deb3676",
+      "332179e7a88ee528"
+    ],
+    "nativeMemberOffset": 17416,
+    "id": "field_4408",
+    "parent": "halloween_world"
+  },
+  {
+    "key": "wetness",
+    "type": "number",
+    "default": 45,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3791293,
+    "label": "Сырость",
+    "description": "Мокрая, потемневшая земля и блеск на ней; 0 — сухо",
+    "localizationHashes": [
+      "60393e2a692db055",
+      "bd6466201bc9b363"
+    ],
+    "nativeMemberOffset": 17736,
+    "id": "field_4548",
+    "parent": "halloween_world"
+  },
+  {
+    "key": "puddles",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3791510,
+    "label": "Лужи",
+    "description": "Лужи на земле, в которых отражаются луна и огни; 0 — нет",
+    "localizationHashes": [
+      "ac2d3b2f367a9cd7",
+      "2682aaaa56d77490"
+    ],
+    "nativeMemberOffset": 18056,
+    "id": "field_4688",
+    "parent": "halloween_world"
+  },
+  {
+    "key": "reflections",
+    "type": "number",
+    "default": 70,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3791709,
+    "label": "Отражения",
+    "description": "Вода отражает ночное небо и лунную дорожку; 0 — нет",
+    "localizationHashes": [
+      "a79ee90174ce7ae0",
+      "33fb37117d83f731"
+    ],
+    "nativeMemberOffset": 18376,
+    "id": "field_47c8",
+    "parent": "halloween_world"
+  },
+  {
+    "key": "halloween_world",
+    "type": "group",
+    "nativeCallOffset": 3792027,
+    "label": "Мир",
+    "description": "Ночь, свет луны, тени, синева ночи, увядание и сырость",
+    "localizationHashes": [
+      "38855076d10d49d6",
+      "4aaa912e153ce396"
+    ],
+    "nativeMemberOffset": 18696,
+    "id": "field_4908",
+    "parent": null
+  },
+  {
+    "key": "bokeh",
+    "type": "number",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3792227,
+    "label": "Боке",
+    "description": "Диски и полосы от огней в объективе; 0 — нет, быстрее",
+    "localizationHashes": [
+      "8b8f89dd4360389c",
+      "799409d12bf73073"
+    ],
+    "nativeMemberOffset": 18984,
+    "id": "field_4a28",
+    "parent": "halloween_lens"
+  },
+  {
+    "key": "grain",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3792443,
+    "label": "Зерно",
+    "description": "Плёночное зерно ночной съёмки; 0 — нет",
+    "localizationHashes": [
+      "4d2d6e6a61d859c2",
+      "1d04df4e85684d49"
+    ],
+    "nativeMemberOffset": 19304,
+    "id": "field_4b68",
+    "parent": "halloween_lens"
+  },
+  {
+    "key": "halloween_lens",
+    "type": "group",
+    "nativeCallOffset": 3792664,
+    "label": "Камера",
+    "description": "Объектив: боке огней и зерно плёнки",
+    "localizationHashes": [
+      "7b447785ee369022",
+      "8692f09debe76c2f"
+    ],
+    "nativeMemberOffset": 19624,
+    "id": "field_4ca8",
+    "parent": null
+  },
+  {
+    "key": "lanterns",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3792891,
+    "label": "Резные тыквы",
+    "description": "Сколько резных тыкв со свечой стоит вокруг; 0 — нет",
+    "localizationHashes": [
+      "6473128908f15c33",
+      "d9a8f254be4d7ab8"
+    ],
+    "nativeMemberOffset": 19928,
+    "id": "field_4dd8",
+    "parent": "halloween_pumpkins"
+  },
+  {
+    "key": "fence_lanterns",
+    "type": "number",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3793083,
+    "label": "На заборах",
+    "description": "Фонари на столбах заборов и на стенах; 0 — нет",
+    "localizationHashes": [
+      "37ee3b94b5ed3982",
+      "5538333f5ed858cb"
+    ],
+    "nativeMemberOffset": 20248,
+    "id": "field_4f18",
+    "parent": "halloween_pumpkins"
+  },
+  {
+    "key": "pumpkins",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3793278,
+    "label": "Целые тыквы",
+    "description": "Целые тыквы, грядками; 0 — нет",
+    "localizationHashes": [
+      "feccfefdc082d5c7",
+      "3c3a2c3f9c66f5f3"
+    ],
+    "nativeMemberOffset": 20568,
+    "id": "field_5058",
+    "parent": "halloween_pumpkins"
+  },
+  {
+    "key": "rotten",
+    "type": "number",
+    "default": 10,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3793470,
+    "label": "Гнилые",
+    "description": "Сколько тыкв осело и сгнило, часто погаснув; 0 — все свежие",
+    "localizationHashes": [
+      "5c28acc74791cb56",
+      "e6bb7d0d284f4253"
+    ],
+    "nativeMemberOffset": 20888,
+    "id": "field_5198",
+    "parent": "halloween_pumpkins"
+  },
+  {
+    "key": "scarecrows",
+    "type": "number",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3793668,
+    "label": "Пугала",
+    "description": "Пугало с тыквой вместо головы посреди грядки; 0 — нет",
+    "localizationHashes": [
+      "80f17059399fb9ed",
+      "d2a65945330cdcde"
+    ],
+    "nativeMemberOffset": 21208,
+    "id": "field_52d8",
+    "parent": "halloween_pumpkins"
+  },
+  {
+    "key": "pumpkin_size",
+    "type": "number",
+    "default": 100,
+    "min": 50,
+    "max": 200,
+    "step": 5,
+    "nativeCallOffset": 3793875,
+    "label": "Размер тыкв",
+    "description": "Насколько велики тыквы",
+    "localizationHashes": [
+      "29faaf2f9404a157",
+      "ca9b2d548e521043"
+    ],
+    "nativeMemberOffset": 21528,
+    "id": "field_5418",
+    "parent": "halloween_pumpkins"
+  },
+  {
+    "key": "face_player",
+    "type": "boolean",
+    "default": true,
+    "nativeCallOffset": 3794012,
+    "label": "Лицом к игроку",
+    "description": "Тыквы встают резьбой к игроку, у стен — от стены",
+    "localizationHashes": [
+      "386d45d17c5a7897",
+      "87ead3597b2ecd85"
+    ],
+    "nativeMemberOffset": 21848,
+    "id": "field_5558",
+    "parent": "halloween_pumpkins"
+  },
+  {
+    "key": "prop_range",
+    "type": "number",
+    "default": 32,
+    "min": 12,
+    "max": 32,
+    "step": 1,
+    "nativeCallOffset": 3794233,
+    "label": "Радиус",
+    "description": "Как далеко от игрока горят фонари; остальное стоит на 30% ближе",
+    "localizationHashes": [
+      "8b879abd86ce8cbc",
+      "971b982a59f087ed"
+    ],
+    "nativeMemberOffset": 22096,
+    "id": "field_5650",
+    "parent": "halloween_pumpkins"
+  },
+  {
+    "key": "halloween_pumpkins",
+    "type": "group",
+    "nativeCallOffset": 3794547,
+    "label": "Тыквы",
+    "description": "Тыквы, пугала и что с ними стало",
+    "localizationHashes": [
+      "b57004ea89874a22",
+      "26cde805283a52f1"
+    ],
+    "nativeMemberOffset": 22416,
+    "id": "field_5790",
+    "parent": null
+  },
+  {
+    "key": "lantern_light",
+    "type": "toggle_color",
+    "default": true,
+    "color": "0xffff8f33",
+    "nativeCallOffset": 3794692,
+    "label": "Свет",
+    "description": "Свет свечей в тыквах на мире и в тумане",
+    "localizationHashes": [
+      "5e3347d5d8ebcffa",
+      "82f720eab16ba60a"
+    ],
+    "nativeMemberOffset": 22704,
+    "id": "field_58b0",
+    "parent": "halloween_light"
+  },
+  {
+    "key": "light_power",
+    "type": "number",
+    "default": 100,
+    "min": 25,
+    "max": 200,
+    "step": 5,
+    "nativeCallOffset": 3794904,
+    "label": "Яркость",
+    "description": "Как ярко горят свечи",
+    "localizationHashes": [
+      "760882032b930f58",
+      "48c004e1fd96fb0b"
+    ],
+    "nativeMemberOffset": 23448,
+    "id": "field_5b98",
+    "parent": "halloween_light"
+  },
+  {
+    "key": "light_reach",
+    "type": "number",
+    "default": 5,
+    "min": 2,
+    "max": 10,
+    "step": 0.5,
+    "nativeCallOffset": 3795121,
+    "label": "Дальность света",
+    "description": "Как далеко достаёт свет свечи",
+    "localizationHashes": [
+      "3d3bb47b850a96b0",
+      "ec12092d6d421b62"
+    ],
+    "nativeMemberOffset": 23768,
+    "id": "field_5cd8",
+    "parent": "halloween_light"
+  },
+  {
+    "key": "flicker",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3795328,
+    "label": "Мерцание",
+    "description": "Как дрожит пламя; порыв ветра проходит по огням волной; 0 — ровное",
+    "localizationHashes": [
+      "bce212e521de8990",
+      "ae8e368aeb005d7a"
+    ],
+    "nativeMemberOffset": 24088,
+    "id": "field_5e18",
+    "parent": "halloween_light"
+  },
+  {
+    "key": "face_light",
+    "type": "boolean",
+    "default": true,
+    "nativeCallOffset": 3795453,
+    "label": "Рисунок лица",
+    "description": "Свет из прорезей рисует лицо на стенах и земле",
+    "localizationHashes": [
+      "15b5833131019a3b",
+      "7feab6340a1bae10"
+    ],
+    "nativeMemberOffset": 24408,
+    "id": "field_5f58",
+    "parent": "halloween_light"
+  },
+  {
+    "key": "lantern_shafts",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3795648,
+    "label": "Лучи из тыкв",
+    "description": "Лучи света из прорезей в тумане; 0 — нет",
+    "localizationHashes": [
+      "927f6b1d4669e093",
+      "cb56ed1f25b952fe"
+    ],
+    "nativeMemberOffset": 24656,
+    "id": "field_6050",
+    "parent": "halloween_light"
+  },
+  {
+    "key": "moths",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3795839,
+    "label": "Мотыльки",
+    "description": "Мотыльки, кружащие у огня; 0 — нет",
+    "localizationHashes": [
+      "462353793856d37e",
+      "c109f0529431359c"
+    ],
+    "nativeMemberOffset": 24976,
+    "id": "field_6190",
+    "parent": "halloween_light"
+  },
+  {
+    "key": "halloween_light",
+    "type": "group",
+    "nativeCallOffset": 3796141,
+    "label": "Свет тыкв",
+    "description": "Свет свечей: мерцание, рисунок лица, лучи в тумане",
+    "localizationHashes": [
+      "c7318f1866ba815c",
+      "495e5173fa542205"
+    ],
+    "nativeMemberOffset": 25296,
+    "id": "field_62d0",
+    "parent": null
+  },
+  {
+    "key": "graves",
+    "type": "number",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3796333,
+    "label": "Надгробия",
+    "description": "Как часто попадаются старые кладбища; 0 — нет",
+    "localizationHashes": [
+      "04f2fa0e97cfb3e3",
+      "3f16d618b35638f1"
+    ],
+    "nativeMemberOffset": 25584,
+    "id": "field_63f0",
+    "parent": "halloween_graves"
+  },
+  {
+    "key": "candles",
+    "type": "number",
+    "default": 35,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3796541,
+    "label": "Свечи",
+    "description": "Оплывшие свечи на могилах и у порогов; 0 — нет",
+    "localizationHashes": [
+      "2e73cd8cc9f6daa4",
+      "172106c0197cea91"
+    ],
+    "nativeMemberOffset": 25904,
+    "id": "field_6530",
+    "parent": "halloween_graves"
+  },
+  {
+    "key": "halloween_graves",
+    "type": "group",
+    "nativeCallOffset": 3796762,
+    "label": "Кладбище",
+    "description": "Старые надгробия рядами и свечи на могилах",
+    "localizationHashes": [
+      "8c986b19fe1a19e8",
+      "25ffe498a7c0c342"
+    ],
+    "nativeMemberOffset": 26224,
+    "id": "field_6670",
+    "parent": null
+  },
+  {
+    "key": "bats",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3797001,
+    "label": "Летучие мыши",
+    "description": "Сколько летучих мышей кружит над головой и у фонарей; 0 — нет",
+    "localizationHashes": [
+      "d5bc2751fac9474f",
+      "f3d65910cb73a7c6"
+    ],
+    "nativeMemberOffset": 26552,
+    "id": "field_67b8",
+    "parent": "halloween_life"
+  },
+  {
+    "key": "bat_colony",
+    "type": "number",
+    "default": 35,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3797195,
+    "label": "Стаи у луны",
+    "description": "Как часто стая пролетает на фоне луны; 0 — никогда",
+    "localizationHashes": [
+      "325e8b9394b9d0bd",
+      "3465255860e806b9"
+    ],
+    "nativeMemberOffset": 26872,
+    "id": "field_68f8",
+    "parent": "halloween_life"
+  },
+  {
+    "key": "wisps",
+    "type": "toggle_color",
+    "default": true,
+    "color": "0xff8ce6ff",
+    "nativeCallOffset": 3797338,
+    "label": "Огоньки",
+    "description": "Блуждающие огни над сырой землёй; ускользают, если подойти",
+    "localizationHashes": [
+      "ca4c12d230477de3",
+      "b5247175d80d0c06"
+    ],
+    "nativeMemberOffset": 27192,
+    "id": "field_6a38",
+    "parent": "halloween_life"
+  },
+  {
+    "key": "wisp_count",
+    "type": "number",
+    "default": 3,
+    "min": 1,
+    "max": 4,
+    "step": 1,
+    "nativeCallOffset": 3797537,
+    "label": "Сколько огней",
+    "description": "Сколько огоньков бродит вокруг",
+    "localizationHashes": [
+      "7751ccc1e0dd0672",
+      "ac31363b287944e8"
+    ],
+    "nativeMemberOffset": 27936,
+    "id": "field_6d20",
+    "parent": "halloween_life"
+  },
+  {
+    "key": "webs",
+    "type": "number",
+    "default": 35,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3797736,
+    "label": "Паутина",
+    "description": "Паутина в углах у стен, видна против света; 0 — нет",
+    "localizationHashes": [
+      "6f189e3f904ba311",
+      "60e780735d0d1b66"
+    ],
+    "nativeMemberOffset": 28256,
+    "id": "field_6e60",
+    "parent": "halloween_life"
+  },
+  {
+    "key": "ghosts",
+    "type": "number",
+    "default": 0,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3797919,
+    "label": "Призраки",
+    "description": "Фигуры из тумана вдали, тающие, если на них посмотреть; 0 — нет",
+    "localizationHashes": [
+      "a1d4f7436831e680",
+      "15d9bf11daf18cf1"
+    ],
+    "nativeMemberOffset": 28576,
+    "id": "field_6fa0",
+    "parent": "halloween_life"
+  },
+  {
+    "key": "halloween_life",
+    "type": "group",
+    "nativeCallOffset": 3798202,
+    "label": "Существа",
+    "description": "Летучие мыши, блуждающие огни, паутина и туманные фигуры",
+    "localizationHashes": [
+      "173e84e229d78afe",
+      "1ef30ef71d0765fe"
+    ],
+    "nativeMemberOffset": 28896,
+    "id": "field_70e0",
+    "parent": null
+  },
+  {
+    "key": "skitter",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3798397,
+    "label": "Листья катятся",
+    "description": "Листья, которые ветер гонит по земле; 0 — нет",
+    "localizationHashes": [
+      "541dc14e731ac871",
+      "77076a1bb16347c2"
+    ],
+    "nativeMemberOffset": 29184,
+    "id": "field_7200",
+    "parent": "halloween_wind"
+  },
+  {
+    "key": "leaf_size",
+    "type": "number",
+    "default": 100,
+    "min": 50,
+    "max": 200,
+    "step": 5,
+    "nativeCallOffset": 3798597,
+    "label": "Размер листьев",
+    "description": "Насколько велики падающие листья",
+    "localizationHashes": [
+      "809bd511530f85b4",
+      "152798f108575ff0"
+    ],
+    "nativeMemberOffset": 29504,
+    "id": "field_7340",
+    "parent": "halloween_wind"
+  },
+  {
+    "key": "halloween_wind",
+    "type": "group",
+    "nativeCallOffset": 3798833,
+    "label": "Ветер",
+    "description": "Сухие листья в воздухе и на земле, порывы ветра",
+    "localizationHashes": [
+      "89a61728d146334c",
+      "54dd3bb471913063"
+    ],
+    "nativeMemberOffset": 29824,
+    "id": "field_7480",
+    "parent": null
+  },
+  {
+    "key": "blossom",
+    "type": "number",
+    "default": 70,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3799103,
+    "label": "Цветы на кронах",
+    "description": "Сколько цветов на ветвях сакуры; 0 — кроны просто розовые",
+    "localizationHashes": [
+      "d305df5e185cae42",
+      "3bfc669775b5d14e"
+    ],
+    "nativeMemberOffset": 30160,
+    "id": "field_75d0",
+    "parent": "japan_sakura"
+  },
+  {
+    "key": "blossom_color",
+    "type": "color",
+    "default": "0xfff6c3d5",
+    "nativeCallOffset": 3799236,
+    "label": "Цвет сакуры",
+    "description": "Цвет лепестков — на кронах, в воздухе, на земле и на воде",
+    "localizationHashes": [
+      "f90bb28febb2ff0c",
+      "4017916db7b9f0d8"
+    ],
+    "nativeMemberOffset": 30480,
+    "id": "field_7710",
+    "parent": "japan_sakura"
+  },
+  {
+    "key": "whole_flowers",
+    "type": "number",
+    "default": 5,
+    "min": 0,
+    "max": 30,
+    "step": 1,
+    "nativeCallOffset": 3799434,
+    "label": "Целые цветки",
+    "description": "Сколько с деревьев падает целых цветков, а не лепестков; 0 — ни одного",
+    "localizationHashes": [
+      "07418f8533c92aa7",
+      "b635900bed26cf4f"
+    ],
+    "nativeMemberOffset": 30736,
+    "id": "field_7810",
+    "parent": "japan_sakura"
+  },
+  {
+    "key": "gusts",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3799628,
+    "label": "Порывы",
+    "description": "Насколько сильны порывы ветра, срывающие с деревьев метель лепестков; 0 — тихо",
+    "localizationHashes": [
+      "188cf8fb1496963a",
+      "7f0799afa3c452df"
+    ],
+    "nativeMemberOffset": 31056,
+    "id": "field_7950",
+    "parent": "japan_sakura"
+  },
+  {
+    "key": "near_trees",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3799838,
+    "label": "У деревьев",
+    "description": "Насколько гуще лепестки падают под деревьями, чем на открытом месте; 0 — везде поровну",
+    "localizationHashes": [
+      "bb51849d36ada264",
+      "21ed167f3bc621c1"
+    ],
+    "nativeMemberOffset": 31376,
+    "id": "field_7a90",
+    "parent": "japan_sakura"
+  },
+  {
+    "key": "hotaru",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3800031,
+    "label": "Светлячки",
+    "description": "Сколько светлячков летает над травой; 0 — ни одного",
+    "localizationHashes": [
+      "6394e53c92047ffe",
+      "b531a7e19db77a9d"
+    ],
+    "nativeMemberOffset": 31696,
+    "id": "field_7bd0",
+    "parent": "japan_sakura"
+  },
+  {
+    "key": "japan_sakura",
+    "type": "group",
+    "nativeCallOffset": 3800314,
+    "label": "Сакура",
+    "description": "Цветы на кронах, лепестки в воздухе и светлячки",
+    "localizationHashes": [
+      "e32243212d8c6aa0",
+      "f1beb1a5275ab35b"
+    ],
+    "nativeMemberOffset": 32016,
+    "id": "field_7d10",
+    "parent": null
+  },
+  {
+    "key": "petals",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3800508,
+    "label": "Лепестки",
+    "description": "Сколько лепестков плывёт по воде; 0 — ни одного",
+    "localizationHashes": [
+      "b465ac81561a085e",
+      "3f4fc2b9fc423ae8"
+    ],
+    "nativeMemberOffset": 32304,
+    "id": "field_7e30",
+    "parent": "japan_water"
+  },
+  {
+    "key": "moon_path",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3800708,
+    "label": "Лунная дорожка",
+    "description": "Отблеск луны на воде; 0 — нет",
+    "localizationHashes": [
+      "0158382a8baf3adf",
+      "4d1c97d6a4f2285b"
+    ],
+    "nativeMemberOffset": 32624,
+    "id": "field_7f70",
+    "parent": "japan_water"
+  },
+  {
+    "key": "reflections",
+    "type": "number",
+    "default": 100,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3800899,
+    "label": "Отражения",
+    "description": "Насколько вода отражает небо; 0 — не отражает",
+    "localizationHashes": [
+      "e6da9fffd6daa38e",
+      "33fb37117d83f731"
+    ],
+    "nativeMemberOffset": 32944,
+    "id": "field_80b0",
+    "parent": "japan_water"
+  },
+  {
+    "key": "mist",
+    "type": "number",
+    "default": 35,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3801098,
+    "label": "Туман у воды",
+    "description": "Низкий туман над водой и землёй; 0 — нет",
+    "localizationHashes": [
+      "f565ab9caa014b5c",
+      "326ad96fffb9bef6"
+    ],
+    "nativeMemberOffset": 33264,
+    "id": "field_81f0",
+    "parent": "japan_water"
+  },
+  {
+    "key": "japan_water",
+    "type": "group",
+    "nativeCallOffset": 3801349,
+    "label": "Вода",
+    "description": "Лепестки на воде, лунная дорожка, отражения и туман",
+    "localizationHashes": [
+      "39c1c69c68951566",
+      "b5f7058a76ac56c3"
+    ],
+    "nativeMemberOffset": 33584,
+    "id": "field_8330",
+    "parent": null
+  },
+  {
+    "key": "lanterns",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3801552,
+    "label": "Фонарики",
+    "description": "Сколько бумажных фонариков висит под деревьями и стоит на столбах, изредка — каменный фонарь; 0 — ни одного",
+    "localizationHashes": [
+      "e2b71f0155618120",
+      "2ce015ab42fb15a1"
+    ],
+    "nativeMemberOffset": 33872,
+    "id": "field_8450",
+    "parent": "japan_lanterns"
+  },
+  {
+    "key": "lantern_light",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3801743,
+    "label": "Свет фонариков",
+    "description": "Насколько фонарики освещают кроны и землю вокруг; 0 — только светятся сами",
+    "localizationHashes": [
+      "6218707b1d05b4a5",
+      "1801f6e23157fa69"
+    ],
+    "nativeMemberOffset": 34192,
+    "id": "field_8590",
+    "parent": "japan_lanterns"
+  },
+  {
+    "key": "lantern_color",
+    "type": "color",
+    "default": "0xffffb56b",
+    "nativeCallOffset": 3801884,
+    "label": "Цвет фонариков",
+    "description": "Цвет огня внутри фонариков; бумага окрашивает его в свой",
+    "localizationHashes": [
+      "b8a9d4a6256c27bf",
+      "f848fab747a35416"
+    ],
+    "nativeMemberOffset": 34512,
+    "id": "field_86d0",
+    "parent": "japan_lanterns"
+  },
+  {
+    "key": "japan_lanterns",
+    "type": "group",
+    "nativeCallOffset": 3802117,
+    "label": "Фонари",
+    "description": "Бумажные фонарики и каменные фонари",
+    "localizationHashes": [
+      "90069f3fbb066848",
+      "15c0db3cd77e97ab"
+    ],
+    "nativeMemberOffset": 34768,
+    "id": "field_87d0",
+    "parent": null
+  },
+  {
+    "key": "volcano",
+    "type": "boolean",
+    "default": true,
+    "nativeCallOffset": 3802250,
+    "label": "Вулкан",
+    "description": "Заснеженный вулкан на горизонте",
+    "localizationHashes": [
+      "110c884142eb8383",
+      "8ce029a9078eab5d"
+    ],
+    "nativeMemberOffset": 35056,
+    "id": "field_88f0",
+    "parent": "japan_sky"
+  },
+  {
+    "key": "pagoda",
+    "type": "boolean",
+    "default": true,
+    "nativeCallOffset": 3802383,
+    "label": "Пагода и холмы",
+    "description": "Дальние холмы на горизонте и пагода на них",
+    "localizationHashes": [
+      "da4805fa927f7b5d",
+      "385b378c7804f218"
+    ],
+    "nativeMemberOffset": 35304,
+    "id": "field_89e8",
+    "parent": "japan_sky"
+  },
+  {
+    "key": "clouds",
+    "type": "number",
+    "default": 35,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3802579,
+    "label": "Облака",
+    "description": "Сколько лёгких облаков плывёт по небу; 0 — ни одного",
+    "localizationHashes": [
+      "0598cb010199b295",
+      "9d919b26a5f96a5d"
+    ],
+    "nativeMemberOffset": 35552,
+    "id": "field_8ae0",
+    "parent": "japan_sky"
+  },
+  {
+    "key": "stars",
+    "type": "number",
+    "default": 100,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3802780,
+    "label": "Звёзды",
+    "description": "Насколько ярки звёзды; 0 — их нет",
+    "localizationHashes": [
+      "cb496d0182d1cc7f",
+      "bf2dc139b005fe5b"
+    ],
+    "nativeMemberOffset": 35872,
+    "id": "field_8c20",
+    "parent": "japan_sky"
+  },
+  {
+    "key": "japan_sky",
+    "type": "group",
+    "nativeCallOffset": 3803037,
+    "label": "Небо",
+    "description": "Вулкан, пагода и холмы, облака и звёзды",
+    "localizationHashes": [
+      "513a060375647668",
+      "72b6600bd0d8798a"
+    ],
+    "nativeMemberOffset": 36192,
+    "id": "field_8d60",
+    "parent": null
+  },
+  {
+    "key": "lightning",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3803250,
+    "label": "Молнии",
+    "description": "Как часто бьёт молния; 0 — никогда",
+    "localizationHashes": [
+      "b9a6120eff1f1740",
+      "3c55cead14f857df"
+    ],
+    "nativeMemberOffset": 43176,
+    "id": "field_a8a8",
+    "parent": "storm"
+  },
+  {
+    "key": "near",
+    "type": "number",
+    "default": 35,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3803437,
+    "label": "Удары рядом",
+    "description": "Сколько молний бьёт в блоки рядом с тобой, а не вдали; 0 — только в небе",
+    "localizationHashes": [
+      "63803e7168f215e9",
+      "45fb48eb7ec4fdfa"
+    ],
+    "nativeMemberOffset": 43496,
+    "id": "field_a9e8",
+    "parent": "storm"
+  },
+  {
+    "key": "flashes",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3803637,
+    "label": "Вспышки",
+    "description": "Насколько ярко вспышка освещает мир; 0 — светится только небо у молнии",
+    "localizationHashes": [
+      "e24a9ac85cd01209",
+      "95b4f2c8cd767695"
+    ],
+    "nativeMemberOffset": 43816,
+    "id": "field_ab28",
+    "parent": "storm"
+  },
+  {
+    "key": "rain",
+    "type": "boolean",
+    "default": true,
+    "nativeCallOffset": 3803764,
+    "label": "Дождь",
+    "description": "Капли, всплески и круги на воде; выключено — гроза без дождя",
+    "localizationHashes": [
+      "d62a23b48ab3ea7d",
+      "350340eda1d12eae"
+    ],
+    "nativeMemberOffset": 44136,
+    "id": "field_ac68",
+    "parent": "storm"
+  },
+  {
+    "key": "wind",
+    "type": "number",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3803964,
+    "label": "Ветер",
+    "description": "Как сильно ветер клонит дождь и гонит тучи",
+    "localizationHashes": [
+      "c02f87fdb8d9f51e",
+      "54dd3bb471913063"
+    ],
+    "nativeMemberOffset": 44384,
+    "id": "field_ad60",
+    "parent": "storm"
+  },
+  {
+    "key": "wet",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3804159,
+    "label": "Мокрая земля",
+    "description": "Мокрая земля, лужи и круги от капель на воде; 0 — сухо",
+    "localizationHashes": [
+      "27c14a3c1d1ce856",
+      "f887a67db3e745b9"
+    ],
+    "nativeMemberOffset": 44704,
+    "id": "field_aea0",
+    "parent": "storm"
+  },
+  {
+    "key": "storm",
+    "type": "group",
+    "nativeCallOffset": 3804445,
+    "label": "Гроза",
+    "description": "Молнии, удары рядом, вспышки, дождь, ветер и мокрая земля",
+    "localizationHashes": [
+      "de8b242543e5486e",
+      "8de5f8ab1c929dd4"
+    ],
+    "nativeMemberOffset": 45024,
+    "id": "field_afe0",
+    "parent": null
+  },
+  {
+    "key": "tree_colors",
+    "type": "number",
+    "default": 70,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3808257,
+    "label": "Разноцветье",
+    "description": "Каждое дерево своего цвета — клён, дуб, берёза; 0 — один тон на все",
+    "localizationHashes": [
+      "50f75b699075f4f7",
+      "6720ec1386645f24"
+    ],
+    "nativeMemberOffset": 36480,
+    "id": "field_8e80",
+    "parent": "autumn_trees"
+  },
+  {
+    "key": "evergreen",
+    "type": "boolean",
+    "default": true,
+    "nativeCallOffset": 3808518,
+    "label": "Хвойные зелёные",
+    "description": "Ели и сосны не желтеют",
+    "localizationHashes": [
+      "9c454dd89b68ebc0",
+      "554bfd5000338a28"
+    ],
+    "nativeMemberOffset": 36800,
+    "id": "field_8fc0",
+    "parent": "autumn_trees"
+  },
+  {
+    "key": "bare_trees",
+    "type": "number",
+    "default": 25,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3808852,
+    "label": "Голые деревья",
+    "description": "Сколько деревьев уже облетело; 0 — ни одного, 100% — все догола",
+    "localizationHashes": [
+      "c865ba001bb0a3ab",
+      "3686843fff0d71d0"
+    ],
+    "nativeMemberOffset": 37048,
+    "id": "field_90b8",
+    "parent": "autumn_trees"
+  },
+  {
+    "key": "autumn_trees",
+    "type": "group",
+    "nativeCallOffset": 3809165,
+    "label": "Деревья",
+    "description": "Цвета крон осенью",
+    "localizationHashes": [
+      "d203bcc200179937",
+      "71af286130d423fd"
+    ],
+    "nativeMemberOffset": 37368,
+    "id": "field_91f8",
+    "parent": null
+  },
+  {
+    "key": "piles",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3809501,
+    "label": "Кучи у стен",
+    "description": "Листья, сметённые ветром к стенам и стволам; 0 — нет",
+    "localizationHashes": [
+      "71f17ce5b57b9247",
+      "430a36b8e1a95934"
+    ],
+    "nativeMemberOffset": 37656,
+    "id": "field_9318",
+    "parent": "autumn_ground"
+  },
+  {
+    "key": "dry_grass",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3809839,
+    "label": "Сухая трава",
+    "description": "Пожухлая трава пятнами; 0 — вся зелёная",
+    "localizationHashes": [
+      "1395176639ce39b5",
+      "f5b2d86f0b5342aa"
+    ],
+    "nativeMemberOffset": 37976,
+    "id": "field_9458",
+    "parent": "autumn_ground"
+  },
+  {
+    "key": "puddles",
+    "type": "number",
+    "default": 20,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3810181,
+    "label": "Лужи",
+    "description": "Лужи, в которых отражается небо; 0 — сухо",
+    "localizationHashes": [
+      "281347ea4ab552d2",
+      "2682aaaa56d77490"
+    ],
+    "nativeMemberOffset": 38296,
+    "id": "field_9598",
+    "parent": "autumn_ground"
+  },
+  {
+    "key": "dew",
+    "type": "number",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3810508,
+    "label": "Роса",
+    "description": "Капли росы искрятся на траве против солнца; 0 — нет",
+    "localizationHashes": [
+      "e95bc079701f7896",
+      "900ebb5d7fc0067f"
+    ],
+    "nativeMemberOffset": 38616,
+    "id": "field_96d8",
+    "parent": "autumn_ground"
+  },
+  {
+    "key": "autumn_ground",
+    "type": "group",
+    "nativeCallOffset": 3810844,
+    "label": "Земля",
+    "description": "Листва, трава и лужи под ногами",
+    "localizationHashes": [
+      "3eb9d32c942de2ef",
+      "7f2f456be0a979b8"
+    ],
+    "nativeMemberOffset": 38936,
+    "id": "field_9818",
+    "parent": null
+  },
+  {
+    "key": "leaf_shapes",
+    "type": "boolean",
+    "default": true,
+    "nativeCallOffset": 3811096,
+    "label": "Формы листьев",
+    "description": "Кленовые, дубовые и берёзовые листья с прожилками и пятнами",
+    "localizationHashes": [
+      "7ed0a5233cd53977",
+      "0bc9ab3baaa51a88"
+    ],
+    "nativeMemberOffset": 39224,
+    "id": "field_9938",
+    "parent": "autumn_air"
+  },
+  {
+    "key": "leaf_glow",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3811431,
+    "label": "Просвет",
+    "description": "Как листья светятся насквозь против солнца; 0 — нет",
+    "localizationHashes": [
+      "5fbf607a5249589e",
+      "506b51199dd7c56d"
+    ],
+    "nativeMemberOffset": 39472,
+    "id": "field_9a30",
+    "parent": "autumn_air"
+  },
+  {
+    "key": "whirls",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3811672,
+    "label": "Вихри",
+    "description": "Как часто ветер закручивает листья вихрем; 0 — никогда",
+    "localizationHashes": [
+      "cf1917eb43a65f84",
+      "e825940f6f5ade2e"
+    ],
+    "nativeMemberOffset": 39792,
+    "id": "field_9b70",
+    "parent": "autumn_air"
+  },
+  {
+    "key": "skitter",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3811909,
+    "label": "Листья по земле",
+    "description": "Листья, которые порывы гонят по земле; 0 — нет",
+    "localizationHashes": [
+      "a3ddd2adede9c149",
+      "42187dc82d8204bb"
+    ],
+    "nativeMemberOffset": 40112,
+    "id": "field_9cb0",
+    "parent": "autumn_air"
+  },
+  {
+    "key": "gossamer",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3812149,
+    "label": "Паутинки",
+    "description": "Паутинки бабьего лета, летящие по ветру и блестящие против солнца; 0 — нет",
+    "localizationHashes": [
+      "0aca7cb123d1b4ef",
+      "8ae6c616d9bab7a0"
+    ],
+    "nativeMemberOffset": 40432,
+    "id": "field_9df0",
+    "parent": "autumn_air"
+  },
+  {
+    "key": "autumn_air",
+    "type": "group",
+    "nativeCallOffset": 3812390,
+    "label": "Воздух",
+    "description": "Как падают, летят и катятся листья",
+    "localizationHashes": [
+      "f8d775b89e4e40ef",
+      "2b78843ca1bf7b00"
+    ],
+    "nativeMemberOffset": 40752,
+    "id": "field_9f30",
+    "parent": null
+  },
+  {
+    "key": "clouds",
+    "type": "number",
+    "default": 40,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3812623,
+    "label": "Перистые облака",
+    "description": "Высокие облака с золотыми краями; 0 — чистое небо",
+    "localizationHashes": [
+      "c78af2b456f437e8",
+      "91a5396ef3d8ee70"
+    ],
+    "nativeMemberOffset": 41040,
+    "id": "field_a050",
+    "parent": "autumn_sky"
+  },
+  {
+    "key": "birds",
+    "type": "number",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3812860,
+    "label": "Птичьи клинья",
+    "description": "Как часто по небу тянутся журавли и гуси; 0 — никогда",
+    "localizationHashes": [
+      "32de82b719a1e8c3",
+      "5c1eebba021e97bd"
+    ],
+    "nativeMemberOffset": 41360,
+    "id": "field_a190",
+    "parent": "autumn_sky"
+  },
+  {
+    "key": "far_forest",
+    "type": "boolean",
+    "default": true,
+    "nativeCallOffset": 3813009,
+    "label": "Лес на горизонте",
+    "description": "Осенний лес вдали по всему горизонту",
+    "localizationHashes": [
+      "7234e0b18e387357",
+      "0c276e84d3ebf150"
+    ],
+    "nativeMemberOffset": 41680,
+    "id": "field_a2d0",
+    "parent": "autumn_sky"
+  },
+  {
+    "key": "mist",
+    "type": "number",
+    "default": 35,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3813256,
+    "label": "Дымка у земли",
+    "description": "Тёплая дымка, лежащая низко над землёй; 0 — нет",
+    "localizationHashes": [
+      "c88f55f6584229f0",
+      "2ee0eb26f54973a2"
+    ],
+    "nativeMemberOffset": 41928,
+    "id": "field_a3c8",
+    "parent": "autumn_sky"
+  },
+  {
+    "key": "sun_height",
+    "type": "number",
+    "default": 17,
+    "min": 5,
+    "max": 35,
+    "step": 1,
+    "nativeCallOffset": 3813509,
+    "label": "Высота солнца",
+    "description": "Как высоко над горизонтом стоит солнце",
+    "localizationHashes": [
+      "cd0344e0a70050db",
+      "3c54012c39dc2eeb"
+    ],
+    "nativeMemberOffset": 42248,
+    "id": "field_a508",
+    "parent": "autumn_sky"
+  },
+  {
+    "key": "sun_rays",
+    "type": "number",
+    "default": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "nativeCallOffset": 3813748,
+    "label": "Лучи солнца",
+    "description": "Насколько видны лучи солнца; 0 — нет",
+    "localizationHashes": [
+      "4ba9ee10c74c0f8f",
+      "172895257cb9d9c3"
+    ],
+    "nativeMemberOffset": 42568,
+    "id": "field_a648",
+    "parent": "autumn_sky"
+  },
+  {
+    "key": "autumn_sky",
+    "type": "group",
+    "nativeCallOffset": 3813976,
+    "label": "Небо и солнце",
+    "description": "Облака, птицы, горизонт, дымка и солнце",
+    "localizationHashes": [
+      "aef41186618f2159",
+      "e9c91727d89faaf0"
+    ],
+    "nativeMemberOffset": 42888,
+    "id": "field_a788",
+    "parent": null
+  }
+]

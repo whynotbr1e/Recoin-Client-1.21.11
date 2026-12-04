@@ -1,0 +1,3 @@
+const {ipcMain}=require('electron');const activities=[];let state={connected:false,user:null,presence:'unknown',customStatus:'',presenceNeedsSetup:false,activitySent:false,config:{enabled:true,presenceEnabled:true,clientId:'1426534625882279976'}};
+ipcMain.handle('discord:state',()=>state);ipcMain.handle('discord:refresh',()=>state);ipcMain.handle('discord:configure',(event,patch)=>{state={...state,config:{...state.config,...patch}};event.sender.send('discord:state',state);return state;});ipcMain.on('discord:activity',(_event,track)=>activities.push(track));ipcMain.on('discord:presence-setup',()=>{});
+module.exports={activities,setState:value=>state=value,getState:()=>state};

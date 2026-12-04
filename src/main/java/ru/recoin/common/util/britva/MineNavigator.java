@@ -1,0 +1,118 @@
+package ru.recoin.common.util.britva;
+
+import net.minecraft.block.Block;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.util.math.BlockPos;
+import ru.recoin.common.navigation.NavigationManager;
+import ru.recoin.common.navigation.tasks.GotoTask;
+import ru.recoin.common.navigation.tasks.MineBlockTask;
+import ru.recoin.common.navigation.tasks.NavTask;
+import ru.recoin.common.util.bot.BotSessions;
+import ru.recoin.implement.features.modules.movement.Baritone;
+
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Set;
+
+public final class MineNavigator {
+    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Mining mining = new Mining();
+    private final Pathing pathing = new Pathing();
+    private final Goals goals = new Goals();
+    private final Input input = new Input();
+    private NavTask ownedTask;
+    private boolean allowBreak = true;
+    private Boolean savedElytra;
+
+    private NavigationManager manager() {
+        if (BotSessions.isBackground()) BotSessions.contextBaritone(true);
+        return NavigationManager.getInstance();
+    }
+
+    public Mining getMineProcess() { return mining; }
+    public Pathing getPathingBehavior() { return pathing; }
+    public Goals getCustomGoalProcess() { return goals; }
+    public Input getInputOverrideHandler() { return input; }
+
+    public void captureSettings() {
+        if (savedElytra == null && !BotSessions.isBackground() && Baritone.INSTANCE != null) {
+            savedElytra = Baritone.INSTANCE.elytra.isValue();
+        }
+    }
+
+    public void configureMining() {
+        if (!BotSessions.isBackground() && Baritone.INSTANCE != null) Baritone.INSTANCE.elytra.setValue(false);
+    }
+
+    public void restoreSettings() {
+        if (savedElytra != null && Baritone.INSTANCE != null) Baritone.INSTANCE.elytra.setValue(savedElytra);
+        savedElytra = null;
+        allowBreak = true;
+    }
+
+    public void setAllowBreak(Boolean value) {
+        allowBreak = value == null || value;
+        if (!allowBreak) mining.cancel();
+    }
+
+    public void mine(Block[] blocks, Set<BlockPos> blacklist) {
+        Set<Block> selected = Set.copyOf(Arrays.asList(blocks));
+        mine((pos, state) -> selected.contains(state.getBlock()), blacklist);
+    }
+
+    public void mine(java.util.function.BiPredicate<BlockPos, net.minecraft.block.BlockState> wanted, Set<BlockPos> blacklist) {
+        if (!allowBreak || mc.player == null || mc.world == null) return;
+        BlockPos target = BlockPos.stream(-68, 69, 24, -48, 78, 44)
+                .filter(pos -> mc.world.isChunkLoaded(pos) && !blacklist.contains(pos)
+                        && wanted.test(pos, mc.world.getBlockState(pos)))
+                .min(Comparator.comparingDouble(pos -> pos.getSquaredDistance(mc.player.getEntityPos())))
+                .map(BlockPos::toImmutable).orElse(null);
+        double reach = Baritone.INSTANCE != null ? Baritone.INSTANCE.blockReach.getValue() : 3.6;
+        if (target != null) start(new MineDigTask(target, reach));
+    }
+
+    private boolean ownsTask() {
+        return ownedTask != null && manager().getCurrentTask() == ownedTask && !ownedTask.isFinished();
+    }
+
+    private void start(NavTask task) {
+        ownedTask = task;
+        manager().startTaskSilently(task);
+    }
+
+    public record GoalBlock(int x, int y, int z) { }
+
+    public final class Mining {
+        public boolean isActive() { return ownsTask() && ownedTask instanceof MineBlockTask; }
+        public void cancel() { if (isActive()) pathing.cancelEverything(); }
+    }
+
+    public final class Pathing {
+        public boolean isPathing() { return ownsTask() && !manager().isPaused(); }
+        public void cancelEverything() {
+            if (ownsTask()) manager().stopTask();
+            ownedTask = null;
+        }
+    }
+
+    public final class Goals {
+        public boolean isActive() { return ownsTask(); }
+        public void setGoalAndPath(GoalBlock goal) {
+            if (mc.player == null || mc.world == null) return;
+            BlockPos target = new BlockPos(goal.x(), goal.y(), goal.z());
+            boolean mineBlock = target.getX() >= -68 && target.getX() <= -48 && target.getY() >= 69
+                    && target.getY() <= 78 && target.getZ() >= 24 && target.getZ() <= 44
+                    && !mc.world.getBlockState(target).getCollisionShape(mc.world, target).isEmpty();
+            if (mineBlock) start(new MineDigTask(target, Baritone.INSTANCE != null ? Baritone.INSTANCE.blockReach.getValue() : 3.6));
+            else start(new GotoTask(target).walkingOnly());
+        }
+    }
+
+    public final class Input {
+        public void clearAllKeys() {
+            mc.options.attackKey.setPressed(false);
+            mc.options.useKey.setPressed(false);
+            if (ownsTask()) manager().getMovementController().reset();
+        }
+    }
+}

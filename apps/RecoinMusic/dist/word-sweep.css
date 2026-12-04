@@ -1,0 +1,6 @@
+.lyric-line>span{position:relative;display:inline-block;white-space:pre}
+.lyric-line.current .word-active,.rainbow .lyric-line.current .word-active{color:var(--line-color);background:none;animation:none;filter:none;-webkit-text-stroke:0;transition:none;text-decoration:none}
+.lyric-line.current .word-active::after{content:attr(data-word) / "";position:absolute;inset:0;color:var(--word-color);-webkit-text-stroke:var(--stroke-width) var(--stroke-color);paint-order:stroke fill;filter:drop-shadow(0 0 var(--glow) color-mix(in srgb,var(--word-color) 35%,transparent));clip-path:inset(-30% calc(100% - var(--word-progress,100%)) -30% -8px);pointer-events:none}
+.rainbow .lyric-line.current .word-active::after{background:linear-gradient(105deg,#d4f5a1 1%,#9be5d8 28%,#a6c6fc 51%,#e6b4ee 74%,#edcdaa 100%);background-size:180% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;animation:wordColor 5s ease-in-out infinite alternate}
+.underline-word .lyric-line.current .word-active::after{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px;text-decoration-color:var(--word-color)}
+.no-animations .lyric-line.current .word-active::after{animation:none}

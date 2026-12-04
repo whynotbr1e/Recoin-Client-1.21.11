@@ -1,0 +1,278 @@
+package ru.recoin.mixins;
+
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.FrameGraphBuilder;
+import net.minecraft.client.render.Frustum;
+import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.DefaultFramebufferSet;
+import net.minecraft.client.render.FramePass;
+import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.util.Handle;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.render.state.WorldRenderState;
+import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.util.memory.ObjectAllocator;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+import ru.recoin.common.util.render.Render3DUtil;
+import ru.recoin.core.Main;
+import net.minecraft.entity.LivingEntity;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ru.recoin.implement.features.modules.misc.FreeCam;
+import ru.recoin.implement.features.modules.render.NoRender;
+import ru.recoin.implement.features.modules.render.WorldTweaks;
+import ru.recoin.common.util.render.pipeline.SkyShaderPipeline;
+import ru.recoin.common.util.render.pipeline.StardustSkyPipeline;
+import ru.recoin.common.util.render.pipeline.NebulaSkyPipeline;
+import ru.recoin.common.util.render.LegacyRenderSystem;
+import com.mojang.blaze3d.systems.RenderSystem;
+import ru.recoin.common.util.render.pipeline.PlayerGlassPipeline;
+import ru.recoin.common.util.render.pipeline.ShaderEspGlowPipeline;
+import ru.recoin.common.util.render.pipeline.ShaderEspOutlinePipeline;
+import ru.recoin.implement.features.modules.render.PlayerGlass;
+import ru.recoin.implement.features.modules.render.BlockOverlay;
+import ru.recoin.implement.features.modules.render.ShaderESP;
+
+@Mixin(WorldRenderer.class)
+public abstract class WorldRendererMixin {
+    @Shadow @Final private DefaultFramebufferSet framebufferSet;
+    @Shadow private Framebuffer entityOutlineFramebuffer;
+    private final ShaderEspGlowPipeline recoin$shaderEspGlow = new ShaderEspGlowPipeline();
+    @Unique private boolean recoin$hasGlassModels;
+    @Unique private boolean recoin$hasGlowModels;
+
+    @Inject(method = "render", at = @At("HEAD"), require = 0)
+    private void recoin$captureWorldMatrices(ObjectAllocator allocator, RenderTickCounter tickCounter, boolean renderBlockOutline,
+                                             Camera camera, Matrix4f positionMatrix, Matrix4f basicProjectionMatrix,
+                                             Matrix4f projectionMatrix, GpuBufferSlice fogBuffer, Vector4f fogColor,
+                                             boolean renderSky, CallbackInfo ci) {
+        if (!ru.recoin.common.util.bot.BotViewRenderer.isRendering()) Render3DUtil.setWorldMatrices(positionMatrix, basicProjectionMatrix);
+        recoin$shaderEspGlow.beginFrame();
+        recoin$hasGlassModels = false;
+        recoin$hasGlowModels = false;
+        if (!ru.recoin.common.util.bot.BotViewRenderer.isRendering()) Render3DUtil.setWorldFrustum(null);
+    }
+
+    @Inject(method = "fillEntityRenderStates", at = @At("TAIL"))
+    private void recoin$collectRenderVisibility(Camera camera, Frustum frustum, RenderTickCounter tickCounter,
+                                                WorldRenderState renderState, CallbackInfo ci) {
+        if (!ru.recoin.common.util.bot.BotViewRenderer.isRendering()) Render3DUtil.setWorldFrustum(frustum);
+        PlayerGlass glass = PlayerGlass.getInstance();
+        ShaderESP glow = ShaderESP.getInstance();
+        boolean glassEnabled = glass != null && glass.isState();
+        boolean glowEnabled = glow != null && glow.isState();
+        if (!glassEnabled && !glowEnabled) return;
+        for (var entity : renderState.entityRenderStates) {
+            int outline = entity.outlineColor;
+            if (outline == PlayerGlassPipeline.MARKER_COLOR) recoin$hasGlassModels = true;
+            if (outline == ShaderEspOutlinePipeline.TEXTURE_MARKER || outline == ShaderEspOutlinePipeline.FRIEND_MARKER) {
+                recoin$hasGlowModels = true;
+            }
+            if ((!glassEnabled || recoin$hasGlassModels) && (!glowEnabled || recoin$hasGlowModels)) break;
+        }
+    }
+
+    @Inject(method = "close", at = @At("TAIL"))
+    private void recoin$closeShaderEspGlow(CallbackInfo ci) {
+        recoin$shaderEspGlow.close();
+        if (ru.recoin.common.util.bot.BotViewRenderer.isRendering()) return;
+        PlayerGlassPipeline.getInstance().close();
+        ru.recoin.implement.features.modules.render.Atmosphere.closeGraphics();
+    }
+
+    @Inject(
+            method = "method_62214",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/render/command/RenderDispatcher;render()V"
+            ),
+            require = 0
+    )
+    private void recoin$capturePlayerGlassScene(CallbackInfo ci) {
+        Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
+        ru.recoin.implement.features.modules.render.TargetESP targetEsp =
+                ru.recoin.implement.features.modules.render.TargetESP.getInstance();
+        if (targetEsp != null && targetEsp.isScanActive()) {
+            ru.recoin.common.util.render.pipeline.TargetScanPipeline.captureTerrainDepth(main);
+        }
+        PlayerGlass glass = PlayerGlass.getInstance();
+        if (!recoin$hasGlassModels || glass == null || !glass.isState() || entityOutlineFramebuffer == null) return;
+        glass.capture(main);
+    }
+
+    @Inject(
+            method = "method_62214",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/render/OutlineVertexConsumerProvider;draw()V",
+                    shift = At.Shift.AFTER
+            ),
+            require = 0
+    )
+    private void recoin$drawPlayerGlass(CallbackInfo ci) {
+        PlayerGlass glass = PlayerGlass.getInstance();
+        if (entityOutlineFramebuffer == null) return;
+        if (recoin$hasGlassModels && glass != null && glass.isState()) {
+            glass.draw(MinecraftClient.getInstance().getFramebuffer(), entityOutlineFramebuffer);
+        }
+        ShaderESP shader = ShaderESP.getInstance();
+        if (recoin$hasGlowModels && shader != null && shader.isState()) {
+            recoin$shaderEspGlow.captureModels(entityOutlineFramebuffer, shader.isCustomColor(), shader.getGlowColor(), shader.getGlowDivisor());
+        }
+    }
+
+    @Inject(method = "drawBlockOutline", at = @At("HEAD"), cancellable = true, require = 0)
+    private void recoin$cancelVanillaBlockOutline(CallbackInfo ci) {
+        BlockOverlay overlay = BlockOverlay.getInstance();
+        if (overlay != null && overlay.isState()) {
+            ci.cancel();
+        }
+    }
+
+    @ModifyVariable(method = "drawBlockOutline", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
+    private int recoin$blockOverlayColor(int original) {
+        BlockOverlay overlay = BlockOverlay.getInstance();
+        return overlay != null && overlay.isState() ? overlay.vanillaOutlineColor() : original;
+    }
+
+    @ModifyVariable(method = "drawBlockOutline", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
+    private float recoin$blockOverlayWidth(float original) {
+        BlockOverlay overlay = BlockOverlay.getInstance();
+        return overlay != null && overlay.isState() ? overlay.vanillaLineWidth() : original;
+    }
+
+    @ModifyArg(
+            method = "render",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/render/WorldRenderer;updateCamera(Lnet/minecraft/client/render/Camera;Lnet/minecraft/client/render/Frustum;Z)V"
+            ),
+            index = 2,
+            require = 0
+    )
+    private boolean recoin$forceSpectatorChunkRendering(boolean spectator) {
+        return spectator || FreeCam.getInstance().isState();
+    }
+
+    @Redirect(
+            method = "fillEntityRenderStates",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/entity/LivingEntity;isSleeping()Z"
+            ),
+            require = 0
+    )
+    private boolean recoin$renderRealPlayerInFreeCam(LivingEntity entity) {
+        FreeCam freeCam = FreeCam.getInstance();
+        if (freeCam != null
+                && freeCam.isState()
+                && entity == MinecraftClient.getInstance().player) {
+            return true;
+        }
+        return entity.isSleeping();
+    }
+
+    @Inject(method = "renderWeather", at = @At("HEAD"), cancellable = true, require = 0)
+    private void recoin$cancelWeather(FrameGraphBuilder frameGraphBuilder, GpuBufferSlice gpuBufferSlice, CallbackInfo ci) {
+        NoRender noRender = NoRender.getInstance();
+        if (noRender != null && noRender.isState() && noRender.modeSetting.isSelected("Weather")) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true, require = 0)
+    private void recoin$renderCustomSky(FrameGraphBuilder graph, Camera camera, GpuBufferSlice transforms, CallbackInfo ci) {
+        WorldTweaks tweaks = WorldTweaks.getInstance();
+        if (tweaks != null && tweaks.usesStardustSky()) {
+            FramePass pass = graph.createPass("recoin_stardust_sky");
+            framebufferSet.mainFramebuffer = pass.transfer(framebufferSet.mainFramebuffer);
+            pass.setRenderer(() -> {
+                RenderSystem.setShaderFog(transforms);
+                float tickDelta = MinecraftClient.getInstance().getRenderTickCounter().getTickProgress(false);
+                StardustSkyPipeline.getInstance().draw(camera, tickDelta,
+                        tweaks.stardustPrimaryColor(), tweaks.stardustSecondaryColor(), tweaks.stardustIntensity(),
+                        tweaks.starDensity.getValue() / 3600.0F, tweaks.stardustTime(), tweaks.stardustPreset());
+            });
+            recoin$addLightningPass(graph, camera);
+            ci.cancel();
+            return;
+        }
+        if (tweaks == null || !tweaks.customSkyEnabled() || tweaks.usesNebulaSky()) return;
+
+        FramePass pass = graph.createPass("recoin_custom_sky");
+        framebufferSet.mainFramebuffer = pass.transfer(framebufferSet.mainFramebuffer);
+        Handle<Framebuffer> target = framebufferSet.mainFramebuffer;
+        int mode = tweaks.skyShaderMode();
+        float yaw = camera.getYaw();
+        float pitch = camera.getPitch();
+        float fov = tweaks.skyProjectionFov();
+        int fogColor = tweaks.fogColor();
+        int shaderColor = tweaks.shaderColor();
+        boolean fogEnabled = tweaks.customFogEnabled();
+        pass.setRenderer(() -> SkyShaderPipeline.getInstance().draw(target.get(), mode, yaw, pitch, fov,
+                fogColor, fogEnabled, shaderColor));
+        recoin$addLightningPass(graph, camera);
+        ci.cancel();
+    }
+
+    @Inject(method = "renderSky", at = @At("RETURN"))
+    private void recoin$renderNebulaSky(FrameGraphBuilder graph, Camera camera, GpuBufferSlice transforms, CallbackInfo ci) {
+        WorldTweaks tweaks = WorldTweaks.getInstance();
+        if (tweaks == null || !tweaks.usesNebulaSky()) return;
+        FramePass pass = graph.createPass("recoin_nebula_sky");
+        framebufferSet.mainFramebuffer = pass.transfer(framebufferSet.mainFramebuffer);
+        Handle<Framebuffer> target = framebufferSet.mainFramebuffer;
+        float fov = LegacyRenderSystem.getLastFov();
+        float skyFov = fov > 0.0F ? fov : tweaks.skyProjectionFov();
+        pass.setRenderer(() -> NebulaSkyPipeline.getInstance().draw(target.get(), camera, skyFov,
+                tweaks.shaderColor(), tweaks.stardustSecondaryColor()));
+    }
+
+    @Inject(method = "renderSky", at = @At("RETURN"))
+    private void recoin$renderSkyLightning(FrameGraphBuilder graph, Camera camera, GpuBufferSlice transforms, CallbackInfo ci) {
+        recoin$addLightningPass(graph, camera);
+    }
+
+    @Unique
+    private void recoin$addLightningPass(FrameGraphBuilder graph, Camera camera) {
+        WorldTweaks aurora = WorldTweaks.getInstance();
+        if (aurora != null && aurora.auroraEnabled()) {
+            FramePass auroraPass = graph.createPass("recoin_aurora_sky");
+            framebufferSet.mainFramebuffer = auroraPass.transfer(framebufferSet.mainFramebuffer);
+            Handle<Framebuffer> auroraTarget = framebufferSet.mainFramebuffer;
+            auroraPass.setRenderer(() -> aurora.renderAurora(auroraTarget.get(), camera));
+        }
+    }
+
+    @Inject(method = "renderLateDebug", at = @At("HEAD"))
+    private void recoin$addWorldFeaturesPass(FrameGraphBuilder graph, CameraRenderState cameraRenderState,
+                                             GpuBufferSlice fogBuffer, Matrix4f matrix, CallbackInfo ci) {
+        FramePass pass = graph.createPass("recoin_world_features");
+        framebufferSet.mainFramebuffer = pass.transfer(framebufferSet.mainFramebuffer);
+        pass.setRenderer(() -> {
+            Main main = Main.getInstance();
+            if (main == null) return;
+            RenderSystem.setShaderFog(fogBuffer);
+            main.renderDeferredWorldFeatures();
+        });
+    }
+
+    @Inject(method = "render", at = @At("TAIL"))
+    private void recoin$drawShaderEspGlow(CallbackInfo ci) {
+        ShaderESP shader = ShaderESP.getInstance();
+        Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
+        if (shader == null || !shader.isState() || main == null || entityOutlineFramebuffer == null) return;
+        recoin$shaderEspGlow.drawModels(main, shader.getGlowRadius(), shader.getGlowIntensity(), shader.isFillEnabled());
+    }
+}

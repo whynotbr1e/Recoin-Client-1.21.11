@@ -1,0 +1,61 @@
+package ru.recoin.common.navigation.control;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import ru.recoin.common.util.task.TaskPriority;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationConfig;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
+import ru.recoin.implement.features.modules.movement.Baritone;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.AngleSmoothMode;
+
+public final class NavSilentRotation {
+   private static final RotationConfig ROTATION = new RotationConfig(new AngleSmoothMode("Navigation") {
+      @Override
+      public Angle limitAngleChange(Angle current, Angle target, Vec3d point, Entity entity) {
+         return target;
+      }
+
+      @Override
+      public Vec3d randomValue() {
+         return Vec3d.ZERO;
+      }
+   }, true, false);
+
+   private NavSilentRotation() {
+   }
+
+   public static void update(float yaw, float pitch, float speed, boolean clientLook) {
+      MinecraftClient mc = MinecraftClient.getInstance();
+      if (mc.player == null) {
+         return;
+      }
+
+      pitch = MathHelper.clamp(pitch, -89.0F, 89.0F);
+      if (clientLook) {
+         float stepYaw = MathHelper.clamp(MathHelper.wrapDegrees(yaw - mc.player.getYaw()), -speed, speed);
+         float stepPitch = MathHelper.clamp(pitch - mc.player.getPitch(), -speed, speed);
+         mc.player.setYaw(mc.player.getYaw() + GCDUtil.getFixedRotation(stepYaw));
+         mc.player.setPitch(MathHelper.clamp(mc.player.getPitch() + GCDUtil.getFixedRotation(stepPitch), -90.0F, 90.0F));
+      } else {
+         if (!RotationController.INSTANCE.hasActiveRotation()) {
+            RotationController.INSTANCE.setRotation(RotationController.INSTANCE.getServerAngle());
+         }
+         Angle current = RotationController.INSTANCE.getRotation();
+         float limit = speed > 0.0F ? speed : 360.0F;
+         float nextYaw = current.getYaw() + MathHelper.clamp(MathHelper.wrapDegrees(yaw - current.getYaw()), -limit, limit);
+         float nextPitch = current.getPitch() + MathHelper.clamp(pitch - current.getPitch(), -limit, limit);
+         Angle next = new Angle(nextYaw, nextPitch);
+         RotationController.INSTANCE.rotateTo(ROTATION.createRotationPlan(next, next.toVector(), null, 1),
+            2, TaskPriority.HIGH_IMPORTANCE_1, Baritone.INSTANCE);
+      }
+   }
+
+   public static void stop() {
+      if (Baritone.INSTANCE != null) {
+         RotationController.INSTANCE.release(Baritone.INSTANCE);
+      }
+   }
+}

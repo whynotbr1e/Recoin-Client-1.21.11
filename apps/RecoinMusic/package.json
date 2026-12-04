@@ -1,0 +1,30 @@
+{
+  "name": "recoin-music",
+  "version": "1.8.0",
+  "private": true,
+  "description": "RecoinMusic — твоя музыка, твой стиль",
+  "author": "Recoin",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --win --dir",
+    "dist": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "45.2.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "music.recoin.player",
+    "productName": "RecoinMusic",
+    "directories": { "output": "release" },
+    "files": ["desktop/**/*", "dist/**/*", "package.json"],
+    "asar": true,
+    "win": {
+      "target": ["portable"],
+      "icon": "desktop/icon.ico",
+      "signExecutable": false
+    },
+    "portable": { "artifactName": "RecoinMusic-${version}.exe" }
+  }
+}

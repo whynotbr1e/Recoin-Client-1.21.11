@@ -1,0 +1,235 @@
+package ru.recoin.implement.features.modules.render;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.entity.*;
+import net.minecraft.client.render.Frustum;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.WorldChunk;
+import ru.recoin.api.event.EventHandler;
+import ru.recoin.api.feature.module.Module;
+import ru.recoin.api.feature.module.ModuleCategory;
+import ru.recoin.api.feature.module.setting.implement.MultiSelectSetting;
+import ru.recoin.api.feature.module.setting.implement.ValueSetting;
+import ru.recoin.common.util.render.Render3DUtil;
+import ru.recoin.implement.events.player.TickEvent;
+import ru.recoin.implement.events.render.WorldRenderEvent;
+
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class BlockESP extends Module {
+    private static final int REGION_SECTIONS_PER_TICK = 32;
+    private static final int REGION_MATCHING_SECTIONS_PER_TICK = 8;
+    private static final String[] BLOCK_LABELS = {"Сундук", "Эндер сундук", "Шалкер", "Спавнер", "Бочка"};
+
+    public final MultiSelectSetting blockTypes = new MultiSelectSetting("Блоки", "Блоки для подсветки")
+            .value("Сундук", "Эндер сундук", "Шалкер", "Спавнер", "Бочка", "Приваты");
+    public final ValueSetting regionRadius = new ValueSetting("Радиус", "Приваты")
+            .setValue(32).range(10, 32).step(1).visible(() -> blockTypes.isSelected("Приваты"));
+    private final List<Marked> markedBlocks = new ArrayList<>();
+    private List<Box> regionBlocks = new ArrayList<>();
+    private List<Box> pendingRegionBlocks = new ArrayList<>();
+    private ClientWorld world;
+    private long lastEntityScan;
+    private long lastRegionScan;
+    private RegionScan regionScan;
+    private int lastRegionRadius;
+    private int lastBlockMask;
+
+    public BlockESP() {
+        super("BlockESP", "Block ESP", ModuleCategory.RENDER);
+        setup(blockTypes, regionRadius);
+    }
+
+    @Override
+    public void deactivate() {
+        markedBlocks.clear();
+        regionBlocks.clear();
+        pendingRegionBlocks.clear();
+        regionScan = null;
+        lastEntityScan = lastRegionScan = 0L;
+        lastRegionRadius = lastBlockMask = 0;
+        world = null;
+    }
+
+    @EventHandler
+    public void onTick(TickEvent event) {
+        if (mc.world == null || mc.player == null) { deactivate(); return; }
+        if (world != mc.world) {
+            deactivate();
+            world = mc.world;
+        }
+        long now = System.currentTimeMillis();
+        int mask = selectedBlockMask();
+        if (mask != lastBlockMask || mask != 0 && now - lastEntityScan >= 300) {
+            lastBlockMask = mask;
+            lastEntityScan = now;
+            markedBlocks.clear();
+            if (mask != 0) scanBlockEntities(mask);
+        }
+
+        if (!blockTypes.isSelected("Приваты")) {
+            regionScan = null;
+            pendingRegionBlocks.clear();
+            regionBlocks.clear();
+            lastRegionRadius = 0;
+            return;
+        }
+        int radius = regionRadius.getInt();
+        if (radius != lastRegionRadius || regionScan == null && now - lastRegionScan >= 500) {
+            lastRegionRadius = radius;
+            lastRegionScan = now;
+            pendingRegionBlocks.clear();
+            regionScan = new RegionScan(mc.player.getBlockPos(), radius, world);
+        }
+        if (regionScan != null && regionScan.advance(world, pendingRegionBlocks)) {
+            List<Box> previous = regionBlocks;
+            regionBlocks = pendingRegionBlocks;
+            pendingRegionBlocks = previous;
+            pendingRegionBlocks.clear();
+            regionScan = null;
+        }
+    }
+
+    private void scanBlockEntities(int mask) {
+        int cx = mc.player.getBlockX() >> 4;
+        int cz = mc.player.getBlockZ() >> 4;
+        for (int x = cx - 8; x <= cx + 8; x++) {
+            for (int z = cz - 8; z <= cz + 8; z++) {
+                WorldChunk chunk = world.getChunkManager().getWorldChunk(x, z);
+                if (chunk == null) continue;
+                for (BlockEntity entity : chunk.getBlockEntities().values()) {
+                    int type = type(entity);
+                    if (type >= 0 && (mask & 1 << type) != 0) markedBlocks.add(new Marked(new Box(entity.getPos()), type));
+                }
+            }
+        }
+    }
+
+    @EventHandler
+    public void onRender(WorldRenderEvent event) {
+        if (mc.world == null || mc.player == null || world != mc.world) return;
+        Frustum frustum = Render3DUtil.getWorldFrustum();
+        int mask = selectedBlockMask();
+        for (Marked marked : markedBlocks) {
+            if ((mask & 1 << marked.type()) != 0 && (frustum == null || frustum.isVisible(marked.box()))) {
+                Render3DUtil.drawBox(marked.box(), color(marked.type()), 1.5F, true, false, false);
+            }
+        }
+        if (blockTypes.isSelected("Приваты")) {
+            long now = System.currentTimeMillis();
+            int playerY = mc.player.getBlockY();
+            for (Box box : regionBlocks) {
+                if (frustum == null || frustum.isVisible(box)) {
+                    Render3DUtil.drawBox(box, regionColor((int) box.minY, playerY, now), 1.5F, true, false, false);
+                }
+            }
+        }
+    }
+
+    private int selectedBlockMask() {
+        int mask = 0;
+        for (int type = 0; type < BLOCK_LABELS.length; type++) {
+            if (blockTypes.isSelected(BLOCK_LABELS[type])) mask |= 1 << type;
+        }
+        return mask;
+    }
+
+    private static int type(BlockEntity entity) {
+        if (entity instanceof ChestBlockEntity) return 0;
+        if (entity instanceof EnderChestBlockEntity) return 1;
+        if (entity instanceof ShulkerBoxBlockEntity) return 2;
+        if (entity instanceof MobSpawnerBlockEntity) return 3;
+        return entity instanceof BarrelBlockEntity ? 4 : -1;
+    }
+
+    private static int color(int type) {
+        return switch (type) {
+            case 0 -> 0xFFFF7979;
+            case 1 -> 0xFF9435EC;
+            case 2 -> 0xFF6C3FF1;
+            case 3 -> 0xFFFFFFFF;
+            default -> 0xFF6C3535;
+        };
+    }
+
+    public static int regionColor(int y, int referenceY) {
+        return regionColor(y, referenceY, System.currentTimeMillis());
+    }
+
+    private static int regionColor(int y, int referenceY, long now) {
+        float hue = Math.floorMod(now + (referenceY - y) * 9L, 3000) / 3000.0F;
+        if (hue > 0.5F) hue = 0.5F - (hue - 0.5F);
+        return 0xFF000000 | Color.HSBtoRGB(hue + 0.5F, 0.5F, 1.0F) & 0xFFFFFF;
+    }
+
+    private static boolean isRegionBlock(BlockState state) {
+        Block block = state.getBlock();
+        return block == Blocks.DIAMOND_ORE || block == Blocks.EMERALD_ORE || block == Blocks.DIAMOND_BLOCK
+                || block == Blocks.EMERALD_BLOCK || block == Blocks.GOLD_BLOCK || block == Blocks.IRON_BLOCK
+                || block == Blocks.CHAIN_COMMAND_BLOCK;
+    }
+
+    private record Marked(Box box, int type) { }
+
+    private static final class RegionScan {
+        private final int minX, minY, minZ, maxX, maxY, maxZ;
+        private int sectionX, sectionY, sectionZ;
+
+        private RegionScan(BlockPos center, int radius, ClientWorld world) {
+            minX = center.getX() - radius;
+            minY = Math.max(world.getBottomY(), center.getY() - radius);
+            minZ = center.getZ() - radius;
+            maxX = center.getX() + radius;
+            maxY = Math.min(world.getTopYInclusive(), center.getY() + radius);
+            maxZ = center.getZ() + radius;
+            sectionX = minX >> 4;
+            sectionY = minY >> 4;
+            sectionZ = minZ >> 4;
+        }
+
+        private boolean advance(ClientWorld world, List<Box> results) {
+            if (maxY < minY) return true;
+            int scanned = 0;
+            for (int visited = 0; visited < REGION_SECTIONS_PER_TICK && scanned < REGION_MATCHING_SECTIONS_PER_TICK; visited++) {
+                WorldChunk chunk = world.getChunkManager().getWorldChunk(sectionX, sectionZ);
+                if (chunk != null) {
+                    ChunkSection section = chunk.getSectionArray()[sectionY - (world.getBottomY() >> 4)];
+                    if (!section.isEmpty() && section.hasAny(BlockESP::isRegionBlock)) {
+                        scanSection(section, results);
+                        scanned++;
+                    }
+                }
+                if (!nextSection()) return true;
+            }
+            return false;
+        }
+
+        private void scanSection(ChunkSection section, List<Box> results) {
+            int x0 = sectionX << 4, y0 = sectionY << 4, z0 = sectionZ << 4;
+            for (int z = Math.max(z0, minZ); z <= Math.min(z0 + 15, maxZ); z++) {
+                for (int y = Math.max(y0, minY); y <= Math.min(y0 + 15, maxY); y++) {
+                    for (int x = Math.max(x0, minX); x <= Math.min(x0 + 15, maxX); x++) {
+                        if (isRegionBlock(section.getBlockState(x - x0, y - y0, z - z0))) {
+                            results.add(new Box(x, y, z, x + 1, y + 1, z + 1));
+                        }
+                    }
+                }
+            }
+        }
+
+        private boolean nextSection() {
+            if (++sectionX <= maxX >> 4) return true;
+            sectionX = minX >> 4;
+            if (++sectionY <= maxY >> 4) return true;
+            sectionY = minY >> 4;
+            return ++sectionZ <= maxZ >> 4;
+        }
+    }
+}

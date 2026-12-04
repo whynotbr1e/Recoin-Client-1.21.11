@@ -1,0 +1,43 @@
+{
+  "source": "https://csgoskins.gg/items/talon-knife-vanilla",
+  "mesh_source": "https://cdn.csgoskins.gg/public/images/objects/v6/static/assets/weapons/models/knife_talon/mesh.glb",
+  "sha256": "8a524c4216a66fd86b11d39f9dc66f5d6553d7873fdebfb82043b9e1c028ded4",
+  "vertices": 6335,
+  "texture_source": "https://cdn.csgoskins.gg/public/images/objects/v6/static/assets/vanilla/knife_widowmaker_color_psd_6870975e.png",
+  "texture_sha256": "d8b1755974bc738472a99f97cb1281314953396a8d51f0cb02a234127d7875a2",
+  "triangles": 6824,
+  "parts": [
+    "talon"
+  ],
+  "offset_pixels": [
+    -0.7045427455722062,
+    9.706591872276828,
+    1.4525913513753639
+  ],
+  "axes": [
+    [
+      -0.0,
+      1.0,
+      0.0
+    ],
+    [
+      1.0,
+      -0.0,
+      0.0
+    ],
+    [
+      -0.0,
+      -0.0,
+      -1.0
+    ]
+  ],
+  "grip": {
+    "bone": "talon",
+    "position_pixels": [
+      -0.7045427455722062,
+      9.706591872276828,
+      2.952591351375364
+    ],
+    "idle_error_pixels": 3.66205343881779e-15
+  }
+}

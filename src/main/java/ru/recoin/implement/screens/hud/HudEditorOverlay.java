@@ -1,0 +1,465 @@
+package ru.recoin.implement.screens.hud;
+
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.util.math.MatrixStack;
+import ru.recoin.api.feature.draggable.AbstractDraggable;
+import ru.recoin.api.feature.module.setting.implement.MultiSelectSetting;
+import ru.recoin.api.system.font.FontRenderer;
+import ru.recoin.api.system.font.Fonts;
+import ru.recoin.common.QuickImports;
+import ru.recoin.common.util.color.ColorUtil;
+import ru.recoin.common.util.math.MathUtil;
+import ru.recoin.common.util.render.GuiRenderFlusher;
+import ru.recoin.common.util.render.MatrixStackCompat;
+import ru.recoin.common.util.render.Render2DUtil;
+import ru.recoin.core.Main;
+import ru.recoin.implement.features.draggables.Armor;
+import ru.recoin.implement.features.draggables.ArmorPiece;
+import ru.recoin.implement.features.draggables.HudKit;
+import ru.recoin.implement.features.draggables.HudStyle;
+import ru.recoin.implement.features.draggables.MediaPlayer;
+import ru.recoin.implement.features.draggables.Notifications;
+import ru.recoin.implement.features.draggables.Potions;
+import ru.recoin.implement.features.draggables.ServerHelperBinds;
+import ru.recoin.implement.features.draggables.TargetHud;
+import ru.recoin.implement.features.draggables.Watermark;
+import ru.recoin.implement.features.modules.render.Hud;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class HudEditorOverlay implements QuickImports {
+    private static float hintAlpha;
+    private static AbstractDraggable lastHovered;
+    private static final float PAD = 5.0F;
+    private static final float GAP = 4.5F;
+    private static final float SLIDER_H = HudStyle.LINE + 3.5F + 5.0F;
+    private static final float BUTTON_H = 14.5F;
+    private static final float MIN_SCALE = 0.5F;
+    private static final float MAX_SCALE = 2.0F;
+    private static final float PANEL_W = 108.0F;
+    private static final Map<AbstractDraggable, PanelState> panels = new LinkedHashMap<>();
+    private static final Map<String, ru.recoin.api.system.animation.Animation> optionAnimations = new HashMap<>();
+
+    private HudEditorOverlay() {}
+
+    public static void render(DrawContext context, int mouseX, int mouseY) {
+        renderInternal(context, mouseX, mouseY, true);
+    }
+
+    public static void renderClosing(DrawContext context) {
+        panels.values().forEach(panel -> panel.open = false);
+        lastHovered = null;
+        renderInternal(context, -10000, -10000, false);
+    }
+
+    private static void renderInternal(DrawContext context, int mouseX, int mouseY, boolean editorOpen) {
+        MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
+        FontRenderer font = HudStyle.label();
+
+        AbstractDraggable hovered = null;
+        if (editorOpen) {
+            List<AbstractDraggable> draggables = Main.getInstance().getDraggableRepository().draggable();
+            synchronized (draggables) {
+                for (int i = draggables.size() - 1; i >= 0; i--) {
+                    AbstractDraggable d = draggables.get(i);
+                    if (d.canDraw(Hud.getInstance(), d) && d.isHovered(mouseX, mouseY)) {
+                        hovered = d;
+                        break;
+                    }
+                }
+            }
+        }
+        if (hovered != null) lastHovered = hovered;
+        hintAlpha = (float) MathUtil.interpolateSmooth(1.55D, hintAlpha, hovered != null ? 1.0F : 0.0F);
+
+        if (!editorOpen) panels.values().forEach(panel -> panel.open = false);
+        var iterator = panels.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<AbstractDraggable, PanelState> entry = iterator.next();
+            AbstractDraggable draggable = entry.getKey();
+            PanelState panel = entry.getValue();
+
+            if (editorOpen && panel.open && !draggable.canDraw(Hud.getInstance(), draggable)) {
+                panel.open = false;
+            }
+            updatePanelAlpha(panel);
+            if (!panel.open && panel.alpha <= 0.005F) {
+                iterator.remove();
+                continue;
+            }
+
+            List<Option> options = options(draggable);
+            if (options.isEmpty()) {
+                iterator.remove();
+                continue;
+            }
+            positionPanel(draggable, panel, options);
+            drawPanel(context, matrix, font, draggable, panel, options, mouseX, mouseY);
+        }
+    }
+
+    private static void updatePanelAlpha(PanelState panel) {
+        panel.alpha = (float) MathUtil.interpolateSmooth(
+                2.0D,
+                panel.alpha,
+                panel.open ? 1.0F : 0.0F
+        );
+        if (panel.open && panel.alpha > 0.995F) panel.alpha = 1.0F;
+        if (!panel.open && panel.alpha < 0.005F) panel.alpha = 0.0F;
+    }
+
+    public static void renderHintBehind(DrawContext context) {
+        if (lastHovered == null || hintAlpha <= 0.02F) return;
+        MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
+        drawHint(matrix, Fonts.getSize(12, Fonts.Type.INTER_SEMI), lastHovered, hintAlpha);
+        FontRenderer.flushQueuedText(context);
+    }
+
+    private static void positionPanel(AbstractDraggable draggable, PanelState panel, List<Option> options) {
+        FontRenderer font = HudStyle.label();
+        float widest = 0.0F;
+        for (Option option : options) {
+            if (!option.scale) widest = Math.max(widest, font.getStringWidth(option.name));
+        }
+        panel.w = Math.max(PANEL_W, Math.min(170.0F, PAD * 2.0F + 1.0F + widest + HudStyle.ITEM_GAP * 2.0F + 13.0F));
+        float y = PAD + 0.5F + HudStyle.LINE + GAP + 0.5F + GAP;
+        panel.rowTops = new float[options.size()];
+        for (int i = 0; i < options.size(); i++) {
+            panel.rowTops[i] = y;
+            y += (options.get(i).scale ? SLIDER_H : HudStyle.LINE) + GAP;
+        }
+        panel.actionsTop = y + 0.5F + GAP;
+        panel.h = panel.actionsTop + BUTTON_H + PAD + 0.5F;
+
+        float selectedScale = draggable.getRenderedScale();
+        float extraWidth = draggable.getWidth() * (selectedScale - 1.0F) / 2.0F;
+        float extraHeight = draggable.getHeight() * (selectedScale - 1.0F) / 2.0F;
+        float selectedTop = draggable.getY() - extraHeight;
+        float rightX = draggable.getX() + draggable.getWidth() + extraWidth + 5.0F;
+        float leftX = draggable.getX() - extraWidth - panel.w - 5.0F;
+        if (rightX + panel.w <= window.getScaledWidth() - 3.0F) {
+            panel.x = rightX;
+            panel.y = Math.max(3.0F, Math.min(selectedTop, window.getScaledHeight() - panel.h - 3.0F));
+        } else if (leftX >= 3.0F) {
+            panel.x = leftX;
+            panel.y = Math.max(3.0F, Math.min(selectedTop, window.getScaledHeight() - panel.h - 3.0F));
+        } else {
+            panel.x = Math.max(3.0F, Math.min(
+                    draggable.getX() + (draggable.getWidth() - panel.w) / 2.0F,
+                    window.getScaledWidth() - panel.w - 3.0F));
+            float below = draggable.getY() + draggable.getHeight() + extraHeight + 5.0F;
+            panel.y = below + panel.h <= window.getScaledHeight() - 3.0F
+                    ? below
+                    : Math.max(3.0F, selectedTop - panel.h - 5.0F);
+        }
+    }
+
+    private static void drawPanel(DrawContext context, MatrixStack matrix, FontRenderer font, AbstractDraggable draggable,
+                                  PanelState panel, List<Option> options, int mouseX, int mouseY) {
+        float previousAlpha = Render2DUtil.getRenderAlpha();
+        float previousTextYOffset = Render2DUtil.getTextYOffset();
+        boolean previousHudDecoration = Render2DUtil.isHudDecorationActive();
+        Render2DUtil.setHudDecorationActive(true);
+        Render2DUtil.setRenderAlpha(previousAlpha * panel.alpha);
+        Render2DUtil.setTextYOffset(0.0F);
+        try {
+            HudKit.panel(matrix, panel.x, panel.y, panel.w, panel.h);
+            float left = panel.x + PAD + 0.5F;
+            float right = panel.x + panel.w - PAD - 0.5F;
+
+            float headerTop = panel.y + PAD + 0.5F;
+            HudStyle.icon(matrix, HudStyle.GLYPH_KEYS, left, headerTop, HudStyle.LINE, HudStyle.accent());
+            String hint = "ПКМ";
+            float hintWidth = HudStyle.textWidth(font, hint);
+            HudStyle.text(matrix, font, hint, right - hintWidth, headerTop, HudStyle.LINE, HudStyle.MUTED);
+            FontRenderer titleFont = HudStyle.title();
+            float titleX = left + HudStyle.ICON + 3.5F;
+            HudStyle.text(matrix, titleFont, fitText(draggable.getName(), right - hintWidth - 4.0F - titleX, titleFont),
+                    titleX, headerTop, HudStyle.LINE, HudStyle.TEXT);
+            float dividerY = headerTop + HudStyle.LINE + GAP;
+            HudStyle.rect(matrix, left, dividerY, right - left, 0.5F, 0.0F, HudStyle.BORDER);
+
+            for (int i = 0; i < options.size(); i++) {
+                Option option = options.get(i);
+                float top = panel.y + panel.rowTops[i];
+                if (option.scale) {
+                    drawScaleSlider(matrix, font, draggable, left, right, top);
+                    continue;
+                }
+                HudStyle.text(matrix, font, fitText(option.name, right - left - 13.0F - HudStyle.ITEM_GAP, font),
+                        left, top, HudStyle.LINE, HudStyle.TEXT);
+                String animationKey = draggable.getName() + "\u0000" + option.name;
+                HudStyle.toggle(matrix, right - 13.0F, top + HudStyle.LINE / 2.0F,
+                        toggleProgress(animationKey, option.enabled()));
+            }
+
+            float actionsTop = panel.y + panel.actionsTop;
+            HudStyle.rect(matrix, left, actionsTop - GAP - 0.5F, right - left, 0.5F, 0.0F, HudStyle.BORDER);
+            float buttonWidth = (right - left - 3.0F) / 2.0F;
+            drawButton(matrix, font, "Сброс", left, actionsTop, buttonWidth,
+                    HudStyle.RAISED, HudStyle.TEXT, isInside(mouseX, mouseY, left, actionsTop, buttonWidth, BUTTON_H));
+            float hideX = left + buttonWidth + 3.0F;
+            drawButton(matrix, font, "Скрыть", hideX, actionsTop, buttonWidth,
+                    ColorUtil.multAlpha(HudStyle.DANGER, 0.14F), HudStyle.DANGER,
+                    isInside(mouseX, mouseY, hideX, actionsTop, buttonWidth, BUTTON_H));
+
+            Render2DUtil.onRender(context);
+            context.drawDeferredElements();
+            FontRenderer.flushQueuedText(context);
+            GuiRenderFlusher.flush();
+        } finally {
+            Render2DUtil.setRenderAlpha(previousAlpha);
+            Render2DUtil.setTextYOffset(previousTextYOffset);
+            Render2DUtil.setHudDecorationActive(previousHudDecoration);
+        }
+    }
+
+    private static void drawButton(MatrixStack matrix, FontRenderer font, String text, float x, float y, float width,
+                                   int fill, int textColor, boolean hovered) {
+        HudStyle.outlined(matrix, x, y, width, BUTTON_H, 3.5F,
+                hovered ? ColorUtil.overCol(fill, 0x22FFFFFF, 0.5F) : fill, 0, 0.0F);
+        float textWidth = HudStyle.textWidth(font, text);
+        HudStyle.text(matrix, font, text, x + (width - textWidth) / 2.0F, y + 3.0F, HudStyle.LINE, textColor);
+    }
+
+    private static boolean isInside(double mouseX, double mouseY, float x, float y, float width, float height) {
+        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
+    }
+
+    private static String fitText(String text, float width, FontRenderer font) {
+        if (font.getStringWidth(text) <= width) return text;
+        String suffix = "…";
+        int end = text.length();
+        while (end > 0 && font.getStringWidth(text.substring(0, end) + suffix) > width) end--;
+        return end == 0 ? suffix : text.substring(0, end) + suffix;
+    }
+
+    private static void drawScaleSlider(MatrixStack matrix, FontRenderer font, AbstractDraggable draggable,
+                                        float left, float right, float top) {
+        HudStyle.text(matrix, font, "Масштаб", left, top, HudStyle.LINE, HudStyle.TEXT);
+        String value = Math.round(draggable.getElementScale() * 100.0F) + "%";
+        HudStyle.text(matrix, font, value, right - HudStyle.textWidth(font, value), top, HudStyle.LINE, HudStyle.MUTED);
+        float trackY = top + HudStyle.LINE + 3.5F;
+        float width = right - left;
+        float fill = width * (draggable.getElementScale() - MIN_SCALE) / (MAX_SCALE - MIN_SCALE);
+        HudStyle.rect(matrix, left, trackY + 1.75F, width, 1.5F, 1.0F, HudStyle.RAISED);
+        if (fill > 0.0F) HudStyle.rect(matrix, left, trackY + 1.75F, fill, 1.5F, 1.0F, HudStyle.accent());
+        float knobX = left + fill - 2.5F;
+        HudStyle.rect(matrix, knobX, trackY, 5.0F, 5.0F, 2.5F, HudStyle.TEXT);
+    }
+
+    private static float toggleProgress(String key, boolean enabled) {
+        ru.recoin.api.system.animation.Direction direction = enabled
+                ? ru.recoin.api.system.animation.Direction.FORWARDS
+                : ru.recoin.api.system.animation.Direction.BACKWARDS;
+        ru.recoin.api.system.animation.Animation animation = optionAnimations.get(key);
+        if (animation == null) {
+            animation = new ru.recoin.api.system.animation.implement.DecelerateAnimation().setMs(180).setValue(1.0F);
+            animation.setDirection(direction);
+            animation.complete();
+            optionAnimations.put(key, animation);
+        }
+        animation.setDirection(direction);
+        return animation.getOutput().floatValue();
+    }
+
+    private static void drawHint(MatrixStack matrix, FontRenderer font, AbstractDraggable d, float alpha) {
+        String first = "ЛКМ перемещать";
+        String second = "\u041f\u041a\u041c \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f";
+        boolean movable = d.canDragX() || d.canDragY();
+        boolean configurable = !options(d).isEmpty();
+        if (!movable && !configurable) return;
+        float width = Math.max(movable ? font.getStringWidth(first) : 0.0F, configurable ? font.getStringWidth(second) : 0.0F);
+        float x = d.getX() + (d.getWidth() - width) / 2.0F;
+        float y = d.getY() - (movable && configurable ? 17.0F : 9.0F) + (1.0F - alpha) * 6.0F;
+        if (movable) font.drawString(matrix, first, x, y, ColorUtil.getText(alpha));
+        if (configurable) font.drawString(matrix, second, x, y + (movable ? 8.0F : 0.0F), ColorUtil.getText(alpha * 0.75F));
+    }
+
+    public static boolean click(double mouseX, double mouseY, int button) {
+        if (button == 1) {
+            List<AbstractDraggable> draggables = Main.getInstance().getDraggableRepository().draggable();
+            AbstractDraggable clicked = null;
+            synchronized (draggables) {
+                for (int i = draggables.size() - 1; i >= 0; i--) {
+                    AbstractDraggable d = draggables.get(i);
+                    if (d.canDraw(Hud.getInstance(), d) && d.isHovered(mouseX, mouseY)) {
+                        clicked = d;
+                        break;
+                    }
+                }
+            }
+            if (clicked == null) return false;
+            Main.getInstance().getDraggableRepository().bringToFront(clicked);
+            boolean willOpen = panels.get(clicked) == null || !panels.get(clicked).open;
+            PanelState panel = panels.computeIfAbsent(clicked, ignored -> new PanelState());
+            panel.open = willOpen;
+            bringToFront(clicked, panel);
+            return true;
+        }
+        if (button != 0 || panels.isEmpty()) return false;
+
+        List<Map.Entry<AbstractDraggable, PanelState>> entries = new ArrayList<>(panels.entrySet());
+        Collections.reverse(entries);
+        for (Map.Entry<AbstractDraggable, PanelState> entry : entries) {
+            AbstractDraggable draggable = entry.getKey();
+            PanelState panel = entry.getValue();
+            if (!panel.open || panel.alpha <= 0.02F || panel.rowTops == null
+                    || mouseX < panel.x || mouseX > panel.x + panel.w
+                    || mouseY < panel.y || mouseY > panel.y + panel.h) {
+                continue;
+            }
+
+            bringToFront(draggable, panel);
+            float left = panel.x + PAD + 0.5F;
+            float right = panel.x + panel.w - PAD - 0.5F;
+            List<Option> options = options(draggable);
+            for (int i = 0; i < options.size() && i < panel.rowTops.length; i++) {
+                Option option = options.get(i);
+                float top = panel.y + panel.rowTops[i];
+                float height = option.scale ? SLIDER_H : HudStyle.LINE;
+                if (mouseY >= top - GAP / 2.0F && mouseY <= top + height + GAP / 2.0F) {
+                    if (option.scale) {
+                        float progress = (float) Math.max(0.0D, Math.min(1.0D, (mouseX - left) / (right - left)));
+                        draggable.setElementScale(MIN_SCALE + progress * (MAX_SCALE - MIN_SCALE));
+                    } else {
+                        option.toggle.run();
+                    }
+                    return true;
+                }
+            }
+            float actionsTop = panel.y + panel.actionsTop;
+            float buttonWidth = (right - left - 3.0F) / 2.0F;
+            if (isInside(mouseX, mouseY, left, actionsTop, buttonWidth, BUTTON_H)) {
+                draggable.resetLayout();
+                return true;
+            }
+            if (isInside(mouseX, mouseY, left + buttonWidth + 3.0F, actionsTop, buttonWidth, BUTTON_H)) {
+                Hud.getInstance().interfaceSettings.getSelected().remove(draggable.getName());
+                panel.open = false;
+                return true;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static void bringToFront(AbstractDraggable draggable, PanelState panel) {
+        if (draggable != null && panel != null) {
+            panels.remove(draggable);
+            panels.put(draggable, panel);
+        }
+    }
+
+    private static List<Option> options(AbstractDraggable draggable) {
+        Hud hud = Hud.getInstance();
+        List<Option> result = new ArrayList<>();
+        result.add(Option.scaleAction());
+        if (draggable instanceof TargetHud) {
+            result.add(bool("Краснеть при ударе", hud.targetRedOnHit));
+            result.add(bool("Партиклы при ударе", hud.targetHitParticles));
+            result.add(bool("Отображать при наводке", hud.targetShowOnHover));
+            result.add(bool("Прочность брони FunTime", hud.targetFunTimeDurability));
+            result.add(bool("Кулдауны противника", hud.targetEnemyCooldowns));
+            result.add(bool("Система Win/Lose", hud.targetWinLose));
+            result.add(bool("Еда и таймер на голове", hud.targetEating));
+            result.add(mode("Здоровье вокруг головы", hud.targetHealthStyle, "Ring"));
+            result.add(mode("Здоровье тонкой полоской", hud.targetHealthStyle, "Bar"));
+            result.add(mode("Здоровье толстой полоской", hud.targetHealthStyle, "Thick Bar"));
+            result.add(mode("Здоровье кругом", hud.targetHealthStyle, "Circle"));
+        } else if (draggable instanceof Notifications) {
+            result.add(bool("Окончание КД в чат", hud.cooldownReadyChat));
+            result.add(multi("Подбор донат предметов", "Item Pick Up"));
+            result.add(multi("Окончание эффектов", "Potion Expire"));
+            result.add(multi("Ломание щита", "Break Shield"));
+            result.add(multi("Использование предметов (КД, ошибки)", "Item Cooldown"));
+            result.add(multi("Снесение тотемов", "Totem Pop"));
+            result.add(multi("Заход модератора", "Staff Join"));
+            result.add(multi("Низкая прочность", "Low Durability"));
+        } else if (draggable instanceof MediaPlayer) {
+            result.add(bool("Текст песни", hud.mediaPlayerLyrics));
+            result.add(mode("Без задержки текста", hud.mediaPlayerLyricsDelay, "0"));
+            result.add(mode("Задержка 0.3 с", hud.mediaPlayerLyricsDelay, "300"));
+            result.add(mode("Задержка 0.6 с", hud.mediaPlayerLyricsDelay, "600"));
+            result.add(mode("Задержка 1 с", hud.mediaPlayerLyricsDelay, "1000"));
+            result.add(mode("Задержка 1.5 с", hud.mediaPlayerLyricsDelay, "1500"));
+        } else if (draggable instanceof ServerHelperBinds) {
+            var style = hud.hudStyleSetting.isSelected("Nursultan HUD") ? hud.nursultanBindsStyle : hud.serverHelperBindsStyle;
+            result.add(mode("Общей панелью", style, "Combined"));
+            result.add(mode("Раздельно", style, "Separate"));
+        } else if (draggable instanceof Potions) {
+            result.add(bool("Боковое отображение", hud.potionsSide));
+        } else if (draggable instanceof Armor || draggable instanceof ArmorPiece) {
+            result.add(mode("Прочность в процентах", hud.armorDurabilityMode, "Percent"));
+            result.add(mode("Прочность в единицах", hud.armorDurabilityMode, "Units"));
+            result.add(mode("Только полоска", hud.armorDurabilityMode, "None"));
+            result.add(mode("Вид 1", hud.armorHudStyle, "Вид 1"));
+            result.add(mode("Вид 2", hud.armorHudStyle, "Вид 2"));
+            result.add(mode("Слоты в ряд", hud.armorHudOrientation, "Horizontal"));
+            result.add(mode("Слоты столбцом", hud.armorHudOrientation, "Vertical"));
+            result.add(bool("Разъединить слоты", hud.armorHudSeparateSlots));
+        } else if (draggable instanceof Watermark) {
+            result.add(bool("По центру сверху", hud.watermarkCentered));
+            if (hud.hudStyleSetting.isSelected("Nursultan HUD")) {
+                result.add(part("Логотип", hud.nursultanWatermarkParts, "Logo"));
+                result.add(part("Надпись Release", hud.nursultanWatermarkParts, "Release"));
+                result.add(part("Имя", hud.nursultanWatermarkParts, "Name"));
+                result.add(part("Сервер", hud.nursultanWatermarkParts, "Server"));
+                result.add(part("FPS", hud.watermarkMetrics, "FPS"));
+                result.add(part("Пинг", hud.watermarkMetrics, "PING"));
+                result.add(part("Время", hud.watermarkMetrics, "TIME"));
+                result.add(part("TPS", hud.watermarkMetrics, "TPS"));
+                result.add(part("BPS", hud.watermarkMetrics, "BPS"));
+                result.add(part("Координаты", hud.watermarkMetrics, "COORDS"));
+            } else {
+                for (String metric : hud.watermarkMetrics.getList()) result.add(part(metric, hud.watermarkMetrics, metric));
+            }
+        }
+        return result;
+    }
+
+    private static Option bool(String name, ru.recoin.api.feature.module.setting.implement.BooleanSetting setting) {
+        return new Option(name, setting::isValue, () -> setting.setValue(!setting.isValue()), false);
+    }
+
+    private static Option mode(String name, ru.recoin.api.feature.module.setting.implement.SelectSetting setting, String value) {
+        return new Option(name, () -> setting.isSelected(value), () -> setting.setSelected(value), false);
+    }
+
+    private static Option multi(String name, String key) {
+        return new Option(name, () -> Hud.getInstance().notificationSettings.isSelected(key),
+                () -> toggle(Hud.getInstance().notificationSettings.getSelected(), key), false);
+    }
+
+    private static Option part(String label, MultiSelectSetting setting, String key) {
+        return new Option(label, () -> setting.isSelected(key), () -> toggle(setting.getSelected(), key), false);
+    }
+
+    private static void toggle(List<String> selected, String key) {
+        if (!selected.remove(key)) selected.add(key);
+    }
+
+    private record Option(String name, java.util.function.BooleanSupplier state, Runnable toggle, boolean scale) {
+        static Option scaleAction() {
+            return new Option("\u041c\u0430\u0441\u0448\u0442\u0430\u0431", () -> true, () -> {}, true);
+        }
+
+        boolean enabled() { return state.getAsBoolean(); }
+    }
+
+    private static final class PanelState {
+        float x;
+        float y;
+        float w = PANEL_W;
+        float h;
+        float[] rowTops;
+        float actionsTop;
+        float alpha;
+        boolean open;
+    }
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "mdl": "Peter_Griffin",
+    "name": "keypose"
+  },
+  {
+    "mdl": "Peter_Griffin",
+    "name": "crouch"
+  },
+  {
+    "mdl": "Peter_Griffin",
+    "name": "death",
+    "loop": "loop"
+  },
+  {
+    "mdl": "Peter_Griffin",
+    "name": "bird",
+    "loop": "loop",
+    "len": 0.5
+  }
+]

@@ -1,0 +1,110 @@
+#version 150
+layout(std140) uniform Uniforms {
+    mat4 sys_InvViewProj;
+    vec4 sys_CamPos;
+    vec4 sys_Resolution;
+    vec4 sys_Time;
+    vec4 sys_SunDir;
+    vec4 sys_SunScreen;
+    vec4 sys_FogDensity;
+    vec4 sys_FogMinHeight;
+    vec4 sys_FogMaxHeight;
+    vec4 sys_ViewDistance;
+    vec4 sys_PalZenith;
+    vec4 sys_PalHorizonWarm;
+    vec4 sys_PalHorizonCool;
+    vec4 sys_PalFogWarm;
+    vec4 sys_PalFogCool;
+    vec4 sys_PalRay;
+    vec4 sys_GodRays;
+    vec4 sys_Softness;
+    vec4 sys_ReversedDepth;
+    vec4 sys_PixelWorld;
+    vec4 sys_GroundY;
+    vec4 sys_Amount;
+    vec4 sys_Speed;
+    vec4 sys_Haze;
+    vec4 sys_Grade;
+    vec4 sys_Lights;
+    vec4 sys_Vignette;
+    vec4 sys_Rays;
+    vec4 sys_Shimmer;
+    vec4 sys_SkyMix;
+    vec4 sys_Chroma;
+    vec4 sys_Relight;
+    vec4 sys_Occlusion;
+    vec4 sys_SnowCover;
+    vec4 sys_Ground;
+    vec4 sys_MoodDetail[8];
+    vec4 sys_Beams[45];
+    vec4 sys_Lamps[32];
+    vec4 sys_LampCount;
+    vec4 sys_LampReach;
+    vec4 sys_HasMap;
+    vec4 sys_MapOrigin;
+    vec4 sys_SkyTop;
+    vec4 sys_SkyHorizon;
+    vec4 sys_SkySun;
+    vec4 sys_HazeColor;
+    vec4 sys_ParticleColor;
+    vec4 sys_ShadowTint;
+    vec4 sys_LightTint;
+    vec4 sys_LightDir;
+    vec4 sys_LightGain;
+    vec4 sys_GradeParams;
+    vec4 sys_OutSize;
+    vec4 sys_MaxRadius;
+    vec4 sys_Gain;
+    vec4 sys_SourceTexel;
+    vec4 sys_Threshold;
+    vec4 sys_Focus;
+    vec4 sys_Step;
+    vec4 sys_Mix;
+    vec4 sys_Tint;
+    vec4 sys_Kind;
+    vec4 sys_FallDetail[8];
+    mat4 sys_ViewProj;
+    vec4 sys_GridOrigin;
+    vec4 sys_BoxOrigin;
+    vec4 sys_BoxSize;
+    vec4 sys_PropDetail[8];
+    vec4 sys_Props[96];
+    vec4 sys_PropVerts;
+    vec4 sys_ColumnBaseY;
+};
+
+uniform sampler2D Sampler0;
+uniform sampler2D Sampler1;
+out vec4 fragColor;
+float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+    vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+    return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+1.0),f.x),f.y);
+}
+void main() {
+    vec2 uv=gl_FragCoord.xy/sys_Resolution.xy;
+    vec4 source=texture(Sampler0,uv);
+    float depth=texture(Sampler1,uv).r;
+    vec4 p=sys_InvViewProj*vec4(uv*2.0-1.0,depth*2.0-1.0,1.0);
+    vec3 position=p.xyz/max(abs(p.w),0.00001);
+    vec3 dir=position/max(length(position),0.00001);
+    float density=max(sys_FogDensity.x,0.0);
+    float sunFacing=pow(max(dot(dir,sys_SunDir.xyz),0.0),8.0)*clamp(sys_SunDir.y+0.25,0.0,1.0);
+    vec3 tint=mix(sys_Tint.xyz,sys_Tint.xyz*0.55+vec3(1.0,0.86,0.62)*0.45,sunFacing);
+    float fog;
+    if(depth>=0.99999) fog=(1.0-smoothstep(-0.05,0.4,dir.y))*clamp(density*0.5,0.0,0.85);
+    else {
+        float distance=length(position), k=0.045*dir.y*distance;
+        float base=0.045*max(sys_CamPos.y-sys_GroundY.x,0.0);
+        float startDensity=exp(clamp(-base,-60.0,60.0));
+        float endDensity=exp(clamp(-base-k,-60.0,60.0));
+        float integral=abs(k)>0.0001?distance*(startDensity-endDensity)/k:distance*startDensity;
+        fog=1.0-exp(-clamp(density*0.012*max(integral,0.0),0.0,60.0));
+        vec2 world=sys_CamPos.xz+position.xz;
+        float flow=noise(world*0.02+vec2(sys_Time.x*0.03,sys_Time.x*0.02))*0.6+noise(world*0.07-vec2(sys_Time.x*0.05,sys_Time.x*0.01))*0.4;
+        fog=clamp(fog*mix(0.8,1.0,flow),0.0,0.95);
+    }
+    vec3 result=mix(source.rgb,tint,fog);
+    if(any(isnan(result))||any(isinf(result))) result=source.rgb;
+    fragColor=vec4(result,source.a);
+}

@@ -1,0 +1,263 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.18.4'
+    id 'maven-publish'
+    id("org.jetbrains.kotlin.jvm") version "2.1.20"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    flatDir {
+        dirs 'compile-libs'
+    }
+    maven {
+        name = "meteor-maven-snapshots"
+        url = "https://maven.meteordev.org/snapshots"
+    }
+    maven {
+        name = "opencollab"
+        url = "https://repo.opencollab.dev/main/"
+    }
+
+    maven {
+        name = "modrinth"
+        url = "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
+    maven {
+        name = "redlance"
+        url = "https://repo.redlance.org/public"
+    }
+    maven {
+        name = "mchv"
+        url = "https://mvn.mchv.eu/repository/mchv/"
+        content { includeGroup "it.tdlight" }
+    }
+
+    mavenCentral()
+}
+
+loom {
+    accessWidenerPath = file("src/main/resources/matebal.accesswidener")
+}
+
+configurations {
+    libImpl {
+        transitive = true
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    modImplementation files('compile-libs/baritone-luxury-1.21.11.jar')
+    modRuntimeOnly files('compile-libs/nether-pathfinder-luxury-1.6.jar')
+    include 'ru.recoin.local:baritone-luxury:1.21.11'
+    modImplementation "com.zigythebird.playeranim:PlayerAnimationLibFabric:1.1.6+mc.1.21.11"
+    include "com.zigythebird.playeranim:PlayerAnimationLibFabric:1.1.6+mc.1.21.11"
+
+    modCompileOnly "maven.modrinth:sodium:mc1.21.11-0.8.14-fabric"
+    modCompileOnly "maven.modrinth:immediatelyfast:1.14.3+1.21.11-fabric"
+    modCompileOnly "maven.modrinth:iris:1.10.8+1.21.11-fabric"
+    modCompileOnly "maven.modrinth:modmenu:17.0.1"
+
+    modCompileOnly "maven.modrinth:mcef-modern:0.3.3+mc1.21.11.jcef146.0.10"
+    compileOnly "me.friwi:jcef-api:jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179"
+
+    implementation group: 'com.github.ben-manes.caffeine', name: 'caffeine', version: '3.1.8'
+
+
+    compileOnly 'org.projectlombok:lombok:1.18.30'
+    annotationProcessor 'org.projectlombok:lombok:1.18.30'
+
+    libImpl fileTree(dir: 'libs', include: ['*.jar'])
+    libImpl "org.jetbrains.kotlin:kotlin-stdlib:2.0.0"
+    libImpl "org.jcodec:jcodec-javase:0.2.5"
+    libImpl "javazoom:jlayer:1.0.1"
+    libImpl("dev.redstones.mediaplayerinfo:media-player-info:0.1.0") {
+        exclude group: "com.github.hypfvieh", module: "dbus-java-core"
+        exclude group: "com.github.hypfvieh", module: "dbus-java-transport-jnr-unixsocket"
+        exclude group: "com.github.jnr"
+    }
+    libImpl "com.electronwill.night-config:core:3.8.3"
+    libImpl "com.electronwill.night-config:toml:3.8.3"
+    libImpl "org.eclipse.jdt:ecj:3.42.0"
+    libImpl("it.tdlight:tdlight-java:3.5.9+td.1.8.68") {
+        exclude group: "org.slf4j"
+    }
+    libImpl "it.tdlight:tdlight-natives:4.0.597:windows_amd64"
+
+    configurations.libImpl.dependencies.each {
+        implementation(it)
+    }
+}
+
+processResources {
+    exclude "assets/minecraft/sounds/gui_open.ogg"
+    exclude "assets/minecraft/sounds/gui_close.ogg"
+}
+
+def targetJavaVersion = 21
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = "UTF-8"
+
+    if (targetJavaVersion >= 10 || JavaVersion.current().isJava10Compatible()) {
+        it.options.release.set(targetJavaVersion)
+    }
+}
+
+tasks.named("compileJava") {
+    outputs.upToDateWhen {
+        layout.buildDirectory.file("classes/java/main/ru/recoin/implement/events/container/SetScreenEvent.class").get().asFile.isFile()
+    }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
+
+    withSourcesJar()
+}
+
+compileKotlin {
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.archives_base_name}" }
+    }
+
+    from {
+        configurations.libImpl.resolve().collect { it.isDirectory() ? it : zipTree(it) }
+    }
+
+    exclude(
+            "META-INF/*.SF",
+            "META-INF/*.DSA",
+            "META-INF/*.RSA",
+            "module-info.class",
+            "org/objectweb/asm/**",
+            "darwin-*/**",
+            "linux-*/**"
+    )
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+def runClientClassSnapshot = new File(System.getProperty("java.io.tmpdir"), "recoin-run-client-${UUID.randomUUID()}")
+def runClientOutputDirectories = sourceSets.main.output.files
+def runClientSnapshots = [:]
+runClientOutputDirectories.eachWithIndex { directory, index ->
+    runClientSnapshots[directory] = new File(runClientClassSnapshot, "output-${index}")
+}
+
+def prepareRunClientClassSnapshot = tasks.register("prepareRunClientClassSnapshot") {
+    dependsOn(tasks.named("classes"))
+    doLast {
+        runClientSnapshots.each { directory, snapshot ->
+            snapshot.mkdirs()
+            if (directory.isDirectory()) {
+                copy {
+                    from(directory)
+                    into(snapshot)
+                }
+            }
+        }
+    }
+}
+
+def removeRunClientClassSnapshot = tasks.register("removeRunClientClassSnapshot") {
+    doLast {
+        delete(runClientClassSnapshot)
+    }
+}
+
+tasks.named("runClient") {
+    dependsOn(prepareRunClientClassSnapshot)
+    finalizedBy(removeRunClientClassSnapshot)
+    setClasspath(files(classpath.files.collect { runClientSnapshots[it] ?: it }))
+}
+
+tasks.named("remapJar") {
+    doLast {
+        def archive = archiveFile.get().asFile
+        def invalidClasses = []
+        def classCount = 0
+        def zip = new java.util.zip.ZipFile(archive)
+        try {
+            def requiredEntries = [
+                    "fabric.mod.json",
+                    "mixins.json",
+                    "ru/recoin/core/Main.class",
+                    "ru/recoin/implement/events/container/SetScreenEvent.class"
+            ]
+            def missingEntries = requiredEntries.findAll { zip.getEntry(it) == null }
+            if (!missingEntries.isEmpty()) {
+                throw new GradleException("Remapped jar is missing required startup entries: ${missingEntries.join(', ')}")
+            }
+
+            def mixinConfigEntry = zip.getEntry("mixins.json")
+            def mixinConfigStream = zip.getInputStream(mixinConfigEntry)
+            def mixinConfig
+            try {
+                mixinConfig = new groovy.json.JsonSlurper().parse(mixinConfigStream)
+            } finally {
+                mixinConfigStream.close()
+            }
+            def mixinPackagePath = (mixinConfig.package ?: "").replace('.', '/')
+            def mixinClassNames = ["mixins", "client", "server"]
+                    .collectMany { key -> (mixinConfig[key] ?: []) as List }
+                    .findAll { it instanceof String }
+            def missingMixins = mixinClassNames.collect { name ->
+                def classPath = (mixinPackagePath ? mixinPackagePath + '/' : '') + name.replace('.', '/') + ".class"
+                zip.getEntry(classPath) == null ? classPath : null
+            }.findAll { it != null }
+            if (!missingMixins.isEmpty()) {
+                throw new GradleException("Remapped jar is missing mixin classes: ${missingMixins.join(', ')}")
+            }
+
+            def entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                def entry = entries.nextElement()
+                if (!entry.directory && entry.name.endsWith(".class")) {
+                    classCount++
+                    def input = zip.getInputStream(entry)
+                    def header
+                    try {
+                        header = (0..<4).collect { input.read() }
+                    } finally {
+                        input.close()
+                    }
+                    if (header != [0xCA, 0xFE, 0xBA, 0xBE]) {
+                        invalidClasses << entry.name
+                    }
+                }
+            }
+        } finally {
+            zip.close()
+        }
+
+        if (!invalidClasses.isEmpty()) {
+            throw new GradleException("Remapped jar contains invalid class files: ${invalidClasses.take(10).join(', ')}")
+        }
+        logger.lifecycle("Verified ${classCount} valid class files in ${archive.name}")
+    }
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
+    }
+
+    repositories {
+    }
+}

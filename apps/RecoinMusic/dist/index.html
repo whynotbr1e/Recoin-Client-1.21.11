@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b0a">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; media-src 'self' blob: https:; font-src 'self'; frame-src https://w.soundcloud.com; connect-src 'self' https://api.audius.co https://discoveryprovider.audius.co https://lrclib.net; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="description" content="RecoinMusic — твоя музыка, твой стиль. Плеер с живыми текстами, анимированными обложками и полной персонализацией.">
+  <title>RecoinMusic — твоя волна</title>
+  <link rel="icon" href="./assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./recoin.css">
+  <link rel="stylesheet" href="./track-view.css">
+  <link rel="stylesheet" href="./word-sweep.css">
+  <link rel="stylesheet" href="./theme-player.css">
+  <link rel="stylesheet" href="./compact.css">
+  <link rel="stylesheet" href="./playlists.css">
+  <link rel="stylesheet" href="./poster.css">
+  <link rel="stylesheet" href="./companion.css">
+</head>
+<body>
+  <div class="background-image" id="backgroundImage"><video id="backgroundVideo" muted loop playsinline preload="auto" hidden></video></div>
+  <div class="ambient"></div>
+  <div id="welcomeScreen" class="welcome-screen" role="status" aria-label="Приветствуем в RecoinMusic"><div class="welcome-content"><span class="welcome-logo" aria-hidden="true"></span><div class="welcome-copy"><span>ПРИВЕТСТВУЕМ В</span><strong>RecoinMusic<span>.</span></strong></div></div></div>
+  <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg"><defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m5 5 10 7-10 7Z"/><path d="M19 5v14"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m19 5-10 7 10 7Z"/><path d="M5 5v14"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h3c4 0 8 12 12 12h3m-4-4 4 4-4 4M3 18h3c1.8 0 3.5-2.4 5-5m2-3c1.7-2.5 3-4 5-4h3m-4-4 4 4-4 4"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 10V8a3 3 0 0 1 3-3h13m-3-3 3 3-3 3M20 14v2a3 3 0 0 1-3 3H4m3-3-3 3 3 3"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5ZM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5ZM17 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16m5-15 5-1 3 15-5 1Z"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><path d="M3 5h17M3 11h12M3 17h8m6-3 5 4-5 4Z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="m10 2-1 3-3 1-3-1-2 4 2 2v3l-2 2 2 4 3-1 3 1 1 3h4l1-3 3-1 3 1 2-4-2-2v-3l2-2-2-4-3 1-3-1-1-3Z" transform="translate(1 0) scale(.9)"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 5 5 3-3 4 4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 5h16M12 5v15M8 20h8"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 0 6"/></symbol>
+  </defs></svg>
+
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="RecoinMusic главная"><span class="brand-mark" aria-hidden="true"></span><span>Recoin<span class="brand-light">Music</span><span class="brand-dot">.</span></span></a>
+    <div class="header-clock"><strong id="headerTime">00:00</strong><span id="headerDate"></span></div>
+    <button class="now-pill" id="nowPill" title="Открыть очередь"><img src="./assets/cover.jpg" id="miniCover" alt=""><span id="miniTitle">Ну какая ты</span><span class="mini-wave"><i></i><i></i><i></i><i></i></span></button>
+    <nav class="header-actions" aria-label="Управление плеером">
+      <div class="view-switch"><button data-view="live">ВОЛНА</button><button class="selected" data-view="lyrics">ТЕКСТ</button></div>
+      <span class="nav-divider"></span>
+      <button class="icon-button" id="libraryButton" title="Медиатека (B)" aria-label="Медиатека"><svg><use href="#i-library"/></svg></button>
+      <button class="icon-button" id="queueButton" title="Очередь (Q)" aria-label="Очередь"><svg><use href="#i-queue"/></svg><span class="queue-count" id="queueCount">1</span></button>
+      <button class="icon-button" id="settingsButton" title="Настроить под себя (S)" aria-label="Настройки"><svg><use href="#i-settings"/></svg></button>
+      
+    </nav>
+  </header>
+
+  <aside class="app-sidebar"><div class="sidebar-label">ТВОЁ ПРОСТРАНСТВО</div><nav class="sidebar-nav"><button id="navPlayer" class="selected"><span>◉</span> На твоей волне <i>01</i></button><button id="navDiscover"><span>✦</span> Открывай новое <i>↗</i></button><button id="navLibrary"><svg><use href="#i-library"/></svg> Моя музыка</button><button id="navFavorites"><svg><use href="#i-heart"/></svg> Избранное</button></nav><div class="sidebar-collection"><span class="sidebar-label">НА РАССТОЯНИИ КЛИКА</span></div><div id="sidebarTracks" class="sidebar-tracks"></div><div class="sidebar-bottom"><span>НИЧЕГО ЛИШНЕГО.<br><strong>ТОЛЬКО ТВОЯ ЧАСТОТА.</strong></span><button id="sidebarStyle">Настроить пространство <svg><use href="#i-arrow"/></svg></button></div></aside>
+  <main class="workspace" id="playerWorkspace">
+    <section class="deck" aria-label="Музыкальный плеер">
+      <div class="deck-intro"><span class="eyebrow">НА ТВОЕЙ ВОЛНЕ / NOW PLAYING</span><h2>Всё начинается<br>с <em>одного звука.</em></h2></div>
+      <div class="artwork panel default-art" id="artwork">
+        <video id="coverVideo" muted playsinline loop hidden></video>
+        <img id="coverImage" src="./assets/recoin-cover.svg" alt="Recoin frequency artwork">
+        <div class="cover-shade"></div>
+        <span class="cover-tag"><span></span> RECOIN ORIGINAL FREQUENCY</span>
+        <button class="art-button cover-upload" id="coverUpload" title="Своя обложка: GIF, фото или видео" aria-label="Изменить обложку"><svg><use href="#i-image"/></svg></button>
+        <button class="art-button" id="expandCover" title="Развернуть обложку" aria-label="Развернуть обложку"><svg><use href="#i-expand"/></svg></button>
+      </div>
+
+      <section class="player panel">
+        <div class="eyebrow player-eyebrow"><span><span class="status-light"></span> СЕЙЧАС ИГРАЕТ</span><span id="audioFormat">MP3 · STEREO</span></div>
+        <div class="track-heading"><div class="track-copy"><h1 id="trackTitle">Ну какая ты</h1><p id="trackArtist">Daybe feat. Rolidozzzer</p></div><button class="icon-button like-button" id="likeButton" title="В избранное (L)" aria-label="В избранное" aria-pressed="false"><svg><use href="#i-heart"/></svg></button></div>
+        <div class="transport">
+          <button class="icon-button" id="shuffleButton" title="Перемешать" aria-label="Перемешать" aria-pressed="false"><svg><use href="#i-shuffle"/></svg></button>
+          <button class="icon-button" id="previousButton" title="Предыдущий трек" aria-label="Предыдущий трек"><svg><use href="#i-prev"/></svg></button>
+          <button class="play-button" id="playButton" title="Воспроизвести (Пробел)" aria-label="Воспроизвести"><svg><use href="#i-play"/></svg></button>
+          <button class="icon-button" id="nextButton" title="Следующий трек" aria-label="Следующий трек"><svg><use href="#i-next"/></svg></button>
+          <button class="icon-button" id="repeatButton" title="Повтор выключен" aria-label="Повтор выключен" aria-pressed="false"><svg><use href="#i-repeat"/></svg><small id="repeatOne" hidden>1</small></button>
+        </div>
+        <div class="progress-wrap"><input id="seek" class="seek" type="range" min="0" max="101.2" step="0.05" value="0" aria-label="Позиция воспроизведения"><div class="time-labels"><span id="elapsed">0:00</span><span id="duration">1:41</span></div></div>
+        <div class="player-bottom"><span id="trackPosition">01 <span>/ 01</span></span><div class="volume"><button class="icon-button" id="muteButton" title="Выключить звук (M)" aria-label="Выключить звук"><svg><use href="#i-volume"/></svg></button><input type="range" id="volume" min="0" max="1" step="0.01" value="0.75" aria-label="Громкость"><span id="volumeValue">75%</span></div></div>
+      </section>
+
+      <section class="soundcloud-embed" id="soundcloudEmbed" hidden><div class="sc-provider-heading"><span>RECOIN MUSIC</span><a id="scOriginalLink" href="https://soundcloud.com" target="_blank" rel="noopener">Открыть оригинал ↗</a></div><iframe id="soundcloudWidget" title="Аудиодвижок" width="100%" height="166" scrolling="no" frameborder="no" allow="autoplay; encrypted-media"></iframe></section>
+      <div class="widgets">
+        <section class="clock-card panel"><div class="widget-heading eyebrow"><span>ЗДЕСЬ И СЕЙЧАС</span><button id="sleepButton" class="icon-button" title="Таймер сна" aria-label="Таймер сна"><svg><use href="#i-moon"/></svg></button></div><div class="clock-main"><div class="clock-face"><span id="clockHour"></span><span id="clockMinute"></span><span id="clockSecond"></span><i></i></div><div><strong id="widgetTime">00:00</strong><p id="widgetDate"></p></div></div><div class="widget-foot"><span class="status-light"></span><span id="sleepLabel">Хороший момент для музыки</span></div></section>
+        <section class="sound-card panel"><div class="widget-heading eyebrow"><button id="soundToggle" class="widget-title" title="Сменить виджет">ЭКВАЛАЙЗЕР</button><button class="icon-button" id="eqReset" title="Сбросить эквалайзер" aria-label="Сбросить эквалайзер"><svg><use href="#i-reset"/></svg></button></div><div id="eqView"><div class="eq-meta"><span id="eqPresetName">ТВОЙ ЗВУК</span><button id="eqPreset">Flat <svg><use href="#i-arrow"/></svg></button></div><div class="equalizer" id="equalizer"></div></div><canvas id="smallVisualizer" hidden></canvas><div class="widget-dots"><button class="selected" data-widget="eq" aria-label="Эквалайзер"></button><button data-widget="visualizer" aria-label="Визуализатор"></button></div></section>
+      </div>
+      <div class="deck-foot"><span><i></i> Сделай погромче. Будь собой.</span><button id="customizeButton">Твой стиль <svg><use href="#i-arrow"/></svg></button></div>
+    </section>
+
+    <section class="lyrics-panel" id="lyricsPanel" aria-label="Текст песни">
+      <div class="lyrics-title"><span>СЛОВА БЛИЖЕ, ЧЕМ КАЖЕТСЯ</span><span>✳</span></div>
+      <div class="lyrics-top"><div class="lyrics-meta"><span class="eyebrow">LYRICS</span><span class="sync-badge" id="syncBadge"><i></i> Синхронизировано</span></div><div class="lyrics-actions"><button class="icon-button" id="importLyrics" title="Загрузить текст .lrc или .txt" aria-label="Загрузить текст"><svg><use href="#i-upload"/></svg></button><button class="lyrics-offset" id="offsetButton" title="Сдвиг синхронизации текста"><span>±</span><span id="offsetValue">0 мс</span></button></div></div>
+      <div class="lyrics-viewport" id="lyricsViewport" tabindex="0" aria-label="Строки песни. Нажми на строку для перемотки"><div class="lyrics-lines" id="lyricsLines"></div></div>
+      <div class="lyrics-rings"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="lyrics-bottom"><span id="lyricsHint">Нажми на строку, чтобы перемотать</span><button id="followButton" hidden>Вернуться к музыке <span>↗</span></button><span class="lyrics-brand">RECOIN LYRICS <i>✦</i></span></div>
+    </section>
+
+    <section class="live-panel" id="livePanel" hidden aria-label="Визуализация музыки"><div class="live-label eyebrow"><span class="status-light"></span> ПОЧУВСТВУЙ ЗВУК</div><canvas id="liveVisualizer"></canvas><div class="live-track"><span class="eyebrow">НА ТВОЕЙ ВОЛНЕ</span><h2 id="liveTitle">Ну какая ты</h2><p id="liveArtist">Daybe feat. Rolidozzzer</p></div><div class="live-footer"><span>Оставь всё за пределами этой волны.</span><button data-view="lyrics">К тексту <svg><use href="#i-arrow"/></svg></button></div></section>
+  </main>
+
+  <section class="discover-space" id="discoverSpace" hidden><div class="discover-hero"><div><span class="eyebrow">RECOIN DISCOVERY / POWERED BY AUDIUS</span><h2>За пределами<br><em>твоего плейлиста.</em></h2><p>Новые имена. Полные треки. Твоя следующая любимая песня.</p></div><div class="discovery-orbit"><i></i><i></i><i></i><span>↗</span></div></div><form class="discover-search" id="discoverSearchForm"><svg><use href="#i-search"/></svg><input id="discoverSearch" placeholder="Название трека, исполнитель или настроение" aria-label="Поиск музыки в Audius"><button type="submit">Найти <span>↗</span></button></form><div class="discovery-chips"><button class="selected" data-genre="">В тренде</button><button data-genre="Electronic">Электроника</button><button data-genre="Hip-Hop/Rap">Хип-хоп</button><button data-genre="Lo-Fi">Lo-Fi</button><button data-genre="Ambient">Эмбиент</button><button data-genre="House">Хаус</button><button id="offlineCollection">Recoin Sessions <span>OFFLINE</span></button></div><div class="discovery-heading"><h3 id="discoveryTitle">Новая частота</h3><span id="discoveryStatus">Загружаем треки…</span></div><div class="discovery-grid" id="discoveryGrid"></div><button id="loadMoreTracks" class="load-more" hidden>Ещё музыка <span>↓</span></button><p class="catalog-credit">Открытый каталог Audius · для онлайн-треков нужен интернет. Свои файлы и Recoin Sessions работают офлайн.</p></section>
+
+  <footer class="statusbar"><span class="status-brand"><span class="status-light"></span> RECOIN MUSIC <span class="version">/ 01</span></span><div class="shortcuts"><span><kbd>space</kbd> пауза</span><span><kbd>←</kbd><kbd>→</kbd> перемотка</span><span><kbd>S</kbd> твой стиль</span></div><span class="footer-motto">Ничего лишнего. Только ты и музыка <span>↗</span></span></footer>
+
+  <section class="soundcloud-space recoin-explore" id="soundcloudSpace" hidden><div class="sc-page-heading"><div><span class="eyebrow">RECOIN MUSIC / EXPLORE YOUR FREQUENCY</span><h2>Твой следующий<br><em>любимый звук.</em></h2><p>Ищи по названию, исполнителю или настроению.</p></div><div class="explore-symbol">r<span>✳</span></div><button id="scOtherSources">Recoin Sessions ↗</button></div><form class="discover-search" id="scSearchForm"><svg><use href="#i-search"/></svg><input id="scSearchInput" aria-label="Поиск треков" placeholder="Название песни или исполнитель"><button type="submit">Найти ↗</button></form><div class="explore-chips"><button data-music-query="Kai Angel">Kai Angel</button><button data-music-query="Scally Milano">Scally Milano</button><button data-music-query="Джон Гарик">Джон Гарик</button><button data-music-query="Bushido Zho">Bushido Zho</button><button data-music-query="unki">unki</button><button data-music-query="kizaru">kizaru</button></div><div class="discovery-heading"><h3 id="scResultsTitle">На твоей частоте</h3><span id="scBrowserStatus">Выбери исполнителя или найди песню</span></div><div class="discovery-grid" id="scResults"></div><button class="load-more" id="scLoadMore" hidden>Ещё треки ↓</button><p class="explore-credit">Музыка принадлежит её авторам. Твоя частота — RecoinMusic.</p></section>
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="libraryDrawer" hidden role="dialog" aria-modal="true" aria-labelledby="libraryTitle"><div class="drawer-heading"><div><span class="eyebrow">ТВОЯ КОЛЛЕКЦИЯ</span><h2 id="libraryTitle">Медиатека<span>.</span></h2></div><button class="icon-button close-drawer" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div><div class="library-tools"><label class="search"><svg><use href="#i-search"/></svg><input id="librarySearch" placeholder="Найти трек или исполнителя" aria-label="Поиск по медиатеке"></label><div class="library-tabs"><button class="selected" data-library="all">Все треки <span id="libraryCount">1</span></button><button data-library="liked">Избранное <span id="likedCount">0</span></button></div></div><div class="track-list" id="libraryList"></div><div class="drawer-foot"><p>Сохраняй треки из раздела «Открывай» в свою медиатеку.</p></div></aside>
+
+  <aside class="drawer" id="queueDrawer" hidden role="dialog" aria-modal="true" aria-labelledby="queueTitle"><div class="drawer-heading"><div><span class="eyebrow">ПУСТЬ МУЗЫКА ПРОДОЛЖАЕТСЯ</span><h2 id="queueTitle">Очередь<span>.</span></h2></div><button class="icon-button close-drawer" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div><div class="queue-intro"><span class="status-light"></span> Сейчас и дальше <span id="queueTotal"></span></div><div class="track-list" id="queueList"></div><div class="drawer-foot"><p>Твоя музыка — в твоём порядке.<br><span>Добавляй треки из медиатеки кнопкой +.</span></p></div></aside>
+
+  <aside class="drawer settings-drawer" id="settingsDrawer" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle"><div class="drawer-heading"><div><span class="eyebrow">ПО ТВОИМ ПРАВИЛАМ</span><h2 id="settingsTitle">Твой стиль<span>.</span></h2></div><button class="icon-button close-drawer" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div><div class="settings-tabs"><button class="selected" data-settings-tab="appearance">Оформление</button><button data-settings-tab="text">Текст песни</button></div><div class="settings-body">
+      <div data-settings-page="appearance">
+        <section class="setting-group"><h3>Цвет настроения</h3><p>Маленький акцент. Большая разница.</p><div class="color-swatches" id="accentPresets"></div><label class="setting-row">Свой цвет акцента <input type="color" data-setting="accent" value="#d5f5a3"></label><label class="setting-row">Цвет фона <input type="color" data-setting="background" value="#090b0a"></label><label class="setting-row">Цвет карточек <input type="color" data-setting="panelColor" value="#1a1d19"></label></section>
+        <section class="setting-group"><h3>Твоя обложка</h3><p>Фото, GIF или видео. Движение — часть музыки.</p><button class="upload-area" id="settingsCover"><svg><use href="#i-image"/></svg><span>Выбрать обложку<small>JPG, PNG, GIF, WebP, MP4, WebM</small></span><svg><use href="#i-plus"/></svg></button><button class="text-button" id="resetCover">Вернуть обложку из видео</button><label class="setting-row">Вписать обложку <select data-setting="coverFit"><option value="cover">Заполнить</option><option value="contain">Целиком</option></select></label></section>
+        <section class="setting-group"><h3>Фон пространства</h3><p>Твоя картинка, GIF или видео MP4 / WebM.</p><button class="upload-area" id="settingsBackground"><svg><use href="#i-image"/></svg><span>Выбрать фон<small>JPG, PNG, GIF, WebP, MP4, WebM</small></span><svg><use href="#i-plus"/></svg></button><button class="text-button" id="resetBackground">Убрать свой фон</button><label class="range-label">Затемнение фона <output data-output="backgroundDim"></output><input type="range" min="0" max="95" step="1" data-setting="backgroundDim"></label><label class="range-label">Размытие фона <output data-output="backgroundBlur"></output><input type="range" min="0" max="30" step="1" data-setting="backgroundBlur"></label></section>
+        <section class="setting-group"><h3>Детали интерфейса</h3><label class="range-label">Прозрачность карточек <output data-output="panelOpacity"></output><input type="range" min="15" max="100" data-setting="panelOpacity"></label><label class="range-label">Скругление <output data-output="radius"></output><input type="range" min="0" max="40" data-setting="radius"></label><label class="setting-row">Анимации <input class="switch" type="checkbox" data-setting="animations"></label><label class="setting-row">Фоновые кольца <input class="switch" type="checkbox" data-setting="rings"></label></section>
+      </div>
+      <div data-settings-page="text" hidden>
+        <div class="text-preview"><span class="eyebrow">ТАК БУДЕТ ВЫГЛЯДЕТЬ</span><div class="preview-line">Твоя <span class="preview-word">музыка</span>,<br>твои правила.</div></div>
+        <section class="setting-group"><h3>Текущее слово</h3><label class="setting-row">Радужная подсветка <input type="checkbox" class="switch" data-setting="rainbow"></label><label class="setting-row">Цвет слова <input type="color" data-setting="wordColor"></label><label class="setting-row">Цвет обводки <input type="color" data-setting="strokeColor"></label><label class="range-label">Толщина обводки <output data-output="strokeWidth"></output><input type="range" min="0" max="3" step="0.1" data-setting="strokeWidth"></label><label class="range-label">Свечение слова <output data-output="glow"></output><input type="range" min="0" max="40" data-setting="glow"></label><label class="setting-row">Подчёркивание слова <input type="checkbox" class="switch" data-setting="underline"></label><label class="setting-row">Подсветка по словам <input type="checkbox" class="switch" data-setting="wordHighlight"></label></section>
+        <section class="setting-group"><h3>Типографика</h3><label class="setting-row">Цвет активной строки <input type="color" data-setting="lineColor"></label><label class="setting-row">Цвет остальных строк <input type="color" data-setting="inactiveColor"></label><label class="setting-row">Шрифт <select data-setting="font"><option value="sans">Современный</option><option value="rounded">Мягкий</option><option value="serif">Книжный</option><option value="mono">Моноширинный</option></select></label><label class="setting-row">Насыщенность <select data-setting="fontWeight"><option value="500">Средний</option><option value="600">Полужирный</option><option value="700">Жирный</option><option value="800">Очень жирный</option><option value="900">Максимальный</option></select></label><label class="range-label">Размер текста <output data-output="fontSize"></output><input type="range" min="28" max="78" data-setting="fontSize"></label><label class="range-label">Межстрочный интервал <output data-output="lineHeight"></output><input type="range" min="1" max="1.6" step="0.05" data-setting="lineHeight"></label><label class="range-label">Яркость неактивных строк <output data-output="inactiveOpacity"></output><input type="range" min="10" max="80" data-setting="inactiveOpacity"></label><label class="setting-row">Размытие дальних строк <input type="checkbox" class="switch" data-setting="lyricBlur"></label></section>
+        <section class="setting-group"><h3>Свой текст песни</h3><p>LRC — для синхронизации по времени. TXT — для обычного текста. Можно добавить несколько файлов вместе с музыкой.</p><button class="secondary-button" id="settingsLyrics"><svg><use href="#i-upload"/></svg> Загрузить LRC / TXT</button><button class="text-button" id="editLyrics">Редактировать текст вручную</button></section>
+      </div>
+      <button class="reset-settings" id="resetSettings"><svg><use href="#i-reset"/></svg> Сбросить оформление</button><p class="settings-saved"><svg><use href="#i-check"/></svg> Сохраняется автоматически на этом устройстве</p>
+    </div></aside>
+
+  <dialog id="lyricsDialog" class="modal"><form method="dialog"><div class="modal-heading"><div><span class="eyebrow">ТВОИ СТРОКИ</span><h2>Текст песни</h2></div><button class="icon-button" value="cancel" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div><p>Вставь обычный текст или LRC с таймкодами:<br><code>[00:12.50] Первая строка песни</code></p><textarea id="lyricsEditor" rows="12" aria-label="Текст песни" spellcheck="false"></textarea><div class="modal-actions"><button class="secondary-button" value="cancel">Отмена</button><button class="primary-button" id="saveLyrics" value="save">Сохранить</button></div></form></dialog>
+  <dialog id="offsetDialog" class="modal small-modal"><form method="dialog"><div class="modal-heading"><h2>Синхронизация</h2><button class="icon-button" value="cancel" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div><p>Положительное значение задерживает текст.</p><label class="setting-row">Сдвиг в миллисекундах <input type="number" id="offsetInput" min="-30000" max="30000" step="100" value="0"></label><div class="modal-actions"><button class="primary-button" value="save" id="saveOffset">Применить</button></div></form></dialog>
+  <dialog id="sleepDialog" class="modal small-modal"><form method="dialog"><div class="modal-heading"><h2>Таймер сна</h2><button class="icon-button" value="cancel" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div><p>Музыка остановится, когда ты уснёшь.</p><div class="sleep-options"><button value="15">15 мин</button><button value="30">30 мин</button><button value="60">60 мин</button><button value="off">Выключить</button></div></form></dialog>
+  
+  <div class="toast" id="toast" role="status" hidden></div>
+  
+  <input id="coverInput" type="file" accept="image/*,video/mp4,video/webm" hidden>
+  <input id="backgroundInput" type="file" accept="image/*,video/mp4,video/webm,.mp4,.webm" hidden>
+  <input id="lyricsInput" type="file" accept=".lrc,.txt" hidden>
+  <audio id="audio" preload="metadata" src="./assets/reference.mp3"></audio>
+  <script src="./assets/soundcloud-widget-api.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

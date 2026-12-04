@@ -1,0 +1,84 @@
+### IntelliJ IDEA ###
+out/
+!run/main/
+!/src/main//out/
+!/src/test//out/
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!/src/main//bin/
+!/src/test//bin/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+### Build / local generated files ###
+.gradle/
+.gradle-user/
+build/
+run/
+out/
+*.jar
+!compile-libs/baritone-luxury-1.21.11.jar
+!compile-libs/nether-pathfinder-luxury-1.6.jar
+!compile-libs/zakoopt-2.1.3+1.21.11.jar
+!compile-libs/ImmediatelyFast-Fabric-1.14.3+1.21.11.jar
+
+### Mac OS ###
+.DS_Store
+/workspace/assets
+/workspace/imgui.ini
+/workspace/logs
+/workspace/ide
+/.gradle/
+/artifacts/
+/.idea/
+/build/
+/run/
+/run/main/
+/run/logs/
+/run/.fabric/
+/.idea/
+.idea/
+run/main/files/autoCfg.json
+.idea/workspace.xml
+*.txt
+*.gz
+*.log
+*.mca
+*.mca
+
+# Reference folders
+дельта/
+срц/
+protection/
+сурсы нахуй/
+*nightix*
+*Nightix*
+Nightix-1_21_11-master/
+обсидиан/
+зенит/
+винленд/
+protection/
+.agents/
+сандейс/
+цалка/
+саднес/
+rakedayn/
+.codex-tmp/
+!/src/main/java/ru/kotopushka/protection/
+!/src/main/java/ru/kotopushka/protection/**

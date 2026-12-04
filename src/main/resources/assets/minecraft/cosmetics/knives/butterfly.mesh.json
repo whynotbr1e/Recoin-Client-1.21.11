@@ -1,0 +1,45 @@
+{
+  "source": "https://csgoskins.gg/items/butterfly-knife-vanilla",
+  "mesh_source": "https://cdn.csgoskins.gg/public/images/objects/v6/static/assets/weapons/models/knife_butterfly/mesh.glb",
+  "sha256": "60a52363ebe9b7f38a2bc93c7221ad6c843886f2f13cbbc3c66c62b244c26091",
+  "vertices": 10337,
+  "texture_source": "https://cdn.csgoskins.gg/public/images/objects/v6/static/assets/vanilla/knife_butterfly_color_psd_5a5a48d7.png",
+  "texture_sha256": "7c2fbfce0f1a36ff2a17566e8b71fc6d00903338fedc6c63e8f935842a6c43f5",
+  "triangles": 11996,
+  "parts": [
+    "down",
+    "up",
+    "blade2"
+  ],
+  "offset_pixels": [
+    0.3152238597786271,
+    9.162821690022545,
+    -1.5226977050877726
+  ],
+  "axes": [
+    [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      -1.0
+    ]
+  ],
+  "grip": {
+    "bone": "up",
+    "position_pixels": [
+      0.3152238597786271,
+      9.162821690022545,
+      -0.12269770508777267
+    ],
+    "idle_error_pixels": 3.580361673049448e-15
+  }
+}

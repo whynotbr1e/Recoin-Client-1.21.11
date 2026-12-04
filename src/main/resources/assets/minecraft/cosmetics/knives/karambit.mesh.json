@@ -1,0 +1,43 @@
+{
+  "source": "https://csgoskins.gg/items/karambit-vanilla",
+  "mesh_source": "https://cdn.csgoskins.gg/public/images/objects/v6/static/assets/weapons/models/knife_karambit/mesh.glb",
+  "sha256": "682c9050bcf53401a67f825e831317b901eed222035ba5c4b854076b1d32397e",
+  "vertices": 12228,
+  "texture_source": "https://cdn.csgoskins.gg/public/images/objects/v6/static/assets/vanilla/karam_color_psd_fd5024ca.png",
+  "texture_sha256": "d29878297ee9cf7d4e25a4586b83e4b9e9050c828a585c62633925bca6edc4af",
+  "triangles": 13938,
+  "parts": [
+    "karambit"
+  ],
+  "offset_pixels": [
+    -0.5274185453664131,
+    10.061928616664769,
+    1.3557381109009272
+  ],
+  "axes": [
+    [
+      -0.0,
+      1.0,
+      0.0
+    ],
+    [
+      1.0,
+      -0.0,
+      0.0
+    ],
+    [
+      -0.0,
+      -0.0,
+      -1.0
+    ]
+  ],
+  "grip": {
+    "bone": "karambit",
+    "position_pixels": [
+      -0.5274185453664131,
+      10.061928616664769,
+      3.0557381109009274
+    ],
+    "idle_error_pixels": 0.0
+  }
+}

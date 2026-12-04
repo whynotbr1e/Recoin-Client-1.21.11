@@ -1,0 +1,163 @@
+package ru.recoin.mixins;
+
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.client.network.ClientPlayerInteractionManager;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.GameMode;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import ru.recoin.api.event.EventManager;
+import ru.recoin.api.event.types.EventType;
+import ru.recoin.common.util.item.ItemUsage;
+import ru.recoin.implement.events.block.BlockBreakingEvent;
+import ru.recoin.implement.events.block.BreakBlockEvent;
+import ru.recoin.implement.events.item.ClickSlotEvent;
+import ru.recoin.implement.events.item.UsingItemEvent;
+import ru.recoin.implement.events.player.AttackEvent;
+import ru.recoin.implement.features.modules.movement.ScreenWalk;
+
+import ru.recoin.implement.features.modules.combat.NoInteract;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Final;
+import net.minecraft.client.MinecraftClient;
+
+import java.util.List;
+
+@Mixin(ClientPlayerInteractionManager.class)
+public class ClientPlayerInteractionManagerMixin {
+    @Shadow @Final private MinecraftClient client;
+
+    @Inject(method = "attackEntity", at = @At("HEAD"),cancellable = true)
+    public void attackEntityHook(PlayerEntity player, Entity target, CallbackInfo info) {
+        AttackEvent event = new AttackEvent(target, true);
+        EventManager.callEvent(event);
+        if (event.isCancelled()) info.cancel();
+    }
+
+    @Inject(method = "interactBlock", at = @At("HEAD"), cancellable = true)
+    private void interactBlockHook(net.minecraft.client.network.ClientPlayerEntity player, Hand hand, net.minecraft.util.hit.BlockHitResult hitResult, CallbackInfoReturnable<ActionResult> cir) {
+        if (NoInteract.getInstance().isState() && client.world != null) {
+            var block = client.world.getBlockState(hitResult.getBlockPos()).getBlock();
+            if (block instanceof net.minecraft.block.ChestBlock
+                    || block instanceof net.minecraft.block.EnderChestBlock
+                    || block instanceof net.minecraft.block.TrappedChestBlock
+                    || block instanceof net.minecraft.block.ShulkerBoxBlock
+                    || block instanceof net.minecraft.block.AnvilBlock
+                    || block instanceof net.minecraft.block.DoorBlock
+                    || block instanceof net.minecraft.block.TrapdoorBlock
+                    || block instanceof net.minecraft.block.FenceGateBlock
+                    || block instanceof net.minecraft.block.FurnaceBlock
+                    || block instanceof net.minecraft.block.HopperBlock) {
+                cir.setReturnValue(ActionResult.PASS);
+            }
+        }
+    }
+
+    @Inject(method = "interactEntity", at = @At("HEAD"), cancellable = true)
+    private void interactEntityHook(PlayerEntity player, Entity entity, Hand hand, CallbackInfoReturnable<ActionResult> cir) {
+        if (NoInteract.getInstance().isState()) {
+            if (entity instanceof net.minecraft.entity.decoration.ArmorStandEntity
+                    || entity instanceof net.minecraft.entity.decoration.ItemFrameEntity) {
+                cir.setReturnValue(ActionResult.PASS);
+            }
+        }
+    }
+
+    @Inject(method = "attackEntity", at = @At("RETURN"))
+    public void attackEntityPostHook(PlayerEntity player, Entity target, CallbackInfo info) {
+        EventManager.callEvent(new AttackEvent(target, false));
+    }
+
+    @Inject(method = "interactItem", at = @At(value = "RETURN"))
+    public void interactItemHook(PlayerEntity player, Hand hand, CallbackInfoReturnable<ActionResult> cir) {
+        if (cir.getReturnValue() instanceof ActionResult.Success success && !success.swingSource().equals(ActionResult.SwingSource.CLIENT)) {
+            UsingItemEvent event = new UsingItemEvent(EventType.PRE);
+            EventManager.callEvent(event);
+        }
+    }
+
+    @Inject(method = "stopUsingItem", at = @At("HEAD"),cancellable = true)
+    public void stopUsingItemHook(CallbackInfo ci) {
+        UsingItemEvent event = new UsingItemEvent(EventType.POST);
+        EventManager.callEvent(event);
+        if (ru.recoin.implement.features.modules.player.AutoUse.getInstance().isActivelyUsing()
+                || ru.recoin.implement.features.modules.player.ItemHelper.getInstance().isActivelyUsing()) {
+            ci.cancel();
+            return;
+        }
+        if (ItemUsage.INSTANCE.isUseItem()) {
+            ItemUsage.INSTANCE.setUseItem(false);
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "interactItem", at = @At(value = "HEAD"), cancellable = true)
+    private void gameModeHook(PlayerEntity player, Hand hand, CallbackInfoReturnable<ActionResult> cir) {
+        UsingItemEvent event = new UsingItemEvent(EventType.START, hand);
+        EventManager.callEvent(event);
+        if (event.isCancelled()) cir.setReturnValue(ActionResult.PASS);
+    }
+
+    @Inject(method = "clickSlot", at = @At("HEAD"), cancellable = true)
+    public void clickSlotHook(int syncId, int slotId, int button, SlotActionType actionType, PlayerEntity player, CallbackInfo info) {
+        ClickSlotEvent event = new ClickSlotEvent(syncId,slotId,button,actionType);
+        EventManager.callEvent(event);
+        if (event.isCancelled()) info.cancel();
+    }
+
+    @ModifyExpressionValue(
+            method = "clickSlot",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/ScreenHandler;getCursorStack()Lnet/minecraft/item/ItemStack;")
+    )
+    private ItemStack recoin$screenWalkCursorStack(ItemStack original,
+                                                   @Local(ordinal = 1, argsOnly = true) int slotId,
+                                                   @Local List<ItemStack> stacks,
+                                                   @Local(argsOnly = true) SlotActionType actionType) {
+        ScreenWalk screenWalk = ScreenWalk.getInstance();
+        return slotId < 0
+                || slotId >= stacks.size()
+                || screenWalk == null
+                || !screenWalk.isState()
+                || ru.recoin.common.util.world.ServerUtil.isVanilla()
+                || ru.recoin.common.util.entity.InventoryClickAck.pacing()
+                || screenWalk.getBypass().isSelected("Reallyworld")
+                || screenWalk.isExternalInventorySwapSyncing()
+                || (actionType != SlotActionType.PICKUP && actionType != SlotActionType.PICKUP_ALL)
+                ? original
+                : stacks.get(slotId);
+    }
+
+    @Inject(method = "attackBlock", at = @At(value = "HEAD"), cancellable = true)
+    private void injectAttackBlock(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
+        BlockBreakingEvent event = new BlockBreakingEvent(pos, direction);
+        EventManager.callEvent(event);
+        if (event.isCancelled()) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "updateBlockBreakingProgress", at = @At(value = "HEAD"), cancellable = true)
+    private void injectBlockBreaking(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
+        BlockBreakingEvent event = new BlockBreakingEvent(pos, direction);
+        EventManager.callEvent(event);
+        if (event.isCancelled()) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "breakBlock", at = @At(value = "RETURN"))
+    private void injectBreakBlock(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        EventManager.callEvent(new BreakBlockEvent(pos));
+    }
+}

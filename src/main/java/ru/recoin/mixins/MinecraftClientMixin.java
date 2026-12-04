@@ -1,0 +1,244 @@
+package ru.recoin.mixins;
+
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.RunArgs;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.network.ClientPlayerInteractionManager;
+import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.util.Icons;
+import net.minecraft.client.util.Window;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.CrossbowItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.resource.ResourcePack;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import ru.recoin.api.event.EventManager;
+import ru.recoin.api.feature.draggable.AbstractDraggable;
+import ru.recoin.common.QuickImports;
+import ru.recoin.common.util.render.WindowResizeCallback;
+import ru.recoin.core.Main;
+import ru.recoin.api.file.exception.FileProcessingException;
+import ru.recoin.api.system.font.Fonts;
+import ru.recoin.common.util.logger.LoggerUtil;
+import ru.recoin.implement.events.container.SetScreenEvent;
+import ru.recoin.implement.events.player.GlobalTickEvent;
+import ru.recoin.implement.events.player.HotBarUpdateEvent;
+import ru.recoin.implement.features.modules.combat.AutoChorus;
+import ru.recoin.implement.features.modules.combat.NoInteract;
+import ru.recoin.implement.features.modules.misc.LockSlot;
+import ru.recoin.implement.features.modules.misc.PvPSafe;
+import ru.recoin.implement.features.modules.player.OpenWalls;
+import ru.recoin.implement.screens.menu.MenuScreen;
+
+import java.io.IOException;
+
+@Environment(EnvType.CLIENT)
+@Mixin(MinecraftClient.class)
+public abstract class MinecraftClientMixin implements QuickImports {
+    @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
+    private void recoin$spearAttributeSwap(CallbackInfoReturnable<Boolean> cir) {
+        var boost = ru.recoin.implement.features.modules.combat.SpearBoost.getInstance();
+        if (boost != null && boost.handleAttackClick()) cir.setReturnValue(true);
+    }
+    @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
+    private void recoin$protectAutomatedItemTransaction(CallbackInfo ci) {
+        if (ru.recoin.common.util.entity.PlayerInventoryComponent.isInventoryActionBusy()) ci.cancel();
+    }
+    @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
+    private void recoin$tvScreenClick(CallbackInfoReturnable<Boolean> cir) {
+        if (ru.recoin.implement.features.modules.render.TVScreens.handleAttack()) cir.setReturnValue(false);
+    }
+    @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
+    private void recoin$tvScreenControl(CallbackInfo ci) {
+        if (ru.recoin.implement.features.modules.render.TVScreens.handleUse()) ci.cancel();
+    }
+    @Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)
+    private void recoin$tvScreenBreaking(boolean breaking, CallbackInfo ci) {
+        if (breaking && ru.recoin.implement.features.modules.render.TVScreens.isLookingAtScreen()) ci.cancel();
+    }
+
+    @Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)
+    private void recoin$medkaPotBreaking(boolean breaking, CallbackInfo ci) {
+        var medka = ru.recoin.implement.features.modules.misc.AutoMedka.getInstance();
+        if (medka != null && medka.controlsPotBreaking()) ci.cancel();
+        var appleFarm = ru.recoin.implement.features.modules.misc.AppleFarm.getInstance();
+        if (appleFarm != null && appleFarm.controlsBlockBreaking()) ci.cancel();
+    }
+    private int recoin$lastScaledWidth;
+    private int recoin$lastScaledHeight;
+
+    @Shadow @Nullable public abstract ClientPlayNetworkHandler getNetworkHandler();
+
+    @Shadow @Nullable public ClientPlayerInteractionManager interactionManager;
+
+    @Shadow @Nullable public ClientPlayerEntity player;
+
+    @Shadow @Final public GameRenderer gameRenderer;
+
+    @Shadow @Nullable public Screen currentScreen;
+
+    @Shadow @Final private Window window;
+
+    @Inject(at = @At("TAIL"), method = "<init>")
+    private void onInit(RunArgs args, CallbackInfo ci) {
+        Fonts.init();
+        recoin$lastScaledWidth = window.getScaledWidth();
+        recoin$lastScaledHeight = window.getScaledHeight();
+        ru.recoin.common.util.render.WindowsTitleBar.applyDarkTitleBar(window.getHandle());
+    }
+
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private void recoin$ensureDarkTitleBar(boolean tick, CallbackInfo ci) {
+        if (!ru.recoin.common.util.render.WindowsTitleBar.isApplied()) {
+            ru.recoin.common.util.render.WindowsTitleBar.applyDarkTitleBar(window.getHandle());
+        }
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void recoin$globalTick(CallbackInfo ci) {
+        ru.recoin.common.util.session.SharedSession.tick();
+        ru.recoin.implement.features.modules.render.TVScreens.globalTick();
+        if (ru.recoin.core.Main.getInstance() != null) ru.recoin.core.Main.getInstance().getAttackPerpetrator().getAttackHandler().onClientTickStart();
+        if (player != null && mc.world != null) {
+            EventManager.callEvent(new GlobalTickEvent());
+        }
+    }
+
+    @Inject(method = "onResolutionChanged", at = @At("TAIL"))
+    private void onResolutionChangedHook(CallbackInfo ci) {
+        ru.recoin.common.util.render.WindowsTitleBar.applyDarkTitleBar(window.getHandle());
+        if (!Main.getInstance().isInitialized()) {
+            return;
+        }
+
+        for (AbstractDraggable draggable : Main.getInstance().getDraggableRepository().draggable()) {
+            draggable.validPosition();
+        }
+
+        recoin$lastScaledWidth = window.getScaledWidth();
+        recoin$lastScaledHeight = window.getScaledHeight();
+        WindowResizeCallback.EVENT.invoker().onResized((MinecraftClient) (Object) this, window);
+    }
+
+    @Inject(at = @At("HEAD"), method = "stop")
+    private void stop(CallbackInfo ci) {
+        LoggerUtil.info("Stopping for MinecraftClient");
+        if (Main.getInstance().isInitialized()) {
+            Main.getInstance().getFileController().stopAutoSave();
+            try {
+                Main.getInstance().getFileController().saveFiles();
+            } catch (FileProcessingException e) {
+                LoggerUtil.error("Error occurred while saving files: " + e.getMessage() + " " + e.getCause());
+            }
+        }
+    }
+
+    @Inject(at = @At("TAIL"), method = "stop")
+    private void stopTail(CallbackInfo ci) {
+        System.exit(0);
+    }
+
+
+    @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
+    private void recoin$crossbowCooldownCheck(CallbackInfo ci) {
+        if (player != null && ru.recoin.common.util.world.ServerUtil.isSpookyTime()) {
+            ItemStack mainStack = player.getStackInHand(Hand.MAIN_HAND);
+            if (mainStack.getItem() instanceof CrossbowItem && player.getItemCooldownManager().isCoolingDown(mainStack)) {
+                ci.cancel();
+                return;
+            }
+            if (mainStack.getItem() instanceof net.minecraft.item.TridentItem && player.getItemCooldownManager().isCoolingDown(mainStack)) {
+                ci.cancel();
+                return;
+            }
+            ItemStack offStack = player.getStackInHand(Hand.OFF_HAND);
+            if (offStack.getItem() instanceof CrossbowItem && player.getItemCooldownManager().isCoolingDown(offStack)) {
+                ci.cancel();
+                return;
+            }
+        }
+    }
+
+    @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
+    private void recoin$openContainerThroughWalls(CallbackInfo ci) {
+        OpenWalls openWalls = OpenWalls.getInstance();
+        if (openWalls != null && openWalls.tryOpen()) ci.cancel();
+    }
+
+    @Inject(method = "setScreen", at = @At(value = "HEAD"), cancellable = true)
+    public void setScreenHook(Screen screen, CallbackInfo ci) {
+        if (currentScreen instanceof MenuScreen menuScreen && screen == null && !menuScreen.isClosing()) {
+            ci.cancel();
+            return;
+        }
+
+        if (screen instanceof MenuScreen) {
+            return;
+        }
+
+        SetScreenEvent event = new SetScreenEvent(screen);
+        EventManager.callEvent(event);
+        Main.getInstance().getDraggableRepository().draggable().forEach(drag -> drag.setScreen(event));
+        Screen eventScreen = event.getScreen();
+        if (screen != eventScreen) {
+            mc.setScreen(eventScreen);
+            ci.cancel();
+        }
+    }
+
+    @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/util/Window;setIcon(Lnet/minecraft/resource/ResourcePack;Lnet/minecraft/client/util/Icons;)V"))
+    private void onChangeIcon(Window instance, ResourcePack resourcePack, Icons icons) throws IOException {
+        instance.setIcon(resourcePack, icons);
+    }
+
+    @Inject(method = "getWindowTitle", at = @At("HEAD"), cancellable = true)
+    private void onWindowTitle(CallbackInfoReturnable<String> cir) {
+        cir.setReturnValue("Minecraft " + SharedConstants.getGameVersion().name());
+    }
+
+
+    @Inject(method = "handleInputEvents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/ClientPlayerEntity;getInventory()Lnet/minecraft/entity/player/PlayerInventory;"), cancellable = true)
+    public void handleInputEventsHook(CallbackInfo ci) {
+        HotBarUpdateEvent event = new HotBarUpdateEvent();
+        EventManager.callEvent(event);
+        if (event.isCancelled()) ci.cancel();
+    }
+
+    @Redirect(method = "handleInputEvents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/ClientPlayerEntity;dropSelectedItem(Z)Z"))
+    private boolean handleDropSelectedItem(ClientPlayerEntity player, boolean entireStack) {
+        if (LockSlot.getInstance().shouldCancelSelectedSlotDrop(player.getInventory().getSelectedSlot())) {
+            return false;
+        }
+        return player.dropSelectedItem(entireStack);
+    }
+
+    @Redirect(method = "handleInputEvents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/ClientPlayerInteractionManager;stopUsingItem(Lnet/minecraft/entity/player/PlayerEntity;)V"))
+    private void redirectStopUsingItem(ClientPlayerInteractionManager manager, PlayerEntity player) {
+        if (AutoChorus.getInstance().isEating(player)
+                || ru.recoin.implement.features.modules.player.AutoUse.getInstance().isActivelyUsing()
+                || ru.recoin.implement.features.modules.player.ItemHelper.getInstance().isActivelyUsing()) {
+            return;
+        }
+        if (player.isUsingItem()) {
+            ItemStack stack = player.getActiveItem();
+            if (stack.getItem() instanceof CrossbowItem && stack.getMaxUseTime(player) - player.getItemUseTimeLeft() <= CrossbowItem.getPullTime(stack, player)) {
+                return;
+            }
+        }
+        manager.stopUsingItem(player);
+    }
+}

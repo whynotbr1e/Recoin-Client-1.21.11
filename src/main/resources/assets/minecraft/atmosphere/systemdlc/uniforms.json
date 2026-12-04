@@ -1,0 +1,612 @@
+{
+  "size": 4288,
+  "uniforms": [
+    {
+      "name": "InvViewProj",
+      "type": "mat4",
+      "count": 1,
+      "offset": 0,
+      "size": 64
+    },
+    {
+      "name": "CamPos",
+      "type": "vec3",
+      "count": 1,
+      "offset": 64,
+      "size": 16
+    },
+    {
+      "name": "Resolution",
+      "type": "vec2",
+      "count": 1,
+      "offset": 80,
+      "size": 16
+    },
+    {
+      "name": "Time",
+      "type": "float",
+      "count": 1,
+      "offset": 96,
+      "size": 16
+    },
+    {
+      "name": "SunDir",
+      "type": "vec3",
+      "count": 1,
+      "offset": 112,
+      "size": 16
+    },
+    {
+      "name": "SunScreen",
+      "type": "vec3",
+      "count": 1,
+      "offset": 128,
+      "size": 16
+    },
+    {
+      "name": "FogDensity",
+      "type": "float",
+      "count": 1,
+      "offset": 144,
+      "size": 16
+    },
+    {
+      "name": "FogMinHeight",
+      "type": "float",
+      "count": 1,
+      "offset": 160,
+      "size": 16
+    },
+    {
+      "name": "FogMaxHeight",
+      "type": "float",
+      "count": 1,
+      "offset": 176,
+      "size": 16
+    },
+    {
+      "name": "ViewDistance",
+      "type": "float",
+      "count": 1,
+      "offset": 192,
+      "size": 16
+    },
+    {
+      "name": "PalZenith",
+      "type": "vec3",
+      "count": 1,
+      "offset": 208,
+      "size": 16
+    },
+    {
+      "name": "PalHorizonWarm",
+      "type": "vec3",
+      "count": 1,
+      "offset": 224,
+      "size": 16
+    },
+    {
+      "name": "PalHorizonCool",
+      "type": "vec3",
+      "count": 1,
+      "offset": 240,
+      "size": 16
+    },
+    {
+      "name": "PalFogWarm",
+      "type": "vec3",
+      "count": 1,
+      "offset": 256,
+      "size": 16
+    },
+    {
+      "name": "PalFogCool",
+      "type": "vec3",
+      "count": 1,
+      "offset": 272,
+      "size": 16
+    },
+    {
+      "name": "PalRay",
+      "type": "vec3",
+      "count": 1,
+      "offset": 288,
+      "size": 16
+    },
+    {
+      "name": "GodRays",
+      "type": "float",
+      "count": 1,
+      "offset": 304,
+      "size": 16
+    },
+    {
+      "name": "Softness",
+      "type": "float",
+      "count": 1,
+      "offset": 320,
+      "size": 16
+    },
+    {
+      "name": "ReversedDepth",
+      "type": "int",
+      "count": 1,
+      "offset": 336,
+      "size": 16
+    },
+    {
+      "name": "PixelWorld",
+      "type": "float",
+      "count": 1,
+      "offset": 352,
+      "size": 16
+    },
+    {
+      "name": "GroundY",
+      "type": "float",
+      "count": 1,
+      "offset": 368,
+      "size": 16
+    },
+    {
+      "name": "Amount",
+      "type": "float",
+      "count": 1,
+      "offset": 384,
+      "size": 16
+    },
+    {
+      "name": "Speed",
+      "type": "float",
+      "count": 1,
+      "offset": 400,
+      "size": 16
+    },
+    {
+      "name": "Haze",
+      "type": "float",
+      "count": 1,
+      "offset": 416,
+      "size": 16
+    },
+    {
+      "name": "Grade",
+      "type": "float",
+      "count": 1,
+      "offset": 432,
+      "size": 16
+    },
+    {
+      "name": "Lights",
+      "type": "float",
+      "count": 1,
+      "offset": 448,
+      "size": 16
+    },
+    {
+      "name": "Vignette",
+      "type": "float",
+      "count": 1,
+      "offset": 464,
+      "size": 16
+    },
+    {
+      "name": "Rays",
+      "type": "float",
+      "count": 1,
+      "offset": 480,
+      "size": 16
+    },
+    {
+      "name": "Shimmer",
+      "type": "float",
+      "count": 1,
+      "offset": 496,
+      "size": 16
+    },
+    {
+      "name": "SkyMix",
+      "type": "float",
+      "count": 1,
+      "offset": 512,
+      "size": 16
+    },
+    {
+      "name": "Chroma",
+      "type": "float",
+      "count": 1,
+      "offset": 528,
+      "size": 16
+    },
+    {
+      "name": "Relight",
+      "type": "float",
+      "count": 1,
+      "offset": 544,
+      "size": 16
+    },
+    {
+      "name": "Occlusion",
+      "type": "float",
+      "count": 1,
+      "offset": 560,
+      "size": 16
+    },
+    {
+      "name": "SnowCover",
+      "type": "float",
+      "count": 1,
+      "offset": 576,
+      "size": 16
+    },
+    {
+      "name": "Ground",
+      "type": "float",
+      "count": 1,
+      "offset": 592,
+      "size": 16
+    },
+    {
+      "name": "MoodDetail",
+      "type": "vec4",
+      "count": 8,
+      "offset": 608,
+      "size": 128
+    },
+    {
+      "name": "Beams",
+      "type": "vec4",
+      "count": 45,
+      "offset": 736,
+      "size": 720
+    },
+    {
+      "name": "Lamps",
+      "type": "vec4",
+      "count": 32,
+      "offset": 1456,
+      "size": 512
+    },
+    {
+      "name": "LampCount",
+      "type": "int",
+      "count": 1,
+      "offset": 1968,
+      "size": 16
+    },
+    {
+      "name": "LampReach",
+      "type": "float",
+      "count": 1,
+      "offset": 1984,
+      "size": 16
+    },
+    {
+      "name": "HasMap",
+      "type": "int",
+      "count": 1,
+      "offset": 2000,
+      "size": 16
+    },
+    {
+      "name": "MapOrigin",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2016,
+      "size": 16
+    },
+    {
+      "name": "SkyTop",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2032,
+      "size": 16
+    },
+    {
+      "name": "SkyHorizon",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2048,
+      "size": 16
+    },
+    {
+      "name": "SkySun",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2064,
+      "size": 16
+    },
+    {
+      "name": "HazeColor",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2080,
+      "size": 16
+    },
+    {
+      "name": "ParticleColor",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2096,
+      "size": 16
+    },
+    {
+      "name": "ShadowTint",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2112,
+      "size": 16
+    },
+    {
+      "name": "LightTint",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2128,
+      "size": 16
+    },
+    {
+      "name": "LightDir",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2144,
+      "size": 16
+    },
+    {
+      "name": "LightGain",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2160,
+      "size": 16
+    },
+    {
+      "name": "GradeParams",
+      "type": "vec4",
+      "count": 1,
+      "offset": 2176,
+      "size": 16
+    },
+    {
+      "name": "OutSize",
+      "type": "vec2",
+      "count": 1,
+      "offset": 2192,
+      "size": 16
+    },
+    {
+      "name": "MaxRadius",
+      "type": "float",
+      "count": 1,
+      "offset": 2208,
+      "size": 16
+    },
+    {
+      "name": "Gain",
+      "type": "float",
+      "count": 1,
+      "offset": 2224,
+      "size": 16
+    },
+    {
+      "name": "SourceTexel",
+      "type": "vec2",
+      "count": 1,
+      "offset": 2240,
+      "size": 16
+    },
+    {
+      "name": "Threshold",
+      "type": "float",
+      "count": 1,
+      "offset": 2256,
+      "size": 16
+    },
+    {
+      "name": "Focus",
+      "type": "float",
+      "count": 1,
+      "offset": 2272,
+      "size": 16
+    },
+    {
+      "name": "Step",
+      "type": "float",
+      "count": 1,
+      "offset": 2288,
+      "size": 16
+    },
+    {
+      "name": "Mix",
+      "type": "float",
+      "count": 1,
+      "offset": 2304,
+      "size": 16
+    },
+    {
+      "name": "Tint",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2320,
+      "size": 16
+    },
+    {
+      "name": "Kind",
+      "type": "int",
+      "count": 1,
+      "offset": 2336,
+      "size": 16
+    },
+    {
+      "name": "FallDetail",
+      "type": "vec4",
+      "count": 8,
+      "offset": 2352,
+      "size": 128
+    },
+    {
+      "name": "ViewProj",
+      "type": "mat4",
+      "count": 1,
+      "offset": 2480,
+      "size": 64
+    },
+    {
+      "name": "GridOrigin",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2544,
+      "size": 16
+    },
+    {
+      "name": "BoxOrigin",
+      "type": "vec3",
+      "count": 1,
+      "offset": 2560,
+      "size": 16
+    },
+    {
+      "name": "BoxSize",
+      "type": "float",
+      "count": 1,
+      "offset": 2576,
+      "size": 16
+    },
+    {
+      "name": "PropDetail",
+      "type": "vec4",
+      "count": 8,
+      "offset": 2592,
+      "size": 128
+    },
+    {
+      "name": "Props",
+      "type": "vec4",
+      "count": 96,
+      "offset": 2720,
+      "size": 1536
+    },
+    {
+      "name": "PropVerts",
+      "type": "int",
+      "count": 1,
+      "offset": 4256,
+      "size": 16
+    },
+    {
+      "name": "ColumnBaseY",
+      "type": "float",
+      "count": 1,
+      "offset": 4272,
+      "size": 16
+    }
+  ],
+  "programs": [
+    {
+      "name": "mood_aurora",
+      "samplers": [
+        "Sampler0",
+        "Sampler1"
+      ]
+    },
+    {
+      "name": "dawn",
+      "samplers": [
+        "Sampler0",
+        "Sampler1"
+      ]
+    },
+    {
+      "name": "mood_autumn",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ]
+    },
+    {
+      "name": "mood_bokeh",
+      "samplers": [
+        "Sampler0"
+      ]
+    },
+    {
+      "name": "mood_dust",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ]
+    },
+    {
+      "name": "mood_fireflies",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ]
+    },
+    {
+      "name": "mood_halloween",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ]
+    },
+    {
+      "name": "mood_japan",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ]
+    },
+    {
+      "name": "mood_lights",
+      "samplers": [
+        "Sampler0",
+        "Sampler1"
+      ]
+    },
+    {
+      "name": "mood_snow",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ]
+    },
+    {
+      "name": "mood_storm",
+      "samplers": [
+        "Sampler0",
+        "Sampler1",
+        "Sampler2"
+      ]
+    },
+    {
+      "name": "mood_streak",
+      "samplers": [
+        "Sampler0",
+        "Sampler1"
+      ]
+    },
+    {
+      "name": "precip",
+      "samplers": [
+        "Scene",
+        "Columns"
+      ]
+    },
+    {
+      "name": "prop",
+      "samplers": []
+    },
+    {
+      "name": "world_fog",
+      "samplers": [
+        "Sampler0",
+        "Sampler1"
+      ]
+    }
+  ]
+}

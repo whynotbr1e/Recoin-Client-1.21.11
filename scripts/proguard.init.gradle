@@ -1,0 +1,251 @@
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def tool = project.configurations.create('recoinProguardTool')
+    project.dependencies.add(tool.name, 'com.guardsquare:proguard-base:7.8.2')
+    def analysisLibraries = project.configurations.create('recoinProguardLibraries')
+    ['net.jcip:jcip-annotations:1.0', 'com.google.code.findbugs:jsr305:3.0.2',
+     'com.google.zxing:core:3.5.1', 'io.projectreactor.tools:blockhound:1.0.8.RELEASE'].each {
+        project.dependencies.add(analysisLibraries.name, it)
+    }
+    def inputJar = project.file('build/libs/RecoinDLC-1.1.jar')
+    def outputJar = project.file('build/libs/RecoinDLC-1.1-obfuscated.jar')
+    def reports = project.file('build/proguard')
+    def quote = { File file -> "'${file.absolutePath.replace('\\', '/')}'" }
+
+    def prepare = project.tasks.register('prepareRecoinProguard') {
+        doLast {
+            if (!inputJar.isFile()) throw new GradleException("Missing input JAR: ${inputJar}")
+            reports.mkdirs()
+            def version = project.property('minecraft_version')
+            def mappings = project.property('yarn_mappings')
+            def coordinate = "${version}-net.fabricmc.yarn.${version.replace('.', '_')}.${mappings}-v2"
+            def minecraft = new File(gradle.gradleUserHomeDir,
+                    "caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-intermediary/${coordinate}/minecraft-merged-intermediary-${coordinate}.jar")
+            if (!minecraft.isFile()) {
+                throw new GradleException("Missing intermediary Minecraft library: ${minecraft}. Run remapJar with these mappings first.")
+            }
+            def programClasses = new HashSet<String>()
+            new ZipFile(inputJar).withCloseable { zip ->
+                zip.entries().each { entry ->
+                    if (entry.name.endsWith('.class')) programClasses.add(entry.name)
+                }
+            }
+            def knownClasses = new HashSet<String>(programClasses)
+            def libraries = new LinkedHashSet<File>()
+            libraries.add(minecraft)
+            libraries.addAll(analysisLibraries.resolve())
+            ['minecraftLibraries', 'loaderLibraries', 'modCompileClasspath', 'compileClasspath', 'runtimeClasspath'].each { name ->
+                project.configurations.getByName(name).resolve().each { file ->
+                    def path = file.absolutePath.replace('\\', '/')
+                    if (file.name.endsWith('.jar') && !path.contains('/remapped_mods/') && !path.contains('/minecraftMaven/')) {
+                        libraries.add(file)
+                    }
+                }
+            }
+            def lines = []
+            def analysisJavaHome = project.findProperty('recoin.proguard.java.home') ?: System.getProperty('java.home')
+            project.fileTree(new File(analysisJavaHome.toString(), 'jmods')) {
+                include '*.jmod'
+            }.files.sort().each { file ->
+                lines.add("-libraryjars ${quote(file)}(!**.jar;!module-info.class)")
+            }
+            if (lines.isEmpty()) throw new GradleException('A full JDK with jmods is required.')
+            libraries.each { file ->
+                def classes = []
+                new ZipFile(file).withCloseable { zip ->
+                    zip.entries().each { entry ->
+                        if (entry.name.endsWith('.class') && !entry.name.startsWith('META-INF/versions/') && entry.name != 'module-info.class') {
+                            classes.add(entry.name)
+                        }
+                    }
+                }
+                def overlapping = classes.findAll { knownClasses.contains(it) }
+                if (classes.size() > overlapping.size()) {
+                    def filter = ['!META-INF/versions/**', '!module-info.class'] + overlapping.collect { "!${it}" }
+                    lines.add("-libraryjars ${quote(file)}(!**.jar;${filter.join(',')})")
+                    knownClasses.addAll(classes)
+                }
+            }
+            project.file('build/proguard/libraries.pro').setText(lines.join('\n') + '\n', 'UTF-8')
+            logger.lifecycle("Prepared intermediary classpath for ${programClasses.size()} program classes")
+        }
+    }
+
+    project.tasks.register('prepareRecoinSmokeTest') {
+        dependsOn prepare
+        doLast {
+            def classes = project.file('build/proguard/smoke-classes')
+            classes.mkdirs()
+            def classpathFiles = project.file('build/proguard/libraries.pro').readLines('UTF-8').collect { line ->
+                def matcher = line =~ /-libraryjars '([^']+)'/
+                matcher.find() ? new File(matcher.group(1)) : null
+            }.findAll { it != null && it.name.endsWith('.jar') }
+            def sources = project.fileTree('scripts/proguard-test') { include '*.java' }.files
+            def compiler = javax.tools.ToolProvider.systemJavaCompiler
+            def args = ['--release', '21', '-proc:none', '-encoding', 'UTF-8', '-classpath', classpathFiles.join(File.pathSeparator), '-d', classes.absolutePath] + sources.collect { it.absolutePath }
+            if (compiler.run(null, System.out, System.err, args as String[]) != 0) {
+                throw new GradleException('Smoke-test helper compilation failed.')
+            }
+            new File(classes, 'fabric.mod.json').setText(groovy.json.JsonOutput.toJson([
+                    schemaVersion: 1, id: 'recoin_proguard_smoke', version: '1.0', environment: 'client',
+                    entrypoints: [client: ['recoin.proguardtest.RecoinSmoke']], mixins: ['recoin-smoke.mixins.json'],
+                    depends: [fabricloader: '>=0.18.1', minecraft: '~1.21.11', 'fabric-lifecycle-events-v1': '*']
+            ]), 'UTF-8')
+            new File(classes, 'recoin-smoke.mixins.json').setText(groovy.json.JsonOutput.toJson([
+                    required: true, 'package': 'recoin.proguardtest.mixin', compatibilityLevel: 'JAVA_21',
+                    client: ['FrameProbe', 'AirPacketProbe'], injectors: [defaultRequire: 1]
+            ]), 'UTF-8')
+            new ZipOutputStream(Files.newOutputStream(project.file('build/proguard/smoke-helper.jar').toPath())).withCloseable { zip ->
+                project.fileTree(classes).files.each { file ->
+                    zip.putNextEntry(new ZipEntry(classes.toPath().relativize(file.toPath()).toString().replace('\\', '/')))
+                    Files.copy(file.toPath(), zip)
+                    zip.closeEntry()
+                }
+            }
+        }
+    }
+
+    def verify = project.tasks.register('verifyRecoinProguard') {
+        onlyIf { !project.tasks.named('proguardRecoin').get().state.failure }
+        doLast {
+            if (!outputJar.isFile()) throw new GradleException("Missing output JAR: ${outputJar}")
+            def renamed = [:]
+            project.file('build/proguard/mapping.txt').eachLine('UTF-8') { line ->
+                if (line && !line.startsWith(' ') && line.endsWith(':')) {
+                    def names = line.substring(0, line.length() - 1).split(' -> ')
+                    if (names.length == 2) renamed[names[0].replace('.', '/') + '.class'] = names[1].replace('.', '/') + '.class'
+                }
+            }
+            def digest = { ZipFile zip, entry ->
+                zip.getInputStream(entry).withCloseable { stream ->
+                    def hash = MessageDigest.getInstance('SHA-256')
+                    def buffer = new byte[16384]
+                    int count
+                    while ((count = stream.read(buffer)) != -1) hash.update(buffer, 0, count)
+                    hash.digest().encodeHex().toString()
+                }
+            }
+            new ZipFile(inputJar).withCloseable { before ->
+                new ZipFile(outputJar).withCloseable { after ->
+                    def manifestAttributes = { ZipFile zip ->
+                        zip.getInputStream(zip.getEntry('META-INF/MANIFEST.MF')).withCloseable {
+                            new java.util.jar.Manifest(it).mainAttributes
+                        }
+                    }
+                    if (manifestAttributes(before) != manifestAttributes(after)) {
+                        throw new GradleException('Manifest attributes changed.')
+                    }
+                    def beforeClasses = before.entries().findAll { it.name.endsWith('.class') }.size()
+                    def afterClasses = after.entries().findAll { it.name.endsWith('.class') }.size()
+                    if (beforeClasses != afterClasses) throw new GradleException("Class count changed: ${beforeClasses} -> ${afterClasses}")
+                    before.entries().each { entry ->
+                        if (entry.name.endsWith('.class')) {
+                            def expected = renamed[entry.name] ?: entry.name
+                            if (after.getEntry(expected) == null) throw new GradleException("Missing mapped class: ${entry.name} -> ${expected}")
+                        }
+                        if (entry.directory || entry.name.endsWith('.class') && !entry.name.startsWith('META-INF/versions/') || entry.name == 'META-INF/MANIFEST.MF'
+                                || entry.name.matches('META-INF/[^/]+\\.(SF|DSA|RSA)')) return
+                        def actual = after.getEntry(entry.name)
+                        if (actual == null || digest(before, entry) != digest(after, actual)) {
+                            throw new GradleException("Resource changed or missing: ${entry.name}")
+                        }
+                    }
+                    def metadata = before.getInputStream(before.getEntry('fabric.mod.json')).withCloseable {
+                        new groovy.json.JsonSlurper().parse(it)
+                    }
+                    def required = metadata.entrypoints.values().flatten().collect {
+                        (it instanceof Map ? it.value : it).replace('.', '/') + '.class'
+                    }
+                    metadata.mixins.each { name ->
+                        def mixin = before.getInputStream(before.getEntry(name)).withCloseable {
+                            new groovy.json.JsonSlurper().parse(it)
+                        }
+                        if (mixin.plugin) required.add(mixin.plugin.replace('.', '/') + '.class')
+                        ['mixins', 'client', 'server'].each { side ->
+                            (mixin[side] ?: []).each { required.add((mixin.package + '.' + it).replace('.', '/') + '.class') }
+                        }
+                    }
+                    before.entries().findAll { it.name.startsWith('META-INF/services/') && !it.directory }.each { entry ->
+                        before.getInputStream(entry).withCloseable { stream ->
+                            stream.getText('UTF-8').readLines().each { line ->
+                                def provider = line.split('#', 2)[0].trim()
+                                if (provider) required.add(provider.replace('.', '/') + '.class')
+                            }
+                        }
+                    }
+                    required.each { name ->
+                        if (after.getEntry(name) == null) throw new GradleException("Missing runtime entry: ${name}")
+                    }
+                    logger.lifecycle("Verified ${afterClasses} classes, ${required.size()} runtime entries, and unchanged resources/nested JARs")
+                }
+            }
+            def counts = [classes: 0, fields: 0, methods: 0]
+            def protectedClass = false
+            project.file('build/proguard/mapping.txt').eachLine('UTF-8') { line ->
+                if (!line || line.startsWith('#')) return
+                def names = line.trim().split(' -> ')
+                if (names.length != 2) return
+                if (!line.startsWith(' ') && line.endsWith(':')) {
+                    def original = names[0]
+                    def actual = names[1].substring(0, names[1].length() - 1)
+                    protectedClass = original.startsWith('ru.recoin.mixins.') || original.startsWith('ru.recoin.api.accessor.')
+                            || original.endsWith('Accessor') || original.endsWith('Invoker')
+                    if (original != actual) {
+                        if (protectedClass) throw new GradleException("Protected class renamed: ${original}")
+                        counts.classes++
+                    }
+                } else if (line.startsWith(' ')) {
+                    def method = names[0].contains('(')
+                    def original = (method ? names[0].substring(0, names[0].indexOf('(')) : names[0]).tokenize(' ').last().tokenize(':').last()
+                    if (original != names[1]) {
+                        if (protectedClass) throw new GradleException("Protected member renamed: ${line.trim()}")
+                        counts[method ? 'methods' : 'fields']++
+                    }
+                }
+            }
+            if (counts.any { key, value -> value == 0 }) throw new GradleException("Incomplete obfuscation: ${counts}")
+            project.file('build/proguard/verification.json').setText(groovy.json.JsonOutput.prettyPrint(
+                    groovy.json.JsonOutput.toJson(counts + [mixinsAndAccessorsPreserved: true])), 'UTF-8')
+            logger.lifecycle("Renamed ${counts.classes} classes, ${counts.fields} fields, ${counts.methods} methods; mixins/accessors preserved. Output: ${outputJar}")
+        }
+    }
+
+    def obfuscate = project.tasks.register('proguardRecoin', JavaExec) {
+        dependsOn prepare
+        classpath = tool
+        mainClass = 'proguard.ProGuard'
+        maxHeapSize = '3g'
+        workingDir = project.projectDir
+        args "@${project.file('proguard-recoin.pro').absolutePath}"
+        doLast {
+            def restored = project.file('build/proguard/restored.jar')
+            new ZipFile(inputJar).withCloseable { original ->
+                new ZipFile(outputJar).withCloseable { processed ->
+                    new ZipOutputStream(Files.newOutputStream(restored.toPath())).withCloseable { target ->
+                        def copyEntry = { ZipFile source, entry ->
+                            def copy = new ZipEntry(entry.name)
+                            copy.time = entry.time
+                            target.putNextEntry(copy)
+                            if (!entry.directory) source.getInputStream(entry).withCloseable { it.transferTo(target) }
+                            target.closeEntry()
+                        }
+                        processed.entries().each { entry -> copyEntry(processed, entry) }
+                        original.entries().findAll {
+                            it.name.startsWith('META-INF/versions/') && processed.getEntry(it.name) == null
+                        }.each { entry -> copyEntry(original, entry) }
+                    }
+                }
+            }
+            Files.move(restored.toPath(), outputJar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+        finalizedBy verify
+    }
+    verify.configure { mustRunAfter obfuscate }
+}
