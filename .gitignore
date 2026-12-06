@@ -63,6 +63,9 @@ run/main/files/autoCfg.json
 *.mca
 
 # Reference folders
+/Celestial-Sources/
+/celestial-deobf/
+/celestial-fabric-1.16.5/
 дельта/
 срц/
 protection/
