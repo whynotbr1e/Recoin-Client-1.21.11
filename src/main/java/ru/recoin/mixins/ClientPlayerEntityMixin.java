@@ -179,7 +179,9 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
                 return false;
             }
 
-            AutoSprint.getInstance().tickStop = 1;
+            if (!AutoSprint.getInstance().ignoresItemUse()) {
+                AutoSprint.getInstance().tickStop = 1;
+            }
         }
 
         return original;
@@ -237,9 +239,69 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
     )
     private int canSprintHook(HungerManager instance, Operation<Integer> original) {
         AutoSprint autoSprint = AutoSprint.getInstance();
-        return autoSprint.isState() && autoSprint.ignoreHungerSetting.isValue()
+        return autoSprint.ignoresHunger()
                 ? 8
                 : original.call(instance);
+    }
+
+    @ModifyExpressionValue(
+            method = "canSprint(Z)Z",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/network/ClientPlayerEntity;hasBlindnessEffect()Z"
+            ),
+            require = 0
+    )
+    private boolean recoin$autoSprintIgnoreBlindness(boolean original) {
+        return original && !AutoSprint.getInstance().ignoresBlindness();
+    }
+
+    @ModifyExpressionValue(
+            method = "canStartSprinting()Z",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/network/ClientPlayerEntity;isBlockedFromSprinting()Z"
+            ),
+            require = 0
+    )
+    private boolean recoin$autoSprintStartIgnoreItemUse(boolean original) {
+        return original && !AutoSprint.getInstance().ignoresItemUse();
+    }
+
+    @ModifyExpressionValue(
+            method = "canStartSprinting()Z",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/network/ClientPlayerEntity;shouldSlowDown()Z"
+            ),
+            require = 0
+    )
+    private boolean recoin$autoSprintIgnoreSneakCrawl(boolean original) {
+        return original && !AutoSprint.getInstance().ignoresSneakAndCrawl();
+    }
+
+    @ModifyExpressionValue(
+            method = "tickMovement()V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/network/ClientPlayerEntity;isBlockedFromSprinting()Z"
+            ),
+            require = 0
+    )
+    private boolean recoin$autoSprintTickIgnoreItemUse(boolean original) {
+        return original && !AutoSprint.getInstance().ignoresItemUse();
+    }
+
+    @ModifyExpressionValue(
+            method = "shouldStopSprinting()Z",
+            at = @At(
+                    value = "FIELD",
+                    target = "Lnet/minecraft/client/network/ClientPlayerEntity;horizontalCollision:Z"
+            ),
+            require = 0
+    )
+    private boolean recoin$autoSprintIgnoreHorizontalCollision(boolean original) {
+        return original && !AutoSprint.getInstance().ignoresHorizontalCollision();
     }
 
     @ModifyExpressionValue(method = "sendMovementPackets", at = @At(value = "INVOKE",

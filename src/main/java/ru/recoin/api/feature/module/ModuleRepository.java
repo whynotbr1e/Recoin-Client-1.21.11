@@ -108,6 +108,7 @@ public class ModuleRepository {
                 new AutoExplosion(),
                 new WebTrap(),
                 new PacketCriticals(),
+                new KeepSprint(),
                 new AutoSprint(),
                 new AirStuck(),
                 new Speed(),

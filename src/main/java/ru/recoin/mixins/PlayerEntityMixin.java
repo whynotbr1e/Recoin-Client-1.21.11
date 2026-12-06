@@ -1,6 +1,8 @@
 package ru.recoin.mixins;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.sound.SoundEvent;
@@ -17,6 +19,7 @@ import ru.recoin.api.system.sound.SoundManager;
 import ru.recoin.implement.events.block.PushEvent;
 import ru.recoin.implement.events.player.KeepSprintEvent;
 import ru.recoin.implement.events.player.SwimmingEvent;
+import ru.recoin.implement.features.modules.combat.KeepSprint;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 
 @Mixin(PlayerEntity.class)
@@ -40,17 +43,47 @@ public abstract class PlayerEntityMixin implements QuickImports {
         }
     }
 
-    @Inject(
-            method = "attack(Lnet/minecraft/entity/Entity;)V",
+    @WrapOperation(
+            method = "knockbackTarget(Lnet/minecraft/entity/Entity;FLnet/minecraft/util/math/Vec3d;)V",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/entity/Entity;setSprinting(Z)V",
-                    shift = At.Shift.AFTER
+                    target = "Lnet/minecraft/entity/player/PlayerEntity;setVelocity(Lnet/minecraft/util/math/Vec3d;)V"
             ),
             require = 0
     )
-    public void attackHook(Entity target, CallbackInfo callbackInfo) {
-        EventManager.callEvent(new KeepSprintEvent());
+    private void recoin$keepSprintVelocity(PlayerEntity instance, Vec3d velocity, Operation<Void> original) {
+        if ((Object) this == mc.player) {
+            KeepSprint keepSprint = KeepSprint.getInstance();
+            if (keepSprint != null && keepSprint.isVanillaMode()) {
+                return;
+            }
+        }
+        original.call(instance, velocity);
+    }
+
+    @WrapOperation(
+            method = "knockbackTarget(Lnet/minecraft/entity/Entity;FLnet/minecraft/util/math/Vec3d;)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/entity/player/PlayerEntity;setSprinting(Z)V"
+            ),
+            require = 0
+    )
+    private void recoin$keepSprintState(PlayerEntity instance, boolean sprinting, Operation<Void> original) {
+        if ((Object) this == mc.player) {
+            KeepSprint keepSprint = KeepSprint.getInstance();
+            if (keepSprint != null && keepSprint.isVanillaMode()) {
+                return;
+            }
+            if (keepSprint != null && keepSprint.isSpookyTimeMode()) {
+                original.call(instance, true);
+                return;
+            }
+            original.call(instance, sprinting);
+            EventManager.callEvent(new KeepSprintEvent());
+            return;
+        }
+        original.call(instance, sprinting);
     }
 
     @ModifyExpressionValue(

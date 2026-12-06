@@ -64,8 +64,10 @@ public class AttackHandler implements QuickImports {
     private float packetFallDistance;
     private boolean packetSprintResetActive;
     private boolean packetSprintWasActive;
-    private transient int fastSprintTicks;
-    private transient ru.recoin.api.feature.module.Module fastSprintOwner;
+    private boolean funTimeSprintRestorePending;
+    private transient int legitSprintTicks;
+    private transient ru.recoin.api.feature.module.Module legitSprintOwner;
+    private transient int legitAutoSprintHits;
     private transient int ultraSprintTicks;
     private transient ru.recoin.api.feature.module.Module ultraSprintOwner;
     private final Object adaptiveLock = new Object();
@@ -101,7 +103,8 @@ public class AttackHandler implements QuickImports {
         Packet<?> packet = e.getPacket();
         if (!e.isSend() && (packet instanceof GameJoinS2CPacket || packet instanceof PlayerRespawnS2CPacket)) {
             ticksSinceAttack = 20;
-            clearFastSprintReset();
+            clearLegitSprintReset();
+            clearFunTimeSprintReset();
             clearUltraSprintReset();
             resetPacketState();
             resetAdaptiveTiming();
@@ -140,8 +143,7 @@ public class AttackHandler implements QuickImports {
             return;
         }
         if (aura != null && aura.getPvpMode().isSelected("1.8")) {
-            if (rayTraceTarget(config) && canCrit(config, 0)
-                    && (!config.isFastSprintReset() || !EventListener.serverSprint)) {
+            if (rayTraceTarget(config) && canCrit(config, 0)) {
                 attackEntity(config);
             }
             return;
@@ -162,10 +164,46 @@ public class AttackHandler implements QuickImports {
                 && canAttack(config, 2)) {
             damageAccessorySwap.prepare(aura, config.getTarget());
         }
+        if (config.isLegitSprintReset()) {
+            if (canAttack(config, 0)) {
+                preAttackEntity(config);
+                if (EventListener.serverSprint && canCritSprintReset()) {
+                    mc.player.setSprinting(false);
+                    if (legitSprintTicks == 0) {
+                        legitSprintTicks = 1;
+                        legitSprintOwner = config.getAttackOwner();
+                    }
+                    return;
+                }
+                if (config.isAdaptiveTiming()) {
+                    runOrScheduleAdaptiveAttack(config);
+                } else if (attackEntity(config)) {
+                    onLegitPostAttack(config);
+                }
+            }
+            return;
+        }
+        if (config.isFunTimeSprintReset()) {
+            if (canAttack(config, 0)) {
+                preAttackEntity(config);
+                if (EventListener.serverSprint && canCritSprintReset()
+                        && mc.player.networkHandler != null) {
+                    mc.player.setSprinting(false);
+                    mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                            mc.player, ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+                    funTimeSprintRestorePending = true;
+                }
+                if (config.isAdaptiveTiming()) {
+                    runOrScheduleAdaptiveAttack(config);
+                } else {
+                    attackEntity(config);
+                }
+            }
+            return;
+        }
         if (canAttack(config, 0)) preAttackEntity(config);
         if (canAttack(config, 0)
-                && (config.isFastSprintReset() ? !EventListener.serverSprint
-                    : !resetEnabled || !isSprinting())) {
+                && (!resetEnabled || !isSprinting())) {
             if (config.isAdaptiveTiming()) {
                 runOrScheduleAdaptiveAttack(config);
             } else {
@@ -188,7 +226,6 @@ public class AttackHandler implements QuickImports {
         if (!canCrit(config, 0) || !rayTraceTarget(config)) {
             return false;
         }
-        if (config.isFastSprintReset() && EventListener.serverSprint) return false;
         return attackEntity(config);
     }
 
@@ -204,7 +241,7 @@ public class AttackHandler implements QuickImports {
             return;
         }
 
-        if (config.isFastSprintReset()) {
+        if (config.isLegitSprintReset() || config.isFunTimeSprintReset()) {
             return;
         }
 
@@ -220,18 +257,12 @@ public class AttackHandler implements QuickImports {
 
         if (config.isUltraSprintReset()) {
             beginUltraSprintReset(config);
-            return;
-        }
-
-        if (config.isLegitSprintReset()) {
-            if (AutoSprint.getInstance().isState()) AutoSprint.getInstance().tickStop = MathUtil.getRandom(1, 1);
-            mc.options.sprintKey.setPressed(false);
-            mc.player.setSprinting(false);
         }
     }
 
     private void restoreManualSprintKey(AttackPerpetrator.AttackPerpetratorConfigurable config) {
-        if (config == null || !config.isSprintReset() || config.isFastSprintReset()
+        if (config == null || !config.isSprintReset()
+                || config.isLegitSprintReset() || config.isFunTimeSprintReset()
                 || AutoSprint.getInstance().isState() || mc.getWindow() == null) {
             return;
         }
@@ -272,22 +303,22 @@ public class AttackHandler implements QuickImports {
         restorePacketSprintReset();
     }
 
-    public void updateFastSprintReset(AttackPerpetrator.AttackPerpetratorConfigurable config) {
-        if (fastSprintTicks > 0) fastSprintTicks--;
-        if (config != null && config.getAttackOwner() instanceof Aura aura && aura.getAimMode().isSelected("FunTime")) return;
-        if (config == null || !config.isFastSprintReset() || mc.player == null || mc.world == null) return;
-        if (isWithinAttackRange(config) && canAttack(config, 1)) {
-            fastSprintTicks = 1;
-            fastSprintOwner = config.getAttackOwner();
-            mc.player.setSprinting(false);
+    /**
+     * Port of Celestial Beta 1.16.5 Funtime sprint reset POST restore (rrnD_2.id_class(AttackAura, q_1)):
+     * restores server and client sprint right after the attack tick's movement packet is sent.
+     */
+    void onPostMotion() {
+        if (!funTimeSprintRestorePending) return;
+        funTimeSprintRestorePending = false;
+        if (mc.player != null && mc.player.networkHandler != null) {
+            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                    mc.player, ClientCommandC2SPacket.Mode.START_SPRINTING));
+            mc.player.setSprinting(true);
         }
     }
 
-    public boolean isFastSprintResetActive() {
-        if (fastSprintTicks <= 0 || fastSprintOwner == null || !fastSprintOwner.isState()) return false;
-        if (fastSprintOwner instanceof Aura aura) return aura.getSprintResetMode().isSelected("Fast");
-        if (fastSprintOwner instanceof TriggerBot triggerBot) return triggerBot.getSprintResetMode().isSelected("Fast");
-        return false;
+    public void clearFunTimeSprintReset() {
+        funTimeSprintRestorePending = false;
     }
 
     private void beginUltraSprintReset(AttackPerpetrator.AttackPerpetratorConfigurable config) {
@@ -310,22 +341,80 @@ public class AttackHandler implements QuickImports {
 
     public boolean isSprintHoldActive() {
         Aura aura = Aura.getInstance();
-        return isFastSprintResetActive() || isUltraSprintResetActive()
+        return isLegitSprintResetActive() || isUltraSprintResetActive()
                 || aura != null && aura.getFunTimeCombat().holdsSprint(aura);
+    }
+
+    /**
+     * Port of Celestial Beta 1.16.5 Legit sprint reset (rrnK_2.id_class + rrnD_2.id_case):
+     * stops client sprint 1 tick before a critical hit without sending manual sprint packets.
+     */
+    public void updateLegitSprintReset(AttackPerpetrator.AttackPerpetratorConfigurable config) {
+        if (legitSprintTicks > 0) {
+            legitSprintTicks--;
+            if (legitSprintTicks == 0) legitSprintOwner = null;
+        }
+        if (config == null || !config.isLegitSprintReset() || mc.player == null || mc.world == null) return;
+        if (config.getAttackOwner() instanceof Aura aura && aura.getAimMode().isSelected("FunTime")) return;
+        if (EventListener.serverSprint && canCritSprintReset()
+                && isWithinAttackRange(config)
+                && canAttack(config, 1)
+                && (config.isMaceAttack() ? isMaceCooldownReady(config, 1) : clickScheduler.isCooldownCompleteWithin(50L))) {
+            mc.player.setSprinting(false);
+            legitSprintTicks = 1;
+            legitSprintOwner = config.getAttackOwner();
+        }
+    }
+
+    public boolean isLegitSprintResetActive() {
+        if (legitSprintTicks <= 0 || legitSprintOwner == null || !legitSprintOwner.isState()) return false;
+        if (legitSprintOwner instanceof Aura aura) return aura.getSprintResetMode().isSelected("Legit");
+        if (legitSprintOwner instanceof TriggerBot triggerBot) return triggerBot.getSprintResetMode().isSelected("Legit");
+        return false;
+    }
+
+    private boolean canCritSprintReset() {
+        if (mc.player == null || mc.world == null) return false;
+        if (mc.player.isOnGround()) return false;
+        if (mc.player.isGliding()
+                || mc.player.getAbilities().flying
+                || mc.player.hasStatusEffect(StatusEffects.BLINDNESS)
+                || mc.player.hasStatusEffect(StatusEffects.LEVITATION)
+                || mc.player.hasStatusEffect(StatusEffects.SLOW_FALLING)
+                || mc.player.isInLava()
+                || mc.player.isClimbing()
+                || mc.player.hasVehicle()
+                || isInWater()
+                || PlayerIntersectionUtil.isBoxInBlock(mc.player.getBoundingBox().expand(-1e-3), Blocks.COBWEB)) {
+            return false;
+        }
+        return true;
+    }
+
+    private void onLegitPostAttack(AttackPerpetrator.AttackPerpetratorConfigurable config) {
+        if (AutoSprint.getInstance().isState()) {
+            legitAutoSprintHits++;
+            if (legitAutoSprintHits >= 1) {
+                legitAutoSprintHits = 0;
+                legitSprintTicks = 1;
+                legitSprintOwner = config.getAttackOwner();
+            }
+        }
+    }
+
+    public void clearLegitSprintReset() {
+        legitSprintTicks = 0;
+        legitSprintOwner = null;
+        legitAutoSprintHits = 0;
+    }
+
+    public void clearLegitSprintReset(ru.recoin.api.feature.module.Module owner) {
+        if (legitSprintOwner == owner) clearLegitSprintReset();
     }
 
     public void clearUltraSprintReset() {
         ultraSprintTicks = 0;
         ultraSprintOwner = null;
-    }
-
-    public void clearFastSprintReset() {
-        fastSprintTicks = 0;
-        fastSprintOwner = null;
-    }
-
-    public void clearFastSprintReset(ru.recoin.api.feature.module.Module owner) {
-        if (fastSprintOwner == owner) clearFastSprintReset();
     }
 
     private Thread createAdaptiveThread() {
@@ -438,8 +527,7 @@ public class AttackHandler implements QuickImports {
             restoreManualSprintKey(config);
             return;
         }
-        if (config.isSprintReset()
-                && (config.isFastSprintReset() ? EventListener.serverSprint : isSprinting())) {
+        if (config.isSprintReset() && !config.isFunTimeSprintReset() && isSprinting()) {
             restorePacketSprintReset();
             restoreManualSprintKey(config);
             return;
@@ -624,7 +712,8 @@ public class AttackHandler implements QuickImports {
 
     public boolean shouldPauseSprint(AttackPerpetrator.AttackPerpetratorConfigurable config) {
         if (isItemActionReserved()) return false;
-        if (config != null && config.isFastSprintReset()) return isFastSprintResetActive();
+        if (config != null && config.isLegitSprintReset()) return isLegitSprintResetActive();
+        if (config != null && config.isFunTimeSprintReset()) return false;
         if (config != null && config.isNewSprintReset() && shouldNewSprintReset(config)) return true;
         if (!isWithinAttackRange(config) || !canAttack(config, 0)
                 || !rayTraceTarget(config)) {

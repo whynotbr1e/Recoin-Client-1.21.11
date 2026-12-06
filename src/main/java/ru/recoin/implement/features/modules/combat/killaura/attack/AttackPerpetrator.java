@@ -31,6 +31,10 @@ public class AttackPerpetrator implements QuickImports {
         attackHandler.onUsingItem(e);
     }
 
+    public void onPostMotion() {
+        attackHandler.onPostMotion();
+    }
+
     public void performAttack(AttackPerpetratorConfigurable configurable) {
         attackHandler.handleAttack(configurable);
     }
@@ -81,14 +85,12 @@ public class AttackPerpetrator implements QuickImports {
             return sprintReset && sprintResetMode.isSelected("Legit");
         }
 
-
+        public boolean isFunTimeSprintReset() {
+            return sprintReset && sprintResetMode.isSelected("FunTime");
+        }
 
         public boolean isPacketSprintReset() {
             return sprintReset && sprintResetMode.isSelected("Packet");
-        }
-
-        public boolean isFastSprintReset() {
-            return sprintReset && sprintResetMode.isSelected("Fast");
         }
 
         public boolean isNewSprintReset() {

@@ -204,7 +204,7 @@ public class Aura extends Module {
     TargetPositionFreeze targetPositionFreeze = new TargetPositionFreeze();
 
     SelectSetting sprintResetMode = new SelectSetting("Sprint Reset", "Selects sprint reset behavior before attack")
-            .value("Off", "Legit", "Packet", "Fast")
+            .value("Off", "Legit", "FunTime", "Packet")
             .selected("Legit").visible(() -> !aimMode.isSelected("FunTime"));
 
     SelectSetting swingMode = new SelectSetting("Swing", "Sword swing animation on attack")
@@ -282,7 +282,8 @@ public class Aura extends Module {
         target = null;
         lastTarget = null;
         Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
-        Main.getInstance().getAttackPerpetrator().getAttackHandler().clearFastSprintReset();
+        Main.getInstance().getAttackPerpetrator().getAttackHandler().clearFunTimeSprintReset();
+        Main.getInstance().getAttackPerpetrator().getAttackHandler().clearLegitSprintReset(this);
         super.deactivate();
     }
 
@@ -373,6 +374,7 @@ public class Aura extends Module {
                     target = null;
                     targetPositionFreeze.release(true);
                     Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
+                    Main.getInstance().getAttackPerpetrator().getAttackHandler().clearLegitSprintReset(this);
                     if (lostTarget) {
                         if (!otvodka.isValue()) teleportCameraToLastHit();
                     }
@@ -387,9 +389,11 @@ public class Aura extends Module {
                 }
                 if (target != null) {
                     AttackPerpetrator.AttackPerpetratorConfigurable config = getConfig();
+                    Main.getInstance().getAttackPerpetrator().getAttackHandler().updateLegitSprintReset(config);
                     rotateToTarget(config);
                     lastTarget = target;
                 } else {
+                    Main.getInstance().getAttackPerpetrator().getAttackHandler().updateLegitSprintReset(null);
                     Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
                     if (previousTarget != null) {
                         if (!otvodka.isValue()) teleportCameraToLastHit();
@@ -397,8 +401,6 @@ public class Aura extends Module {
                 }
             }
             case EventType.POST -> {
-                Main.getInstance().getAttackPerpetrator().getAttackHandler().updateFastSprintReset(
-                        target != null && canAttackWithHeldItem() ? getConfig() : null);
                 Render3DUtil.updateTargetEsp();
                 if (aimMode.isSelected("FunTime") || !PacketCriticals.isPostMode()) tryPerformAttack();
             }
@@ -639,7 +641,8 @@ public class Aura extends Module {
             funTimeCombat.reset();
             var handler = Main.getInstance().getAttackPerpetrator().getAttackHandler();
             handler.clearPacketSprintReset();
-            handler.clearFastSprintReset(this);
+            handler.clearFunTimeSprintReset();
+            handler.clearLegitSprintReset(this);
         }
 
         cachedSmoothModeName = cacheKey;

@@ -50,6 +50,7 @@ public final class ModuleDescriptionProvider {
             case "AutoExplosion" -> "Ставит кристалл на установленный обсидиан и атакует свой кристалл при появлении";
             case "WebTrap" -> "Ставит только паутину у ног или корпуса противника, без взрывов";
             case "PacketCriticals" -> "Reallyworld: пакеты перед ударом в паутине или при плавном падении; Grim old: микросмещение перед ударом Aura в воздухе";
+            case "KeepSprint" -> "Не даёт сбросить спринт при ударе (SpookyTime сохраняет ванильное замедление)";
             case "AutoKeyFinder" -> "Летит к цели, ищет вагонетки с сундуками, лутает их, складывает в эндер-сундук и возвращается";
             case "AutoTotem" -> "Берёт тотем при опасности и возвращает прежний предмет после неё";
             case "TriggerBot" -> "Атакует сущность, находящуюся под прицелом";
@@ -257,6 +258,7 @@ public final class ModuleDescriptionProvider {
             case "AutoExplosion" -> "Places crystals on recently placed obsidian and attacks its spawned crystals";
             case "WebTrap" -> "Places cobwebs at the target's feet or body, without explosions";
             case "PacketCriticals" -> "Reallyworld: movement packets for webs and Slow Falling; Grim old: tiny offset before airborne Aura hits";
+            case "KeepSprint" -> "Prevents sprint reset on hit (SpookyTime keeps vanilla slowdown)";
             case "AutoKeyFinder" -> "Flies to the target, finds chest minecarts, loots them, stores loot in the ender chest and returns";
             case "AutoTotem" -> "Equips a totem in danger and restores the previous offhand item afterwards";
             case "TriggerBot" -> "Attacks entities under the crosshair";

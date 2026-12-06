@@ -409,6 +409,8 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_RU.put("Color of the selected Pulse effect", "Цвет выбранного эффекта Pulse");
         DESCRIPTIONS_RU.put("Play the original Pulse effect sound", "Воспроизводить оригинальный звук эффекта Pulse");
         DESCRIPTIONS_RU.put("Makes ghosts red", "Делает призраков красными");
+        DESCRIPTIONS_RU.put("Selects KeepSprint bypass mode", "Выбирает режим обхода KeepSprint");
+        DESCRIPTIONS_RU.put("Selects AutoSprint mode", "Выбирает режим работы AutoSprint");
     }
     private static final Map<String, String> DESCRIPTIONS_EN = new HashMap<>();
 

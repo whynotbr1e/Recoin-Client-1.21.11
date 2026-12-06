@@ -17,6 +17,7 @@ import ru.recoin.implement.events.item.UsingItemEvent;
 import ru.recoin.implement.events.packet.PacketEvent;
 import ru.recoin.implement.events.player.AttackEvent;
 import ru.recoin.implement.events.player.GlobalTickEvent;
+import ru.recoin.implement.events.player.PostMotionEvent;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.ai.NeuroRotation;
 
@@ -42,6 +43,11 @@ public class EventListener implements Listener {
     @EventHandler
     public void onGlobalTick(GlobalTickEvent e) {
         Main.getInstance().getAttackPerpetrator().tick();
+    }
+
+    @EventHandler
+    public void onPostMotion(PostMotionEvent e) {
+        Main.getInstance().getAttackPerpetrator().onPostMotion();
     }
 
     @EventHandler

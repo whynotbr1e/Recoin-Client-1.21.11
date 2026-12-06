@@ -33,7 +33,7 @@ public class KeyboardInputMixin extends InputMixin {
         if (ru.recoin.implement.features.modules.combat.ShiftTap.getInstance().isTapping()) {
             input = new PlayerInput(input.forward(), input.backward(), input.left(), input.right(), input.jump(), true, input.sprint());
         }
-        if (Main.getInstance().getAttackPerpetrator().getAttackHandler().isFastSprintResetActive()
+        if (Main.getInstance().getAttackPerpetrator().getAttackHandler().isLegitSprintResetActive()
                 && (input.forward() != input.backward() || input.left() != input.right()) && input.sprint()) {
             input = new PlayerInput(input.forward(), input.backward(), input.left(), input.right(),
                     input.jump(), input.sneak(), false);
@@ -99,6 +99,7 @@ public class KeyboardInputMixin extends InputMixin {
         if (AutoSprint.getInstance().isState() && aura.getTarget() != null) {
             var attackHandler = Main.getInstance().getAttackPerpetrator().getAttackHandler();
             sprint = AutoSprint.getInstance().tickStop == 0
+                    && !attackHandler.isSprintHoldActive()
                     && !attackHandler.shouldPauseSprint(aura.getConfig())
                     && !attackHandler.isPacketSprintResetActive()
                     && !attackHandler.isAdaptiveAttackPending();
@@ -144,7 +145,8 @@ public class KeyboardInputMixin extends InputMixin {
         if (AutoSprint.getInstance().isState() && closestForward > 0.0F) {
             var attackHandler = Main.getInstance().getAttackPerpetrator().getAttackHandler();
             boolean auraPause = aura != null && aura.isState() && aura.getTarget() != null
-                    && (attackHandler.shouldPauseSprint(aura.getConfig())
+                    && (attackHandler.isSprintHoldActive()
+                    || attackHandler.shouldPauseSprint(aura.getConfig())
                     || attackHandler.isPacketSprintResetActive()
                     || attackHandler.isAdaptiveAttackPending());
             if (!auraPause && AutoSprint.getInstance().tickStop == 0) {

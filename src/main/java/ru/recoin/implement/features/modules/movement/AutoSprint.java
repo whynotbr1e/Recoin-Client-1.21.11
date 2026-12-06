@@ -5,10 +5,9 @@ import lombok.experimental.FieldDefaults;
 import net.minecraft.entity.effect.StatusEffects;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
-import ru.recoin.api.feature.module.setting.implement.ValueSetting;
+import ru.recoin.api.feature.module.setting.implement.SelectSetting;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.core.Main;
-import ru.recoin.implement.events.player.KeepSprintEvent;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
@@ -22,18 +21,17 @@ public class AutoSprint extends Module {
 
     public int tickStop = 0;
 
-    private final BooleanSetting keepSprintSetting = new BooleanSetting("Keep Sprint", "Keep sprint before impact, thus not slowing you down")
-            .setValue(false);
-
-    private final ValueSetting keepSprintStrength = new ValueSetting("Keep Sprint Strength", "Strength of velocity preservation after attack")
-            .setValue(0.6F).range(0.2F, 1.0F).step(0.1F)
-            .visible(keepSprintSetting::isValue);
+    public final SelectSetting mode = new SelectSetting("Mode", "Selects AutoSprint mode")
+            .value("Default", "SpookyTime", "FunTime")
+            .selected("Default");
 
     public final BooleanSetting ignoreHungerSetting = new BooleanSetting("Ignore Hunger", "Keep sprint before impact, thus not slowing you down")
-            .setValue(false);
+            .setValue(false)
+            .visible(() -> mode.isSelected("Default"));
 
     private final BooleanSetting ignoreBlindness = new BooleanSetting("Ignore Blindness", "Keep sprinting while affected by blindness")
-            .setValue(false);
+            .setValue(false)
+            .visible(() -> mode.isSelected("Default"));
 
     private final BooleanSetting donutBypass = new BooleanSetting("Обход DonutSMP", "Hold the sprint key like a real player")
             .setValue(false);
@@ -42,7 +40,35 @@ public class AutoSprint extends Module {
 
     public AutoSprint() {
         super("AutoSprint", "Auto Sprint", ModuleCategory.MOVEMENT);
-        setup(keepSprintSetting, keepSprintStrength, ignoreHungerSetting, ignoreBlindness, donutBypass);
+        setup(mode, ignoreHungerSetting, ignoreBlindness, donutBypass);
+    }
+
+    public boolean isSpookyTimeMode() {
+        return isState() && mode.isSelected("SpookyTime");
+    }
+
+    public boolean isFunTimeMode() {
+        return isState() && mode.isSelected("FunTime");
+    }
+
+    public boolean ignoresHunger() {
+        return isState() && mode.isSelected("Default") && ignoreHungerSetting.isValue();
+    }
+
+    public boolean ignoresBlindness() {
+        return isState() && (isSpookyTimeMode() || (mode.isSelected("Default") && ignoreBlindness.isValue()));
+    }
+
+    public boolean ignoresSneakAndCrawl() {
+        return isSpookyTimeMode();
+    }
+
+    public boolean ignoresItemUse() {
+        return isSpookyTimeMode();
+    }
+
+    public boolean ignoresHorizontalCollision() {
+        return isSpookyTimeMode();
     }
 
     private void restoreSprintKey() {
@@ -67,7 +93,7 @@ public class AutoSprint extends Module {
             return;
         }
 
-        if (mc.player.hasStatusEffect(StatusEffects.BLINDNESS) && !ignoreBlindness.isValue()) {
+        if (mc.player.hasStatusEffect(StatusEffects.BLINDNESS) && !ignoresBlindness()) {
             mc.player.setSprinting(false);
             mc.options.sprintKey.setPressed(false);
             return;
@@ -104,23 +130,23 @@ public class AutoSprint extends Module {
         }
         if (needsKeyRestore) restoreSprintKey();
 
-        if (!mc.player.isSneaking() && !horizontal && mc.options.forwardKey.isPressed()) {
+        if (isSpookyTimeMode()) {
+            if (mc.options.forwardKey.isPressed()) {
+                mc.options.sprintKey.setPressed(true);
+            }
+        } else if (isFunTimeMode()) {
+            if (!mc.player.isSneaking()
+                    && !mc.player.isCrawling()
+                    && !mc.player.isUsingItem()
+                    && !horizontal
+                    && mc.player.getHungerManager().getFoodLevel() > 6
+                    && mc.options.forwardKey.isPressed()) {
+                mc.options.sprintKey.setPressed(true);
+            }
+        } else if (!mc.player.isSneaking() && !horizontal && mc.options.forwardKey.isPressed()) {
             mc.options.sprintKey.setPressed(true);
         }
     }
-
-    @EventHandler
-    public void onKeepSprint(KeepSprintEvent e) {
-        if (Main.getInstance().getAttackPerpetrator().getAttackHandler().isSprintHoldActive()) return;
-        if (keepSprintSetting.isValue()
-                && (!mc.player.hasStatusEffect(StatusEffects.BLINDNESS) || ignoreBlindness.isValue())) {
-            float strength = keepSprintStrength.getValue();
-            mc.player.setVelocity(mc.player.getVelocity().x / strength, mc.player.getVelocity().y, mc.player.getVelocity().z / strength);
-            mc.player.setSprinting(true);
-        }
-    }
-
-
 
     @Override
     public void deactivate() {

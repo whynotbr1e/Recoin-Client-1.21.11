@@ -50,7 +50,7 @@ public class TriggerBot extends Module {
             .setValue(false);
 
     private final SelectSetting sprintResetMode = new SelectSetting("Sprint Reset", "Selects sprint reset behavior before attack")
-            .value("Off", "Legit", "Packet", "Fast", "Ультра").selected("Legit");
+            .value("Off", "Legit", "FunTime", "Packet", "Ультра").selected("Legit");
 
     private final SelectSetting swingMode = new SelectSetting("Swing", "Sword swing animation on attack")
             .value("Default", "Smooth").selected("Smooth");
@@ -64,7 +64,8 @@ public class TriggerBot extends Module {
         target = null;
         groundedSince = -1L;
         Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
-        Main.getInstance().getAttackPerpetrator().getAttackHandler().clearFastSprintReset(this);
+        Main.getInstance().getAttackPerpetrator().getAttackHandler().clearFunTimeSprintReset();
+        Main.getInstance().getAttackPerpetrator().getAttackHandler().clearLegitSprintReset(this);
         super.deactivate();
     }
     @EventHandler
@@ -72,7 +73,7 @@ public class TriggerBot extends Module {
         if (mc.player == null || !canAttackWithHeldItem()) {
             target = null;
             Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
-            Main.getInstance().getAttackPerpetrator().getAttackHandler().clearFastSprintReset(this);
+            Main.getInstance().getAttackPerpetrator().getAttackHandler().clearLegitSprintReset(this);
             return;
         }
 
@@ -98,7 +99,7 @@ public class TriggerBot extends Module {
                     && !RaytracingUtil.canSeeThroughPartialBlocks(mc.player.getEyePos(), r.getPos())) {
                 target = null;
                 Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
-                Main.getInstance().getAttackPerpetrator().getAttackHandler().clearFastSprintReset(this);
+                Main.getInstance().getAttackPerpetrator().getAttackHandler().clearLegitSprintReset(this);
                 return;
             }
             List<String> options = new ArrayList<>(attackSetting.getSelected());
@@ -114,16 +115,16 @@ public class TriggerBot extends Module {
             AttackPerpetrator.AttackPerpetratorConfigurable config = new AttackPerpetrator.AttackPerpetratorConfigurable(target = entity, AngleUtil.cameraAngle(),
                     mace ? 3.0F : 3.3F, options, new SelectSetting("Mode", "").value("Default"),
                     target.getBoundingBox(), sprintResetMode, randomizeHits.isValue(), false, this);
-            if (config.isFastSprintReset()) {
-                Main.getInstance().getAttackPerpetrator().getAttackHandler().updateFastSprintReset(config);
+            if (config.isLegitSprintReset()) {
+                Main.getInstance().getAttackPerpetrator().getAttackHandler().updateLegitSprintReset(config);
             } else {
-                Main.getInstance().getAttackPerpetrator().getAttackHandler().clearFastSprintReset(this);
+                Main.getInstance().getAttackPerpetrator().getAttackHandler().clearLegitSprintReset(this);
             }
             Main.getInstance().getAttackPerpetrator().performAttack(config);
         } else {
             target = null;
             Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
-            Main.getInstance().getAttackPerpetrator().getAttackHandler().clearFastSprintReset(this);
+            Main.getInstance().getAttackPerpetrator().getAttackHandler().updateLegitSprintReset(null);
         }
     }
 
