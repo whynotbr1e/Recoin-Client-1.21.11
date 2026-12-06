@@ -169,7 +169,7 @@ public final class RecoinSmoke implements ClientModInitializer {
 
     private static void verifyNativeInterop() throws Exception {
         if (!System.getProperty("os.name").startsWith("Windows")) throw new IllegalStateException("Windows smoke test required");
-        Class<?> api = Class.forName("zako.opt.cpu.CorePin$Kernel32");
+        Class<?> api = Class.forName("ru.recoin.api.mods.zakoopt.cpu.CorePin$Kernel32");
         Class<?> jna = Class.forName("com.sun.jna.Native");
         Object library = jna.getMethod("load", String.class, Class.class).invoke(null, "kernel32", api);
         var processor = api.getDeclaredMethod("GetCurrentProcessorNumber");

@@ -50,7 +50,8 @@ public final class HandFirePipeline implements AutoCloseable {
     private int height;
     private long lastFrameNanos;
 
-    public void draw(GpuTextureView target, GpuTextureView mask, int width, int height, int color, int outerColor) {
+    public void draw(GpuTextureView target, GpuTextureView mask, int width, int height, int color, int outerColor,
+                     float intensity) {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         ensureTargets(encoder, width, height);
         GpuSampler linear = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
@@ -78,7 +79,7 @@ public final class HandFirePipeline implements AutoCloseable {
             run(encoder, DISPLACE, nextFire.view(), previousFire.view(), linear, EffectUniforms.write(displacement));
 
             ByteBuffer flame = stack.malloc(48);
-            flame.putFloat(1.0F).putFloat(0.0F).putFloat(0.0F).putFloat(delta);
+            flame.putFloat(intensity).putFloat(0.0F).putFloat(0.0F).putFloat(delta);
             putColor(flame, color);
             putColor(flame, outerColor);
             flame.flip();

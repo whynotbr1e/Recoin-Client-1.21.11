@@ -3,6 +3,7 @@ package ru.recoin.mixins;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -25,6 +26,7 @@ import ru.recoin.implement.events.container.HandledScreenEvent;
 import ru.recoin.implement.features.modules.misc.SelfDestruct;
 import ru.recoin.implement.features.modules.player.AutoBuy;
 import ru.recoin.implement.screens.autobuy.AuctionControlOverlay;
+import ru.recoin.implement.screens.autobuy.AuctionQuickBuyPanel;
 import ru.recoin.implement.screens.autobuy.ParserDiscountSlider;
 import ru.recoin.implement.screens.mainmenu.LogoToy;
 
@@ -53,6 +55,8 @@ public abstract class HandledScreenMixin implements ContainerButtonHost {
     private ButtonWidget recoin$autoBuyParseButton;
     @Unique
     private ParserDiscountSlider recoin$parserDiscountSlider;
+    @Unique
+    private AuctionQuickBuyPanel recoin$auctionQuickBuy;
     @Unique
     private ButtonWidget recoin$sortButton;
     @Unique
@@ -102,6 +106,9 @@ public abstract class HandledScreenMixin implements ContainerButtonHost {
                     mouseX,
                     mouseY
             ));
+            if (recoin$auctionQuickBuy != null) {
+                recoin$auctionQuickBuy.renderTooltip(context);
+            }
         }
 
         AutoBuy autoBuy = AutoBuy.getInstance();
@@ -114,6 +121,21 @@ public abstract class HandledScreenMixin implements ContainerButtonHost {
     }
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void recoin$grabInventoryLogo(Click click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof InventoryScreen screen && !SelfDestruct.isLocked()
+                && click.button() == 0 && screen.getScreenHandler().getCursorStack().isEmpty()) {
+            HandledScreenAccessor bounds = (HandledScreenAccessor) (Object) this;
+            int x = bounds.recoin$getX() + bounds.recoin$getBackgroundWidth() - 22;
+            var animations = ru.recoin.implement.features.modules.render.Animations.getInstance();
+            int y = bounds.recoin$getY() + 4 + (animations == null ? 0 : animations.inventoryOffset(screen));
+            if (click.x() >= x && click.x() < x + 18 && click.y() >= y && click.y() < y + 18) {
+                var manager = ru.recoin.common.util.other.Instance.get(ru.recoin.implement.features.modules.misc.InventoryManager.class);
+                if (manager != null) {
+                    manager.openEditor(screen);
+                    cir.setReturnValue(true);
+                    return;
+                }
+            }
+        }
         if (LogoToy.pressInventory((HandledScreen<?>) (Object) this, click)) cir.setReturnValue(true);
     }
 
@@ -196,6 +218,9 @@ public abstract class HandledScreenMixin implements ContainerButtonHost {
                                 RECOIN$BUTTON_WIDTH, RECOIN$BUTTON_HEIGHT, autoBuy)
                 );
             }
+            if (screen instanceof GenericContainerScreen) {
+                recoin$auctionQuickBuy = new AuctionQuickBuyPanel(screen, widgets);
+            }
         }
         recoin$updateContainerButtonStates();
     }
@@ -212,7 +237,8 @@ public abstract class HandledScreenMixin implements ContainerButtonHost {
 
         AutoBuy autoBuy = AutoBuy.getInstance();
         boolean auctionScreen = autoBuy != null && autoBuy.isState() && autoBuy.isAuctionScreen(screen);
-        boolean sortable = visible && !auctionScreen && ContainerSortUtil.isSortable(screen);
+        boolean quickBuyPage = recoin$auctionQuickBuy != null && recoin$auctionQuickBuy.update(accessor, visible);
+        boolean sortable = visible && !auctionScreen && !quickBuyPage && ContainerSortUtil.isSortable(screen);
         if (!sortable) recoin$sorting = false;
         if (recoin$sorting) {
             long now = System.currentTimeMillis();
@@ -247,23 +273,24 @@ public abstract class HandledScreenMixin implements ContainerButtonHost {
 
         int x = accessor.recoin$getX() + accessor.recoin$getBackgroundWidth() + 4;
         int y = accessor.recoin$getY() + 4;
+        boolean bulkControls = visible && !quickBuyPage;
         if (recoin$depositAllButton != null) {
             recoin$depositAllButton.setX(x);
             recoin$depositAllButton.setY(y);
-            recoin$depositAllButton.visible = visible;
-            recoin$depositAllButton.active = visible && recoin$canQuickMove(screen, true);
+            recoin$depositAllButton.visible = bulkControls;
+            recoin$depositAllButton.active = bulkControls && recoin$canQuickMove(screen, true);
         }
         if (recoin$takeAllButton != null) {
             recoin$takeAllButton.setX(x);
             recoin$takeAllButton.setY(y + RECOIN$BUTTON_HEIGHT + RECOIN$BUTTON_GAP);
-            recoin$takeAllButton.visible = visible;
-            recoin$takeAllButton.active = visible && recoin$canQuickMove(screen, false);
+            recoin$takeAllButton.visible = bulkControls;
+            recoin$takeAllButton.active = bulkControls && recoin$canQuickMove(screen, false);
         }
         if (recoin$throwAllButton != null) {
             recoin$throwAllButton.setX(x);
             recoin$throwAllButton.setY(y + (RECOIN$BUTTON_HEIGHT + RECOIN$BUTTON_GAP) * 2);
-            recoin$throwAllButton.visible = visible;
-            recoin$throwAllButton.active = visible && recoin$hasSourceStack(screen, false);
+            recoin$throwAllButton.visible = bulkControls;
+            recoin$throwAllButton.active = bulkControls && recoin$hasSourceStack(screen, false);
         }
         boolean auctionControls = visible && auctionScreen;
         if (recoin$autoBuyToggleButton != null) {

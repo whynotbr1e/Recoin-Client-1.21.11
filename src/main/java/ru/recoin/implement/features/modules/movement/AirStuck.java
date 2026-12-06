@@ -55,6 +55,9 @@ public final class AirStuck extends Module {
     private final BooleanSetting waitWithMace = new BooleanSetting("Ждать с булавой", "Зависать с булавой перед касанием земли")
             .setValue(true).visible(this::isSpookyMode);
 
+    private final BooleanSetting fullMaceCooldown = new BooleanSetting("Full Mace Cooldown",
+            "Wait for full mace attack cooldown while hovering").setValue(false);
+
     private final BooleanSetting improveCriticals = new BooleanSetting("Улучшить криты", "Сохранять состояние падения во время зависания")
             .setValue(true);
 
@@ -87,13 +90,18 @@ public final class AirStuck extends Module {
         return isFrozen() && isSpookyMode();
     }
 
+    public boolean isFullMaceCooldownRequired() {
+        return fullMaceCooldown.isValue();
+    }
+
     public boolean isOldPositionActive() {
         return isState() && oldPosition.isValue() && (frozen || spookyReleased);
     }
 
     public AirStuck() {
         super("AirStuck", "Air Stuck", ModuleCategory.MOVEMENT);
-        setup(modeSetting, cancelPackets, fallCheck, groundStop, groundDistance, waitWithMace, improveCriticals, oldPosition);
+        setup(modeSetting, cancelPackets, fallCheck, groundStop, groundDistance, waitWithMace,
+                fullMaceCooldown, improveCriticals, oldPosition);
     }
 
     @EventHandler(Priority.HIGHEST)

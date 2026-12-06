@@ -95,12 +95,9 @@ public class TargetESP extends Module {
     private final BooleanSetting ghostWorldTrails = new BooleanSetting("Плавающий хвост", "Хвост остаётся в мире при движении цели")
             .setValue(true).visible(() -> isOrbitGhost() && !ghostType.isSelected("Вид 7"));
 
-    private final CustomTargetESP customTargetESP = new CustomTargetESP();
+    private final CustomTargetESP customTargetESP;
     private final TextSetting customImage = new TextSetting("Путь к фотографии", "Локальный файл PNG или JPEG")
             .setText("").setMax(4096).visible(this::isCustom);
-    private final ButtonSetting chooseCustomImage = new ButtonSetting("Фотография", "Выбрать файл PNG или JPEG")
-            .setButtonName("Выбрать").setRunnable(() -> customTargetESP.chooseImage(customImage::setText))
-            .visible(this::isCustom);
     private final SelectSetting customAxis = new SelectSetting("Ось вращения", "Вращение фотографии вокруг её центра")
             .value("Выкл", "X", "Y", "Z").selected("Z").visible(this::isCustom);
     private final ValueSetting customSpeed = new ValueSetting("Скорость вращения", "Обороты в секунду")
@@ -134,7 +131,6 @@ public class TargetESP extends Module {
         effects.put("Нити", new ThreadsTargetESP());
         effects.put("Дракон", new DragonTargetESP());
         effects.put("Песочные часы", new HourglassTargetESP());
-        effects.put(CUSTOM_MODE, customTargetESP);
     }
     private LivingEntity lastTarget;
     private float hitAnim;
@@ -147,7 +143,16 @@ public class TargetESP extends Module {
     private final Matrix4f pendingModelView = new Matrix4f();
 
     public TargetESP() {
+        this(new CustomTargetESP());
+    }
+
+    private TargetESP(CustomTargetESP customTargetESP) {
         super("TargetESP", "Target ESP", ModuleCategory.RENDER);
+        this.customTargetESP = customTargetESP;
+        effects.put(CUSTOM_MODE, customTargetESP);
+        ButtonSetting chooseCustomImage = new ButtonSetting("Фотография", "Выбрать файл PNG или JPEG")
+                .setButtonName("Выбрать").setRunnable(() -> customTargetESP.chooseImage(customImage::setText))
+                .visible(this::isCustom);
         setup(mode, ghostType, hitEffect, redGhosts, ghostSpeed, ghostRadius, ghostSize, ghostSwingSpeed, ghostWorldTrails, bloomParticleCount,
                 chooseCustomImage, customImage, customAxis, customSpeed, customRemoveBackground, customGlow);
     }
@@ -215,7 +220,7 @@ public class TargetESP extends Module {
         try {
             modelView.set(module.pendingModelView);
             RenderSystem.setProjectionMatrix(module.pendingProjection, module.pendingProjectionType);
-            module.renderTarget(event);
+            module.renderTarget(event, module.currentTarget());
             Render3DUtil.onWorldRender(event);
         } finally {
             RenderSystem.setProjectionMatrix(previousProjection, previousType);
@@ -224,7 +229,7 @@ public class TargetESP extends Module {
         }
     }
 
-    private void renderTarget(WorldRenderEvent event) {
+    private void renderTarget(WorldRenderEvent event, LivingEntity target) {
         if (isCustom()) {
             customTargetESP.configure(customImage.getText(), customRemoveBackground.isValue(), customAxis.getSelected(),
                     customSpeed.getValue(), customGlow.getValue());
@@ -236,7 +241,6 @@ public class TargetESP extends Module {
         if (!mode.isSelected("Ghosts") || !ghostType.isSelected("Вид 3")) {
             debudaGhostTargetESP.reset();
         }
-        LivingEntity target = currentTarget();
         float tickDelta = event.getPartialTicks();
         if (mode.isSelected("Гирлянда")) {
             float hurt = (!hitEffect.isValue() || target == null) ? 0.0F : MathHelper.clamp((target.hurtTime - tickDelta) / 10.0F, 0.0F, 1.0F);
@@ -337,6 +341,36 @@ public class TargetESP extends Module {
                     Render3DUtil.drawGhosts(event.getStack(), lastTarget, anim, red, ghostSpeed.getValue(), redGhosts.isValue());
                 }
             }
+        }
+    }
+
+    public static final class Preview implements AutoCloseable {
+        private final TargetESP visual = new TargetESP(new CustomTargetESP("target/menu_photo"));
+
+        public void render(TargetESP source, MatrixStack matrices, LivingEntity player, float tickDelta) {
+            visual.mode.setSelected(source.mode.getSelected());
+            visual.ghostType.setSelected(source.ghostType.getSelected());
+            visual.redGhosts.setValue(source.redGhosts.isValue());
+            visual.ghostSpeed.setValue(source.ghostSpeed.getValue());
+            visual.ghostRadius.setValue(source.ghostRadius.getValue());
+            visual.ghostSize.setValue(source.ghostSize.getValue());
+            visual.ghostSwingSpeed.setValue(source.ghostSwingSpeed.getValue());
+            visual.ghostWorldTrails.setValue(source.ghostWorldTrails.isValue());
+            visual.bloomParticleCount.setValue(source.bloomParticleCount.getValue());
+            visual.customImage.setText(source.customImage.getText());
+            visual.customAxis.setSelected(source.customAxis.getSelected());
+            visual.customSpeed.setValue(source.customSpeed.getValue());
+            visual.customRemoveBackground.setValue(source.customRemoveBackground.isValue());
+            visual.customGlow.setValue(source.customGlow.getValue());
+
+            WorldRenderEvent frame = new WorldRenderEvent(matrices, tickDelta);
+            visual.renderTarget(frame, player);
+            Render3DUtil.onWorldRender(frame);
+        }
+
+        @Override
+        public void close() {
+            visual.deactivate();
         }
     }
 

@@ -41,6 +41,10 @@ public class HandsShader extends Module {
             .setColor(0xFFFF2A00)
             .visible(this::isFire);
 
+    ValueSetting fireStrength = new ValueSetting("Сила огня", "Интенсивность пламени и огненного шлейфа")
+            .setValue(1.0F).range(0.0F, 3.0F).step(0.05F)
+            .visible(this::isFire);
+
     BooleanSetting auraFill = new BooleanSetting("Заливка ауры", "Заливать руку цветом ауры")
             .setValue(true)
             .visible(() -> isGlowShader() && !isItemGlow());
@@ -133,7 +137,7 @@ public class HandsShader extends Module {
 
     public HandsShader() {
         super("HandsShader", "Hands Shader", ModuleCategory.RENDER);
-        setup(shader, auraColor, fireColor, fireTipColor, auraFill, auraRadius, auraDispersion, itemGlowIntensity,
+        setup(shader, auraColor, fireColor, fireTipColor, fireStrength, auraFill, auraRadius, auraDispersion, itemGlowIntensity,
                 glassBlurSize, glassQuality, glassRefraction, glassChromatic, glassDistortion,
                 glassTintColor, glassTintIntensity, glassEdgeGlow, glassEdgeSoftness,
                 fillColorMode, customFillColor, transparency, itemFill, fillStrength, handFillColor,
@@ -192,9 +196,12 @@ public class HandsShader extends Module {
             renderer.captureSceneBeforeHands();
         } else if (isFire()) {
             HandEffectRenderer renderer = HandEffectRenderer.getInstance();
-            renderer.setEnabled(true);
-            renderer.setFire(fireColor.getColor(), fireTipColor.getColor());
-            renderer.captureBeforeHands();
+            float strength = fireStrength.getValue();
+            renderer.setEnabled(strength > 0.0F);
+            if (strength > 0.0F) {
+                renderer.setFire(fireColor.getColor(), fireTipColor.getColor(), strength);
+                renderer.captureBeforeHands();
+            }
         } else if (isGlowShader()) {
             HandEffectRenderer renderer = HandEffectRenderer.getInstance();
             renderer.setEnabled(true);

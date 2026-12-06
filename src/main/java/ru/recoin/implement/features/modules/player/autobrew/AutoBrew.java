@@ -2,9 +2,12 @@ package ru.recoin.implement.features.modules.player.autobrew;
 
 import net.minecraft.block.BlockState;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
+import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerInventory;
@@ -13,9 +16,12 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
 import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
+import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldEventS2CPacket;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.screen.BrewingStandScreenHandler;
+import net.minecraft.screen.AnvilScreenHandler;
 import net.minecraft.screen.CraftingScreenHandler;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.SlotActionType;
@@ -35,15 +41,19 @@ import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
+import ru.recoin.api.feature.module.setting.implement.GroupSetting;
 import ru.recoin.api.feature.module.setting.implement.SelectSetting;
+import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.common.QuickLogger;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.render.Render3DUtil;
+import ru.recoin.common.util.world.ServerUtil;
 import ru.recoin.implement.events.packet.PacketEvent;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.implement.events.render.WorldRenderEvent;
 
 import java.util.EnumMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -61,15 +71,42 @@ public class AutoBrew extends Module {
 
     private final SelectSetting potion = new SelectSetting("Potion", "Зелье").value(BrewRecipe.titles()).selected(BrewRecipe.STRENGTH.title);
     private final BooleanSetting autoInvis = new BooleanSetting("Auto Invis", "Автоинвиз").setValue(false);
+    private final BooleanSetting restock = new BooleanSetting("Закупка", "На FunTime покупает недостающие ингредиенты, бутылки и топливо").setValue(true);
+    private final BooleanSetting production = new BooleanSetting("Сила III + Скорость III", "На FunTime варит оба зелья, совмещает в наковальне и продаёт по восемь").setValue(true);
+    private final ValueSetting maxLot = new ValueSetting("Максимум за лот", "Верхняя цена одной покупки на аукционе")
+            .range(1_000, 100_000_000).setValue(1_000_000);
+    private final ValueSetting buyBudget = new ValueSetting("Бюджет покупок", "Лимит расхода монет за одно включение AutoBrew")
+            .range(1_000, 500_000_000).setValue(5_000_000);
+    private final ValueSetting marketPages = new ValueSetting("Страницы поиска", "Сколько страниц аукциона сравнивать")
+            .range(1, 10).setValue(3);
+    private final GroupSetting funTimeSettings = new GroupSetting("FunTime", "Варка и аукцион FunTime", false)
+            .settings(restock, production, maxLot, buyBudget, marketPages);
+    private final BrewTimings timings = new BrewTimings();
 
     private final Queue<BlockPos> brewEvents = new ConcurrentLinkedQueue<>();
 
-    private final BrewClicks clicks = new BrewClicks();
+    private final BrewClicks clicks = new BrewClicks(timings);
     private final BrewAim aim = new BrewAim();
-    private final StandManager stands = new StandManager();
+    private final StandManager stands = new StandManager(timings);
     private final Map<Utility, BlockPos> utilities = new EnumMap<>(Utility.class);
     private final BrewTimer clickTimer = new BrewTimer();
     private final BrewTimer drinkTimer = new BrewTimer();
+    private final BrewTimer worldTimer = new BrewTimer();
+    private final BrewMarket market = new BrewMarket(timings, this::print);
+    private final BrewLot lot = new BrewLot();
+
+    private ClientWorld activeWorld;
+    private ClientPlayerEntity activePlayer;
+    private AnvilScreenHandler anvil;
+    private Merge merge;
+    private long anvilProgressAt;
+    private long anvilRetryAt;
+    private long anvilTakeAt;
+    private int xpNeeded;
+    private int previousXpSlot = -1;
+    private int usedXpSlot = -1;
+    private long xpProgressAt;
+    private int lastXpLevel;
 
     private int waterTrackTick = -1000;
     private int craftSyncId = -1;
@@ -108,12 +145,22 @@ public class AutoBrew extends Module {
     private boolean pauseSaved;
 
     private enum Utility {
-        CHEST, WORKBENCH, WATER
+        CHEST, WORKBENCH, WATER, ANVIL
+    }
+
+    private record Merge(RegistryEntry<StatusEffect> first, RegistryEntry<StatusEffect> second, int level) {
+        boolean input(ItemStack stack, int slot) {
+            return BrewProducts.singleEffect(stack, slot == 0 ? first : second, level);
+        }
+
+        boolean result(ItemStack stack) {
+            return level == 3 ? BrewProducts.combined(stack) : BrewProducts.singleEffect(stack, first, 3);
+        }
     }
 
     public AutoBrew() {
         super("AutoBrew", "AutoBrew", ModuleCategory.PLAYER);
-        setup(potion, autoInvis);
+        setup(potion, autoInvis, funTimeSettings, timings.settings);
     }
 
     private BrewRecipe recipe() {
@@ -123,6 +170,9 @@ public class AutoBrew extends Module {
     @Override
     public void activate() {
         resetAll();
+        market.reset(buyBudget.getInt());
+        activeWorld = mc.world;
+        activePlayer = mc.player;
         activeRecipe = BrewRecipe.byTitle(potion.getSelected());
         if (!pauseSaved) {
             pauseSaved = true;
@@ -139,6 +189,8 @@ public class AutoBrew extends Module {
         }
         holdUse(false);
         clicks.returnCursor();
+        if (mc.player != null && anvil != null && mc.player.currentScreenHandler == anvil
+                && anvil.getCursorStack().isEmpty()) mc.player.closeHandledScreen();
         resetAll();
     }
 
@@ -174,7 +226,7 @@ public class AutoBrew extends Module {
             print(message);
             return true;
         }
-        if (now - pendingErrorAt < 10000L) return true;
+        if (now - pendingErrorAt < interactTimeout()) return true;
         pendingError = "";
         pendingErrorAt = 0L;
         fail(message);
@@ -200,14 +252,25 @@ public class AutoBrew extends Module {
     }
 
     private long interactTimeout() {
-        return Math.max(3000L, ping() * 4L + 500L);
+        return Math.max(timings.responseTimeout(), ping() * 4L);
     }
 
     private long openRetry() {
-        return Math.max(450L, ping() + 250L);
+        return Math.max(timings.interact.getInt(), ping() * 2L);
     }
 
     private void resetAll() {
+        market.cancel();
+        lot.reset();
+        finishExperience();
+        xpNeeded = 0;
+        xpProgressAt = 0L;
+        anvil = null;
+        merge = null;
+        anvilRetryAt = 0L;
+        openSince = 0L;
+        lastOpenTry = 0L;
+        worldTimer.reset();
         aim.reset();
         waterTrackTick = -1000;
         craftSyncId = -1;
@@ -258,6 +321,8 @@ public class AutoBrew extends Module {
         if (event.getPacket() instanceof WorldEventS2CPacket world && world.getEventId() == BREW_EVENT && !world.isGlobal() && brewEvents.size() < 256) {
             brewEvents.add(world.getPos().toImmutable());
         }
+        if (event.getPacket() instanceof GameMessageS2CPacket message) market.onMessage(message.content().getString());
+        market.onInventoryPacket(event.getPacket());
     }
 
     @EventHandler
@@ -292,22 +357,37 @@ public class AutoBrew extends Module {
     @EventHandler
     public void onTick(TickEvent event) {
         if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
+        if (!pauseSaved) {
+            activate();
+        } else if (activeWorld != mc.world || activePlayer != mc.player) {
+            resetAll();
+            activeWorld = mc.world;
+            activePlayer = mc.player;
+            activeRecipe = targetRecipe();
+        }
         trackScreen();
         watchdogScreen();
         drainEvents();
         tickInventoryClose();
+        if (market.active()) {
+            if (isFunTime()) market.tick();
+            else market.cancel();
+            return;
+        }
+        if (lot.active() && lot.tick(clicks, clickTimer, clickGate())) return;
         scanArea();
-        if (handleInvisibility()) return;
         if (mc.currentScreen == null && interactTarget != null && System.currentTimeMillis() - interactAt > interactTimeout()) clearInteract();
+        if (anvil == null && interactTarget != Utility.ANVIL && handleInvisibility()) return;
         if (handlePendingStand()) return;
         if (clicks.runJob(clickTimer, this::clickGate, this::fail)) return;
         if (dropCarried()) return;
+        if (tickProduction()) return;
         BrewRecipe recipe = recipe();
         BrewCounts counts = BrewLogic.countInventory(mc.player.getInventory(), recipe, mc.player.currentScreenHandler);
         List<StandState> allStates = stands.states(recipe);
         if (switchRecipe(allStates, recipe)) return;
         List<StandState> states = allStates;
-        if (BrewRecipe.byTitle(potion.getSelected()) != recipe) {
+        if (targetRecipe() != recipe) {
             states = allStates.stream().filter(state -> !stands.idleEmpty(state)).toList();
         }
         BrewShortage shortage = BrewLogic.shortage(counts, states, recipe);
@@ -323,11 +403,12 @@ public class AutoBrew extends Module {
                 openUtility(Utility.CHEST);
                 return;
             }
-            if (needsSpace() && System.currentTimeMillis() >= chestPauseUntil) {
+            if (utilities.containsKey(Utility.CHEST) && needsSpace() && System.currentTimeMillis() >= chestPauseUntil) {
                 openUtility(Utility.CHEST);
                 return;
             }
-            if (!needsSpace() && shortage.any() && (reservedSlots == 0 || freeSlots() > reservedSlots) && System.currentTimeMillis() >= chestEmptyUntil) {
+            if (utilities.containsKey(Utility.CHEST) && !needsSpace() && shortage.any()
+                    && (reservedSlots == 0 || freeSlots() > reservedSlots) && System.currentTimeMillis() >= chestEmptyUntil) {
                 openUtility(Utility.CHEST);
                 return;
             }
@@ -338,6 +419,8 @@ public class AutoBrew extends Module {
             fillWater(counts);
             return;
         }
+        if (marketRestock() && shortage.any() && freeSlots() > reservedSlots
+                && !BrewLogic.needCraft(counts, shortage) && restockSupplies(recipe, shortage)) return;
         StandState next = stands.next(recipe, counts, states);
         if (next != null && next.status == StandStatus.READY && freeSlots() == 0) {
             if (!needsSpace() && !hasDepositable(recipe)) fail("Инвентарь полон, некуда забрать готовые зелья");
@@ -349,7 +432,7 @@ public class AutoBrew extends Module {
             if (BrewLogic.needCraft(counts, shortage)) {
                 openUtility(Utility.WORKBENCH);
             } else if (shortage.any()) {
-                if (!BrewLogic.anyBusy(states, counts, recipe)) {
+                if (!marketRestock() && !BrewLogic.anyBusy(states, counts, recipe)) {
                     fail(chestNoRoom ? "Инвентарь полон, не могу забрать ресурсы из сундука" : shortage.describe(recipe));
                 }
             } else if (reservedSlots == 0 && interactTarget == null && counts.emptyBottles > 0 && canFillBottle()) {
@@ -359,7 +442,7 @@ public class AutoBrew extends Module {
     }
 
     private boolean switchRecipe(List<StandState> states, BrewRecipe recipe) {
-        BrewRecipe selected = BrewRecipe.byTitle(potion.getSelected());
+        BrewRecipe selected = targetRecipe();
         if (selected == recipe) {
             recipeNotified = false;
             return false;
@@ -379,6 +462,233 @@ public class AutoBrew extends Module {
         chestNoRoom = false;
         print("Варю: " + selected.title);
         return true;
+    }
+
+    private boolean isFunTime() {
+        if (ServerUtil.isFunTime()) return true;
+        var handler = mc.getNetworkHandler();
+        var server = handler == null ? null : handler.getServerInfo();
+        return server != null && BrewProducts.normalize(server.address).matches("(?:[a-z0-9-]+\\.)*funtime\\.su(?::\\d+)?");
+    }
+
+    private boolean marketRestock() {
+        return restock.isValue() && isFunTime();
+    }
+
+    private boolean combinedProduction() {
+        return production.isValue() && isFunTime()
+                && (potion.isSelected(BrewRecipe.STRENGTH.title) || potion.isSelected(BrewRecipe.SPEED.title));
+    }
+
+    private BrewRecipe targetRecipe() {
+        if (!combinedProduction()) return BrewRecipe.byTitle(potion.getSelected());
+        int strength = countInventory(stack -> BrewProducts.singleEffect(stack, StatusEffects.STRENGTH, 2))
+                + 2 * countInventory(stack -> BrewProducts.singleEffect(stack, StatusEffects.STRENGTH, 3));
+        int speed = countInventory(stack -> BrewProducts.singleEffect(stack, StatusEffects.SPEED, 2))
+                + 2 * countInventory(stack -> BrewProducts.singleEffect(stack, StatusEffects.SPEED, 3));
+        if (strength == speed && (activeRecipe == BrewRecipe.STRENGTH || activeRecipe == BrewRecipe.SPEED)) return activeRecipe;
+        return strength <= speed ? BrewRecipe.STRENGTH : BrewRecipe.SPEED;
+    }
+
+    private int countInventory(Predicate<ItemStack> filter) {
+        int count = 0;
+        PlayerInventory inventory = mc.player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = inventory.getStack(i);
+            if (!stack.isEmpty() && filter.test(stack)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private boolean restockSupplies(BrewRecipe recipe, BrewShortage shortage) {
+        if (interactTarget != null || !inventoryClosed()) return false;
+        LinkedHashSet<Item> wanted = new LinkedHashSet<>();
+        if (shortage.powder > 0) {
+            wanted.add(Items.BLAZE_POWDER);
+            wanted.add(Items.BLAZE_ROD);
+        }
+        for (int i = 0; i < recipe.size(); i++) {
+            if (shortage.ingredient(i) <= 0) continue;
+            Item ingredient = recipe.ingredient(i);
+            wanted.add(ingredient);
+            if (ingredient == Items.SUGAR) wanted.add(Items.SUGAR_CANE);
+        }
+        if (shortage.bottles > 0) wanted.add(Items.GLASS_BOTTLE);
+        if (shortage.glass > 0) wanted.add(Items.GLASS);
+        for (Item item : wanted) {
+            if (market.buy(BrewLogic.displayName(item), stack -> stack.isOf(item), marketPages.getInt(), maxLot.getInt())) return true;
+        }
+        return false;
+    }
+
+    private Merge nextMerge() {
+        if (countInventory(stack -> BrewProducts.singleEffect(stack, StatusEffects.STRENGTH, 3)) > 0
+                && countInventory(stack -> BrewProducts.singleEffect(stack, StatusEffects.SPEED, 3)) > 0) {
+            return new Merge(StatusEffects.STRENGTH, StatusEffects.SPEED, 3);
+        }
+        if (countInventory(stack -> BrewProducts.singleEffect(stack, StatusEffects.STRENGTH, 2)) >= 2) {
+            return new Merge(StatusEffects.STRENGTH, StatusEffects.STRENGTH, 2);
+        }
+        if (countInventory(stack -> BrewProducts.singleEffect(stack, StatusEffects.SPEED, 2)) >= 2) {
+            return new Merge(StatusEffects.SPEED, StatusEffects.SPEED, 2);
+        }
+        return null;
+    }
+
+    private boolean tickProduction() {
+        ScreenHandler handler = mc.player.currentScreenHandler;
+        if (handler instanceof AnvilScreenHandler open && mc.currentScreen instanceof HandledScreen<?>) {
+            if (open != anvil && combinedProduction() && interactActive(Utility.ANVIL) && merge != null) {
+                anvil = open;
+                anvilProgressAt = System.currentTimeMillis();
+                anvilTakeAt = 0L;
+                openTarget = null;
+                clearInteract();
+            }
+            if (anvil == open) {
+                if (combinedProduction()) handleAnvil(open);
+                else closeAnvil();
+            }
+            return true;
+        }
+        if (anvil != null) {
+            anvil = null;
+            merge = null;
+        }
+        if (!combinedProduction()) {
+            finishExperience();
+            xpNeeded = 0;
+            return false;
+        }
+        if (mc.currentScreen != null || stands.hasOpen()) return false;
+        if (xpNeeded > 0 && gainExperience()) return true;
+        if (interactTarget != null && interactTarget != Utility.ANVIL) return false;
+        PlayerInventory inventory = mc.player.getInventory();
+        if (interactTarget == null && market.canSearch("скорка")) {
+            int ready = BrewLot.ready(inventory, 36);
+            if (ready >= 0 && ready < 9) {
+                return !inventoryClosed() || market.sell(ready, marketPages.getInt());
+            }
+            if (ready >= 9) {
+                if (clickGate()) {
+                    int hotbar = inventory.getSelectedSlot();
+                    mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, screenSlot(ready), hotbar, SlotActionType.SWAP, mc.player);
+                    clickTimer.reset();
+                }
+                return true;
+            }
+            if (lot.begin(inventory)) return true;
+        }
+        if (System.currentTimeMillis() < anvilRetryAt || !utilities.containsKey(Utility.ANVIL)) return false;
+        if (interactTarget == null) merge = nextMerge();
+        if (merge == null || freeSlots() == 0) return false;
+        openUtility(Utility.ANVIL);
+        return true;
+    }
+
+    private void handleAnvil(AnvilScreenHandler handler) {
+        if (!clickGate()) return;
+        long now = System.currentTimeMillis();
+        if (anvilTakeAt != 0L) {
+            if (now - anvilTakeAt >= Math.max(timings.screen.getInt(), openRetry())
+                    && !handler.getSlot(0).hasStack() && !handler.getSlot(1).hasStack()) closeAnvil();
+            else if (now - anvilTakeAt >= interactTimeout()) retryAnvil("Наковальня не подтвердила выдачу зелья");
+            return;
+        }
+        for (int i = 0; i < 2; i++) {
+            int input = i;
+            ItemStack stack = handler.getSlot(input).getStack();
+            if (stack.isEmpty()) {
+                if (place(input, candidate -> merge.input(candidate, input))) anvilProgressAt = now;
+                else if (now - anvilProgressAt >= interactTimeout()) retryAnvil("Наковальня не приняла исходное зелье");
+                return;
+            }
+            if (stack.getCount() != 1 || !merge.input(stack, input)) {
+                retryAnvil("В наковальне оказался другой предмет");
+                return;
+            }
+        }
+        int cost = handler.getLevelCost();
+        ItemStack output = handler.getSlot(2).getStack();
+        if (cost > mc.player.experienceLevel && (output.isEmpty() || merge.result(output))) {
+            xpNeeded = cost;
+            xpProgressAt = now;
+            lastXpLevel = mc.player.experienceLevel;
+            closeAnvil();
+        } else if (!output.isEmpty() && merge.result(output)
+                && BrewClicks.hasRoom(handler, mc.player.getInventory(), output)) {
+            clicks.quickMove(handler, 2, clickTimer);
+            anvilTakeAt = now;
+        } else if (now - anvilProgressAt >= interactTimeout()) {
+            retryAnvil("Наковальня не показала ожидаемое зелье III или ему не хватает места");
+        }
+    }
+
+    private void closeAnvil() {
+        close();
+        anvil = null;
+        merge = null;
+    }
+
+    private void retryAnvil(String reason) {
+        print(reason);
+        anvilRetryAt = System.currentTimeMillis() + timings.retry.getInt();
+        closeAnvil();
+    }
+
+    private boolean gainExperience() {
+        int level = mc.player.experienceLevel;
+        if (level >= xpNeeded) {
+            finishExperience();
+            xpNeeded = 0;
+            return false;
+        }
+        if (interactTarget != null || !inventoryClosed()) return true;
+        if (xpProgressAt == 0L || level > lastXpLevel) xpProgressAt = System.currentTimeMillis();
+        lastXpLevel = level;
+        PlayerInventory inventory = mc.player.getInventory();
+        int hotbar = BrewClicks.hotbarSlot(inventory, BrewProducts::xpBottle);
+        if (hotbar < 0 && countInventory(BrewProducts::xpBottle) > 0) {
+            if (clickGate()) clicks.pullToHotbar(BrewProducts::xpBottle, clickTimer);
+            return true;
+        }
+        if (hotbar < 0) {
+            finishExperience();
+            if (market.buy("опыт", BrewProducts::xpBottle, marketPages.getInt(), maxLot.getInt())) {
+                xpProgressAt = 0L;
+            }
+            return true;
+        }
+        if (System.currentTimeMillis() - xpProgressAt > Math.max(interactTimeout(), openRetry() * 3L)) {
+            finishExperience();
+            xpNeeded = 0;
+            anvilRetryAt = System.currentTimeMillis() + timings.retry.getInt();
+            print("Бутылочки не пополнили уровень опыта, жду перед повтором");
+            return true;
+        }
+        if (!worldTimer.passed(this::openRetry) || mc.player.isUsingItem()) return true;
+        if (previousXpSlot < 0) previousXpSlot = inventory.getSelectedSlot();
+        if (inventory.getSelectedSlot() != hotbar) {
+            inventory.setSelectedSlot(hotbar);
+            usedXpSlot = hotbar;
+            worldTimer.reset();
+            return true;
+        }
+        usedXpSlot = hotbar;
+        Vec3d foot = mc.player.getEntityPos().add(mc.player.getRotationVector(0.0F, mc.player.getYaw()).multiply(0.35));
+        if (!aimAt(foot)) return true;
+        swing(mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND));
+        worldTimer.reset();
+        return true;
+    }
+
+    private void finishExperience() {
+        if (previousXpSlot >= 0 && mc.player == activePlayer && mc.player != null
+                && mc.player.getInventory().getSelectedSlot() == usedXpSlot) {
+            mc.player.getInventory().setSelectedSlot(previousXpSlot);
+        }
+        previousXpSlot = -1;
+        usedXpSlot = -1;
     }
 
     private boolean handleMissingInvis() {
@@ -405,6 +715,10 @@ public class AutoBrew extends Module {
         }
         if (!invisChestChecked && utilities.containsKey(Utility.CHEST)) {
             openUtility(Utility.CHEST);
+            return true;
+        }
+        if (marketRestock()) {
+            if (inventoryClosed()) market.buy("невидимость", this::isInvis, marketPages.getInt(), maxLot.getInt());
             return true;
         }
         print("Выключил AutoBrew и вышел в /hub: нету инвиза");
@@ -439,8 +753,8 @@ public class AutoBrew extends Module {
         ScreenHandler handler = mc.player.currentScreenHandler;
         int slot = BrewClicks.firstSlot(handler, mc.player.getInventory(), BrewLogic::isWaterBottle);
         if (slot == -1 || !clicks.quickMove(handler, slot, clickTimer)) {
-            chestPauseUntil = System.currentTimeMillis() + 60000L;
-            print("Сундук полон — воду складывать некуда, повторю через минуту");
+            chestPauseUntil = System.currentTimeMillis() + timings.retry.getInt();
+            print("Сундук полон, попробую сложить воду позже");
             close();
         }
     }
@@ -462,7 +776,7 @@ public class AutoBrew extends Module {
                 if (id != craftSyncId) craftSyncId = -1;
                 screenSyncId = id;
                 screenOpenedAt = System.currentTimeMillis();
-                screenSettle = BrewTimings.screenSettle();
+                screenSettle = timings.screen.getInt();
             }
         } else {
             screenSyncId = -1;
@@ -474,7 +788,7 @@ public class AutoBrew extends Module {
     private boolean ownScreen() {
         if (mc.player == null) return false;
         ScreenHandler handler = mc.player.currentScreenHandler;
-        return handler.syncId == chestSyncId || handler.syncId == craftSyncId
+        return handler == anvil || handler.syncId == chestSyncId || handler.syncId == craftSyncId
                 || handler instanceof BrewingStandScreenHandler && stands.hasOpen();
     }
 
@@ -505,7 +819,7 @@ public class AutoBrew extends Module {
     }
 
     private void tickInventoryClose() {
-        if (inventoryOpenAt != 0L && System.currentTimeMillis() - inventoryOpenAt >= BrewTimings.inventoryAutoClose(inventoryOpenAt)) {
+        if (inventoryOpenAt != 0L && System.currentTimeMillis() - inventoryOpenAt >= timings.inventory.getInt()) {
             inventoryClosed();
         }
     }
@@ -517,7 +831,7 @@ public class AutoBrew extends Module {
             return true;
         }
         if (mc.player.playerScreenHandler.getCursorStack().isEmpty() && !clicks.jobActive()) {
-            if (System.currentTimeMillis() - inventoryOpenAt < BrewTimings.inventoryCloseDelay(inventoryOpenAt)) return false;
+            if (System.currentTimeMillis() - inventoryOpenAt < timings.inventory.getInt()) return false;
             mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.playerScreenHandler.syncId));
             inventoryOpenAt = 0L;
             clickTimer.reset();
@@ -530,7 +844,7 @@ public class AutoBrew extends Module {
     }
 
     private boolean clickGate() {
-        return clickTimer.passed(clicks.jobActive() ? BrewTimings::jobClickDelay : BrewTimings::clickDelay) && screenSettled();
+        return clickTimer.passed(clicks.jobActive() || lot.active() ? timings.transfer::getInt : timings.click::getInt) && screenSettled();
     }
 
     private boolean dropCarried() {
@@ -574,6 +888,7 @@ public class AutoBrew extends Module {
         putUtility(Utility.CHEST, scan.chest);
         putUtility(Utility.WORKBENCH, scan.workbench);
         putUtility(Utility.WATER, scan.water);
+        putUtility(Utility.ANVIL, scan.anvil);
     }
 
     private void putUtility(Utility utility, BlockPos pos) {
@@ -582,8 +897,11 @@ public class AutoBrew extends Module {
     }
 
     private boolean requirementsMet(List<StandState> states) {
-        boolean ready = states.size() >= 6 && utilities.containsKey(Utility.WORKBENCH)
-                && utilities.containsKey(Utility.WATER) && utilities.containsKey(Utility.CHEST);
+        int minimumStands = combinedProduction() || marketRestock() ? 1 : 6;
+        boolean needsChest = !marketRestock();
+        boolean ready = states.size() >= minimumStands && utilities.containsKey(Utility.WORKBENCH)
+                && utilities.containsKey(Utility.WATER) && (!needsChest || utilities.containsKey(Utility.CHEST))
+                && (!combinedProduction() || utilities.containsKey(Utility.ANVIL));
         if (setupOk) {
             if (ready) {
                 waitingNotified = false;
@@ -591,15 +909,16 @@ public class AutoBrew extends Module {
             }
             if (!waitingNotified) {
                 waitingNotified = true;
-                print("Стойки, верстак, вода или сундук вне досягаемости, вернись на место, жду");
+                print("Часть оборудования вне досягаемости, жду возвращения на место варки");
             }
             return false;
         }
         String missing = null;
-        if (states.size() < 6) missing = "Нужно минимум 6 зельеварок в зоне досягаемости, сейчас " + states.size();
+        if (states.size() < minimumStands) missing = "Нужно зельеварок в зоне досягаемости: " + minimumStands + ", сейчас " + states.size();
         else if (!utilities.containsKey(Utility.WORKBENCH)) missing = "Не найден верстак рядом";
         else if (!utilities.containsKey(Utility.WATER)) missing = "Не найдена вода рядом: нужен источник с открытым верхом, видимый и в досягаемости";
-        else if (!utilities.containsKey(Utility.CHEST)) missing = "Не найден сундук рядом: нужен в досягаемости и без блока сверху";
+        else if (needsChest && !utilities.containsKey(Utility.CHEST)) missing = "Не найден сундук рядом: нужен в досягаемости и без блока сверху";
+        else if (combinedProduction() && !utilities.containsKey(Utility.ANVIL)) missing = "Не найдена наковальня в зоне досягаемости";
         if (delayedFail(missing == null, missing)) return false;
         setupOk = true;
         return true;
@@ -672,7 +991,7 @@ public class AutoBrew extends Module {
             drinkTimer.reset();
             return true;
         }
-        if (!drinkTimer.passed(BrewTimings::clickDelay)) return true;
+        if (!drinkTimer.passed(timings.interact::getInt)) return true;
         PlayerInventory inventory = mc.player.getInventory();
         if (slot >= 9) {
             mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, screenSlot(slot), inventory.getSelectedSlot(), SlotActionType.SWAP, mc.player);
@@ -691,7 +1010,7 @@ public class AutoBrew extends Module {
         if (drinking && !mc.player.isUsingItem()) {
             long now = System.currentTimeMillis();
             if (drinkUntil == 0L) {
-                drinkUntil = now + ping() + 350L;
+                drinkUntil = now + openRetry();
                 holdUse(false);
             }
             if (now < drinkUntil) return true;
@@ -797,7 +1116,7 @@ public class AutoBrew extends Module {
     }
 
     private boolean clickBlock(BlockPos pos) {
-        if (!inReach(pos) || !clickGate()) return false;
+        if (!inReach(pos) || !clickGate() || !worldTimer.passed(this::openRetry)) return false;
         Vec3d point = aimPoint(pos, false);
         if (!aimAt(point)) return false;
         BlockHitResult hit = lookHit(pos);
@@ -814,6 +1133,7 @@ public class AutoBrew extends Module {
         swing(mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit));
         aim.reset();
         clickTimer.reset();
+        worldTimer.reset();
         return true;
     }
 
@@ -821,18 +1141,23 @@ public class AutoBrew extends Module {
         BlockPos pos = utilities.get(utility);
         if (pos == null) return;
         long now = System.currentTimeMillis();
-        if (openTarget != utility || now - lastOpenTry > 2000L) {
+        if (openTarget != utility || now - lastOpenTry > interactTimeout()) {
             openTarget = utility;
             openSince = now;
         }
         lastOpenTry = now;
-        if (now - openSince > 10000L) {
+        if (now - openSince > interactTimeout()) {
             openTarget = null;
-            fail(utility == Utility.CHEST ? "Не удалось открыть сундук, проверь доступ к нему" : "Не удалось открыть верстак, проверь доступ к нему");
+            if (utility == Utility.ANVIL) {
+                clearInteract();
+                retryAnvil("Не удалось открыть наковальню, проверь доступ к ней");
+            } else {
+                fail(utility == Utility.CHEST ? "Не удалось открыть сундук, проверь доступ к нему" : "Не удалось открыть верстак, проверь доступ к нему");
+            }
             return;
         }
         if (interactTarget != utility || System.currentTimeMillis() - interactAt >= openRetry()) {
-            if (clickBlock(pos) && (utility == Utility.CHEST || utility == Utility.WORKBENCH)) setInteract(utility, pos);
+            if (clickBlock(pos)) setInteract(utility, pos);
         }
     }
 
@@ -858,7 +1183,7 @@ public class AutoBrew extends Module {
             stands.cancelPending();
             return false;
         }
-        if (stands.pendingElapsed() >= 18000L) {
+        if (stands.pendingElapsed() >= interactTimeout()) {
             stands.cancelPending();
             fail("Не удалось открыть зельеварку, проверь доступ к стойке");
             return true;
@@ -909,7 +1234,7 @@ public class AutoBrew extends Module {
                 }
                 if (shortage.any()) {
                     chestNoRoom = chestHasWanted(handler, recipe, shortage);
-                    chestEmptyUntil = System.currentTimeMillis() + (chestNoRoom ? 10000L : 60000L);
+                    chestEmptyUntil = System.currentTimeMillis() + timings.retry.getInt();
                 }
                 close();
             }
@@ -944,7 +1269,7 @@ public class AutoBrew extends Module {
                 if (BrewClicks.hasRoom(handler, mc.player.getInventory(), ingredient)) {
                     clicks.quickMove(handler, 3, clickTimer);
                 } else {
-                    stands.cooldown(stand.pos, 15000L);
+                    stands.cooldown(stand.pos, timings.retry.getInt());
                     close();
                 }
                 return true;
@@ -970,13 +1295,13 @@ public class AutoBrew extends Module {
         if (stand == null) return;
         if (stand.status == StandStatus.READY) {
             if (!clicks.takeFinished(handler, recipe, clickTimer)) {
-                stands.cooldown(stand.pos, 3000L);
+                stands.cooldown(stand.pos, timings.retry.getInt());
                 close();
             }
             return;
         }
         if (stand.status == StandStatus.BLOCKED) {
-            stands.cooldown(stand.pos, 15000L);
+            stands.cooldown(stand.pos, timings.retry.getInt());
             close();
             return;
         }
@@ -1020,7 +1345,7 @@ public class AutoBrew extends Module {
     }
 
     private boolean hasDepositable(BrewRecipe recipe) {
-        if (mc.player == null) return false;
+        if (mc.player == null || combinedProduction()) return false;
         PlayerInventory inventory = mc.player.getInventory();
         for (int i = 0; i < 36; i++) {
             ItemStack stack = inventory.getStack(i);
@@ -1101,8 +1426,8 @@ public class AutoBrew extends Module {
             return;
         }
         if (!clicks.quickMove(handler, slot, clickTimer)) {
-            chestPauseUntil = System.currentTimeMillis() + 60000L;
-            print("Сундук полон — зелья складывать некуда, повторю через минуту");
+            chestPauseUntil = System.currentTimeMillis() + timings.retry.getInt();
+            print("Сундук полон, попробую сложить зелья позже");
             close();
         }
     }
@@ -1126,7 +1451,7 @@ public class AutoBrew extends Module {
         boolean fresh = waterSince == 0L || lastEmptyBottles < 0 || lastWaterBottles < 0;
         boolean progressed = !fresh && !changed && BrewLogic.bottleProgress(lastEmptyBottles, lastWaterBottles, counts);
         if (!changed && !fresh && !progressed) {
-            if (System.currentTimeMillis() - waterSince >= 8000L + ping() * 4L) {
+            if (System.currentTimeMillis() - waterSince >= interactTimeout()) {
                 fail("Не получается набрать воду, проверь доступ к воде");
                 return false;
             }
@@ -1158,8 +1483,9 @@ public class AutoBrew extends Module {
         aimAt(point);
         if (!lookingAtWater()) {
             if (angleTo(point) <= 1.5F && ++aim.settleTicks >= 4) aim.point = null;
-        } else {
+        } else if (worldTimer.passed(this::openRetry)) {
             swing(mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND));
+            worldTimer.reset();
         }
     }
 

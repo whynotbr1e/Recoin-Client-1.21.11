@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
@@ -22,16 +23,20 @@ import net.minecraft.block.TrappedChestBlock;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Formatting;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
 import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
+import baritone.api.pathing.goals.GoalNear;
+import ru.recoin.implement.features.modules.misc.AutoSell;
 import net.minecraft.item.Items;
 import net.minecraft.item.PotionItem;
 import net.minecraft.item.tooltip.TooltipType;
@@ -51,7 +56,6 @@ import net.minecraft.scoreboard.Team;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 import ru.recoin.api.event.EventHandler;
-import ru.recoin.api.event.types.EventType;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
@@ -67,20 +71,16 @@ import ru.recoin.common.util.auction.AuctionPriceParser;
 import ru.recoin.common.util.auction.AuctionListingUtil;
 import ru.recoin.common.util.entity.PlayerInventoryUtil;
 import ru.recoin.common.util.other.Instance;
-import ru.recoin.common.util.task.TaskPriority;
 import ru.recoin.common.util.world.ServerUtil;
 import ru.recoin.implement.events.chat.ChatCommandEvent;
 import ru.recoin.implement.events.container.DrawSlotsEvent;
 import ru.recoin.implement.events.container.HandledScreenEvent;
-import ru.recoin.implement.events.player.RotationUpdateEvent;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.implement.events.packet.PacketEvent;
+import ru.recoin.implement.features.modules.player.AutoBuy;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.AngleUtil;
-import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationConfig;
-import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 import net.minecraft.component.type.LoreComponent;
-import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.SmoothMode;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -99,8 +99,13 @@ import java.util.regex.Pattern;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class AuctionHelper extends Module {
     static final long AUTO_SELL_AUCTION_RETRY_MS = 2_500L;
-    static final RotationConfig AUTO_SELL_CONTAINER_ROTATION =
-            new RotationConfig(new SmoothMode(), false, true);
+    public static final int QUICK_BUY_ARMOR_DURABILITY = 85;
+    private static final Comparator<AuctionItem> BY_LOT_PRICE = Comparator.comparingLong(AuctionItem::totalPrice)
+            .thenComparingDouble(AuctionItem::unitPrice)
+            .thenComparing(Comparator.comparingInt(AuctionItem::armorDurability).reversed())
+            .thenComparingInt(AuctionItem::slotId);
+    private static final Comparator<AuctionItem> BY_UNIT_PRICE = Comparator.comparingDouble(AuctionItem::unitPrice)
+            .thenComparing(BY_LOT_PRICE);
     static final Pattern AUCTION_WAIT_PATTERN = Pattern.compile(
             "подождите\\D{0,16}(\\d+)\\s*сек",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
@@ -117,8 +122,8 @@ public class AuctionHelper extends Module {
     List<AuctionItem> pageItems = new ArrayList<>();
     double averageEffectivePrice = 0.0D;
     double minEffectivePrice = Double.MAX_VALUE;
+    HandledScreen<?> lastAnalyzedScreen;
     long lastAnalyzedSignature = Long.MIN_VALUE;
-    long lastScanTime = 0L;
     long cachedScoreboardBalance = Long.MAX_VALUE;
     long lastBalanceCheckTime = 0L;
     boolean isScanningPage = false;
@@ -178,11 +183,20 @@ public class AuctionHelper extends Module {
     boolean autoSellSourcesExhausted;
     boolean autoSellFinishAfterTrash;
     boolean autoSellSaleSwitchIssued;
+    boolean autoSellRetrySwitchPending;
     boolean autoSellContainerInteractSent;
     long autoSellAuctionReadyAt;
     long autoSellContainerOpenStartedAt;
-    BlockHitResult autoSellContainerHit;
     Angle autoSellContainerAngle;
+    AutoSell.Pacing autoSellPacing;
+    GoalNear autoSellGoal;
+    IBaritone autoSellBaritone;
+    boolean previousBaritoneBreak;
+    boolean previousBaritonePlace;
+    long autoSellRelistPrice;
+    long autoSellFirstListed;
+    ItemStack pendingAutoSellStack = ItemStack.EMPTY;
+    int pendingAutoSellCount;
 
     BooleanSetting calculator = new BooleanSetting("Калькулятор", "Вычислять выражения в /ah sell")
             .setValue(true);
@@ -320,7 +334,7 @@ public class AuctionHelper extends Module {
             SoundManager.playSound(SoundManager.APPLE_PAY, 1.0F, 1.0F);
         }
 
-        handleAutoSellMessage(message);
+        mc.execute(() -> handleAutoSellMessage(message));
 
         if (averageSellState == AverageSellState.IDLE) {
             return;
@@ -338,13 +352,13 @@ public class AuctionHelper extends Module {
     @EventHandler
     public void onTick(TickEvent event) {
         if (mc.player != null && mc.currentScreen == null) {
-            handleAverageSellKey();
+            if (!autoSellActive) handleAverageSellKey();
             processAutoSell();
 
         }
 
         if (mc.player != null && mc.currentScreen == null && searchKey.getKey() != GLFW.GLFW_KEY_UNKNOWN
-                && averageSellState == AverageSellState.IDLE) {
+                && !autoSellActive && averageSellState == AverageSellState.IDLE) {
             boolean isKeyDown = GLFW.glfwGetKey(mc.getWindow().getHandle(), searchKey.getKey()) == GLFW.GLFW_PRESS;
 
             if (isKeyDown) {
@@ -375,12 +389,7 @@ public class AuctionHelper extends Module {
             processAutoSellContainer(screen);
             if (isAuctionScreen(screen)) {
                 averageLastSeenAuction = now;
-                long sig = computeContainerSignature(screen);
-                if (sig != lastAnalyzedSignature) {
-                    lastAnalyzedSignature = sig;
-                    lastScanTime = now;
-                    scanAndAnalyzePage(screen);
-                }
+                refreshPageAnalysis(screen);
                 if (averageSellState != AverageSellState.IDLE) averageAuctionOpened = true;
                 processAverageSell(screen);
                 return;
@@ -406,7 +415,7 @@ public class AuctionHelper extends Module {
                 averagePendingCommand = null;
                 averageStartedAt = now;
             }
-            long timeout = bypassFunTime.isValue() ? 5_000L : 3_000L;
+            long timeout = useManualFunTimeBypass() ? 5_000L : 3_000L;
             if (!averageAuctionOpened && averagePendingCommand == null && now - averageStartedAt > timeout) {
                 if (autoSellActive) {
                     scheduleAutoSellAuctionRetry("аукцион не открылся", AUTO_SELL_AUCTION_RETRY_MS);
@@ -417,7 +426,7 @@ public class AuctionHelper extends Module {
         } else if (averageSellState == AverageSellState.FINALIZING && now >= averageNextActionAt) {
             finishAverageSell();
         } else if (averageSellState != AverageSellState.IDLE
-                && now - averageStartedAt > (bypassFunTime.isValue() ? 25_000L : 20_000L)) {
+                && now - averageStartedAt > (useManualFunTimeBypass() ? 25_000L : 20_000L)) {
             if (autoSellActive) {
                 scheduleAutoSellAuctionRetry("аукцион не ответил", AUTO_SELL_AUCTION_RETRY_MS);
             } else {
@@ -427,24 +436,6 @@ public class AuctionHelper extends Module {
 
         reset();
         title = "";
-    }
-
-    @EventHandler
-    public void onRotationUpdate(RotationUpdateEvent event) {
-        if (event.getType() != EventType.PRE || !autoSellActive || autoSellContainerAngle == null) {
-            return;
-        }
-        if (autoSellState != AutoSellState.OPENING_CONTAINER
-                && autoSellState != AutoSellState.OPENING_TRASH) {
-            return;
-        }
-        RotationController.INSTANCE.rotateTo(
-                autoSellContainerAngle,
-                2,
-                AUTO_SELL_CONTAINER_ROTATION,
-                TaskPriority.HIGH_IMPORTANCE_2,
-                this
-        );
     }
 
     private void handleAverageSellKey() {
@@ -458,13 +449,19 @@ public class AuctionHelper extends Module {
         averageSellWasPressed = down;
     }
 
-    public void startAutoSell(boolean allContainers, int resourceAnarchy, int saleAnarchy, int trashAnarchy) {
+    public void startAutoSell(boolean allContainers, int resourceAnarchy, int saleAnarchy, int trashAnarchy,
+                              AutoSell.Pacing pacing) {
         if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
         if (saleAnarchy <= 0 || trashAnarchy <= 0 || (allContainers && resourceAnarchy <= 0)) {
             log("§cAutoSell: проверь номера анархий в настройках");
             return;
         }
 
+        clearAverageSell();
+        autoSellPacing = pacing;
+        autoSellRelistPrice = 0;
+        autoSellFirstListed = 0;
+        pendingAutoSellStack = ItemStack.EMPTY;
         autoSellAllContainers = allContainers;
         autoSellResourceAnarchy = resourceAnarchy;
         autoSellSaleAnarchy = saleAnarchy;
@@ -483,10 +480,10 @@ public class AuctionHelper extends Module {
         autoSellSourcesExhausted = !allContainers;
         autoSellFinishAfterTrash = false;
         autoSellSaleSwitchIssued = false;
+        autoSellRetrySwitchPending = false;
         autoSellContainerInteractSent = false;
         autoSellAuctionReadyAt = 0L;
         autoSellContainerOpenStartedAt = 0L;
-        autoSellContainerHit = null;
         autoSellContainerAngle = null;
 
         autoSellActive = true;
@@ -503,8 +500,28 @@ public class AuctionHelper extends Module {
 
     private void processAutoSell() {
         if (!autoSellActive || mc.player == null || mc.currentScreen != null) return;
+        AutoSell ownerModule = AutoSell.getInstance();
+        if (ownerModule != null && ownerModule.isCheckingStorage()) return;
 
         long now = System.currentTimeMillis();
+        if (autoSellState == AutoSellState.WAITING_SELL_RESULT && !pendingAutoSellStack.isEmpty()) {
+            if (countAutoSellStack(pendingAutoSellStack) < pendingAutoSellCount) {
+                AutoSell owner = AutoSell.getInstance();
+                if (owner != null) owner.recordListing(pendingAutoSellStack, autoSellLastSellPrice, autoSellFirstListed, now);
+                pendingAutoSellStack = ItemStack.EMPTY;
+                if (!autoSellOnlyItem.isEmpty()) {
+                    stopAutoSell("§a[AutoSell] Лот перевыставлен");
+                    return;
+                }
+                autoSellNextActionAt = now;
+            } else if (now >= autoSellNextActionAt) {
+                autoSellRejectedItems.add(pendingAutoSellStack);
+                pendingAutoSellStack = ItemStack.EMPTY;
+                log("§eAutoSell: сервер не подтвердил выставление, пропускаю предмет");
+                autoSellState = AutoSellState.SELL_NEXT;
+                autoSellNextActionAt = now;
+            }
+        }
         if (now < autoSellNextActionAt) return;
 
         if (autoSellState == AutoSellState.GOING_RESOURCE) {
@@ -514,7 +531,7 @@ public class AuctionHelper extends Module {
                 return;
             }
             autoSellState = AutoSellState.RESOURCE_READY;
-            autoSellNextActionAt = now + 1_500L;
+            autoSellNextActionAt = now;
             return;
         }
 
@@ -575,7 +592,7 @@ public class AuctionHelper extends Module {
 
         if (autoSellState == AutoSellState.OPENING_TRASH) {
             tryOpenAutoSellContainer();
-            if (now - autoSellContainerOpenStartedAt > 2_500L) {
+            if (now - autoSellContainerOpenStartedAt > containerOpenTimeout()) {
                 autoSellState = AutoSellState.TRASH_READY;
                 autoSellNextActionAt = now + 1_000L;
                 clearAutoSellContainerRotation();
@@ -586,7 +603,7 @@ public class AuctionHelper extends Module {
 
         if (autoSellState == AutoSellState.OPENING_CONTAINER) {
             tryOpenAutoSellContainer();
-            if (now - autoSellContainerOpenStartedAt > 2_500L) {
+            if (now - autoSellContainerOpenStartedAt > containerOpenTimeout()) {
                 clearAutoSellContainerRotation();
                 if (autoSellAllContainers && openNextAutoSellContainer()) {
                     log("§eAutoSell: контейнер недоступен, пропускаю");
@@ -604,9 +621,13 @@ public class AuctionHelper extends Module {
         if (autoSellState == AutoSellState.RETRY_AUCTION) {
             if (!isOnAnarchy(autoSellSaleAnarchy)) {
                 sendAnarchy(autoSellSaleAnarchy);
-                autoSellAuctionReadyAt = Math.max(autoSellAuctionReadyAt, now + 10_000L);
+                autoSellRetrySwitchPending = true;
                 autoSellNextActionAt = now + 1_500L;
                 return;
+            }
+            if (autoSellRetrySwitchPending) {
+                autoSellRetrySwitchPending = false;
+                autoSellAuctionReadyAt = Math.max(autoSellAuctionReadyAt, now + 10_000L);
             }
             if (now < autoSellAuctionReadyAt) {
                 autoSellNextActionAt = autoSellAuctionReadyAt;
@@ -622,20 +643,6 @@ public class AuctionHelper extends Module {
             return;
         }
 
-        if (autoSellState == AutoSellState.RETRY_SAME_PRICE) {
-            if (autoSellLastSellPrice <= 0L || mc.player.getMainHandStack().isEmpty()) {
-                autoSellState = AutoSellState.SELL_NEXT;
-                autoSellNextActionAt = now;
-                return;
-            }
-
-            mc.player.networkHandler.sendChatCommand("ah sell " + autoSellLastSellPrice);
-            autoSellState = AutoSellState.WAITING_SELL_RESULT;
-            autoSellNextActionAt = now + 1_200L;
-            log("§eAutoSell: повторно выставляю предмет по той же цене §f" + autoSellLastSellPrice);
-            return;
-        }
-
         if (autoSellState == AutoSellState.SELL_NEXT) {
             if (averageSellState != AverageSellState.IDLE) return;
 
@@ -647,19 +654,22 @@ public class AuctionHelper extends Module {
 
             moveSlotToSelectedHotbar(slot);
             autoSellState = AutoSellState.SELLING;
-            autoSellNextActionAt = now + 250L;
             startAverageSell();
             return;
         }
 
         if (autoSellState == AutoSellState.WAITING_SELL_RESULT && averageSellState == AverageSellState.IDLE) {
             autoSellState = AutoSellState.SELL_NEXT;
-            autoSellNextActionAt = now + 450L;
+            autoSellNextActionAt = now;
         }
     }
 
     private void processAutoSellContainer(HandledScreen<?> screen) {
-        if (!autoSellActive || mc.player == null || isAuctionScreen(screen)) return;
+        if (!autoSellActive || mc.player == null || (!autoSellContainerInteractSent
+                && autoSellState != AutoSellState.LOOTING_CONTAINER && autoSellState != AutoSellState.DUMPING_TRASH)
+                || !(screen.getScreenHandler() instanceof net.minecraft.screen.GenericContainerScreenHandler
+                    || screen.getScreenHandler() instanceof net.minecraft.screen.ShulkerBoxScreenHandler)
+                || isAuctionScreen(screen)) return;
         if (autoSellState == AutoSellState.OPENING_TRASH || autoSellState == AutoSellState.DUMPING_TRASH) {
             processTrashContainer(screen);
             return;
@@ -686,7 +696,7 @@ public class AuctionHelper extends Module {
             autoSellNeedNextContainer = true;
             autoSellReopenCurrentContainer = false;
             autoSellState = AutoSellState.RESOURCE_READY;
-            autoSellNextActionAt = now + 350L;
+            autoSellNextActionAt = now;
             log("§7AutoSell: контейнер пуст, проверяю следующий");
             return;
         }
@@ -703,7 +713,7 @@ public class AuctionHelper extends Module {
 
         mc.interactionManager.clickSlot(screen.getScreenHandler().syncId, source.id, 0,
                 SlotActionType.QUICK_MOVE, mc.player);
-        autoSellNextActionAt = now + 80L;
+        autoSellNextActionAt = now + autoSellPacing.loot();
     }
 
     private void processTrashContainer(HandledScreen<?> screen) {
@@ -718,7 +728,7 @@ public class AuctionHelper extends Module {
 
             mc.interactionManager.clickSlot(screen.getScreenHandler().syncId, slot.id, 0,
                     SlotActionType.QUICK_MOVE, mc.player);
-            autoSellNextActionAt = now + 100L;
+            autoSellNextActionAt = now + autoSellPacing.loot();
             return;
         }
 
@@ -746,9 +756,19 @@ public class AuctionHelper extends Module {
     }
 
     private void handleAutoSellMessage(String message) {
-        if (!autoSellActive) return;
-
+        boolean purchase = (message.contains("у вас купили") || message.contains("у вас приобрели"))
+                && message.contains("/ah");
+        long purchasedPrice = purchase ? extractPurchasedPrice(message) : 0;
+        AutoSell owner = AutoSell.getInstance();
+        if (purchase && owner != null && owner.isState()) owner.recordPurchase(purchasedPrice);
         long auctionWait = extractAuctionWaitMillis(message);
+        if (owner != null && owner.isCheckingStorage() && !purchase) {
+            if (auctionWait > 0 && (message.contains("аукцион") || message.contains("/ah"))) {
+                owner.waitForAuction(auctionWait, System.currentTimeMillis());
+            }
+            return;
+        }
+        if (!autoSellActive) return;
         if (auctionWait > 0L && (message.contains("аукцион") || message.contains("/ah"))) {
             scheduleAutoSellAuctionRetry("сервер просит подождать", auctionWait);
             return;
@@ -765,22 +785,20 @@ public class AuctionHelper extends Module {
                 && message.contains("слишком")
                 && (message.contains("дорог") || message.contains("высок")
                 || message.contains("больш"))) {
-            autoSellState = AutoSellState.RETRY_SAME_PRICE;
-            autoSellNextActionAt = System.currentTimeMillis() + 500L;
-            log("§eAutoSell: цена отмечена как слишком высокая, повторяю её без изменения");
+            pendingAutoSellStack = ItemStack.EMPTY;
+            rejectCurrentAutoSellItem("сервер отклонил цену");
             return;
         }
 
-        boolean purchase = (message.contains("у вас купили") || message.contains("у вас приобрели"))
-                && message.contains("/ah");
         if (purchase) {
-            autoSellRevenue += extractPurchasedPrice(message);
+            autoSellRevenue += purchasedPrice;
             autoSellSoldLots++;
         }
 
         if (message.contains("не удалось выставить")
                 || (message.contains("освободите") && (message.contains("хранилище") || message.contains("слот")))
                 || message.contains("ah rent")) {
+            pendingAutoSellStack = ItemStack.EMPTY;
             autoSellState = AutoSellState.WAITING_SLOT;
             autoSellNextActionAt = Long.MAX_VALUE;
             log("§eAutoSell: слоты аукциона заняты, жду покупку");
@@ -790,8 +808,9 @@ public class AuctionHelper extends Module {
         if (autoSellState == AutoSellState.WAITING_SLOT
                 && (message.contains("у вас купили") || message.contains("у вас приобрели") || message.contains("купили"))
                 && message.contains("/ah")) {
+            autoSellHotbarSlot = 0;
             autoSellState = AutoSellState.SELL_NEXT;
-            autoSellNextActionAt = System.currentTimeMillis() + 500L;
+            autoSellNextActionAt = System.currentTimeMillis() + autoSellPacing.sell();
             log("§aAutoSell: освободился слот, выставляю следующий лот");
         }
     }
@@ -845,10 +864,19 @@ public class AuctionHelper extends Module {
         return isOnAnarchy(anarchy);
     }
 
-    public void startAutoSellRelist(ItemStack item, int saleAnarchy, int trashAnarchy) {
+    public void startAutoSellRelist(ItemStack item, int saleAnarchy, int trashAnarchy, AutoSell.Pacing pacing,
+                                   long previousPrice, long firstListed) {
         if (item == null || item.isEmpty()) return;
-        startAutoSell(false, saleAnarchy, saleAnarchy, trashAnarchy);
-        if (autoSellActive) autoSellOnlyItem = item.copyWithCount(1);
+        startAutoSell(false, saleAnarchy, saleAnarchy, trashAnarchy, pacing);
+        if (autoSellActive) {
+            autoSellOnlyItem = item.copy();
+            autoSellRelistPrice = previousPrice;
+            autoSellFirstListed = firstListed;
+        }
+    }
+
+    public boolean canPauseAutoSell() {
+        return autoSellState == AutoSellState.WAITING_SLOT;
     }
 
     private void sendAnarchy(int anarchy) {
@@ -859,7 +887,7 @@ public class AuctionHelper extends Module {
 
     private void prepareResourceContainer() {
         if (autoSellContainers.isEmpty()) {
-            autoSellContainers.addAll(findContainers(8));
+            autoSellContainers.addAll(findContainers(autoSellPacing.spooky() ? 16 : 8));
             autoSellContainerIndex = 0;
             autoSellContainerPos = autoSellContainers.isEmpty() ? null : autoSellContainers.getFirst();
             autoSellNeedNextContainer = false;
@@ -893,12 +921,13 @@ public class AuctionHelper extends Module {
     }
 
     private void finishAutoSellBatch() {
-        if (!autoSellRejectedItems.isEmpty()) {
+        if (!autoSellRejectedItems.isEmpty() && !autoSellPacing.spooky()) {
             requestTrashAnarchy(autoSellSourcesExhausted || !autoSellAllContainers);
             log("§eAutoSell: переношу непродаваемые предметы в «Мусор»");
             return;
         }
-        if (autoSellAllContainers && !autoSellSourcesExhausted) {
+        if (autoSellAllContainers && !autoSellSourcesExhausted
+                && mc.player.getInventory().getEmptySlot() != -1) {
             requestResourceAnarchy();
             return;
         }
@@ -912,7 +941,7 @@ public class AuctionHelper extends Module {
             log("§7AutoSell: контейнеры собраны, начинаю выставлять предметы");
             return;
         }
-        if (!autoSellRejectedItems.isEmpty()) {
+        if (!autoSellRejectedItems.isEmpty() && !autoSellPacing.spooky()) {
             requestTrashAnarchy(true);
             return;
         }
@@ -970,7 +999,7 @@ public class AuctionHelper extends Module {
         clearAverageSell();
         autoSellState = AutoSellState.SELL_NEXT;
         autoSellNextActionAt = System.currentTimeMillis() + 250L;
-        log("§eAutoSell: " + reason + ", отправлю предмет в «Мусор»");
+        log("§eAutoSell: " + reason + (autoSellPacing.spooky() ? ", оставляю в инвентаре" : ", отправлю предмет в «Мусор»"));
     }
 
     private boolean isRejectedAutoSellItem(ItemStack stack) {
@@ -979,8 +1008,12 @@ public class AuctionHelper extends Module {
     }
 
     private boolean matchesAutoSellTarget(ItemStack stack) {
-        return autoSellOnlyItem.isEmpty() || stack.getItem() == autoSellOnlyItem.getItem()
-                && stack.getName().getString().equals(autoSellOnlyItem.getName().getString());
+        if (!autoSellOnlyItem.isEmpty()) {
+            return stack.getCount() == autoSellOnlyItem.getCount()
+                    && ItemStack.areItemsAndComponentsEqual(stack, autoSellOnlyItem);
+        }
+        AutoSell owner = AutoSell.getInstance();
+        return !autoSellPacing.spooky() || owner != null && owner.isCollectedStock(stack, countAutoSellStack(stack));
     }
 
     private BlockPos findNearestContainer(int radius) {
@@ -1083,89 +1116,86 @@ public class AuctionHelper extends Module {
 
     private void openAutoSellContainer() {
         if (mc.player == null || mc.interactionManager == null || autoSellContainerPos == null) return;
-
-        autoSellContainerHit = findAutoSellContainerHit(autoSellContainerPos);
-        autoSellContainerAngle = AngleUtil.calculateAngle(autoSellContainerHit.getPos());
-        autoSellContainerInteractSent = false;
+        clearAutoSellContainerRotation();
         autoSellContainerOpenStartedAt = System.currentTimeMillis();
-        autoSellNextActionAt = autoSellContainerOpenStartedAt;
-        RotationController.INSTANCE.rotateTo(
-                autoSellContainerAngle,
-                2,
-                AUTO_SELL_CONTAINER_ROTATION,
-                TaskPriority.HIGH_IMPORTANCE_2,
-                this
-        );
+        autoSellNextActionAt = autoSellContainerOpenStartedAt + autoSellPacing.open();
+    }
+
+    private long containerOpenTimeout() {
+        return autoSellPacing.spooky() ? 30_000L : 3_000L + autoSellPacing.open();
     }
 
     private void tryOpenAutoSellContainer() {
-        if (autoSellContainerInteractSent || autoSellContainerHit == null
-                || autoSellContainerAngle == null || mc.player == null || mc.interactionManager == null) {
-            return;
+        if (autoSellContainerInteractSent || mc.player == null || mc.interactionManager == null) return;
+        if (autoSellContainerAngle == null) {
+            BlockHitResult visible = findAutoSellContainerHit(autoSellContainerPos);
+            if (visible == null) {
+                if (autoSellPacing.spooky() && autoSellGoal == null) {
+                    IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+                    if (baritone == null || baritone.getPathingBehavior().isPathing()
+                            || baritone.getCustomGoalProcess().isActive()) return;
+                    var settings = BaritoneAPI.getSettings();
+                    previousBaritoneBreak = settings.allowBreak.value;
+                    previousBaritonePlace = settings.allowPlace.value;
+                    settings.allowBreak.value = false;
+                    settings.allowPlace.value = false;
+                    autoSellBaritone = baritone;
+                    autoSellGoal = new GoalNear(autoSellContainerPos, 2);
+                    baritone.getCustomGoalProcess().setGoalAndPath(autoSellGoal);
+                }
+                return;
+            }
+            cancelAutoSellPath();
+            autoSellContainerAngle = AngleUtil.calculateAngle(visible.getPos());
         }
+        float yawDelta = MathHelper.wrapDegrees(autoSellContainerAngle.getYaw() - mc.player.getYaw());
+        float pitchDelta = autoSellContainerAngle.getPitch() - mc.player.getPitch();
+        float maxStep = autoSellPacing.spooky() ? 180.0F : 16.0F;
+        mc.player.setYaw(mc.player.getYaw() + MathHelper.clamp(yawDelta, -maxStep, maxStep));
+        mc.player.setPitch(mc.player.getPitch() + MathHelper.clamp(pitchDelta, -maxStep, maxStep));
+        if (!autoSellPacing.spooky() && (Math.abs(yawDelta) > 1.0F || Math.abs(pitchDelta) > 1.0F)) return;
+        if (!(mc.player.raycast(mc.player.getBlockInteractionRange(), 1.0F, false) instanceof BlockHitResult hit)
+                || hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(autoSellContainerPos)) return;
 
-        Angle delta = AngleUtil.calculateDelta(
-                RotationController.INSTANCE.getServerAngle(),
-                autoSellContainerAngle
-        );
-        if (Math.abs(delta.getYaw()) > 3.0F || Math.abs(delta.getPitch()) > 3.0F) {
-            return;
-        }
-
-        ActionResult result = mc.interactionManager.interactBlock(
-                mc.player,
-                Hand.MAIN_HAND,
-                autoSellContainerHit
-        );
-        if (result.isAccepted()) {
-            mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-        }
+        ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+        if (result.isAccepted()) mc.player.swingHand(Hand.MAIN_HAND);
         autoSellContainerInteractSent = true;
     }
 
     private BlockHitResult findAutoSellContainerHit(BlockPos pos) {
         Vec3d eye = mc.player.getEyePos();
         Vec3d center = pos.toCenterPos();
-        BlockHitResult nearestVisible = null;
-        double nearestVisibleDistance = Double.MAX_VALUE;
-        Direction nearestSide = Direction.UP;
-        Vec3d nearestPoint = center.add(0.0D, 0.501D, 0.0D);
-        double nearestDistance = nearestPoint.squaredDistanceTo(eye);
-
+        BlockHitResult nearest = null;
+        double maxDistance = mc.player.getBlockInteractionRange();
+        double best = maxDistance * maxDistance;
         for (Direction side : Direction.values()) {
-            Vec3d point = center.add(
-                    side.getOffsetX() * 0.501D,
-                    side.getOffsetY() * 0.501D,
-                    side.getOffsetZ() * 0.501D
-            );
-            double distance = point.squaredDistanceTo(eye);
-            if (distance < nearestDistance) {
-                nearestDistance = distance;
-                nearestSide = side;
-                nearestPoint = point;
-            }
-
-            BlockHitResult ray = mc.world.raycast(new RaycastContext(
-                    eye,
-                    point,
-                    RaycastContext.ShapeType.OUTLINE,
-                    RaycastContext.FluidHandling.NONE,
-                    mc.player
-            ));
-            if (ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().equals(pos)
-                    && distance < nearestVisibleDistance) {
-                nearestVisible = ray;
-                nearestVisibleDistance = distance;
+            Vec3d point = center.add(side.getOffsetX() * .49, side.getOffsetY() * .49, side.getOffsetZ() * .49);
+            BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, point,
+                    RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
+            double distance = eye.squaredDistanceTo(ray.getPos());
+            if (ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().equals(pos) && distance <= best) {
+                nearest = ray;
+                best = distance;
             }
         }
+        return nearest;
+    }
 
-        return nearestVisible != null
-                ? nearestVisible
-                : new BlockHitResult(nearestPoint, nearestSide, pos, false);
+    private void cancelAutoSellPath() {
+        if (autoSellBaritone != null) {
+            if (autoSellBaritone.getCustomGoalProcess().getGoal() == autoSellGoal) {
+                autoSellBaritone.getCustomGoalProcess().onLostControl();
+            }
+            var settings = BaritoneAPI.getSettings();
+            if (!settings.allowBreak.value) settings.allowBreak.value = previousBaritoneBreak;
+            if (!settings.allowPlace.value) settings.allowPlace.value = previousBaritonePlace;
+        }
+        autoSellBaritone = null;
+        autoSellGoal = null;
     }
 
     private void clearAutoSellContainerRotation() {
-        autoSellContainerHit = null;
+        cancelAutoSellPath();
         autoSellContainerAngle = null;
         autoSellContainerInteractSent = false;
         autoSellContainerOpenStartedAt = 0L;
@@ -1220,6 +1250,8 @@ public class AuctionHelper extends Module {
             clientMessage(Text.literal(message));
         }
         autoSellActive = false;
+        pendingAutoSellStack = ItemStack.EMPTY;
+        clearAverageSell();
         autoSellOnlyItem = ItemStack.EMPTY;
         autoSellState = AutoSellState.IDLE;
         autoSellContainerPos = null;
@@ -1249,6 +1281,28 @@ public class AuctionHelper extends Module {
         return autoSellSoldLots;
     }
 
+    private boolean useManualFunTimeBypass() {
+        return !autoSellActive && bypassFunTime.isValue();
+    }
+
+    private int countAutoSellStack(ItemStack expected) {
+        int count = 0;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = mc.player.getInventory().getStack(slot);
+            if (ItemStack.areItemsAndComponentsEqual(stack, expected)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private void submitAutoSell(long price, long now) {
+        pendingAutoSellStack = mc.player.getMainHandStack().copy();
+        pendingAutoSellCount = countAutoSellStack(pendingAutoSellStack);
+        autoSellLastSellPrice = price;
+        autoSellState = AutoSellState.WAITING_SELL_RESULT;
+        autoSellNextActionAt = now + 3_000L;
+        mc.player.networkHandler.sendChatCommand("ah sell " + price);
+    }
+
     private void startAverageSell() {
         ItemStack handStack = mc.player.getMainHandStack();
         if (handStack.isEmpty()) {
@@ -1265,17 +1319,10 @@ public class AuctionHelper extends Module {
         String cacheKey = getAveragePriceCacheKey(handStack);
         PriceCacheEntry cached = averagePriceCache.get(cacheKey);
         long now = System.currentTimeMillis();
-        if (cached != null && (now - cached.timestamp <= 30_000L)) {
+        if (cached != null && !autoSellActive && (now - cached.timestamp <= 30_000L)) {
             averageSellStack = handStack.copy();
             long sellPrice = Math.max(1L, Math.round(cached.unitPrice * Math.max(1, averageSellStack.getCount())));
-            if (autoSellActive) {
-                autoSellLastSellPrice = sellPrice;
-            }
             mc.player.networkHandler.sendChatCommand("ah sell " + sellPrice);
-            if (autoSellActive) {
-                autoSellState = AutoSellState.WAITING_SELL_RESULT;
-                autoSellNextActionAt = now + 1_200L;
-            }
             long secLeft = Math.max(1L, (30_000L - (now - cached.timestamp)) / 1000L);
             clientMessage(Text.literal("§a[AH] Продажа по сохранённой цене (" + secLeft + " сек): §f" + sellPrice));
             return;
@@ -1290,7 +1337,18 @@ public class AuctionHelper extends Module {
         averageStartedAt = System.currentTimeMillis();
         averageLastSeenAuction = averageStartedAt;
 
-        if (bypassFunTime.isValue()) {
+        if (autoSellActive) {
+            averageNextActionAt = now + autoSellPacing.search();
+            averagePageDeadline = averageNextActionAt + 5_000L;
+            averageScanDeadline = 0L;
+            averageSellState = AverageSellState.WAITING_AUCTION;
+            if (autoSellPacing.search() == 0) {
+                averagePendingCommand = null;
+                mc.player.networkHandler.sendChatCommand(getSearchCommand() + " " + name);
+            } else {
+                averagePendingCommand = getSearchCommand() + " " + name;
+            }
+        } else if (useManualFunTimeBypass()) {
             long enterDelay = 1000L + (long) (Math.random() * 2000L);
             averageNextActionAt = averageStartedAt + enterDelay;
             averagePageDeadline = averageStartedAt + 8_000L;
@@ -1311,13 +1369,17 @@ public class AuctionHelper extends Module {
     }
 
     private void processAverageSell(HandledScreen<?> screen) {
-        if (averageSellState == AverageSellState.IDLE || averageSellState == AverageSellState.FINALIZING) return;
+        if (averageSellState == AverageSellState.IDLE || averageSellState == AverageSellState.FINALIZING
+                || averagePendingCommand != null) return;
 
         long now = System.currentTimeMillis();
         averageSellState = AverageSellState.SCANNING;
         if (now < averageNextActionAt) return;
 
-        if (bypassFunTime.isValue()) {
+        if (autoSellActive && autoSellPacing.scan() > 0) {
+            if (averageScanDeadline == 0L) averageScanDeadline = now + autoSellPacing.scan();
+            if (now < averageScanDeadline) return;
+        } else if (useManualFunTimeBypass()) {
             if (averageScanDeadline == 0L) {
                 averageScanDeadline = now + 3000L + (long) (Math.random() * 2000L);
                 log("§7Анализирую цены (" + String.format(Locale.ROOT, "%.1f", (averageScanDeadline - now) / 1000.0F) + " сек)...");
@@ -1340,7 +1402,7 @@ public class AuctionHelper extends Module {
         log("§7Страница " + averagePages + ": найдено §f"
                 + (averagePriceCount - previousCount) + " §7цен");
 
-        int maxPages = bypassFunTime.isValue() ? 1 : 5;
+        int maxPages = useManualFunTimeBypass() ? 1 : 5;
         if (averagePages >= maxPages) {
             prepareAverageSell();
             return;
@@ -1356,7 +1418,7 @@ public class AuctionHelper extends Module {
         log("§7Открываю страницу " + (averagePages + 1));
         mc.interactionManager.clickSlot(screen.getScreenHandler().syncId, nextPage.id, 0,
                 SlotActionType.PICKUP, mc.player);
-        long pageTurnDelay = bypassFunTime.isValue() ? 220L : 400L;
+        long pageTurnDelay = autoSellActive ? autoSellPacing.scan() : useManualFunTimeBypass() ? 220L : 400L;
         averageNextActionAt = now + pageTurnDelay;
         averagePageDeadline = now + 1_200L;
     }
@@ -1454,6 +1516,10 @@ public class AuctionHelper extends Module {
     }
 
     private void prepareAverageSell() {
+        if (averagePriceCount == 0 && autoSellActive && autoSellPacing.spooky() && autoSellRelistPrice > 0) {
+            averagePriceSum = (double) autoSellRelistPrice / Math.max(1, averageSellStack.getCount());
+            averagePriceCount = 1;
+        }
         if (averagePriceCount == 0) {
             if (autoSellActive) {
                 rejectCurrentAutoSellItem("для предмета не найдено цен");
@@ -1462,7 +1528,11 @@ public class AuctionHelper extends Module {
             cancelAverageSell("§c[AH] На страницах не найдено цен", true);
             return;
         }
-        if (bypassFunTime.isValue()) {
+        if (autoSellActive) {
+            averageSellState = AverageSellState.FINALIZING;
+            averageNextActionAt = System.currentTimeMillis() + autoSellPacing.sell();
+            if (mc.player != null) mc.player.closeHandledScreen();
+        } else if (useManualFunTimeBypass()) {
             long sellPrice = Math.max(1L, Math.round(
                     averagePriceSum / averagePriceCount * Math.max(1, averageSellStack.getCount())));
             int digits = String.valueOf(sellPrice).length();
@@ -1486,19 +1556,22 @@ public class AuctionHelper extends Module {
         }
         long sellPrice = Math.max(1L, Math.round(
                 averagePriceSum / averagePriceCount * Math.max(1, averageSellStack.getCount())));
-        if (autoSellActive) {
-            autoSellLastSellPrice = sellPrice;
+        if (autoSellActive && (!ItemStack.areItemsAndComponentsEqual(mc.player.getMainHandStack(), averageSellStack)
+                || mc.player.getMainHandStack().getCount() != averageSellStack.getCount())) {
+            stopAutoSell("§e[AutoSell] Предмет в руке изменился");
+            return;
+        }
+        if (autoSellActive && autoSellPacing.spooky() && autoSellRelistPrice > 0) {
+            long step = Math.clamp(autoSellRelistPrice - sellPrice, 100_000L, 200_000L);
+            sellPrice = Math.max(1, autoSellRelistPrice - step);
         }
         double unitPrice = averagePriceSum / averagePriceCount;
         String cacheKey = getAveragePriceCacheKey(averageSellStack);
-        if (!cacheKey.isEmpty()) {
+        if (!cacheKey.isEmpty() && !autoSellActive) {
             averagePriceCache.put(cacheKey, new PriceCacheEntry(unitPrice, System.currentTimeMillis()));
         }
-        mc.player.networkHandler.sendChatCommand("ah sell " + sellPrice);
-        if (autoSellActive) {
-            autoSellState = AutoSellState.WAITING_SELL_RESULT;
-            autoSellNextActionAt = System.currentTimeMillis() + 1_200L;
-        }
+        if (autoSellActive) submitAutoSell(sellPrice, System.currentTimeMillis());
+        else mc.player.networkHandler.sendChatCommand("ah sell " + sellPrice);
         clientMessage(Text.literal("§a[AH] Продажа по средней цене: §f" + sellPrice
                 + " §7(" + averagePriceCount + " лотов, " + averagePages + " стр.)"));
         clearAverageSell();
@@ -1951,13 +2024,7 @@ public class AuctionHelper extends Module {
             return;
         }
 
-        long now = System.currentTimeMillis();
-        long sig = computeContainerSignature(screen);
-        if (sig != lastAnalyzedSignature) {
-            lastAnalyzedSignature = sig;
-            lastScanTime = now;
-            scanAndAnalyzePage(screen);
-        }
+        refreshPageAnalysis(screen);
 
         if (pageItems.isEmpty()) {
             return;
@@ -2002,6 +2069,66 @@ public class AuctionHelper extends Module {
             int offsetY = (screen.height - event.getBackgroundHeight()) / 2;
             drawStorageTotal(event.getDrawContext(), screen, event.getBackgroundWidth(), offsetX, offsetY);
         }
+    }
+
+    public QuickBuyOffers getQuickBuyOffers(HandledScreen<?> screen) {
+        if (!isState() || mc.player == null || mc.currentScreen != screen || !isQuickBuyScreen(screen)) return null;
+        refreshPageAnalysis(screen);
+
+        long balance = considerBalance.isValue() ? getCachedScoreboardBalance() : Long.MAX_VALUE;
+        AuctionItem cheapestUnit = null;
+        AuctionItem cheapestLot = null;
+        AuctionItem durableArmor = null;
+        boolean hasArmor = false;
+        for (AuctionItem item : pageItems) {
+            if (item.totalPrice() <= 0L || item.totalPrice() > balance) continue;
+            if (cheapestUnit == null || BY_UNIT_PRICE.compare(item, cheapestUnit) < 0) cheapestUnit = item;
+            if (cheapestLot == null || BY_LOT_PRICE.compare(item, cheapestLot) < 0) cheapestLot = item;
+            if (item.armorDurability() >= 0) hasArmor = true;
+            if (item.armorDurability() >= QUICK_BUY_ARMOR_DURABILITY
+                    && (durableArmor == null || BY_LOT_PRICE.compare(item, durableArmor) < 0)) {
+                durableArmor = item;
+            }
+        }
+        return new QuickBuyOffers(cheapestUnit, cheapestLot, durableArmor, hasArmor);
+    }
+
+    public boolean canQuickBuy(HandledScreen<?> screen) {
+        if (mc.player == null || mc.interactionManager == null || mc.currentScreen != screen
+                || mc.player.currentScreenHandler != screen.getScreenHandler()
+                || !screen.getScreenHandler().getCursorStack().isEmpty()
+                || autoSellActive || averageSellState != AverageSellState.IDLE) return false;
+        AutoBuy autoBuy = AutoBuy.getInstance();
+        return autoBuy == null || !autoBuy.isState() || (!autoBuy.isAuctionEnabled() && !autoBuy.isPriceParseActive());
+    }
+
+    public void quickBuy(HandledScreen<?> screen, AuctionItem offer) {
+        if (!isState() || offer == null || lastAnalyzedScreen != screen || !canQuickBuy(screen)
+                || !isQuickBuyScreen(screen)) return;
+
+        var handler = screen.getScreenHandler();
+        int slotId = offer.slotId();
+        if (slotId < 0 || slotId >= handler.slots.size() - 36) return;
+        ItemStack current = handler.getSlot(slotId).getStack();
+        List<Text> tooltip = getItemTooltipLines(current);
+        if (!ItemStack.areEqual(current, offer.snapshot()) || AuctionListingUtil.isUnavailable(current, tooltip)
+                || extractPrice(tooltip) != offer.totalPrice() || extractQuantity(tooltip, current) != offer.count()) {
+            clientMessage(Text.literal("§e[AH] Лот изменился. Выбери его заново."));
+            return;
+        }
+        if (considerBalance.isValue() && offer.totalPrice() > getCachedScoreboardBalance()) return;
+        mc.interactionManager.clickSlot(handler.syncId, slotId, 0, SlotActionType.QUICK_MOVE, mc.player);
+    }
+
+    private boolean isQuickBuyScreen(HandledScreen<?> screen) {
+        if (!(screen instanceof GenericContainerScreen) || !isAuctionScreen(screen) || isAuctionStorageScreen(screen)) {
+            return false;
+        }
+        String name = screen.getTitle().getString().toLowerCase(Locale.ROOT).replace('ё', 'е');
+        return !name.contains("подтверж") && !name.contains("покупка") && !name.contains("покупки")
+                && !name.contains("confirm") && !name.contains("purchase")
+                && !name.contains("мои лоты") && !name.contains("my listings")
+                && !name.contains("история") && !name.contains("history");
     }
 
     private long getCachedScoreboardBalance() {
@@ -2145,6 +2272,15 @@ public class AuctionHelper extends Module {
                 || name.contains("put");
     }
 
+    private void refreshPageAnalysis(HandledScreen<?> screen) {
+        long signature = computeContainerSignature(screen);
+        if (screen != lastAnalyzedScreen || signature != lastAnalyzedSignature) {
+            scanAndAnalyzePage(screen);
+            lastAnalyzedScreen = screen;
+            lastAnalyzedSignature = signature;
+        }
+    }
+
     private void scanAndAnalyzePage(HandledScreen<?> screen) {
         isScanningPage = true;
         try {
@@ -2197,7 +2333,10 @@ public class AuctionHelper extends Module {
                 }
 
                 double effectivePrice = pricePerUnit / durabilityFactor;
-                pageItems.add(new AuctionItem(slot.id, totalPrice, count, maxDurability, currentDurability, effectivePrice));
+                int armorDurability = maxDurability > 0 && stack.isIn(ItemTags.ARMOR_ENCHANTABLE)
+                        ? (int) (100L * currentDurability / maxDurability) : -1;
+                pageItems.add(new AuctionItem(slot.id, totalPrice, extractQuantity(tooltip, stack),
+                        armorDurability, effectivePrice, stack.copy()));
                 totalEffectivePrice += effectivePrice;
                 pricedItemCount++;
                 if (effectivePrice < minEffectivePrice) {
@@ -2218,8 +2357,10 @@ public class AuctionHelper extends Module {
 
     private long computeContainerSignature(HandledScreen<?> screen) {
         if (screen == null || screen.getScreenHandler() == null) return 0L;
-        boolean filterKnockback = knockbackSwords.isValue();
-        long hash = 31L * (1125899906842624L + screen.getScreenHandler().syncId) + (filterKnockback ? 1 : 0);
+        long hash = Objects.hash(screen.getScreenHandler().syncId, knockbackSwords.isValue(),
+                minimumDurability.getValue(), enchantedOnly.isValue(), countGroup.isValue(), countValue.getInt(),
+                countMode.getSelected(), armorGroup.isValue(), armorNoDurability.isValue(), armorEnchants.getSelected(),
+                maceGroup.isValue(), maceEnchants.getSelected(), noSilkTouch.isValue(), noLevel3.isValue(), noCombined.isValue());
         int containerSlots = Math.max(0, screen.getScreenHandler().slots.size() - 36);
         for (int i = 0; i < containerSlots; i++) {
             Slot slot = screen.getScreenHandler().getSlot(i);
@@ -2230,12 +2371,7 @@ public class AuctionHelper extends Module {
             ItemStack stack = slot.getStack();
             int itemId = Item.getRawId(stack.getItem());
             int count = stack.getCount();
-            int damage = stack.getDamage();
-            int compHash = Objects.hashCode(stack.get(DataComponentTypes.LORE));
-            hash = 31L * hash + ((long) itemId << 20) + ((long) count << 12) + (damage ^ compHash);
-            if (filterKnockback && stack.isIn(ItemTags.SWORDS)) {
-                hash = 31L * hash + Objects.hashCode(stack.get(DataComponentTypes.ENCHANTMENTS));
-            }
+            hash = 31L * hash + ((long) itemId << 20) + ((long) count << 12) + stack.getComponents().hashCode();
         }
         return hash;
     }
@@ -2497,10 +2633,18 @@ public class AuctionHelper extends Module {
         pageItems.clear();
         averageEffectivePrice = 0.0D;
         minEffectivePrice = Double.MAX_VALUE;
+        lastAnalyzedScreen = null;
         lastAnalyzedSignature = Long.MIN_VALUE;
     }
 
-    private record AuctionItem(int slotId, long totalPrice, int count, int maxDurability, int currentDurability, double effectivePrice) {
+    public record AuctionItem(int slotId, long totalPrice, int count, int armorDurability,
+                              double effectivePrice, ItemStack snapshot) {
+        public double unitPrice() {
+            return (double) totalPrice / count;
+        }
+    }
+
+    public record QuickBuyOffers(AuctionItem cheapestUnit, AuctionItem cheapestLot, AuctionItem durableArmor, boolean hasArmor) {
     }
     private record AverageCandidate(double pricePerUnit, long totalPrice, int quantity) {
     }
@@ -2527,7 +2671,6 @@ public class AuctionHelper extends Module {
         SELL_NEXT,
         SELLING,
         RETRY_AUCTION,
-        RETRY_SAME_PRICE,
         WAITING_SELL_RESULT,
         WAITING_SLOT
     }

@@ -28,6 +28,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Pattern;
 
 public final class BotsPanel {
     private static final float SIDEBAR_W = 122;
@@ -35,7 +37,9 @@ public final class BotsPanel {
     private static final float BOT_ROW = 31;
     private static final float SLOT = 20;
     private static final float SLOT_PITCH = 22;
-    private static final float CHAT_LINE = 11;
+    private static final float CHAT_PADDING = 8;
+    private static final float NOTICE_LINE = 17;
+    private static final Pattern LINE_BREAK = Pattern.compile("\\R");
     private static final String[] TABS_RU = {"Чат", "Инвентарь", "Настройки", "Общее", "Модули", "Уведомления", "Экран"};
     private static final String[] TABS_EN = {"Chat", "Inventory", "Settings", "General", "Modules", "Alerts", "Screen"};
     private static final int NAME = 0, ADDRESS = 1, CHAT = 2, BROADCAST = 3;
@@ -66,7 +70,7 @@ public final class BotsPanel {
     private int selectedSlot = -1;
     private Rect panel;
     private Rect list;
-    private Rect chatArea;
+    private Rect historyArea;
     private final Rect[] fields = new Rect[6];
 
     public void open() {
@@ -88,6 +92,7 @@ public final class BotsPanel {
         hoverBlend = 1.0F - (float) Math.exp(-elapsed / 0.05F);
         buttons.clear();
         java.util.Arrays.fill(fields, null);
+        historyArea = null;
         List<BotSession> sessions = BotSessions.sessions();
         for (BotSession session : sessions) if (!forgotten.contains(session.getName())) known.putIfAbsent(session.getName(), session.getAddress());
         BotSession current = resolveSelected(sessions);
@@ -107,16 +112,16 @@ public final class BotsPanel {
         button(matrix, "Toolbar:disconnect", new Rect(x + width - 86, y, 86, 22), null,
                 ru ? "Отключить всех" : "Disconnect all", MenuKit.Kind.DANGER, canDisconnect, mouseX, mouseY);
         MenuStyle.separator(matrix, x, y + 29, width, false);
-        renderSidebar(matrix, sessions, current, x, y + 37, SIDEBAR_W, height - 51, mouseX, mouseY);
+        renderSidebar(matrix, sessions, x, y + 37, SIDEBAR_W, height - 51, mouseX, mouseY);
 
         float mx = x + SIDEBAR_W + GAP;
         float mw = width - SIDEBAR_W - GAP;
-        float top = y + 37;
+        float top = y + 34;
         float bottom = y + height - 16;
         if (current != null) renderBotHeader(matrix, current, mx, top, mw, mouseX, mouseY);
         else renderOfflineHeader(matrix, mx, top, mw, mouseX, mouseY);
         renderTabs(matrix, mx, top + 44, mw, mouseX, mouseY);
-        float contentTop = top + 91;
+        float contentTop = top + 88;
         float contentH = bottom - contentTop;
         pageFade.render(tab, () -> {
             if (tab == 3) {
@@ -139,7 +144,7 @@ public final class BotsPanel {
 
         if (!status.isEmpty() && System.currentTimeMillis() - statusTime < 6000) {
             float alpha = Math.min(1.0F, (6000 - (System.currentTimeMillis() - statusTime)) / 400.0F);
-            MenuKit.rightCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(status, mw - 10, 7.5F), x + width - 6, y + height - 5,
+            MenuKit.rightCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(singleLine(status), mw - 10, 7.5F), x + width - 6, y + height - 5,
                     ColorUtil.multAlpha(statusColor, alpha));
         }
     }
@@ -147,16 +152,14 @@ public final class BotsPanel {
     private BotSession resolveSelected(List<BotSession> sessions) {
         BotSession found = selected == null ? null : BotSessions.find(selected);
         if (found == null && selected != null && known.containsKey(selected)) return null;
-        if (found == null && !sessions.isEmpty()) {
-            found = sessions.get(0);
-            selected = found.getName();
-            selectedSlot = -1;
+        if (found == null) {
+            found = sessions.stream().filter(session -> known.containsKey(session.getName())).findFirst().orElse(null);
+            selectBot(found == null ? null : found.getName());
         }
-        if (found == null) selected = null;
         return found;
     }
 
-    private void renderSidebar(MatrixStack matrix, List<BotSession> sessions, BotSession current, float x, float y, float w, float h,
+    private void renderSidebar(MatrixStack matrix, List<BotSession> sessions, float x, float y, float w, float h,
                                int mouseX, int mouseY) {
         boolean ru = MenuDescriptionLocalizer.isRussian();
         MenuStyle.fill(matrix, x, y, w, h, 8, MenuStyle.card());
@@ -178,7 +181,7 @@ public final class BotsPanel {
         scissor.push(matrix.peek().getPositionMatrix(), list.x, list.y, list.width, list.height);
         try {
             for (int i = 0; i < names.size(); i++) {
-                Rect row = new Rect(list.x, list.y + i * BOT_ROW + listSmooth, list.width - 4, BOT_ROW - 3);
+                Rect row = new Rect(list.x, list.y + i * BOT_ROW + listSmooth, list.width, BOT_ROW - 3);
                 if (row.y + row.height < list.y || row.y > list.y + list.height) continue;
                 BotSession session = BotSessions.find(names.get(i));
                 if (session != null) renderBotRow(matrix, session, row, names.get(i).equals(selected), mouseX, mouseY);
@@ -258,7 +261,7 @@ public final class BotsPanel {
             sub = String.format(Locale.ROOT, "%.0f HP", hp) + "  " + worldName(session.getPlayer());
             subColor = hp > 12 ? ColorUtil.multAlpha(MenuStyle.MUTED, 0.95F) : hp > 6 ? MenuKit.AMBER : MenuKit.RED;
         } else {
-            sub = stateText(session);
+            sub = singleLine(stateText(session));
             subColor = ColorUtil.multAlpha(stateColor, 0.9F);
         }
         MenuKit.leftCentered(matrix, MenuStyle.font(8.5F), MenuStyle.fit(sub, textW, 8.5F), tx, row.y + 23, subColor);
@@ -281,8 +284,6 @@ public final class BotsPanel {
             if (pick > 0.01F) {
                 MenuStyle.fill(matrix, rect.x, rect.y, rect.width, rect.height, 5,
                         ColorUtil.multAlpha(MenuStyle.accent(), pick * 0.14F));
-                MenuStyle.fill(matrix, rect.x + 10, rect.y + rect.height - 1, rect.width - 20, 1, 0.5F,
-                        ColorUtil.multAlpha(MenuStyle.accent(), pick));
             }
             int color = i == tab ? MenuStyle.TEXT : ColorUtil.overCol(MenuStyle.MUTED, MenuStyle.TEXT, hv * 0.6F);
             MenuKit.centered(matrix, MenuStyle.medium(9.0F), tabs[i], rect.x + rect.width / 2, rect.y + rect.height / 2, color);
@@ -295,13 +296,10 @@ public final class BotsPanel {
         float cx = x + w / 2;
         float cy = y + h / 2 - 8;
         MenuKit.icon(matrix, "\uE0BE", cx, cy - 16, 16, ColorUtil.multAlpha(MenuStyle.MUTED, 0.45F));
-        MenuKit.centered(matrix, MenuStyle.medium(11.0F),
-                empty ? (ru ? "Ботов пока нет" : "No bots yet") : (ru ? "Выберите бота слева" : "Select a bot on the left"),
-                cx, cy + 6, MenuStyle.TEXT);
-        MenuKit.centered(matrix, MenuStyle.font(9.5F),
-                empty ? (ru ? "Ник и адрес внизу слева, бот зайдёт сам" : "Enter nickname and address on the bottom left")
-                        : (ru ? "Здесь появится его чат, инвентарь и функции" : "Its chat, inventory and modules will appear here"),
-                cx, cy + 20, MenuStyle.MUTED);
+        String title = empty ? MenuKit.tr("Ботов пока нет", "No bots yet") : selected == null ? MenuKit.tr("Выберите бота слева", "Select a bot on the left") : MenuKit.tr("Бот не подключён", "Bot is not connected");
+        String hint = empty ? MenuKit.tr("Введите ник бота и адрес сервера", "Enter a bot nickname and server address") : selected == null ? "" : MenuKit.tr("Нажмите «Подключить» над вкладками", "Click Connect above the tabs");
+        MenuKit.centered(matrix, MenuStyle.medium(9.5F), title, cx, cy + 6, MenuStyle.TEXT);
+        MenuKit.centered(matrix, MenuStyle.font(8), hint, cx, cy + 19, MenuStyle.MUTED);
         if (empty) {
             String fieldWord = ru ? "поле" : "field";
             String connectWord = ru ? "подключить" : "connect";
@@ -343,7 +341,7 @@ public final class BotsPanel {
                     player.getBlockX(), player.getBlockY(), player.getBlockZ(),
                     session.getTickMillis());
         }
-        MenuKit.leftCentered(matrix, MenuStyle.font(9.0F), MenuStyle.fit(info, w - 20, 9.0F), x + 10, y + 28,
+        MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(singleLine(info), w - 20, 7.5F), x + 10, y + 29,
                 MenuStyle.MUTED);
 
         float right = x + w - 8;
@@ -372,7 +370,7 @@ public final class BotsPanel {
                 x + 10, y + 12, MenuStyle.TEXT);
         if (selected == null) return;
         String reason = BotPreferences.disconnectReason(selected);
-        MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(reason.isBlank() ? MenuKit.tr("Не подключён", "Not connected") : reason, w - 20, 7.5F),
+        MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(reason.isBlank() ? MenuKit.tr("Не подключён", "Not connected") : singleLine(reason), w - 20, 7.5F),
                 x + 10, y + 29, reason.isBlank() ? MenuStyle.MUTED : MenuKit.RED);
         button(matrix, "Reconnect:" + selected, new Rect(x + w - 100, y + 3, 92, 18), null,
                 MenuKit.tr("Подключить", "Connect"), MenuKit.Kind.PRIMARY, true, mouseX, mouseY);
@@ -380,30 +378,39 @@ public final class BotsPanel {
 
     private void renderChat(MatrixStack matrix, BotSession session, float x, float y, float w, float h, int mouseX, int mouseY) {
         float inputH = MenuKit.CONTROL_H;
-        chatArea = new Rect(x, y, w, h - inputH - 6);
-        MenuStyle.fill(matrix, chatArea.x, chatArea.y, chatArea.width, chatArea.height, 8, MenuStyle.card());
+        historyArea = new Rect(x, y, w, h - inputH - 6);
+        MenuStyle.fill(matrix, x, y, w, historyArea.height, 8, MenuStyle.card());
         FontRenderer font = MenuStyle.font(7.5F);
-        List<String> lines = new ArrayList<>();
-        for (String message : session.recentChat(50)) lines.addAll(wrap(message, font, chatArea.width - 22));
-        float inner = chatArea.height - 12;
-        float contentHeight = lines.size() * CHAT_LINE;
-        float maximum = Math.max(0, contentHeight - inner);
+        float lineHeight = Math.max(11, font.getStringHeight("Аg") + 3);
+        float innerHeight = historyArea.height - 2 * CHAT_PADDING;
+        List<ChatLine> lines = new ArrayList<>();
+        for (String message : session.recentChat(50)) {
+            int color = chatColor(message);
+            for (String paragraph : LINE_BREAK.split(message, -1)) {
+                for (String line : wrap(paragraph, font, (int) (w - 2 * CHAT_PADDING - 2))) {
+                    lines.add(new ChatLine(line, color));
+                }
+            }
+        }
+        float maximum = Math.max(0, lines.size() * lineHeight - innerHeight);
         chatScroll = Math.max(0, Math.min(maximum, chatScroll));
         chatSmooth = (float) MathUtil.interpolateSmooth(2, chatSmooth, chatScroll);
         chatSmooth = Math.max(0, Math.min(maximum, chatSmooth));
         if (lines.isEmpty()) {
             MenuKit.centered(matrix, MenuStyle.font(8), session.getState() == BotSession.State.PLAYING ? MenuKit.tr("Чат пока пуст", "Chat is empty") : MenuKit.tr("Бот не в игре", "Bot is not in game"),
-                    chatArea.x + chatArea.width / 2, chatArea.y + chatArea.height / 2, MenuStyle.MUTED);
+                    x + w / 2, y + historyArea.height / 2, MenuStyle.MUTED);
         } else {
             var scissor = Main.getInstance().getScissorManager();
-            scissor.push(matrix.peek().getPositionMatrix(), chatArea.x, chatArea.y + 4, chatArea.width, chatArea.height - 8);
+            scissor.push(matrix.peek().getPositionMatrix(), x + CHAT_PADDING, y + CHAT_PADDING, w - 2 * CHAT_PADDING, innerHeight);
             try {
-                float baseY = chatArea.y + chatArea.height - 6 - CHAT_LINE / 2 + chatSmooth;
+                float innerBottom = y + historyArea.height - CHAT_PADDING;
+                float baseY = innerBottom - lineHeight / 2 + chatSmooth;
                 for (int i = lines.size() - 1; i >= 0; i--) {
-                    float ly = baseY - (lines.size() - 1 - i) * CHAT_LINE;
-                    if (ly < chatArea.y - CHAT_LINE) break;
-                    if (ly > chatArea.y + chatArea.height) continue;
-                    MenuKit.leftCentered(matrix, font, lines.get(i), chatArea.x + 10, ly, chatColor(lines.get(i)));
+                    float ly = baseY - (lines.size() - 1 - i) * lineHeight;
+                    if (ly + lineHeight / 2 <= y + CHAT_PADDING) break;
+                    if (ly - lineHeight / 2 >= innerBottom) continue;
+                    ChatLine line = lines.get(i);
+                    MenuKit.leftCentered(matrix, font, line.text(), x + CHAT_PADDING + 1, ly, line.color());
                 }
             } finally {
                 scissor.pop();
@@ -502,8 +509,8 @@ public final class BotsPanel {
         }
         ItemStack stack = slots.get(id).getStack();
         if (!stack.isEmpty()) {
-            int ix = Math.round(sx + 3);
-            int iy = Math.round(sy + 3);
+            int ix = Math.round(sx + (SLOT - 16) / 2);
+            int iy = Math.round(sy + (SLOT - 16) / 2);
             context.drawItem(stack, ix, iy);
             context.drawStackOverlay(MinecraftClient.getInstance().textRenderer, stack, ix, iy);
         }
@@ -527,7 +534,8 @@ public final class BotsPanel {
             float onProgress = progress("ModuleOn:" + module + ":" + session.getName(), on);
             MenuStyle.fill(matrix, cx, cy, cardW, cardH, 8, ColorUtil.overCol(MenuStyle.card(), MenuStyle.cardHover(), hv));
             if (onProgress > 0.01F) MenuStyle.fill(matrix, cx, cy, cardW, cardH, 8, ColorUtil.multAlpha(MenuStyle.accent(), onProgress * 0.09F));
-            MenuKit.leftCentered(matrix, MenuStyle.medium(9), module, cx + 12, cy + 16, usable ? MenuStyle.TEXT : MenuStyle.MUTED);
+            MenuKit.leftCentered(matrix, MenuStyle.medium(9), MenuStyle.fitMedium(module, cardW - 84, 9), cx + 12, cy + 16,
+                    usable ? MenuStyle.TEXT : MenuStyle.MUTED);
             String sub = !usable ? MenuKit.tr("Бот не в игре", "Bot is not in game") : on ? MenuKit.tr("Работает", "Running") : MenuKit.tr("Выключена", "Disabled");
             MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), sub, cx + 12, cy + 31,
                     on && usable ? MenuKit.GREEN : MenuStyle.MUTED);
@@ -614,12 +622,13 @@ public final class BotsPanel {
 
     private void renderOfflineRow(MatrixStack matrix, String name, Rect row, int mouseX, int mouseY) {
         String key = "Select:" + name;
-        float over = progress(key, row.hover(mouseX, mouseY));
-        MenuStyle.fill(matrix, row.x, row.y, row.width, row.height, 5,
+        float over = progress(key, list.hover(mouseX, mouseY) && row.hover(mouseX, mouseY));
+        MenuStyle.fill(matrix, row.x, row.y, row.width, row.height, 6,
                 name.equals(selected) ? ColorUtil.multAlpha(MenuStyle.accent(), 0.12F) : ColorUtil.multAlpha(0x12FFFFFF, over));
-        icon(matrix, "bot", row.x + 13, row.y + 13, 13, MenuStyle.MUTED);
-        MenuKit.leftCentered(matrix, MenuStyle.medium(8), MenuStyle.fit(name, row.width - 37, 8), row.x + 28, row.y + 9, MenuStyle.TEXT);
-        MenuKit.leftCentered(matrix, MenuStyle.font(6.5F), MenuKit.tr("Не подключён", "Not connected"), row.x + 28, row.y + 21, MenuStyle.MUTED);
+        icon(matrix, "bot", row.x + 18, row.y + row.height / 2, 13, MenuStyle.MUTED);
+        MenuKit.leftCentered(matrix, MenuStyle.medium(8.5F), MenuStyle.fitMedium(name, row.width - 41, 8.5F),
+                row.x + 35, row.y + 11, MenuStyle.TEXT);
+        MenuKit.leftCentered(matrix, MenuStyle.font(7), MenuKit.tr("Не подключён", "Not connected"), row.x + 35, row.y + 23, MenuStyle.MUTED);
         buttons.put(key, new Hit(row, list));
     }
 
@@ -638,7 +647,8 @@ public final class BotsPanel {
         int[] indexes = {PASSWORD, COMMAND};
         for (int i = 0; i < indexes.length; i++) {
             int index = indexes[i];
-            float fx = x + i % 2 * (half + 8), fy = y + i / 2 * 44;
+            float fx = x + i * (half + 8);
+            float fy = y;
             MenuKit.caption(matrix, labels[i], fx + 2, fy + 3);
             fields[index] = new Rect(fx, fy + 14, half, 22);
             String shown = index == PASSWORD ? "•".repeat(inputs[index].length()) : inputs[index];
@@ -674,17 +684,19 @@ public final class BotsPanel {
             MenuKit.centered(matrix, MenuStyle.font(8), MenuKit.tr("Здесь появятся события бота и фарма", "Bot and farming events will appear here"), x + w / 2, y + h / 2 + 12, MenuStyle.MUTED);
             return;
         }
-        chatArea = new Rect(x + 7, y + 6, w - 14, h - 12);
-        int count = Math.max(1, (int) (chatArea.height / 17));
-        int skip = Math.max(0, Math.min(Math.max(0, notices.size() - count), (int) (chatScroll / 17)));
+        historyArea = new Rect(x + CHAT_PADDING, y + CHAT_PADDING, w - 2 * CHAT_PADDING, h - 2 * CHAT_PADDING);
+        int count = Math.max(1, (int) (historyArea.height / NOTICE_LINE));
+        chatScroll = Math.max(0, Math.min(Math.max(0, notices.size() - count) * NOTICE_LINE, chatScroll));
+        int skip = (int) (chatScroll / NOTICE_LINE);
         int start = Math.max(0, notices.size() - count - skip);
         for (int i = start; i < Math.min(notices.size(), start + count); i++) {
             var notice = notices.get(i);
             String time = java.time.Instant.ofEpochMilli(notice.time()).atZone(java.time.ZoneId.systemDefault())
                     .toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
-            float lineY = chatArea.y + (i - start) * 17 + 8;
-            MenuKit.leftCentered(matrix, MenuStyle.font(6.5F), time, chatArea.x, lineY, MenuStyle.MUTED);
-            MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(notice.text(), w - 51, 7.5F), chatArea.x + 31, lineY, chatColor(notice.text()));
+            float lineY = historyArea.y + (i - start + 0.5F) * NOTICE_LINE;
+            MenuKit.leftCentered(matrix, MenuStyle.font(6.5F), time, historyArea.x, lineY, MenuStyle.MUTED);
+            MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(singleLine(notice.text()), historyArea.width - 31, 7.5F),
+                    historyArea.x + 31, lineY, chatColor(notice.text()));
         }
     }
 
@@ -693,12 +705,14 @@ public final class BotsPanel {
         icon(matrix, "monitor", x + w / 2, y + 26, 22, MenuStyle.accent());
         MenuKit.centered(matrix, MenuStyle.medium(9), session.isActive() ? MenuKit.tr("Вы управляете этим ботом", "You are controlling this bot") : MenuKit.tr("Экран ", "Screen of ") + session.getName(), x + w / 2, y + 51, MenuStyle.TEXT);
         String currentScreen = session.getScreen() == null ? MenuKit.tr("Игровой мир", "Game world") : session.getScreen().getTitle().getString();
-        MenuKit.centered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(currentScreen, w - 24, 7.5F), x + w / 2, y + 68, MenuStyle.MUTED);
+        MenuKit.centered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(singleLine(currentScreen), w - 24, 7.5F), x + w / 2, y + 68,
+                MenuStyle.MUTED);
         if (session.getPlayer() != null) {
-            String position = String.format(Locale.ROOT, "XYZ %.0f / %.0f / %.0f  ·  %.0f HP", session.getPlayer().getX(), session.getPlayer().getY(), session.getPlayer().getZ(), session.health());
+            String position = String.format(Locale.ROOT, "XYZ %.0f %.0f %.0f    %.0f HP",
+                    session.getPlayer().getX(), session.getPlayer().getY(), session.getPlayer().getZ(), session.health());
             MenuKit.centered(matrix, MenuStyle.font(7), position, x + w / 2, y + 84, MenuStyle.MUTED);
         }
-        button(matrix, "Switch:" + session.getName(), new Rect(x + w / 2 - 89, y + Math.min(h - 32, 105), 178, 23), null,
+        button(matrix, "View:" + session.getName(), new Rect(x + w / 2 - 89, y + Math.min(h - 32, 105), 178, 23), null,
                 session.isActive() ? MenuKit.tr("Этот экран уже открыт", "This screen is already open") : MenuKit.tr("Открыть экран бота", "Open bot screen"), MenuKit.Kind.PRIMARY,
                 !session.isActive() && session.getState() == BotSession.State.PLAYING, mouseX, mouseY);
     }
@@ -716,31 +730,25 @@ public final class BotsPanel {
 
     private void field(MatrixStack matrix, float x, float y, float w, float h, String value, String placeholder,
                        boolean focused, boolean selectAll) {
-        MenuKit.field(matrix, x, y, w, h, value, placeholder, focused, selectAll);
+        MenuKit.field(matrix, x, y, w, h, singleLine(value), placeholder, focused, selectAll);
     }
 
-    private List<String> wrap(String text, FontRenderer font, float width) {
+    private static String singleLine(String text) {
+        return LINE_BREAK.matcher(text).replaceAll(" ");
+    }
+
+    private static List<String> wrap(String text, FontRenderer font, int width) {
         List<String> result = new ArrayList<>();
-        StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String candidate = line.isEmpty() ? word : line + " " + word;
-            if (font.getStringWidth(candidate) <= width) {
-                line.setLength(0);
-                line.append(candidate);
-                continue;
-            }
-            if (!line.isEmpty()) result.add(line.toString());
-            line.setLength(0);
-            String rest = word;
-            while (font.getStringWidth(rest) > width && rest.length() > 1) {
-                int cut = rest.length() - 1;
-                while (cut > 1 && font.getStringWidth(rest.substring(0, cut)) > width) cut--;
-                result.add(rest.substring(0, cut));
-                rest = rest.substring(cut);
-            }
-            line.append(rest);
+        String remaining = text;
+        while (!remaining.isEmpty() && font.getStringWidth(remaining) > width) {
+            int end = font.trimToWidth(remaining, width).length();
+            if (end == 0) end = Character.charCount(remaining.codePointAt(0));
+            int space = remaining.lastIndexOf(' ', end);
+            if (space > 0 && !remaining.substring(0, space).isBlank()) end = space;
+            result.add(remaining.substring(0, end).stripTrailing());
+            remaining = remaining.substring(end).stripLeading();
         }
-        if (!line.isEmpty() || result.isEmpty()) result.add(line.toString());
+        if (!remaining.isEmpty() || result.isEmpty()) result.add(remaining);
         return result;
     }
 
@@ -821,16 +829,10 @@ public final class BotsPanel {
         BotSession current = selected == null ? null : BotSessions.find(selected);
         switch (parts[0]) {
             case "Connect" -> connect();
-            case "Tab" -> {
-                tab = Integer.parseInt(parts[1]);
-                chatScroll = 0;
-            }
+            case "Tab" -> selectTab(Integer.parseInt(parts[1]));
             case "Select" -> {
                 if (!parts[1].equals(selected)) {
-                    selected = parts[1];
-                    selectedSlot = -1;
-                    chatScroll = chatSmooth = 0;
-                    settingsFor = null;
+                    selectBot(parts[1]);
                     if (BotSessions.find(selected) == null) {
                         inputs[NAME] = selected;
                         inputs[ADDRESS] = known.getOrDefault(selected, "");
@@ -857,7 +859,7 @@ public final class BotsPanel {
                 known.remove(name);
                 forgotten.add(name);
                 BotPreferences.forget(name);
-                selected = settingsFor = null;
+                selectBot(null);
                 say(name + MenuKit.tr(" удалён из списка", " removed from list"), MenuStyle.MUTED);
             }
             case "ModuleSettings" -> {
@@ -904,7 +906,7 @@ public final class BotsPanel {
                 if (parts[1].equals("connect")) connectAll();
                 else disconnectAll();
             }
-            case "Switch" -> {
+            case "Switch", "View" -> {
                 BotSession session = BotSessions.find(parts[1]);
                 if (session == null) return;
                 if (BotSessions.switchTo(session)) say(MenuKit.tr("Теперь ты за ", "Now controlling ") + session.getName(), MenuKit.GREEN);
@@ -945,8 +947,7 @@ public final class BotsPanel {
         }
         known.put(name, address);
         forgotten.remove(name);
-        selected = name;
-        selectedSlot = -1;
+        selectBot(name);
         say(name + MenuKit.tr(" заходит на ", " joining ") + address, MenuStyle.MUTED);
         inputs[NAME] = "";
     }
@@ -987,7 +988,7 @@ public final class BotsPanel {
         }
         BotSessions.sendChat(session, message);
         inputs[CHAT] = "";
-        chatScroll = 0;
+        chatScroll = chatSmooth = 0;
     }
 
     private void broadcast() {
@@ -1068,10 +1069,26 @@ public final class BotsPanel {
         return "ботов";
     }
 
+    private void selectBot(String name) {
+        if (Objects.equals(selected, name)) return;
+        selected = name;
+        settingsFor = null;
+        selectedSlot = -1;
+        historyArea = null;
+        chatScroll = chatSmooth = 0;
+    }
+
+    private void selectTab(int index) {
+        if (tab == index) return;
+        tab = index;
+        historyArea = null;
+        chatScroll = chatSmooth = 0;
+    }
+
     public boolean keyPressed(int key, int modifiers) {
         if (editing < 0) {
             if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_7 && (modifiers & GLFW.GLFW_MOD_ALT) != 0) {
-                tab = key - GLFW.GLFW_KEY_1;
+                selectTab(key - GLFW.GLFW_KEY_1);
                 return true;
             }
             return false;
@@ -1083,7 +1100,7 @@ public final class BotsPanel {
             if (clip != null) type(clip.strip());
         } else if (key == GLFW.GLFW_KEY_BACKSPACE) {
             String value = inputs[editing];
-            inputs[editing] = selectAll || value.isEmpty() ? "" : value.substring(0, value.length() - 1);
+            inputs[editing] = selectAll || value.isEmpty() ? "" : value.substring(0, value.offsetByCodePoints(value.length(), -1));
             selectAll = false;
         } else if (key == GLFW.GLFW_KEY_TAB) {
             if (editing == NAME || editing == ADDRESS) editing = editing == NAME ? ADDRESS : NAME;
@@ -1122,11 +1139,16 @@ public final class BotsPanel {
             default -> 256;
         };
         StringBuilder builder = new StringBuilder(value);
-        for (char character : text.toCharArray()) {
-            if (builder.length() >= limit) break;
+        String pasted = singleLine(text);
+        for (int offset = 0; offset < pasted.length(); ) {
+            int character = pasted.codePointAt(offset);
+            int length = Character.charCount(character);
+            if (builder.length() + length > limit) break;
+            offset += length;
             if (editing == NAME && !(Character.isLetterOrDigit(character) && character < 128 || character == '_')) continue;
             if (editing == ADDRESS && Character.isWhitespace(character)) continue;
-            builder.append(character);
+            if (Character.isISOControl(character)) continue;
+            builder.appendCodePoint(character);
         }
         inputs[editing] = builder.toString();
     }
@@ -1136,13 +1158,14 @@ public final class BotsPanel {
             listScroll += (float) amount * 24;
             return true;
         }
-        if ((tab == 0 || tab == 5) && chatArea != null && chatArea.hover(x, y)) {
-            chatScroll += (float) amount * (tab == 5 ? -22 : 22);
-            if (tab == 5) chatScroll = Math.max(0, chatScroll);
+        if (historyArea != null && historyArea.hover(x, y)) {
+            chatScroll += (float) amount * (tab == 5 ? NOTICE_LINE : 22);
             return true;
         }
         return false;
     }
+
+    private record ChatLine(String text, int color) {}
 
     private record Hit(Rect rect, Rect clip, boolean enabled) {
         private Hit(Rect rect, Rect clip) { this(rect, clip, true); }

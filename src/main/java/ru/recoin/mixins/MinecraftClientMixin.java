@@ -52,6 +52,11 @@ public abstract class MinecraftClientMixin implements QuickImports {
     private void recoin$protectAutomatedItemTransaction(CallbackInfo ci) {
         if (ru.recoin.common.util.entity.PlayerInventoryComponent.isInventoryActionBusy()) ci.cancel();
     }
+    @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
+    private void recoin$prepareFunTimeUse(CallbackInfo ci) {
+        var noSlow = ru.recoin.implement.features.modules.movement.NoSlow.getInstance();
+        if (noSlow != null && noSlow.prepareFunTimeUse()) ci.cancel();
+    }
     @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
     private void recoin$tvScreenClick(CallbackInfoReturnable<Boolean> cir) {
         if (ru.recoin.implement.features.modules.render.TVScreens.handleAttack()) cir.setReturnValue(false);
@@ -105,6 +110,8 @@ public abstract class MinecraftClientMixin implements QuickImports {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void recoin$globalTick(CallbackInfo ci) {
+        ru.recoin.implement.features.modules.misc.Unhook.tick(mc);
+        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return;
         ru.recoin.common.util.session.SharedSession.tick();
         ru.recoin.implement.features.modules.render.TVScreens.globalTick();
         if (ru.recoin.core.Main.getInstance() != null) ru.recoin.core.Main.getInstance().getAttackPerpetrator().getAttackHandler().onClientTickStart();
@@ -182,6 +189,10 @@ public abstract class MinecraftClientMixin implements QuickImports {
 
     @Inject(method = "setScreen", at = @At(value = "HEAD"), cancellable = true)
     public void setScreenHook(Screen screen, CallbackInfo ci) {
+        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) {
+            if (ru.recoin.implement.features.modules.misc.Unhook.isClientScreen(screen)) ci.cancel();
+            return;
+        }
         if (currentScreen instanceof MenuScreen menuScreen && screen == null && !menuScreen.isClosing()) {
             ci.cancel();
             return;

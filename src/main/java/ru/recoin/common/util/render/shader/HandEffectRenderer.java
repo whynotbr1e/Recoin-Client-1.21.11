@@ -87,11 +87,12 @@ public class HandEffectRenderer {
         this.glowFill = glowFill;
     }
 
-    public void setFire(int color, int outerColor) {
+    public void setFire(int color, int outerColor, float intensity) {
         if (mode != FIRE_MODE) maskSmoothing.stopTemporalHistory();
         mode = FIRE_MODE;
         color1 = color;
         color2 = outerColor;
+        this.intensity = intensity;
     }
 
     public void setHandGlow(int fillColor, int edgeColor, float fillStrength,
@@ -213,7 +214,7 @@ public class HandEffectRenderer {
 
         if (mode == FIRE_MODE) {
             capturing = false;
-            fire.draw(fb.getColorAttachmentView(), maskTextureView, lastWidth, lastHeight, color1, color2);
+            fire.draw(fb.getColorAttachmentView(), maskTextureView, lastWidth, lastHeight, color1, color2, intensity);
             return;
         }
 

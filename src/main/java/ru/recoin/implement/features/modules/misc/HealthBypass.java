@@ -37,8 +37,8 @@ public class HealthBypass extends Module {
     }
 
     private final SelectSetting mode = new SelectSetting("Mode", "Source of the health value")
-            .value("Auto", "Default", "Scoreboard", "TabList", "NameTag")
-            .selected("Auto");
+            .value("Default", "Scoreboard", "TabList", "NameTag")
+            .selected("Scoreboard");
 
     public HealthBypass() {
         super("Health Bypass", "Health Bypass", ModuleCategory.MISC);
@@ -53,38 +53,28 @@ public class HealthBypass extends Module {
         return mode.isSelected("Scoreboard");
     }
 
-    public boolean isScoreboardActive(LivingEntity entity) {
-        return enabled() && entity != null && (isScoreboardMode()
-                || (mode.isSelected("Auto") && getScoreboardHealth(entity, false) >= 0.0F));
-    }
-
     public float scoreboardAbsorption(LivingEntity entity, float total) {
         if (entity == null || !Float.isFinite(total) || total <= 0.0F) return 0.0F;
-        float absorption = entity == mc.player ? entity.getAbsorptionAmount() : total - entity.getMaxHealth();
-        if (!Float.isFinite(absorption)) return 0.0F;
+        float absorption = entity.getAbsorptionAmount();
+        if (!Float.isFinite(absorption) || absorption <= 0.0F) absorption = total - entity.getMaxHealth();
         return MathHelper.clamp(absorption, 0.0F, total);
     }
 
     public float resolveHealth(LivingEntity entity) {
         if (entity == null) return -1.0F;
-        boolean auto = mode.isSelected("Auto");
-        if (isScoreboardMode()) return getScoreboardHealth(entity, true);
-        if (auto) {
-            float scoreboard = getScoreboardHealth(entity, false);
-            if (scoreboard >= 0.0F) return scoreboard;
-        }
-        if (auto || mode.isSelected("TabList")) {
+        if (isScoreboardMode()) return getScoreboardHealth(entity);
+        if (mode.isSelected("TabList")) {
             float tab = getTabListHealth(entity);
             if (tab >= 0.0F) return tab;
         }
-        if (auto || mode.isSelected("NameTag")) {
+        if (mode.isSelected("NameTag")) {
             float tag = getNameTagHealth(entity);
             if (tag >= 0.0F) return tag;
         }
         return MathHelper.clamp(entity.getHealth(), 0.0F, entity.getMaxHealth()) + entity.getAbsorptionAmount();
     }
 
-    private float getScoreboardHealth(LivingEntity entity, boolean allowPlainBelowName) {
+    private float getScoreboardHealth(LivingEntity entity) {
         if (!(entity instanceof PlayerEntity player) || mc.world == null) return -1.0F;
 
         Scoreboard scoreboard = mc.world.getScoreboard();
@@ -100,7 +90,7 @@ public class HealthBypass extends Module {
             health = readScore(scoreboard, player, objective, false);
             if (health >= 0.0F) return health;
         }
-        return allowPlainBelowName ? readScore(scoreboard, player, belowName, true) : -1.0F;
+        return readScore(scoreboard, player, belowName, true);
     }
 
     private float readScore(Scoreboard scoreboard, PlayerEntity player, ScoreboardObjective objective, boolean allowPlain) {

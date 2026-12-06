@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 
-public final class InventoryManagerScreen extends Screen implements QuickImports {
+public final class InventoryManagerScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports {
     private static final String LOGO_ICON = "\uE108";
     private static final int PANEL_WIDTH = 650;
     private static final int PANEL_HEIGHT = 370;
@@ -46,6 +46,7 @@ public final class InventoryManagerScreen extends Screen implements QuickImports
     private static final long CLOSE_TIME = MenuStyle.CLOSE_ANIMATION_MS;
 
     private final InventoryManager owner;
+    private final Screen parent;
     private final Map<Long, Float> buttonHover = new HashMap<>();
     private final Map<Long, Float> selectionAnimation = new HashMap<>();
     private float displayScale = DISPLAY_SCALE;
@@ -63,9 +64,10 @@ public final class InventoryManagerScreen extends Screen implements QuickImports
     private int panelWidth;
     private int panelHeight;
 
-    public InventoryManagerScreen(InventoryManager owner) {
+    public InventoryManagerScreen(InventoryManager owner, Screen parent) {
         super(Text.literal("Inventory Manager"));
         this.owner = owner;
+        this.parent = parent;
         this.layout = new ArrayList<>(owner.readLayout());
     }
 
@@ -131,7 +133,7 @@ public final class InventoryManagerScreen extends Screen implements QuickImports
         FontRenderer title = MenuStyle.medium(13);
         FontRenderer small = MenuStyle.medium(10);
         drawCenteredText(matrix, logo, LOGO_ICON, left + 15.0F, top + 8.0F, 24.0F, 24.0F, accent);
-        drawLeftText(matrix, title, "Inventory Manager", left + 62.0F, top + 9.0F, 24.0F, TEXT);
+        drawLeftText(matrix, title, tr("Раскладка инвентаря", "Inventory layout"), left + 62.0F, top + 9.0F, 24.0F, TEXT);
 
         for (int index = 0; index < 3; index++) {
             float x = left + 356.0F + index * 91.0F;
@@ -232,13 +234,17 @@ public final class InventoryManagerScreen extends Screen implements QuickImports
 
     private void drawFooter(MatrixStack matrix, int mouseX, int mouseY, int accent) {
         float y = top + panelHeight - 39.0F;
+        float saveX = left + 216.0F;
         float captureX = left + 342.0F;
         float applyX = left + 474.0F;
+        drawButton(matrix, saveX, y, 116.0F, 26.0F, false,
+                inside(mouseX, mouseY, saveX, y, 116.0F, 26.0F), accent);
         drawButton(matrix, captureX, y, 122.0F, 26.0F, false,
                 inside(mouseX, mouseY, captureX, y, 122.0F, 26.0F), accent);
         drawButton(matrix, applyX, y, 158.0F, 26.0F, false,
                 inside(mouseX, mouseY, applyX, y, 158.0F, 26.0F), accent);
         FontRenderer font = MenuStyle.medium(11);
+        drawCenteredText(matrix, font, tr("Сохранить пресет", "Save preset"), saveX, y, 116.0F, 26.0F, TEXT);
         drawCenteredText(matrix, font, tr("Снять текущую", "Capture layout"), captureX, y, 122.0F, 26.0F, TEXT);
         drawCenteredText(matrix, font, tr("Сохранить и разложить", "Save and apply"), applyX, y, 158.0F, 26.0F, TEXT);
     }
@@ -351,6 +357,10 @@ public final class InventoryManagerScreen extends Screen implements QuickImports
         }
 
         float footerY = top + panelHeight - 39.0F;
+        if (button == 0 && inside(mx, my, left + 216.0F, footerY, 116.0F, 26.0F)) {
+            close();
+            return true;
+        }
         if (button == 0 && inside(mx, my, left + 342.0F, footerY, 122.0F, 26.0F)) {
             captureCurrentInventory();
             owner.saveLayout(layout);
@@ -439,7 +449,7 @@ public final class InventoryManagerScreen extends Screen implements QuickImports
 
     @Override
     public void tick() {
-        if (closing && System.currentTimeMillis() - closedAt >= CLOSE_TIME) super.close();
+        if (closing && System.currentTimeMillis() - closedAt >= CLOSE_TIME) mc.setScreen(parent);
         super.tick();
     }
 

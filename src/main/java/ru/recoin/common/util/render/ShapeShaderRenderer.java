@@ -27,6 +27,9 @@ import ru.recoin.core.Main;
 import ru.recoin.mixins.DrawContextAccessor;
 import net.minecraft.client.gl.RenderPipelines;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class ShapeShaderRenderer {
     private static Framebuffer liquidGlassSource;
     private static final Vector3f BOUNDS_P1 = new Vector3f();
@@ -39,8 +42,21 @@ public final class ShapeShaderRenderer {
     private static final Vector3f ICON_P3 = new Vector3f();
     private static final Matrix4f ICON_MATRIX = new Matrix4f();
 
-    private static final RenderPipeline ROUND_PIPELINE = RenderPipeline.builder()
-            .withLocation(Identifier.of("recoin", "pipeline/round_gui"))
+    private static final float SHIMMER_X = 0.9044F;
+    private static final float SHIMMER_Y = -0.4267F;
+    private static final float SHIMMER_HALF_WIDTH = 24.0F;
+    private static final List<ShimmerSurface> SHIMMER_SURFACES = new ArrayList<>();
+    private static boolean captureHudShimmer;
+
+    private static final RenderPipeline ROUND_PIPELINE = roundPipeline("round_gui").build();
+    private static final RenderPipeline HUD_SHIMMER_PIPELINE = roundPipeline("hud_shimmer")
+            .withShaderDefine("HUD_SHIMMER").build();
+    private static final RenderPipeline DARK_TAG_PIPELINE = roundPipeline("dark_tag")
+            .withShaderDefine("DARK_TAG").build();
+
+    private static RenderPipeline.Builder roundPipeline(String name) {
+        return RenderPipeline.builder()
+            .withLocation(Identifier.of("recoin", "pipeline/" + name))
             .withVertexShader(Identifier.of("minecraft", "core/recoin_round"))
             .withFragmentShader(Identifier.of("minecraft", "core/recoin_round"))
             .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
@@ -49,8 +65,8 @@ public final class ShapeShaderRenderer {
             .withBlend(BlendFunction.TRANSLUCENT)
             .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
             .withDepthWrite(false)
-            .withCull(false)
-            .build();
+            .withCull(false);
+    }
 
     private static final RenderPipeline RING_PATH_PIPELINE = RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/ring_path_gui"))
@@ -126,6 +142,7 @@ public final class ShapeShaderRenderer {
         float rBL = Math.min(Math.max(0.0F, shape.getRound().w * shapeScale), maxCornerRadius);
 
         ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new RoundGuiElement(
+                ROUND_PIPELINE,
                 bounds,
                 rTL,
                 rTR,
@@ -141,6 +158,81 @@ public final class ShapeShaderRenderer {
                 currentScissor()
         ));
         return true;
+    }
+
+    public static boolean renderDarkTag(ShapeProperties shape, double shimmerCycle) {
+        DrawContext context = Render2DUtil.getActiveContext();
+        if (context == null) return false;
+        Bounds rect = bounds(shape);
+        if (rect.width() <= 0.0F || rect.height() <= 0.0F) return true;
+
+        float phase = (float) (shimmerCycle - rect.x() / Math.max(1, context.getScaledWindowWidth()) * 0.18);
+        phase -= (float) Math.floor(phase);
+        float extent = (rect.width() * SHIMMER_X - rect.height() * SHIMMER_Y) * 0.5F;
+        float span = extent + SHIMMER_HALF_WIDTH;
+        float progress = Math.min(1.0F, phase * (2.6F / 1.8F));
+        float offset = (progress * 2.0F - 1.0F) * span;
+        float radius = shape.getRound().x * shapeScale(shape, rect);
+        int color = Render2DUtil.applyRenderAlpha(shape.getColor().x);
+        ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new RoundGuiElement(
+                DARK_TAG_PIPELINE, rect, radius, radius, radius, radius,
+                offset, 0.0F, 0, color, color, color, color, currentScissor()));
+        return true;
+    }
+
+    public static void beginHudShimmer(boolean enabled) {
+        SHIMMER_SURFACES.clear();
+        captureHudShimmer = enabled;
+    }
+
+    public static boolean isCapturingHudShimmer() {
+        return captureHudShimmer;
+    }
+
+    public static void captureHudShimmer(net.minecraft.client.util.math.MatrixStack matrix, float x, float y,
+                                         float width, float height, float radius, float opacity) {
+        if (!captureHudShimmer || opacity <= 0.0F) return;
+        captureHudShimmer(ShapeProperties.create(matrix, x, y, width, height).round(radius).build(), opacity);
+    }
+
+    public static void captureHudShimmer(ShapeProperties shape, float opacity) {
+        if (!captureHudShimmer || opacity <= 0.0F || shape.getWidth() <= 0.0F || shape.getHeight() <= 0.0F) return;
+        Bounds rect = bounds(shape);
+        if (rect.width() <= 0.0F || rect.height() <= 0.0F) return;
+
+        float scale = shapeScale(shape, rect);
+        var radii = shape.getRound();
+        float center = (rect.x() + rect.width() * 0.5F) * SHIMMER_X + (rect.y() + rect.height() * 0.5F) * SHIMMER_Y;
+        float extent = (rect.width() * SHIMMER_X - rect.height() * SHIMMER_Y) * 0.5F;
+        SHIMMER_SURFACES.add(new ShimmerSurface(rect, radii.z * scale, radii.x * scale, radii.w * scale, radii.y * scale,
+                center, extent, opacity, currentScissor()));
+    }
+
+    public static void renderHudShimmer(DrawContext context, float progress, int tint) {
+        if (SHIMMER_SURFACES.isEmpty()) return;
+
+        float first = Float.POSITIVE_INFINITY;
+        float last = Float.NEGATIVE_INFINITY;
+        for (ShimmerSurface surface : SHIMMER_SURFACES) {
+            first = Math.min(first, surface.center() - surface.extent());
+            last = Math.max(last, surface.center() + surface.extent());
+        }
+        float beam = first - SHIMMER_HALF_WIDTH + (last - first + 2.0F * SHIMMER_HALF_WIDTH) * progress;
+        context.createNewRootLayer();
+        var state = ((DrawContextAccessor) context).recoin$getState();
+        for (ShimmerSurface surface : SHIMMER_SURFACES) {
+            float offset = beam - surface.center();
+            if (Math.abs(offset) >= surface.extent() + SHIMMER_HALF_WIDTH) continue;
+            int color = ColorUtil.multAlpha(tint, surface.opacity());
+            state.addSimpleElement(new RoundGuiElement(HUD_SHIMMER_PIPELINE, surface.rect(),
+                    surface.radiusTL(), surface.radiusTR(), surface.radiusBL(), surface.radiusBR(),
+                    offset, 0.0F, 0, color, color, color, color, surface.scissor()));
+        }
+    }
+
+    public static void endHudShimmer() {
+        captureHudShimmer = false;
+        SHIMMER_SURFACES.clear();
     }
 
     public static boolean renderRingPath(ShapeProperties shape, float radius, float thickness, float from, float to) {
@@ -443,7 +535,11 @@ public final class ShapeShaderRenderer {
         return new Bounds(minX, minY, maxX - minX, maxY - minY);
     }
 
-    private record RoundGuiElement(Bounds rect, float radiusTL, float radiusTR, float radiusBL, float radiusBR,
+    private record ShimmerSurface(Bounds rect, float radiusTL, float radiusTR, float radiusBL, float radiusBR,
+                                  float center, float extent, float opacity, ScreenRect scissor) {
+    }
+
+    private record RoundGuiElement(RenderPipeline pipeline, Bounds rect, float radiusTL, float radiusTR, float radiusBL, float radiusBR,
                                    float thickness, float softness, int outlineColor,
                                    int colorTopLeft, int colorBottomLeft, int colorTopRight, int colorBottomRight,
                                    ScreenRect scissor)
@@ -473,11 +569,6 @@ public final class ShapeShaderRenderer {
             int first = Math.max(0, Math.min(255, Math.round(firstRadius * precision)));
             int second = Math.max(0, Math.min(255, Math.round(secondRadius * precision)));
             return ((first & 0xFF) << 8) | (second & 0xFF);
-        }
-
-        @Override
-        public RenderPipeline pipeline() {
-            return ROUND_PIPELINE;
         }
 
         @Override

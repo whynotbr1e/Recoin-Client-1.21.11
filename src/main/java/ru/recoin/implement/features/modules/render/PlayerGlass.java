@@ -75,7 +75,11 @@ public final class PlayerGlass extends Module {
     }
 
     public void capture(net.minecraft.client.gl.Framebuffer main) {
-        PlayerGlassPipeline.getInstance().capture(main, selectedShader());
+        capture(main, PlayerGlassPipeline.getInstance());
+    }
+
+    public void capture(net.minecraft.client.gl.Framebuffer main, PlayerGlassPipeline pipeline) {
+        pipeline.capture(main, selectedShader());
     }
 
     private String selectedShader() {
@@ -83,8 +87,13 @@ public final class PlayerGlass extends Module {
     }
 
     public void draw(net.minecraft.client.gl.Framebuffer main, net.minecraft.client.gl.Framebuffer outline) {
+        draw(main, outline, PlayerGlassPipeline.getInstance());
+    }
+
+    public void draw(net.minecraft.client.gl.Framebuffer main, net.minecraft.client.gl.Framebuffer outline,
+                     PlayerGlassPipeline pipeline) {
         int color = colorMode.isSelected("Тема") ? ColorUtil.getClientColor() : tint.getColor();
-        PlayerGlassPipeline.getInstance().draw(main, outline, color, tintAmount.getValue(), refraction.getValue(),
+        pipeline.draw(main, outline, color, tintAmount.getValue(), refraction.getValue(),
                 blur.getValue(), rim.getValue(), chroma.getValue(), wave.getValue(), opacity.getValue(),
                 selectedShader(), speed.getValue(), brightness.getValue());
     }

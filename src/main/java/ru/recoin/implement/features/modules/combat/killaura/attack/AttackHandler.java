@@ -274,6 +274,7 @@ public class AttackHandler implements QuickImports {
 
     public void updateFastSprintReset(AttackPerpetrator.AttackPerpetratorConfigurable config) {
         if (fastSprintTicks > 0) fastSprintTicks--;
+        if (config != null && config.getAttackOwner() instanceof Aura aura && aura.getAimMode().isSelected("FunTime")) return;
         if (config == null || !config.isFastSprintReset() || mc.player == null || mc.world == null) return;
         if (isWithinAttackRange(config) && canAttack(config, 1)) {
             fastSprintTicks = 1;
@@ -308,7 +309,9 @@ public class AttackHandler implements QuickImports {
     }
 
     public boolean isSprintHoldActive() {
-        return isFastSprintResetActive() || isUltraSprintResetActive();
+        Aura aura = Aura.getInstance();
+        return isFastSprintResetActive() || isUltraSprintResetActive()
+                || aura != null && aura.getFunTimeCombat().holdsSprint(aura);
     }
 
     public void clearUltraSprintReset() {
@@ -627,7 +630,7 @@ public class AttackHandler implements QuickImports {
                 || !rayTraceTarget(config)) {
             return false;
         }
-        return (config.isMaceAttack() ? isMaceCooldownReady(1) : clickScheduler.isCooldownCompleteWithin(60L))
+        return (config.isMaceAttack() ? isMaceCooldownReady(config, 1) : clickScheduler.isCooldownCompleteWithin(60L))
                 && !mc.player.isSubmergedInWater()
                 && (mc.player.isOnGround() || mc.player.getVelocity().y <= 0.20D);
     }
@@ -657,7 +660,7 @@ public class AttackHandler implements QuickImports {
         }
         Box box = config.getBox();
         double range = syncBackTrack ? Math.min(config.getMaximumRange(), backTrack.getRange()) : config.getMaximumRange();
-        if (isMaceSmash(config)) {
+        if (usesMaceSmashRange(config)) {
             double maceRange = config.getMaximumRange();
             double dx = mc.player.getX() - Math.clamp(mc.player.getX(), box.minX, box.maxX);
             double dz = mc.player.getZ() - Math.clamp(mc.player.getZ(), box.minZ, box.maxZ);
@@ -670,10 +673,11 @@ public class AttackHandler implements QuickImports {
         return x * x + y * y + z * z <= range * range;
     }
 
-    private boolean isAirStuckActive(AttackPerpetrator.AttackPerpetratorConfigurable config) {
+    private AirStuck activeAirStuck(AttackPerpetrator.AttackPerpetratorConfigurable config) {
+        Aura aura = auraOwner(config);
         AirStuck airStuck = AirStuck.getInstance();
-        return airStuck != null && airStuck.isFrozen() && auraOwner(config) != null
-                && config.getTarget() == auraOwner(config).getTarget();
+        return aura != null && config.getTarget() == aura.getTarget() && airStuck != null && airStuck.isFrozen()
+                ? airStuck : null;
     }
 
     private boolean isSprinting() {
@@ -693,14 +697,15 @@ public class AttackHandler implements QuickImports {
 
         Aura aura = auraOwner(config);
         if (aura != null && aura.getPvpMode().isSelected("1.8")) {
-            return cpsTimer.finished(nextCpsDelay - ticks * 50L);
+            if (!cpsTimer.finished(nextCpsDelay - ticks * 50L)) return false;
+            if (!requiresFullMaceCooldown(config)) return true;
         }
 
         if (config.isMaceAttack()) {
-            if (!isMaceCooldownReady(ticks)) {
+            if (!isMaceCooldownReady(config, ticks)) {
                 return false;
             }
-            if (isAirStuckActive(config)) {
+            if (activeAirStuck(config) != null) {
                 return isMaceSmashReady();
             }
             return isMaceSmashReady() && mc.player.getVelocity().y < 0.0D
@@ -709,7 +714,7 @@ public class AttackHandler implements QuickImports {
             return false;
         }
 
-        if (isAirStuckActive(config)) {
+        if (activeAirStuck(config) != null) {
             return true;
         }
 
@@ -824,26 +829,37 @@ public class AttackHandler implements QuickImports {
         return ru.recoin.implement.features.modules.combat.MaceUtil.isSmashReady(mc.player);
     }
 
-    private boolean isMaceSmash(AttackPerpetrator.AttackPerpetratorConfigurable config) {
-        return config != null && config.isMaceAttack() && isMaceSmashReady();
+    private boolean usesMaceSmashRange(AttackPerpetrator.AttackPerpetratorConfigurable config) {
+        return config.isMaceAttack() && isMaceSmashReady()
+                && (activeAirStuck(config) == null || config.getBox().minY <= mc.player.getY());
     }
 
     private boolean rayTraceTarget(AttackPerpetrator.AttackPerpetratorConfigurable config) {
-        if (isMaceSmash(config)) {
+        if (usesMaceSmashRange(config)) {
             return RaytracingUtil.rayTrace(RotationController.INSTANCE.getRotation().toVector(), 1000.0D,
                     config.getBox(), config.isPartialBlocksOnly());
         }
         return RaytracingUtil.rayTrace(config);
     }
 
-    private boolean isMaceCooldownReady(int ticks) {
+    private boolean requiresFullMaceCooldown(AttackPerpetrator.AttackPerpetratorConfigurable config) {
+        Aura aura = auraOwner(config);
+        if (!config.isMaceAttack() || aura == null) return false;
+        AirStuck airStuck = activeAirStuck(config);
+        return airStuck != null ? airStuck.isFullMaceCooldownRequired() : aura.getFullMaceCooldown().isValue();
+    }
+
+    private boolean isMaceCooldownReady(AttackPerpetrator.AttackPerpetratorConfigurable config, int ticks) {
         if (mc.player.getItemCooldownManager().isCoolingDown(mc.player.getMainHandStack())) {
             return false;
+        }
+        int leadTicks = Math.max(0, ticks);
+        if (requiresFullMaceCooldown(config)) {
+            return mc.player.getAttackCooldownProgress(0.5F + leadTicks) >= 1.0F;
         }
         if (isMaceSmashReady()) {
             return true;
         }
-        int leadTicks = Math.max(0, ticks);
         if (mc.player.fallDistance >= 0.5D) {
             return ticksSinceAttack > 3 - leadTicks;
         }

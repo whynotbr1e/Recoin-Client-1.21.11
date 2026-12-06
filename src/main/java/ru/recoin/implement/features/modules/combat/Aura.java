@@ -57,12 +57,14 @@ import ru.recoin.implement.events.player.RotationUpdateEvent;
 import ru.recoin.implement.events.player.InputEvent;
 import ru.recoin.implement.events.render.WorldLoadEvent;
 import ru.recoin.implement.features.draggables.Notifications;
+import ru.recoin.implement.features.modules.combat.TargetPositionFreeze.Mode;
 import ru.recoin.implement.features.modules.combat.killaura.attack.AttackHandler;
 import ru.recoin.implement.features.modules.combat.killaura.attack.AttackPerpetrator;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.*;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.ai.NeuroRotation;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.*;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.frame.*;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeCombat;
 import ru.recoin.implement.features.modules.movement.AirStuck;
 import ru.recoin.implement.features.modules.movement.ElytraTarget;
 import ru.recoin.implement.features.modules.combat.killaura.target.TargetSelector;
@@ -87,6 +89,7 @@ import java.util.stream.StreamSupport;
 @Getter
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class Aura extends Module {
+    FunTimeCombat funTimeCombat = new FunTimeCombat();
     public static Aura getInstance() {
         return Instance.get(Aura.class);
     }
@@ -116,6 +119,8 @@ public class Aura extends Module {
             .value("Only Critical", "Crits Only Space", "Break Shield", "UnPress Shield", "No Attack When Eat",
                     "No Attack In Containers", "Only Weapon", "Ignore The Walls")
             .selected("Only Critical", "Break Shield", "No Attack When Eat", "No Attack In Containers");
+    BooleanSetting fullMaceCooldown = new BooleanSetting("Full Mace Cooldown",
+            "Wait for full mace attack cooldown outside AirStuck").setValue(false);
     BooleanSetting onlyThroughPartialBlocks = new BooleanSetting("Only Through Partial Blocks",
             "Allows attacks only through non-full blocks while Ignore The Walls is enabled")
             .setValue(false).visible(() -> attackSetting.isSelected("Ignore The Walls"));
@@ -139,7 +144,7 @@ public class Aura extends Module {
             .setValue(14.0F).range(1.0F, 20.0F).step(1.0F).visible(() -> pvpMode.isSelected("1.8"));
 
     SelectSetting aimMode = new SelectSetting("Rotation Type", "Allows you to select the rotation type")
-            .value("ReallyWorld", "Polar", "Snap", "Smooth", SpookyTestSmoothMode.NAME,
+            .value("ReallyWorld", "Polar", "Snap", "Smooth", "FunTime", SpookyTestSmoothMode.NAME,
                     "HVH", "Custom", "AI", "Legit / Funtime")
             .selected("ReallyWorld");
 
@@ -192,7 +197,7 @@ public class Aura extends Module {
             .setValue(false);
 
     BooleanSetting freezePosition = new BooleanSetting("Замораживать позицию",
-            "Удерживает цель Attack Aura на её старой позиции");
+            "Замораживает цель в пределах 3 блоков и отпускает при смещении на 5 блоков от замороженной позиции");
     BindSetting freezePositionBind = new BindSetting("Бинд заморозки позиции",
             "Переключает заморозку позиции цели при включённой Attack Aura");
     @Getter(AccessLevel.NONE)
@@ -200,7 +205,7 @@ public class Aura extends Module {
 
     SelectSetting sprintResetMode = new SelectSetting("Sprint Reset", "Selects sprint reset behavior before attack")
             .value("Off", "Legit", "Packet", "Fast")
-            .selected("Legit");
+            .selected("Legit").visible(() -> !aimMode.isSelected("FunTime"));
 
     SelectSetting swingMode = new SelectSetting("Swing", "Sword swing animation on attack")
             .value("Default", "Smooth")
@@ -208,7 +213,7 @@ public class Aura extends Module {
 
     public final BooleanSetting otvodka = new BooleanSetting("Aim Reset",
             "Плавный отвод прицела после окончания атаки")
-            .setValue(true);
+            .setValue(true).visible(() -> !aimMode.isSelected("FunTime"));
 
     ru.recoin.api.feature.module.setting.implement.ButtonSetting rotationBuilder = new ru.recoin.api.feature.module.setting.implement.ButtonSetting("Настроить ротацию", "Открывает конструктор ротаций")
             .setButtonName("Открыть")
@@ -220,7 +225,7 @@ public class Aura extends Module {
 
         setup(targetType, priority, aimMode, rotationBuilder, legitSpeed, attackDistance, extraAimDistance,
                 pvpMode, minCps, maxCps,
-                attackSetting, onlyThroughPartialBlocks, randomizeHits, correctionGroup,
+                attackSetting, fullMaceCooldown, onlyThroughPartialBlocks, randomizeHits, correctionGroup,
                 customPointMode,
                 customYawSpeedMin, customYawSpeedMax, customPitchSpeedMin, customPitchSpeedMax,
                 customAttackYawSpeed, customAttackPitchSpeed, customYawRandom, customPitchRandom,
@@ -250,6 +255,8 @@ public class Aura extends Module {
     @Override
     public void activate() {
         super.activate();
+        funTimeCombat.reset();
+        if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.reset();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
         target = null;
@@ -259,11 +266,12 @@ public class Aura extends Module {
 
     @Override
     public void deactivate() {
+        funTimeCombat.reset();
         Main.getInstance().getAttackPerpetrator().getAttackHandler().restoreDamageAccessory();
         if (cachedSmoothMode instanceof FrameStepSmoothMode frameMode) frameMode.resetState();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
-        if (!otvodka.isValue()) {
+        if (!aimMode.isSelected("FunTime") && !otvodka.isValue()) {
             if (target != null || (RotationController.INSTANCE.getRotation() != null && RotationController.INSTANCE.getCurrentAngle() != null)) {
                 teleportCameraToLastHit();
             }
@@ -299,8 +307,15 @@ public class Aura extends Module {
         return airStuck != null && airStuck.isOldPositionActive();
     }
 
+    private Mode getTargetPositionFreezeMode() {
+        if (!isState()) return Mode.OFF;
+        if (freezePosition.isValue()) return Mode.AURA;
+        AirStuck airStuck = AirStuck.getInstance();
+        return airStuck != null && airStuck.isOldPositionActive() ? Mode.AIR_STUCK : Mode.OFF;
+    }
+
     boolean isHoldingTargetPosition(Entity entity) {
-        return isTargetPositionFreezeEnabled() && targetPositionFreeze.isHolding(entity);
+        return getTargetPositionFreezeMode() != Mode.OFF && targetPositionFreeze.isHolding(entity);
     }
 
     @EventHandler
@@ -319,12 +334,12 @@ public class Aura extends Module {
 
     @EventHandler(Priority.LOWEST)
     public void onLatePacket(PacketEvent e) {
-        if (e.isReceive()) targetPositionFreeze.onPacket(e, isTargetPositionFreezeEnabled());
+        if (e.isReceive()) targetPositionFreeze.onPacket(e, getTargetPositionFreezeMode());
     }
 
     @EventHandler
     public void onTick(ru.recoin.implement.events.player.TickEvent e) {
-        targetPositionFreeze.update(target, isTargetPositionFreezeEnabled());
+        targetPositionFreeze.update(target, getTargetPositionFreezeMode());
     }
 
     @EventHandler
@@ -365,7 +380,7 @@ public class Aura extends Module {
                 }
                 LivingEntity previousTarget = target;
                 target = updateTarget();
-                targetPositionFreeze.update(target, isTargetPositionFreezeEnabled());
+                targetPositionFreeze.update(target, getTargetPositionFreezeMode());
                 if (target != previousTarget) {
                     rotationHoldTarget = null;
                     rotationHoldStartedAt = 0L;
@@ -385,13 +400,14 @@ public class Aura extends Module {
                 Main.getInstance().getAttackPerpetrator().getAttackHandler().updateFastSprintReset(
                         target != null && canAttackWithHeldItem() ? getConfig() : null);
                 Render3DUtil.updateTargetEsp();
-                if (!PacketCriticals.isPostMode()) tryPerformAttack();
+                if (aimMode.isSelected("FunTime") || !PacketCriticals.isPostMode()) tryPerformAttack();
             }
         }
     }
 
     @EventHandler
     public void onPostCriticalAttack(ru.recoin.implement.events.player.PostMotionEvent e) {
+        if (aimMode.isSelected("FunTime")) return;
         if (mc.player == null || mc.world == null || !PacketCriticals.isPostMode()) return;
         ru.recoin.implement.features.modules.misc.ClickAction clickAction = ru.recoin.implement.features.modules.misc.ClickAction.getInstance();
         if (clickAction != null && clickAction.isSpookyWindChargeActive()) return;
@@ -399,6 +415,10 @@ public class Aura extends Module {
     }
 
     private void tryPerformAttack() {
+        if (aimMode.isSelected("FunTime")) {
+            if (target != null && canAttackWithHeldItem()) funTimeCombat.attack(this, getConfig());
+            return;
+        }
         if (target != null && canAttackWithHeldItem()
                 && (!aimMode.isSelected("AI") || NeuroRotation.isRunning())) {
             Main.getInstance().getAttackPerpetrator().performAttack(getConfig());
@@ -419,6 +439,9 @@ public class Aura extends Module {
 
     private LivingEntity updateTarget() {
         TargetSelector.EntityFilter filter = new TargetSelector.EntityFilter(targetType.getSelected());
+        if (aimMode.isSelected("FunTime")) {
+            return funTimeCombat.selectTarget(this, target, getRotationAimDistance(), filter);
+        }
         float currentFov = getCurrentFov();
         targetSelector.searchTargets(mc.world.getEntities(), getAimDistance(), currentFov,
                 ignoreWalls(), partialOnly(), priority.getSelected(),
@@ -435,6 +458,11 @@ public class Aura extends Module {
     public void onRotationAttack(LivingEntity attackedTarget) {
         AuraAttackClock.onAttack();
         if (!isState() || attackedTarget != target) return;
+        if (aimMode.isSelected("FunTime")) {
+            funTimeCombat.onAttack();
+            if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.onAttack(attackedTarget);
+            return;
+        }
         if (!aimMode.isSelected("Polar") && !aimMode.isSelected("Snap")) return;
         rotationHoldTarget = attackedTarget;
         rotationHoldStartedAt = System.nanoTime();
@@ -508,7 +536,9 @@ public class Aura extends Module {
         Vec3d pointOffset = smoothMode.randomValue();
         float aimDistance = getRotationAimDistance();
         Pair<Vec3d, Box> computedPoint;
-        if (aimMode.isSelected("Snap")) {
+        if (smoothMode instanceof FunTimeSmoothMode funTime) {
+            computedPoint = new Pair<>(funTime.aimPoint(target, targetBox, ignoreWalls()), targetBox);
+        } else if (aimMode.isSelected("Snap")) {
             computedPoint = pointFinder.computeSnapHitVector(target, aimDistance, AngleUtil.cameraAngle(),
                     ignoreWalls(), partialOnly());
         } else if (aimMode.isSelected("HVH")) {
@@ -545,6 +575,10 @@ public class Aura extends Module {
 
     private AttackPerpetrator.AttackPerpetratorConfigurable createAttackConfig(Angle angle, Box box) {
         List<String> options = new ArrayList<>(attackSetting.getSelected());
+        if (aimMode.isSelected("FunTime")) {
+            options.remove("Break Shield");
+            options.remove("UnPress Shield");
+        }
         if (partialOnly()) {
             options.add("Only Through Partial Blocks");
         }
@@ -579,7 +613,7 @@ public class Aura extends Module {
 
     @EventHandler
     public void onWorldRender(ru.recoin.implement.events.render.WorldRenderEvent event) {
-        if (isTargetPositionFreezeEnabled()) targetPositionFreeze.render();
+        if (getTargetPositionFreezeMode() != Mode.OFF) targetPositionFreeze.render();
         if (aimMode.isSelected("Legit / Funtime")) {
             if (mc.player != null && target != null && !isAirStuckFrozen()) legitRotation.update(target, legitSpeed.getValue());
             else legitRotation.reset();
@@ -600,8 +634,17 @@ public class Aura extends Module {
             return cachedSmoothMode;
         }
 
+        if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.reset();
+        if ("FunTime".equals(selected) || "FunTime".equals(cachedSmoothModeName)) {
+            funTimeCombat.reset();
+            var handler = Main.getInstance().getAttackPerpetrator().getAttackHandler();
+            handler.clearPacketSprintReset();
+            handler.clearFastSprintReset(this);
+        }
+
         cachedSmoothModeName = cacheKey;
         cachedSmoothMode = switch (selected) {
+            case "FunTime" -> new FunTimeSmoothMode();
             case "ReallyWorld" -> new ReallyWorldSmoothMode();
             case "Polar" -> new PolarSmoothMode();
             case "Snap" -> new SnapSmoothMode();
@@ -632,6 +675,10 @@ public class Aura extends Module {
     }
 
     public Angle getRenderCameraRotation(float tickProgress) {
+        if (aimMode.isSelected("FunTime") && mc.getNetworkHandler() != null) {
+            var look = ((ru.recoin.api.accessor.FunTimeLookAccess) mc.getNetworkHandler().getConnection()).recoin$funTimeLook(System.nanoTime());
+            if (look != null) return new Angle(look.yaw(), look.pitch());
+        }
         RotationController controller = RotationController.INSTANCE;
         Angle current = controller.getAuraCameraAngle();
         Angle previous = controller.getPreviousAuraCameraAngle();
@@ -655,6 +702,7 @@ public class Aura extends Module {
         if (clickAction != null && clickAction.isSpookyWindChargeActive()) return;
         if (RotationController.INSTANCE.getLastRotationProvider() instanceof ru.recoin.implement.features.modules.misc.ClickAction) return;
         if (otvodka.isValue()) return;
+        if (aimMode.isSelected("FunTime")) return;
 
         Angle angle = null;
         if (RotationController.INSTANCE.getRotation() != null) {
@@ -675,11 +723,11 @@ public class Aura extends Module {
     }
 
     public boolean isLegitSprintReset() {
-        return sprintResetMode.isSelected("Legit");
+        return !aimMode.isSelected("FunTime") && sprintResetMode.isSelected("Legit");
     }
 
     public boolean isPacketSprintReset() {
-        return sprintResetMode.isSelected("Packet");
+        return !aimMode.isSelected("FunTime") && sprintResetMode.isSelected("Packet");
     }
 
     public boolean isPolarCritReady() {

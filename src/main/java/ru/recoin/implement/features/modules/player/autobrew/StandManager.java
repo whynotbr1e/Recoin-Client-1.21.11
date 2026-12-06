@@ -16,12 +16,9 @@ import java.util.function.Predicate;
 
 public class StandManager {
     private static final double RANGE_SQ = 64.0;
-    private static final long RETRY_CLICK_MS = 1200L;
-    private static final long IDLE_VISIT_COOLDOWN = 6000L;
-    private static final long VISIT_COOLDOWN = 1500L;
     private static final int RUNNING_BREW_TIME = 400;
-    private static final long BREW_TIMEOUT = 30000L;
 
+    private final BrewTimings timings;
     private final List<BlockPos> stands = new ArrayList<>();
     private final Map<BlockPos, StandStatus> memory = new HashMap<>();
     private final Map<BlockPos, StandState> snapshots = new HashMap<>();
@@ -31,6 +28,10 @@ public class StandManager {
     private long pendingSince;
     private long lastClick;
     private BlockPos open;
+
+    StandManager(BrewTimings timings) {
+        this.timings = timings;
+    }
 
     public void setStands(List<BlockPos> positions) {
         stands.clear();
@@ -64,7 +65,7 @@ public class StandManager {
     private void expireRuns() {
         long now = System.currentTimeMillis();
         startedAt.entrySet().removeIf(entry -> {
-            if (now - entry.getValue() < BREW_TIMEOUT) return false;
+            if (now - entry.getValue() < RUNNING_BREW_TIME * 50L + timings.responseTimeout()) return false;
             snapshots.remove(entry.getKey());
             memory.remove(entry.getKey());
             return true;
@@ -159,13 +160,13 @@ public class StandManager {
     }
 
     public void markIdleVisit(BlockPos pos) {
-        cooldown(pos, IDLE_VISIT_COOLDOWN);
+        cooldown(pos, timings.retry.getInt());
     }
 
     public void markVisited(BlockPos pos) {
         if (pos == null) return;
         Long until = cooldowns.get(pos);
-        long next = System.currentTimeMillis() + VISIT_COOLDOWN;
+        long next = System.currentTimeMillis() + Math.max(timings.interact.getInt(), timings.screen.getInt());
         if (until == null || until < next) cooldowns.put(pos.toImmutable(), next);
     }
 
@@ -189,7 +190,7 @@ public class StandManager {
     }
 
     public boolean canRetryClick() {
-        return System.currentTimeMillis() - lastClick >= RETRY_CLICK_MS;
+        return System.currentTimeMillis() - lastClick >= Math.max(timings.interact.getInt(), timings.screen.getInt());
     }
 
     public void markClick() {

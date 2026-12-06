@@ -160,6 +160,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     private Bounds cosmeticEditorBounds;
     private Bounds cosmeticPaneBounds;
     private final Set<Module> expanded = new HashSet<>();
+    private Module playerPreviewModule;
     private final Set<ModuleCategory> visitedCategories = EnumSet.noneOf(ModuleCategory.class);
     private ValueSetting draggingValue;
     private final Map<Setting, Float> actionHover = new IdentityHashMap<>();
@@ -201,6 +202,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     public void rebuildIfNeeded() {
+        playerPreviewModule = null;
         profileOpen = false;
         profileOpenAnimation = 0.0F;
         profileOpenAnimationStart = 0.0F;
@@ -273,6 +275,14 @@ public class DropdownMenuComponent extends AbstractComponent {
         Hud hud = Hud.getInstance();
         return draggingValue == hud.guiScaleSetting
                 ? scaleBeforeDrag : hud.getClickGuiScale();
+    }
+
+    public Module getPlayerPreviewModule() {
+        if (playerPreviewModule != null && (!expanded.contains(playerPreviewModule)
+                || !filtered(MenuScreen.INSTANCE.category).contains(playerPreviewModule))) {
+            playerPreviewModule = null;
+        }
+        return playerPreviewModule;
     }
     private final Map<String, Bounds> extraNavigation = new LinkedHashMap<>();
     private Bounds navigationViewport;
@@ -761,6 +771,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     public void openSection(String name) {
+        playerPreviewModule = null;
         section = name;
         inlineChoices = null;
         if (section.equals("Configs")) configs.open();
@@ -1775,6 +1786,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && bindingModule == null && bindingSetting == null) {
             for (Map.Entry<ModuleCategory, Bounds> entry : navigation.entrySet()) {
                 if (navigationViewport.hover(mouseX, mouseY) && entry.getValue().hover(mouseX, mouseY)) {
+                    playerPreviewModule = null;
                     MenuScreen.INSTANCE.setCategory(entry.getKey());
                     section = "";
                     inlineChoices = null;
@@ -2349,6 +2361,9 @@ public class DropdownMenuComponent extends AbstractComponent {
         inlineChoices = null;
         if (!expanded.remove(module) && hasSettings(module)) {
             expanded.add(module);
+            playerPreviewModule = ru.recoin.implement.screens.menu.MenuPlayerPreview.supports(module) ? module : null;
+        } else if (playerPreviewModule == module) {
+            playerPreviewModule = null;
         }
     }
 
@@ -3343,6 +3358,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             case "Bread" -> "Хлеб";
             case "HotBar" -> "Хотбар";
             case "Hot Keys" -> "Хоткеи";
+            case "Array List" -> "Активные модули";
             case "Chroma" -> "Хрома";
             case "Aura Target" -> "Цель киллауры";
             case "Particles" -> "Частицы";

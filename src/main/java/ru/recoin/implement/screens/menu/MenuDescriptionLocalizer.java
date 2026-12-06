@@ -12,7 +12,8 @@ public final class MenuDescriptionLocalizer {
 
     static {
         DESCRIPTIONS_RU.put("ScreenWalk movement mode", "Режим движения с открытым инвентарём");
-        DESCRIPTIONS_RU.put("N and four forward gears; S brakes", "Нейтраль и четыре передачи вперёд; S — тормоз");
+        DESCRIPTIONS_RU.put("Neutral and four forward gears. Brake, then hold back to reverse",
+                "Нейтраль и четыре передачи вперёд. Удерживайте клавишу движения назад, чтобы затормозить и поехать назад");
         DESCRIPTIONS_RU.put("Shift up one gear", "Переключиться на передачу выше");
         DESCRIPTIONS_RU.put("Shift down one gear", "Переключиться на передачу ниже");
         DESCRIPTIONS_RU.put("Speed, engine RPM and selected gear", "Скорость, обороты двигателя и выбранная передача");

@@ -30,7 +30,7 @@ import java.util.List;
 
 @Setter
 @Getter
-public class MenuScreen extends Screen implements QuickImports {
+public class MenuScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports {
     private static final int BASE_WIDTH = 774;
     private static final int BASE_HEIGHT = 528;
     private static final float DESIGN_VIEWPORT_WIDTH = 1920.0F;
@@ -43,6 +43,7 @@ public class MenuScreen extends Screen implements QuickImports {
     private final List<AbstractComponent> components = new ArrayList<>();
     private final SearchComponent searchComponent = new SearchComponent();
     private final DropdownMenuComponent dropdownMenuComponent = new DropdownMenuComponent(searchComponent);
+    private final MenuPlayerPreview playerPreview = new MenuPlayerPreview();
     private final MenuCloseEffect closeEffect = new MenuCloseEffect();
     private float smoothConfiguredScale = -1.0F;
     private float viewportScale = 1.0F;
@@ -91,6 +92,7 @@ public class MenuScreen extends Screen implements QuickImports {
         closingWorld = false;
         worldHandedOff = false;
         closeEffect.close();
+        playerPreview.reset();
         dropdownMenuComponent.rebuildIfNeeded();
         components.addAll(Arrays.asList(dropdownMenuComponent, searchComponent));
     }
@@ -136,23 +138,23 @@ public class MenuScreen extends Screen implements QuickImports {
             }
             width = BASE_WIDTH;
             height = BASE_HEIGHT;
-            x = (window.getScaledWidth() - width) / 2;
             y = window.getScaledHeight() / 2 - height / 2;
             var gameWindow = mc.getWindow();
             viewportScale = Math.min(gameWindow.getFramebufferWidth() / DESIGN_VIEWPORT_WIDTH,
                     gameWindow.getFramebufferHeight() / DESIGN_VIEWPORT_HEIGHT) / (float) gameWindow.getScaleFactor();
 
-            dropdownMenuComponent.position(x, y).size(width, height);
-            searchComponent.position(x + MenuStyle.SIDEBAR_INSET, y + 47.0F);
-            blur.beginFrame();
-
-            float centerX = x + width / 2.0F;
-            float centerY = y + height / 2.0F;
             if (smoothConfiguredScale < 0.0F) smoothConfiguredScale = dropdownMenuComponent.getAppliedGuiScale();
             smoothConfiguredScale += (dropdownMenuComponent.getAppliedGuiScale() - smoothConfiguredScale)
                     * Math.min(1.0F, Math.max(0.08F, delta * 0.18F));
             float configuredScale = smoothConfiguredScale * viewportScale * getScaleAnimation();
             renderedScale = configuredScale;
+            float previewOffset = playerPreview.update(closing ? null : dropdownMenuComponent.getPlayerPreviewModule());
+            x = Math.round((window.getScaledWidth() - width) * 0.5F - previewOffset * configuredScale);
+            float centerX = x + width / 2.0F;
+            float centerY = y + height / 2.0F;
+            dropdownMenuComponent.position(x, y).size(width, height);
+            searchComponent.position(x + MenuStyle.SIDEBAR_INSET, y + 47.0F);
+            blur.beginFrame();
             int guiMouseX = (int) Math.round(transformMouseX(mouseX));
             int guiMouseY = (int) Math.round(transformMouseY(mouseY));
             context.getMatrices().pushMatrix();
@@ -192,6 +194,8 @@ public class MenuScreen extends Screen implements QuickImports {
                 FontRenderer.setMenuTextBatchActive(false);
                 context.getMatrices().popMatrix();
             }
+            playerPreview.render(context, centerX + width * configuredScale * 0.5F, centerY,
+                    configuredScale, guiAlpha, mouseX, mouseY);
             super.render(context, mouseX, mouseY, delta);
             if (closing && closing3D) {
                 Render2DUtil.onRender(context);
@@ -234,6 +238,7 @@ public class MenuScreen extends Screen implements QuickImports {
         closingWorld = false;
         worldHandedOff = false;
         closeEffect.close();
+        playerPreview.reset();
         openAnimStart = System.currentTimeMillis();
         dropdownMenuComponent.rebuildIfNeeded();
         pressedAt = 0;
@@ -458,6 +463,7 @@ public class MenuScreen extends Screen implements QuickImports {
 
     @Override
     public void removed() {
+        playerPreview.reset();
         dropdownMenuComponent.cancelBinding();
         searchComponent.blur();
         closeEffect.close();

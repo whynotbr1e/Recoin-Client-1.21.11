@@ -76,8 +76,12 @@ public final class InventoryManager extends Module {
     }
 
     public void openEditor() {
+        openEditor(null);
+    }
+
+    public void openEditor(net.minecraft.client.gui.screen.Screen parent) {
         if (mc.player != null && mc.world != null) {
-            mc.setScreen(new InventoryManagerScreen(this));
+            mc.setScreen(new InventoryManagerScreen(this, parent));
         }
     }
 

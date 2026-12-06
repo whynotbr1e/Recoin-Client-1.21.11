@@ -44,6 +44,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class TargetPositionFreeze implements QuickImports {
+    enum Mode {
+        OFF, AURA, AIR_STUCK
+    }
+
+    private static final double AURA_START_RANGE_SQUARED = 3.0D * 3.0D;
+    private static final double AURA_RELEASE_OFFSET_SQUARED = 5.0D * 5.0D;
+    private static final double AIR_STUCK_START_RANGE_SQUARED = 2.7D * 2.7D;
     private static final long MAX_FREEZE_NANOS = 55_000_000_000L;
     private static final long RESUME_DELAY_NANOS = 100_000_000L;
     private static final int MAX_DELAYED_PACKETS = 4096;
@@ -65,9 +72,9 @@ final class TargetPositionFreeze implements QuickImports {
         }
     }
 
-    void update(LivingEntity target, boolean enabled) {
+    void update(LivingEntity target, Mode mode) {
         synchronized (lock) {
-            if (!enabled || mc.player == null || mc.world == null
+            if (mode == Mode.OFF || mc.player == null || mc.world == null
                     || !mc.player.isAlive() || target == null || !target.isAlive() || target.isRemoved()
                     || target == mc.player || mc.world.getEntityById(target.getId()) != target) {
                 release(true);
@@ -76,30 +83,39 @@ final class TargetPositionFreeze implements QuickImports {
             long now = System.nanoTime();
             if (frozenTarget != null) {
                 if (frozenTarget != target || !isSameSession()
-                        || now - startedAt >= MAX_FREEZE_NANOS) {
+                        || now - startedAt >= MAX_FREEZE_NANOS || hasReachedReleaseOffset(mode)) {
                     release(true);
                 }
                 return;
             }
-            if (now < resumeAt || mc.getNetworkHandler() == null
-                    || target.getBoundingBox().squaredMagnitude(mc.player.getEyePos()) > 2.7D * 2.7D) return;
+            if (now < resumeAt || mc.getNetworkHandler() == null) return;
+            Box targetBox = target.getBoundingBox();
+            Vec3d eyePosition = mc.player.getEyePos();
+            double startRangeSquared = mode == Mode.AURA ? AURA_START_RANGE_SQUARED : AIR_STUCK_START_RANGE_SQUARED;
+            if (targetBox.squaredMagnitude(eyePosition) > startRangeSquared) return;
+            Vec3d trackedPosition = target.getTrackedPosition().getPos();
+            if (mode == Mode.AURA) {
+                Vec3d offset = trackedPosition.subtract(target.getEntityPos());
+                if (offset.lengthSquared() >= AURA_RELEASE_OFFSET_SQUARED
+                        || targetBox.offset(offset).squaredMagnitude(eyePosition) > startRangeSquared) return;
+            }
             frozenTarget = target;
             world = mc.world;
             player = mc.player;
             handler = mc.getNetworkHandler();
             serverTracker = new TrackedPosition();
-            serverTracker.setPos(target.getTrackedPosition().getPos());
-            serverState = new EntityPosition(serverTracker.getPos(),
+            serverTracker.setPos(trackedPosition);
+            serverState = new EntityPosition(trackedPosition,
                     target.getVelocity(), target.getYaw(), target.getPitch());
             startedAt = now;
             if (target.getInterpolator() != null) target.getInterpolator().clear();
         }
     }
 
-    void onPacket(PacketEvent event, boolean enabled) {
+    void onPacket(PacketEvent event, Mode mode) {
         synchronized (lock) {
             if (frozenTarget == null || event.isCancelled()) return;
-            if (!enabled) {
+            if (mode == Mode.OFF) {
                 release(true);
                 return;
             }
@@ -110,7 +126,7 @@ final class TargetPositionFreeze implements QuickImports {
                 boolean held = false;
                 for (Packet<? super ClientPlayPacketListener> nested : bundle.getPackets()) {
                     PacketEvent nestedEvent = new PacketEvent(nested, PacketEvent.Type.RECEIVE);
-                    onPacket(nestedEvent, true);
+                    onPacket(nestedEvent, mode);
                     if (nestedEvent.isCancelled()) held = true;
                     else remaining.add(nested);
                 }
@@ -148,7 +164,13 @@ final class TargetPositionFreeze implements QuickImports {
             if (movement != null) updateServerState(movement);
             delayedPackets.addLast(packet);
             event.cancel();
+            if (movement != null && hasReachedReleaseOffset(mode)) release(true);
         }
+    }
+
+    private boolean hasReachedReleaseOffset(Mode mode) {
+        return mode == Mode.AURA
+                && serverState.position().squaredDistanceTo(frozenTarget.getEntityPos()) >= AURA_RELEASE_OFFSET_SQUARED;
     }
 
     private boolean shouldPassThrough(Packet<?> packet) {

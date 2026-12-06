@@ -9,6 +9,7 @@ import ru.recoin.common.QuickImports;
 import ru.recoin.core.Main;
 import ru.recoin.implement.features.modules.render.Hud;
 import ru.recoin.implement.features.draggables.Notifications;
+import ru.recoin.implement.screens.hud.HudEditorOverlay;
 
 public final class HudFinalPass implements QuickImports {
     private static DrawContext context;
@@ -123,6 +124,8 @@ public final class HudFinalPass implements QuickImports {
                     context.getMatrices().scale(elementScale, elementScale);
                     context.getMatrices().translate(-centerX, -centerY);
                     Render2DUtil.setRenderAlpha(previousAlpha * scale);
+                    boolean showShimmer = hud.hudShimmer.isValue();
+                    ShapeShaderRenderer.beginHudShimmer(showShimmer);
                     try {
                         ru.recoin.api.system.shape.implement.Rectangle.beginBatch();
                         draggable.drawDraggable(context);
@@ -130,8 +133,10 @@ public final class HudFinalPass implements QuickImports {
                         context.drawDeferredElements();
                         ru.recoin.api.system.font.FontRenderer.flushQueuedText(context);
                         ru.recoin.api.system.shape.implement.Rectangle.endBatch();
+                        if (showShimmer) HudEditorOverlay.renderShimmer(context, draggable, false);
                         GuiRenderFlusher.flush();
                     } finally {
+                        ShapeShaderRenderer.endHudShimmer();
                         try {
                             ru.recoin.api.system.shape.implement.Rectangle.endBatch();
                         } finally {

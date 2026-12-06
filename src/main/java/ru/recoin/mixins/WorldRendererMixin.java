@@ -195,7 +195,8 @@ public abstract class WorldRendererMixin {
     @Inject(method = "renderWeather", at = @At("HEAD"), cancellable = true, require = 0)
     private void recoin$cancelWeather(FrameGraphBuilder frameGraphBuilder, GpuBufferSlice gpuBufferSlice, CallbackInfo ci) {
         NoRender noRender = NoRender.getInstance();
-        if (noRender != null && noRender.isState() && noRender.modeSetting.isSelected("Weather")) {
+        if ((noRender != null && noRender.isState() && noRender.modeSetting.isSelected("Weather"))
+                || ru.recoin.implement.features.modules.misc.FPSBooster.skipsWeather()) {
             ci.cancel();
         }
     }
@@ -283,10 +284,9 @@ public abstract class WorldRendererMixin {
         if (shader == null || !shader.isState() || main == null || entityOutlineFramebuffer == null) return;
         Main instance = Main.getInstance();
         if (instance == null) {
-            recoin$shaderEspGlow.drawModels(main, shader.getGlowRadius(), shader.getGlowIntensity(), shader.isFillEnabled());
+            recoin$shaderEspGlow.drawModels(main, shader);
         } else {
-            instance.renderWorldOverlay(() -> recoin$shaderEspGlow.drawModels(main, shader.getGlowRadius(),
-                    shader.getGlowIntensity(), shader.isFillEnabled()));
+            instance.renderWorldOverlay(() -> recoin$shaderEspGlow.drawModels(main, shader));
         }
     }
 }

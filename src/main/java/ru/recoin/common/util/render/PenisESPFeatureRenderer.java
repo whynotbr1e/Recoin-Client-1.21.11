@@ -24,6 +24,7 @@ import ru.recoin.compat.render.BufferRenderer;
 import ru.recoin.core.Main;
 import ru.recoin.implement.features.modules.render.PenisESP;
 import ru.recoin.implement.events.render.WorldRenderEvent;
+import ru.recoin.implement.screens.menu.MenuPlayerPreview;
 
 public final class PenisESPFeatureRenderer extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
     private static final int SEGMENTS = 12;
@@ -42,6 +43,11 @@ public final class PenisESPFeatureRenderer extends FeatureRenderer<PlayerEntityR
     public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light,
                        PlayerEntityRenderState state, float limbAngle, float limbDistance) {
         MinecraftClient client = MinecraftClient.getInstance();
+        MenuPlayerPreview.Avatar preview = state.getData(MenuPlayerPreview.AVATAR);
+        if (preview != null) {
+            if (preview.module() instanceof PenisESP module) drawFeature(matrices, queue, module);
+            return;
+        }
         if (client.player == null || state.id != client.player.getId() || client.player.isSpectator()
                 || Main.getInstance() == null || Main.getInstance().getModuleProvider() == null) return;
         PenisESP module = Main.getInstance().getModuleProvider().get(PenisESP.class);
@@ -49,7 +55,10 @@ public final class PenisESPFeatureRenderer extends FeatureRenderer<PlayerEntityR
         if (client.options.getPerspective().isFirstPerson()
                 && !(client.currentScreen instanceof InventoryScreen)
                 && !(client.currentScreen instanceof CreativeInventoryScreen)) return;
+        drawFeature(matrices, queue, module);
+    }
 
+    private void drawFeature(MatrixStack matrices, OrderedRenderCommandQueue queue, PenisESP module) {
         float length = module.getLength().getValue();
         float radius = module.getRadius().getValue();
         int color = module.getColor().getColor();

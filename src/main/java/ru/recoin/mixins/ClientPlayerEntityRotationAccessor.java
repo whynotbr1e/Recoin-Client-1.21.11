@@ -11,4 +11,7 @@ public interface ClientPlayerEntityRotationAccessor {
 
     @Accessor("lastPitchClient")
     float recoin$getLastPitch();
+
+    @Accessor("lastSprinting")
+    boolean recoin$lastSprinting();
 }

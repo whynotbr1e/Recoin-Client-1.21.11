@@ -15,7 +15,7 @@ in vec2 texCoord;
 
 out vec4 fragColor;
 
-const float BAND_HALF = 0.02;
+const float BAND_HALF = 0.06;
 const float WAVE_AMP = 0.03;
 const float TRAIL_LEN = 0.5;
 const float TRAIL_STRENGTH = 0.5;
@@ -49,7 +49,8 @@ void main() {
     float scanTime = BandTrail.w;
 
     float theta = atan(radial.y, radial.x);
-    float wave = WAVE_AMP * (sin(theta * 3.0 + scanTime * 2.6) + 0.45 * sin(theta * 5.0 - scanTime * 3.4));
+    float wave = WAVE_AMP * velocity * velocity
+            * (sin(theta * 3.0 + scanTime * 2.6) + 0.45 * sin(theta * 5.0 - scanTime * 3.4));
     float d = pos.y - (bandY + wave);
     float dist = abs(d);
 
@@ -62,7 +63,8 @@ void main() {
     float behind = -d * dirSign - BAND_HALF;
     if (behind > 0.0) {
         float trailLen = TRAIL_LEN * (0.25 + 0.75 * velocity);
-        trail = (1.0 - clamp(behind / trailLen, 0.0, 1.0)) * TRAIL_STRENGTH;
+        trail = (1.0 - clamp(behind / trailLen, 0.0, 1.0)) * TRAIL_STRENGTH
+                * smoothstep(0.0, 0.25, velocity);
     }
 
     vec3 hotColor = mix(ScanColor.rgb, vec3(1.0), HOT_MIX);

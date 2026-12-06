@@ -661,29 +661,52 @@ public class Render3DUtil implements QuickImports {
         float halfHeight = lastTarget.getHeight() / 2 + 0.1F;
         float width = lastTarget.getWidth();
         float fade = smoothTargetFade(anim);
-        Vector4i[] colors = new Vector4i[11];
-        for (int i = 0; i <= 10; i++) {
-            float offset = (i + 10.0F) / 20.0F;
-            int baseColor = redGhosts ? ColorUtil.getColor(255, 36, 36) : ColorUtil.fade((int) (offset * 180));
-            int color = ColorUtil.multDark(ColorUtil.multRedAndAlpha(baseColor,
-                    1 + red * 10, offset * fade), fade);
+        int length = 10;
+        Vector4i[] colors = new Vector4i[length];
+        for (int i = 0; i < length; i++) {
+            float progress = (i + 1.0F) / length;
+            int color = ColorUtil.multRedAndAlpha(redGhosts ? 0xFFFF2424 : ColorUtil.fade(90 + i * 9),
+                    1.0F + red * 10.0F, 0.45F * fade * progress * progress);
             colors[i] = new Vector4i(color);
         }
 
         for (int j = 0; j < 3; j++) {
-            for (int i = 0, length = 10; i <= length; i++) {
+            for (int i = 0; i <= length; i++) {
                 double radians = Math.toRadians(((i / 2F + iAge * speed) * length + (j * 120)) % (length * 360));
                 double sinQuad = Math.sin(Math.toRadians(iAge * 2.5f * speed + i * (j + halfHeight)) * 2) / 2;
 
-                float offset = ((float) (i + length) / (length + length));
                 MatrixStack.Entry entry = matrices.peek().copy();
                 entry.translate((float) (vec.x + Math.cos(radians) * width), (float) (vec.y + halfHeight + sinQuad),
                         (float) (vec.z + Math.sin(radians) * width));
                 entry.rotate(camera.getRotation());
-                float scale = 0.5f * offset;
-                Render3DUtil.drawTexture(entry, bloom, -scale / 2, -scale / 2, scale, scale, colors[i], false);
+                if (i == length) {
+                    drawGhostGlow(entry, 0.46F, fade, red, redGhosts);
+                } else {
+                    float size = 0.16F + 0.17F * i / length;
+                    drawTextureAdditive(entry, bloom, -size / 2, -size / 2, size, size, colors[i], false);
+                }
             }
         }
+    }
+
+    public void drawGhostGlow(MatrixStack matrices, Matrix4f billboard, float size, float opacity, float hurt, boolean redGhosts) {
+        MatrixStack.Entry entry = matrices.peek().copy();
+        entry.getPositionMatrix().set(billboard);
+        drawGhostGlow(entry, size, opacity, hurt, redGhosts);
+    }
+
+    private void drawGhostGlow(MatrixStack.Entry entry, float size, float opacity, float hurt, boolean redGhosts) {
+        if (opacity <= 0.0F) return;
+        float warmth = redGhosts ? 1.0F : MathHelper.clamp(hurt, 0.0F, 1.0F);
+        int halo = ColorUtil.overCol(0xFF66DCFF, 0xFFFF3838, warmth);
+        int core = ColorUtil.overCol(0xFFF2FCFF, 0xFFFFB0B0, warmth);
+        drawGhostGlowLayer(entry, size * 2.2F, ColorUtil.replAlpha(halo, opacity * 0.24F));
+        drawGhostGlowLayer(entry, size * 1.32F, ColorUtil.replAlpha(halo, opacity * 0.52F));
+        drawGhostGlowLayer(entry, size * 0.82F, ColorUtil.replAlpha(core, opacity));
+    }
+
+    private void drawGhostGlowLayer(MatrixStack.Entry entry, float size, int color) {
+        drawTextureAdditive(entry, glow, -size / 2, -size / 2, size, size, new Vector4i(color), false);
     }
 
     private final TargetScanPipeline targetScanPipeline = new TargetScanPipeline();
@@ -740,10 +763,8 @@ public class Render3DUtil implements QuickImports {
 
         double time = System.currentTimeMillis() * 0.001D * speed;
         double height = target.getHeight();
-        int haloColor = redGhosts
-                ? ColorUtil.getColor(255, 36, 36)
-                : ColorUtil.multRed(ColorUtil.getClientColor(), 1.0F + red * 10.0F);
-        float haloAlphaLimit = redGhosts ? 0.90F : 0.55F;
+        int haloColor = redGhosts ? 0xFFFF2424 : ColorUtil.multRed(ColorUtil.getClientColor(), 1.0F + red * 10.0F);
+        float haloAlphaLimit = redGhosts ? 0.42F : 0.35F;
         int segments = GHOST_SEGMENTS;
         double tailSpan = Math.PI * 0.6D;
         double headCut = 1.0D - fade;
@@ -771,7 +792,6 @@ public class Render3DUtil implements QuickImports {
                 double s = segment / (double) (segments - 1);
                 if (s < headCut - 0.002D) continue;
                 double reveal = MathHelper.clamp((s - (headCut - 0.002D)) / 0.002D, 0.0D, 1.0D);
-                double strength = 1.0D - s;
                 double angle = headAngle - s * tailSpan;
                 double radius = GHOST_RADII[orbit] * (1.0D - 0.06D * s)
                         + 0.10D * Math.sin(angle * 1.45D + orbit);
@@ -780,13 +800,17 @@ public class Render3DUtil implements QuickImports {
                 double y = yOffset + 0.12D * Math.sin(angle * 1.25D + orbit * 0.6D);
                 float headSize = orbit == 1 ? 1.10F : 1.0F;
                 float size = (float) (baseScale * (0.002D + (headSize - 0.002D) * GHOST_STRENGTH_SIZE[segment]));
-                float whiteAlpha = Math.min(1.0F, (float) (1.05D * fade * GHOST_STRENGTH_WHITE[segment] * reveal));
-                float colorAlpha = Math.min(haloAlphaLimit, (float) (1.10D * fade * GHOST_STRENGTH_COLOR[segment] * reveal));
+                float whiteAlpha = (float) (0.42D * fade * GHOST_STRENGTH_WHITE[segment] * reveal);
+                float colorAlpha = (float) (haloAlphaLimit * fade * GHOST_STRENGTH_COLOR[segment] * reveal);
                 if (whiteAlpha < 0.001F && colorAlpha < 0.001F) continue;
 
                 Matrix4f matrix = EFFECT_MATRIX.set(base)
                         .translate((float) (center.x + x), (float) (center.y + y), (float) (center.z + z))
                         .rotate(cameraRotation);
+                if (segment == 0) {
+                    drawGhostGlow(matrices, matrix, size * 2.55F, (float) (fade * reveal), red, redGhosts);
+                    continue;
+                }
                 float whiteSize = size * 0.8F;
                 float haloSize = size * 1.34F;
                 drawImmediateImage(matrix, builder, -whiteSize, -whiteSize, 0.0D,
@@ -798,7 +822,8 @@ public class Render3DUtil implements QuickImports {
             }
         }
 
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        var trail = builder.endNullable();
+        if (trail != null) BufferRenderer.drawWithGlobalProgram(trail);
         LegacyRenderSystem.depthMask(true);
         LegacyRenderSystem.enableDepthTest();
         LegacyRenderSystem.enableCull();

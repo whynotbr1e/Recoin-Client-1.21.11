@@ -31,7 +31,7 @@ import java.util.Locale;
 import java.util.HashMap;
 import java.util.Map;
 
-public final class AutoBuyScreen extends Screen implements QuickImports {
+public final class AutoBuyScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports {
     private static final int PANEL_W = 300;
     private static final int PANEL_H = 300;
     private static final int COLUMNS = 11;

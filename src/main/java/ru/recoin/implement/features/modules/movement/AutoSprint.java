@@ -74,7 +74,7 @@ public class AutoSprint extends Module {
         }
 
         boolean horizontal = mc.player.horizontalCollision && !mc.player.collidedSoftly;
-        if (Main.getInstance().getAttackPerpetrator().getAttackHandler().isFastSprintResetActive()) {
+        if (Main.getInstance().getAttackPerpetrator().getAttackHandler().isSprintHoldActive()) {
             mc.player.setSprinting(false);
             return;
         }
@@ -86,7 +86,7 @@ public class AutoSprint extends Module {
         }
 
         Aura aura = Aura.getInstance();
-        if (aura.isState() && aura.getTarget() != null && aura.getConfig().isSprintReset()) {
+        if (aura.isState() && !aura.getAimMode().isSelected("FunTime") && aura.getTarget() != null && aura.getConfig().isSprintReset()) {
             var attackHandler = Main.getInstance().getAttackPerpetrator().getAttackHandler();
             if (attackHandler.isWithinAttackRange(aura.getConfig())
                     && (attackHandler.shouldPauseSprint(aura.getConfig()) || attackHandler.isAdaptiveAttackPending()
@@ -111,7 +111,7 @@ public class AutoSprint extends Module {
 
     @EventHandler
     public void onKeepSprint(KeepSprintEvent e) {
-        if (Main.getInstance().getAttackPerpetrator().getAttackHandler().isFastSprintResetActive()) return;
+        if (Main.getInstance().getAttackPerpetrator().getAttackHandler().isSprintHoldActive()) return;
         if (keepSprintSetting.isValue()
                 && (!mc.player.hasStatusEffect(StatusEffects.BLINDNESS) || ignoreBlindness.isValue())) {
             float strength = keepSprintStrength.getValue();

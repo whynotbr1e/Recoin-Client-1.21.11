@@ -23,7 +23,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
-final class StatsScreen extends Screen implements QuickImports, RecoinPostGuiScreen {
+final class StatsScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports, RecoinPostGuiScreen {
     private static final float PANEL_X = 480.0F;
     private static final float PANEL_WIDTH = 960.0F;
     private static final float TILE_Y = 205.0F;

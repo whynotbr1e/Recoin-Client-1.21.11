@@ -1,6 +1,7 @@
 package ru.recoin.implement.features.modules.render;
 
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.option.Perspective;
@@ -31,12 +32,13 @@ import java.util.WeakHashMap;
 public final class Animations extends Module {
     private static final String TAB = "Tab";
     private static final String INVENTORY = "Инвентарь";
+    private static final String CHAT = "Чат";
     private static final String ZOOM = "Зум";
     private static final String CHUNKS = "Чанки";
     private static final String THIRD_PERSON = "Смена перспективы";
     private final MultiSelectSetting effects = new MultiSelectSetting("Анимации", "Выбор анимаций")
-            .value(TAB, INVENTORY, ZOOM, CHUNKS, THIRD_PERSON)
-            .selected(TAB, INVENTORY, ZOOM, CHUNKS, THIRD_PERSON);
+            .value(TAB, INVENTORY, ZOOM, CHUNKS, THIRD_PERSON, CHAT)
+            .selected(TAB, INVENTORY, ZOOM, CHUNKS, THIRD_PERSON, CHAT);
     private final BindSetting zoomKey = new BindSetting("Клавиша зума", "Клавиша для плавного приближения")
             .visible(() -> effects.isSelected(ZOOM));
     private final ValueSetting duration = new ValueSetting("Chunk Rise Duration", "Длительность подъёма секции чанка в миллисекундах")
@@ -105,15 +107,16 @@ public final class Animations extends Module {
     }
 
     public int updateInventoryOffset(Screen screen) {
-        if (!isState() || !effects.isSelected(INVENTORY)
-                || !(screen instanceof InventoryScreen || screen instanceof CreativeInventoryScreen)) return 0;
+        boolean chat = screen instanceof ChatScreen;
+        if (!isState() || (chat ? !effects.isSelected(CHAT) : !effects.isSelected(INVENTORY)
+                || !(screen instanceof InventoryScreen || screen instanceof CreativeInventoryScreen))) return 0;
         long now = Util.getMeasuringTimeMs();
         if (inventoryScreen != screen) {
             inventoryScreen = screen;
             inventoryOpened = now;
         }
         float progress = MathHelper.clamp((now - inventoryOpened) / 160.0F, 0.0F, 1.0F);
-        inventoryRenderOffset = Math.round(12.0F * (1.0F - ease(progress)));
+        inventoryRenderOffset = Math.round((chat ? 18.0F : 12.0F) * (1.0F - ease(progress)));
         return inventoryRenderOffset;
     }
 

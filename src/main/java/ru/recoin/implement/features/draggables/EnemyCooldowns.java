@@ -73,9 +73,12 @@ public final class EnemyCooldowns implements QuickImports {
             Tracked tracked = players.computeIfAbsent(player.getUuid(), id -> new Tracked());
             if (tracked.lastSeen != ticks - 1) tracked.resetUsage();
             tracked.lastSeen = ticks;
-            trackConsume(player, tracked, now);
-            trackHand(player, tracked, Hand.MAIN_HAND, now);
-            trackHand(player, tracked, Hand.OFF_HAND, now);
+            float absorption = player.getAbsorptionAmount();
+            boolean gainedAbsorption = absorption > tracked.absorption;
+            tracked.absorption = absorption;
+            Kind active = trackConsume(player, tracked, now, gainedAbsorption);
+            trackHand(player, tracked, Hand.MAIN_HAND, now, gainedAbsorption, active);
+            trackHand(player, tracked, Hand.OFF_HAND, now, gainedAbsorption, active);
         }
 
         Integer ownerId;
@@ -97,14 +100,19 @@ public final class EnemyCooldowns implements QuickImports {
         return tracked == null ? Collections.emptyMap() : tracked.expiries;
     }
 
-    private void trackConsume(PlayerEntity player, Tracked tracked, long now) {
+    private Kind trackConsume(PlayerEntity player, Tracked tracked, long now, boolean gainedAbsorption) {
+        Kind previous = tracked.useKind;
+        if (gainedAbsorption && previous != null && previous.isApple()) {
+            start(tracked, previous, now);
+            tracked.useTicks = 0;
+        }
         if (!player.isUsingItem()) {
-            if (tracked.useKind != null && tracked.useTicks >= tracked.useNeed - CONSUME_TOLERANCE_TICKS) {
-                start(tracked, tracked.useKind, now);
+            if (previous != null && tracked.useTicks >= tracked.useNeed - CONSUME_TOLERANCE_TICKS) {
+                start(tracked, previous, now);
             }
             tracked.useKind = null;
             tracked.useTicks = 0;
-            return;
+            return previous;
         }
 
         ItemStack active = player.getActiveItem();
@@ -114,20 +122,29 @@ public final class EnemyCooldowns implements QuickImports {
             tracked.useTicks = 0;
             tracked.useNeed = active.getMaxUseTime(player);
         }
-        if (kind == null) return;
+        if (kind == null) return previous;
         tracked.useTicks++;
         if (tracked.useTicks >= tracked.useNeed + CONSUME_TOLERANCE_TICKS) {
             start(tracked, kind, now);
             tracked.useTicks = 0;
         }
+        return previous == null ? kind : previous;
     }
 
-    private void trackHand(PlayerEntity player, Tracked tracked, Hand hand, long now) {
+    private void trackHand(PlayerEntity player, Tracked tracked, Hand hand, long now,
+                           boolean gainedAbsorption, Kind active) {
         ItemStack stack = player.getStackInHand(hand);
-        Kind kind = Kind.instant(stack);
+        Kind apple = Kind.apple(stack);
+        Kind kind = apple != null ? apple : Kind.instant(stack);
         int index = hand.ordinal();
-        if (kind != null && kind == tracked.handKinds[index] && stack.getCount() == tracked.handCounts[index] - 1) {
-            start(tracked, kind, now);
+        Kind previous = tracked.handKinds[index];
+        if (previous != null && stack.getCount() == tracked.handCounts[index] - 1) {
+            if (previous.isApple() && (kind == previous || stack.isEmpty())
+                    && (previous == active || gainedAbsorption)) {
+                start(tracked, previous, now);
+            } else if (!previous.isApple() && kind == previous) {
+                start(tracked, previous, now);
+            }
         }
         tracked.handKinds[index] = kind;
         tracked.handCounts[index] = stack.getCount();
@@ -172,9 +189,17 @@ public final class EnemyCooldowns implements QuickImports {
 
         private static Kind consumable(ItemStack stack) {
             if (stack.isOf(Items.POTION)) return isHealing(stack) ? HEALING : null;
+            if (stack.isOf(Items.CHORUS_FRUIT)) return CHORUS;
+            return apple(stack);
+        }
+
+        private boolean isApple() {
+            return this == GOLDEN_APPLE || this == ENCHANTED_APPLE;
+        }
+
+        private static Kind apple(ItemStack stack) {
             if (stack.isOf(Items.GOLDEN_APPLE)) return GOLDEN_APPLE;
             if (stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) return ENCHANTED_APPLE;
-            if (stack.isOf(Items.CHORUS_FRUIT)) return CHORUS;
             return null;
         }
 
@@ -217,11 +242,13 @@ public final class EnemyCooldowns implements QuickImports {
         Kind useKind;
         int useTicks;
         int useNeed;
+        float absorption = Float.NaN;
         long lastSeen = -1L;
 
         void resetUsage() {
             useKind = null;
             useTicks = 0;
+            absorption = Float.NaN;
             handKinds[0] = null;
             handKinds[1] = null;
         }

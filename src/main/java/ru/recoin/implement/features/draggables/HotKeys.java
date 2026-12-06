@@ -2,7 +2,6 @@ package ru.recoin.implement.features.draggables;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
-import org.lwjgl.glfw.GLFW;
 
 import ru.recoin.api.feature.draggable.AbstractDraggable;
 import ru.recoin.api.feature.module.Module;
@@ -14,7 +13,6 @@ import ru.recoin.common.util.entity.PlayerIntersectionUtil;
 import ru.recoin.common.util.other.StringUtil;
 import ru.recoin.common.util.render.MatrixStackCompat;
 import ru.recoin.core.Main;
-import ru.recoin.implement.features.modules.combat.Aura;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,7 +31,6 @@ public class HotKeys extends AbstractDraggable {
     private final Map<String, String> compactNames = new HashMap<>();
     private final Map<Module, BoundRow> compactActive = new LinkedHashMap<>();
     private final NursultanHud.Rows compactLayout = new NursultanHud.Rows();
-    private final BoundRow freezePositionRow = new BoundRow();
 
     private static final class BoundRow {
         private String key;
@@ -46,14 +43,11 @@ public class HotKeys extends AbstractDraggable {
 
     public HotKeys() {
         super("Hot Keys", 300, 10, 84, 54, true);
-        freezePositionRow.animation.setDirection(Direction.BACKWARDS);
-        freezePositionRow.animation.complete();
     }
 
     @Override
     public boolean visible() {
-        return (NursultanHud.active() ? !compactActive.isEmpty() : !keysList.isEmpty())
-                || isFreezePositionRowVisible() || PlayerIntersectionUtil.isChat(mc.currentScreen);
+        return (NursultanHud.active() ? !compactActive.isEmpty() : !keysList.isEmpty()) || PlayerIntersectionUtil.isChat(mc.currentScreen);
     }
 
     @Override
@@ -77,19 +71,6 @@ public class HotKeys extends AbstractDraggable {
             }
         }
         compactActive.values().removeIf(row -> row.animation.isFinished(Direction.BACKWARDS));
-        updateFreezePositionRow();
-    }
-
-    private void updateFreezePositionRow() {
-        Aura aura = Aura.getInstance();
-        int key = aura == null ? GLFW.GLFW_KEY_UNKNOWN : aura.getFreezePositionBind().getKey();
-        boolean enabled = key >= 0 && aura.isState() && aura.getFreezePosition().isValue();
-        if (enabled) freezePositionRow.key = StringUtil.getBindName(key);
-        freezePositionRow.animation.setDirection(enabled ? Direction.FORWARDS : Direction.BACKWARDS);
-    }
-
-    private boolean isFreezePositionRowVisible() {
-        return !freezePositionRow.animation.isFinished(Direction.BACKWARDS);
     }
 
     @Override
@@ -101,23 +82,19 @@ public class HotKeys extends AbstractDraggable {
             compactActive.forEach((module, row) -> rows.add(new Row(
                     compactNames.computeIfAbsent(module.getName(), HotKeys::compactName), row.key, module.getCategory(),
                     row.animation.getOutput().floatValue())));
+            drawCompactRows(context, matrix);
+            return;
+        }
+        if (keysList.isEmpty()) {
+            if (!PlayerIntersectionUtil.isChat(mc.currentScreen)) {
+                return;
+            }
+            rows.addAll(PREVIEW);
         } else {
             for (Module module : keysList) {
                 rows.add(new Row(module.getName(), StringUtil.getBindName(module.getKey()), module.getCategory(),
                         HudStyle.clamp01(module.getAnimation().getOutput().floatValue())));
             }
-        }
-        if (isFreezePositionRowVisible()) {
-            rows.add(new Row("Заморозка позиции", freezePositionRow.key, ModuleCategory.COMBAT,
-                    freezePositionRow.animation.getOutput().floatValue()));
-        }
-        if (classic) {
-            drawCompactRows(context, matrix);
-            return;
-        }
-        if (rows.isEmpty()) {
-            if (!PlayerIntersectionUtil.isChat(mc.currentScreen)) return;
-            rows.addAll(PREVIEW);
         }
         drawList(context, matrix);
     }

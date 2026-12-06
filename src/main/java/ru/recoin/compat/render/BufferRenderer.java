@@ -22,6 +22,8 @@ public final class BufferRenderer {
     private static final Identifier WHITE_TEXTURE = Identifier.of("minecraft", "textures/block/white_concrete.png");
     private static final BlendFunction SRC_ALPHA_ADDITIVE =
             new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE);
+    private static final BlendFunction PREVIEW_ADDITIVE =
+            new BlendFunction(SourceFactor.ONE, DestFactor.ONE, SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA);
     private static final Map<PipelineKey, RenderPipeline> PIPELINES = new HashMap<>();
     private static final Map<LayerKey, RenderLayer> LAYERS = new LinkedHashMap<>(32, 0.75F, true) {
         @Override
@@ -37,8 +39,19 @@ public final class BufferRenderer {
     private static RenderPipeline lastLayerPipeline;
     private static Identifier lastLayerTexture;
     private static RenderLayer lastLayer;
+    private static boolean drawingPreviewEffects;
 
     private BufferRenderer() {
+    }
+
+    public static void drawPreviewEffects(Runnable draw) {
+        boolean previous = drawingPreviewEffects;
+        drawingPreviewEffects = true;
+        try {
+            draw.run();
+        } finally {
+            drawingPreviewEffects = previous;
+        }
     }
 
     public static void drawWithGlobalProgram(BuiltBuffer buffer) {
@@ -51,12 +64,13 @@ public final class BufferRenderer {
         }
         boolean depthTest = LegacyRenderSystem.isDepthTestEnabled();
         boolean depthWrite = LegacyRenderSystem.isDepthWriteEnabled();
-        int flags = (additive ? 4 : 0) | (depthTest ? 2 : 0) | (depthWrite ? 1 : 0);
+        boolean previewGlow = additive && drawingPreviewEffects;
+        int flags = (previewGlow ? 8 : 0) | (additive ? 4 : 0) | (depthTest ? 2 : 0) | (depthWrite ? 1 : 0);
         RenderPipeline pipeline;
         if (format == lastFormat && mode == lastMode && flags == lastFlags) {
             pipeline = lastPipeline;
         } else {
-            pipeline = createPipeline(format, mode, additive, depthTest, depthWrite);
+            pipeline = createPipeline(format, mode, additive, depthTest, depthWrite, previewGlow);
             lastFormat = format;
             lastMode = mode;
             lastFlags = flags;
@@ -126,31 +140,41 @@ public final class BufferRenderer {
 
     private static RenderPipeline createPipeline(VertexFormat format, VertexFormat.DrawMode mode, boolean additiveBlend,
                                                  boolean depthTest, boolean depthWrite) {
-        PipelineKey key = new PipelineKey(format, mode, additiveBlend, depthTest, depthWrite);
+        return createPipeline(format, mode, additiveBlend, depthTest, depthWrite, false);
+    }
+
+    private static RenderPipeline createPipeline(VertexFormat format, VertexFormat.DrawMode mode, boolean additiveBlend,
+                                                 boolean depthTest, boolean depthWrite, boolean previewGlow) {
+        PipelineKey key = new PipelineKey(format, mode, additiveBlend, depthTest, depthWrite, previewGlow);
         RenderPipeline pipeline = PIPELINES.get(key);
         if (pipeline != null) return pipeline;
-        RenderPipeline.Snippet snippet = format.equals(VertexFormats.POSITION_TEXTURE_COLOR)
-                ? RenderPipelines.POSITION_TEX_COLOR_SNIPPET
-                : RenderPipelines.POSITION_COLOR_SNIPPET;
+        boolean textured = format.equals(VertexFormats.POSITION_TEXTURE_COLOR);
+        RenderPipeline.Snippet snippet = textured ? RenderPipelines.POSITION_TEX_COLOR_SNIPPET : RenderPipelines.POSITION_COLOR_SNIPPET;
         String location = "compat/" + mode.name().toLowerCase(java.util.Locale.ROOT) + "/"
                 + Integer.toHexString(format.hashCode())
                 + (additiveBlend ? "_add" : "_alpha")
+                + (previewGlow ? "_preview" : "")
                 + (depthTest ? "_dt" : "")
                 + (depthWrite ? "_dw" : "");
-        pipeline = RenderPipeline.builder(snippet)
+        var builder = RenderPipeline.builder(snippet)
                 .withLocation(Identifier.of("recoin", location))
                 .withVertexFormat(format, mode)
                 .withBlend(additiveBlend ? SRC_ALPHA_ADDITIVE : BlendFunction.TRANSLUCENT)
                 .withDepthTestFunction(depthTest ? DepthTestFunction.LEQUAL_DEPTH_TEST : DepthTestFunction.NO_DEPTH_TEST)
                 .withDepthWrite(depthWrite)
-                .withCull(false)
-                .build();
+                .withCull(false);
+        if (previewGlow) {
+            builder.withFragmentShader(Identifier.of("minecraft", "core/recoin_avatar_glow"))
+                    .withBlend(PREVIEW_ADDITIVE);
+            if (textured) builder.withShaderDefine("TEXTURED");
+        }
+        pipeline = builder.build();
         PIPELINES.put(key, pipeline);
         return pipeline;
     }
 
     private record PipelineKey(VertexFormat format, VertexFormat.DrawMode mode, boolean additive,
-                               boolean depthTest, boolean depthWrite) {}
+                               boolean depthTest, boolean depthWrite, boolean previewGlow) {}
 
     private record LayerKey(RenderPipeline pipeline, Identifier texture) {}
 }

@@ -3,7 +3,9 @@
 layout(std140) uniform GlowData {
     vec4 data;
     vec4 options;
-    vec4 pairedTaps[3];
+    vec4 style;
+    vec4 tint;
+    vec4 pairedTaps[10];
 };
 #if !defined(HORIZONTAL) && !defined(VERTICAL)
 uniform sampler2D MaskSampler;
@@ -24,22 +26,59 @@ vec3 gaussianGlow(vec2 stepSize) {
     return result;
 }
 
+#if !defined(HORIZONTAL) && !defined(VERTICAL)
+bool selected(vec4 sampleColor) {
+    return (sampleColor.a > 0.20 && sampleColor.a < 0.30)
+            || (sampleColor.a > 0.45 && sampleColor.a < 0.55);
+}
+
+vec3 modelColor(vec4 sampleColor) {
+    bool friend = sampleColor.a > 0.45 && sampleColor.a < 0.55;
+    vec3 color = tint.a >= 0.0 && !friend ? tint.rgb * tint.a : sampleColor.rgb;
+    return color + 0.17 * sqrt(color);
+}
+
+vec3 silhouetteEdge(ivec2 pixel, ivec2 limit) {
+    vec3 color = vec3(0.0);
+    float coverage = 0.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            vec4 nearby = texelFetch(MaskSampler, clamp(pixel + ivec2(x, y), ivec2(0), limit), 0);
+            if (!selected(nearby)) continue;
+            float weight = (x == 0 || y == 0) ? 0.85 : 0.45;
+            color = max(color, modelColor(nearby) * weight);
+            coverage += weight;
+        }
+    }
+    return color * smoothstep(0.0, 1.35, coverage);
+}
+#endif
+
 void main() {
 #ifdef HORIZONTAL
     fragColor = vec4(gaussianGlow(vec2(1.0 / data.x, 0.0)), 1.0);
 #elif defined(VERTICAL)
     fragColor = vec4(gaussianGlow(vec2(0.0, 1.0 / data.y)), 1.0);
 #else
-    vec4 model = texture(MaskSampler, texCoord);
-    float inside = smoothstep(0.01, 0.2, model.a) * (1.0 - smoothstep(0.6, 0.85, model.a));
+    ivec2 maskSize = textureSize(MaskSampler, 0);
+    ivec2 pixel = clamp(ivec2(texCoord * vec2(maskSize)), ivec2(0), maskSize - 1);
+    vec4 model = texelFetch(MaskSampler, pixel, 0);
+    bool inside = selected(model);
+    vec3 emission = inside ? modelColor(model) * options.x * 0.65 : vec3(0.0);
+    if (!inside && data.w > 0.0) {
 #ifdef RESOLVED
-    vec2 glowUv = texCoord * vec2(textureSize(MaskSampler, 0)) / (data.xy * options.w);
-    vec3 bloom = texture(GlowSampler, glowUv).rgb;
+        vec2 glowUv = texCoord * vec2(maskSize) / (data.xy * options.w);
+        vec3 bloom = texture(GlowSampler, glowUv).rgb;
 #else
-    vec3 bloom = gaussianGlow(vec2(0.0, 1.0 / data.y));
+        vec3 bloom = gaussianGlow(vec2(0.0, 1.0 / data.y));
 #endif
-    float fill = options.x > 0.5 ? 0.35 : 0.0;
-    vec3 emission = bloom * data.w * 3.4 * mix(1.0, fill, inside);
-    fragColor = vec4(emission, 1.0);
+        emission += bloom * data.w * 1.85;
+    }
+    if (!inside && style.x > 0.5) emission += silhouetteEdge(pixel, maskSize - 1) * 0.72;
+    if (style.z > 0.5) {
+        float band = 0.5 + 0.5 * cos(6.2831853 * (texCoord.y * 2.2 - texCoord.x * 1.4 - style.w));
+        emission *= 0.83 + 0.42 * pow(band, 4.0);
+    }
+    fragColor = vec4(emission * style.y, 1.0);
 #endif
 }

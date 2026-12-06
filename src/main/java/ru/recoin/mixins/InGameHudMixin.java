@@ -33,6 +33,7 @@ import ru.recoin.api.event.EventManager;
 import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.common.util.render.HudFinalPass;
+import ru.recoin.common.util.render.ShapeShaderRenderer;
 import ru.recoin.common.util.render.Render2DUtil;
 import ru.recoin.common.util.logger.LoggerUtil;
 import ru.recoin.core.Main;
@@ -93,6 +94,10 @@ public abstract class InGameHudMixin implements QuickImports {
     private void recoin$animateTabVisibility(PlayerListHud tab, boolean visible, Operation<Void> original,
                                              @Local(argsOnly = true) DrawContext context) {
         original.call(tab, visible);
+        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) {
+            recoin$tabScale = 1.0F;
+            return;
+        }
         Animations animations = Animations.getInstance();
         recoin$tabScale = animations == null ? (visible ? 1.0F : 0.0F) : animations.tabScale(visible);
         if (visible || recoin$tabScale <= 0.001F) return;
@@ -128,6 +133,7 @@ public abstract class InGameHudMixin implements QuickImports {
     @Inject(method = "renderFood", at = @At("TAIL"))
     private void recoin$renderSaturation(DrawContext context, PlayerEntity player, int top, int right,
                                          CallbackInfo ci) {
+        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return;
         float saturation = MathHelper.clamp(player.getHungerManager().getSaturationLevel(), 0.0F, 20.0F);
         int y = top - 10;
         for (int i = 0; i < 10; i++) {
@@ -144,6 +150,7 @@ public abstract class InGameHudMixin implements QuickImports {
     @ModifyArgs(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/hud/InGameHud;renderAirBubbles(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/entity/player/PlayerEntity;III)V"))
     private void recoin$makeRoomForSaturation(Args args) {
+        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return;
         if ((int) args.get(2) == 0) {
             args.set(3, (int) args.get(3) - 10);
         }
@@ -161,6 +168,7 @@ public abstract class InGameHudMixin implements QuickImports {
 
     @Inject(method = "render", at = @At("HEAD"))
     private void recoin$renderDrawEvent(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return;
         if (client.player == null || client.world == null) return;
         boolean previousQueuedShape = Render2DUtil.isQueuedShapeActive();
         Render2DUtil.setActiveContext(context);
@@ -203,8 +211,10 @@ public abstract class InGameHudMixin implements QuickImports {
             if (client.currentScreen != null || !HudFinalPass.shouldRenderDraggablesInFinalPass()) {
                 hud.updateHudScale(tickCounter.getTickProgress(false));
                 MatrixStack matrix = ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices());
-                if (client.currentScreen instanceof ChatScreen) {
-                    HudEditorOverlay.renderHintBehind(context);
+                boolean editingHud = client.currentScreen instanceof ChatScreen && hud.isState();
+                boolean showShimmer = editingHud || hud.hudShimmer.isValue();
+                if (editingHud) {
+                    HudEditorOverlay.renderBackdrop(context, hud, tickCounter.getTickProgress(false));
                 }
                 for (var draggable : Main.getInstance().getDraggableRepository().renderOrder()) {
                     if (draggable.canDraw(hud, draggable)) {
@@ -228,13 +238,16 @@ public abstract class InGameHudMixin implements QuickImports {
                                 context.getMatrices().translate(-centerX, -centerY);
                                 Render2DUtil.setRenderAlpha(scale);
                                 Render2DUtil.setHudDecorationActive(true);
+                                ShapeShaderRenderer.beginHudShimmer(showShimmer);
                                 try {
                                     draggable.drawDraggable(context);
                                     Render2DUtil.onRender(context);
                                     context.drawDeferredElements();
                                     ru.recoin.api.system.font.FontRenderer.flushQueuedText(context);
+                                    if (showShimmer) HudEditorOverlay.renderShimmer(context, draggable, editingHud);
                                     ru.recoin.common.util.render.GuiRenderFlusher.flush();
                                 } finally {
+                                    ShapeShaderRenderer.endHudShimmer();
                                     Render2DUtil.setHudDecorationActive(false);
                                     Render2DUtil.setRenderAlpha(1.0F);
                                     context.getMatrices().popMatrix();

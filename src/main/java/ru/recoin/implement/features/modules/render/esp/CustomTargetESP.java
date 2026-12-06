@@ -27,10 +27,10 @@ import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 public final class CustomTargetESP extends TargetFx {
-    private static final Identifier PHOTO = Identifier.of("recoin", "target/custom_photo");
-    private static final Identifier GLOW_MASK = Identifier.of("recoin", "target/custom_photo_glow");
     private static final int MAX_EDGE = 1024;
     private static final int BACKGROUND_TOLERANCE = 30;
+    private final Identifier photo;
+    private final Identifier glowMask;
 
     private boolean picking;
     private String imagePath;
@@ -45,6 +45,15 @@ public final class CustomTargetESP extends TargetFx {
     private float targetHeight;
     private float rotation;
     private float fade;
+
+    public CustomTargetESP() {
+        this("target/custom_photo");
+    }
+
+    public CustomTargetESP(String texturePath) {
+        photo = Identifier.of("recoin", texturePath);
+        glowMask = Identifier.of("recoin", texturePath + "_glow");
+    }
 
     public void chooseImage(Consumer<String> onChosen) {
         if (picking) return;
@@ -107,19 +116,19 @@ public final class CustomTargetESP extends TargetFx {
             pending = null;
         }
         if (textureLoaded) {
-            mc.getTextureManager().destroyTexture(PHOTO);
-            mc.getTextureManager().destroyTexture(GLOW_MASK);
+            mc.getTextureManager().destroyTexture(photo);
+            mc.getTextureManager().destroyTexture(glowMask);
             textureLoaded = false;
         }
         imagePath = null;
     }
 
     private void upload(BufferedImage image) {
-        registerTexture(PHOTO, image, false);
+        registerTexture(photo, image, false);
         try {
-            registerTexture(GLOW_MASK, image, true);
+            registerTexture(glowMask, image, true);
         } catch (RuntimeException | Error exception) {
-            mc.getTextureManager().destroyTexture(PHOTO);
+            mc.getTextureManager().destroyTexture(photo);
             throw exception;
         }
         textureLoaded = true;
@@ -250,7 +259,7 @@ public final class CustomTargetESP extends TargetFx {
         float alpha = attached == null ? fade : appear;
         float height = Math.min(targetHeight * 0.56F, targetHeight * 0.90F / aspect);
         float width = height * aspect;
-        if (glow > 0.0F && Fx3D.begin(matrices, GLOW_MASK, true, false)) {
+        if (glow > 0.0F && Fx3D.begin(matrices, glowMask, true, false)) {
             try {
                 float spread = Math.max(width, height) * (0.025F + glow * 0.035F);
                 int color = ColorUtil.getClientColor();
@@ -264,7 +273,7 @@ public final class CustomTargetESP extends TargetFx {
                 Fx3D.end();
             }
         }
-        if (Fx3D.begin(matrices, PHOTO, false, false)) {
+        if (Fx3D.begin(matrices, photo, false, false)) {
             try {
                 Fx3D.quad(photoMatrix(), width, height, 0.0F, 0.0F, 1.0F, 1.0F, 0xFFFFFFFF, alpha);
             } finally {

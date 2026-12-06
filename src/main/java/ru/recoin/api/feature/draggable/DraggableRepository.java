@@ -24,6 +24,7 @@ public class DraggableRepository {
                 new TargetHud(),
                 new Potions(),
                 new HotKeys(),
+                new ModuleArrayList(),
                 armor,
                 new Watermark(),
                 new TotemCounter(),

@@ -28,6 +28,9 @@ import ru.recoin.api.feature.module.setting.implement.SelectSetting;
 import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.LegacyRenderSystem;
+import ru.recoin.common.util.render.Render3DUtil;
+import ru.recoin.common.util.render.pipeline.BlockDistortionPipeline;
+import org.joml.Matrix4f;
 import ru.recoin.compat.render.BufferRenderer;
 import ru.recoin.compat.render.GlStateManager;
 import ru.recoin.compat.render.ShaderProgramKeys;
@@ -72,19 +75,30 @@ public final class BlockOverlay extends Module {
                 RenderSetup.builder(pipeline).translucent().expectedBufferSize(256).build());
     }
     public static BlockOverlay getInstance() { return Instance.get(BlockOverlay.class); }
+    private final SelectSetting mode = new SelectSetting("Mode", "Block highlight style")
+            .value("Custom", "Box", "Tube", "Distortion").selected("Custom");
+    private final BooleanSetting fill = new BooleanSetting("Fill", "Draw the inside of the block highlight")
+            .setValue(true).visible(() -> !mode.isSelected("Custom"));
+    private final ValueSetting distortionStrength = new ValueSetting("Distortion strength", "Scene refraction strength")
+            .setValue(100).range(10, 300).step(10).visible(() -> mode.isSelected("Distortion"));
+    private final ValueSetting distortionBlur = new ValueSetting("Distortion blur", "Scene refraction blur")
+            .setValue(100).range(0, 300).step(10).visible(() -> mode.isSelected("Distortion"));
+    private final Matrix4f worldView = new Matrix4f();
+    private final Matrix4f inverseProjection = new Matrix4f();
+    private final BlockDistortionPipeline distortion = new BlockDistortionPipeline();
     private final SelectSetting fillShader = new SelectSetting("Fill Shader", "Animated overlay fill")
             .value("Off", "Energy", "Solid", "Theme", "Starfield", "Plasma", "Nebula", "Cobweb")
-            .selected("Energy");
+            .selected("Energy").visible(() -> mode.isSelected("Custom"));
     private final BooleanSetting outline = new BooleanSetting("Outline", "Draw block outline").setValue(true);
     private final SelectSetting outlineStyle = new SelectSetting("Outline Style", "Thin lines or glowing neon tubes")
             .value("Lines", "Neon").selected("Neon")
-            .visible(outline::isValue);
+            .visible(() -> mode.isSelected("Custom") && outline.isValue());
     private final BooleanSetting throughBlocks = new BooleanSetting("Through Blocks", "Render overlay and outline through blocks").setValue(false);
     private final ColorSetting color = new ColorSetting("Color", "Solid overlay color").setColor(0xE66DFcff)
-            .visible(() -> fillShader.isSelected("Solid"));
+            .visible(() -> mode.isSelected("Custom") && fillShader.isSelected("Solid"));
     private final ValueSetting opacity = new ValueSetting("Opacity", "Overlay fill opacity")
             .setValue(70.0F).range(5.0F, 100.0F).step(1.0F)
-            .visible(() -> !fillShader.isSelected("Off"));
+            .visible(() -> mode.isSelected("Custom") ? !fillShader.isSelected("Off") : fill.isValue());
     private final ValueSetting lineWidth = new ValueSetting("Line Width", "Outline thickness")
             .setValue(1.5F).range(0.5F, 4.0F).step(0.1F)
             .visible(outline::isValue);
@@ -98,7 +112,8 @@ public final class BlockOverlay extends Module {
 
     public BlockOverlay() {
         super("BlockOverlay", "Block Overlay", ModuleCategory.RENDER);
-        setup(fillShader, outline, outlineStyle, throughBlocks, color, opacity, lineWidth, smoothness);
+        setup(mode, fill, fillShader, outline, outlineStyle, throughBlocks, color, opacity, lineWidth, smoothness,
+                distortionStrength, distortionBlur);
     }
 
     @EventHandler
@@ -134,12 +149,37 @@ public final class BlockOverlay extends Module {
         }
         if (currentBox == null) return;
 
+        if (!mode.isSelected("Custom")) {
+            drawNightixMode(event);
+            return;
+        }
         int overlayColor = shaderVertexColor(currentBox);
         if (!fillShader.isSelected("Off")) renderShaderFill(event, currentBox, overlayColor);
         if (outline.isValue()) {
             if (outlineStyle.isSelected("Neon")) renderNeon(event, currentBox, animatedColor(currentBox), visibility);
             else renderOutline(event, currentBox, animatedColor(currentBox), visibility);
         }
+    }
+
+    private void drawNightixMode(WorldRenderEvent event) {
+        int tint = ColorUtil.getClientColor();
+        float fillAlpha = opacity.getValue() / 100.0F * visibility;
+        if (fill.isValue()) {
+            if (mode.isSelected("Distortion")) {
+                Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
+                Render3DUtil.copyWorldMatrices(worldView, inverseProjection);
+                inverseProjection.mul(worldView).mul(event.getStack().peek().getPositionMatrix()).invert();
+                distortion.draw(mc.getFramebuffer(), inverseProjection, currentBox.offset(camera.negate()).expand(0.002),
+                        tint, fillAlpha, distortionStrength.getValue() / 100.0F,
+                        distortionBlur.getValue() / 100.0F, throughBlocks.isValue());
+            } else {
+                Render3DUtil.drawBox(event.getStack().peek(), currentBox.expand(0.002),
+                        ColorUtil.replAlpha(tint, fillAlpha), 1.0F, false, true, !throughBlocks.isValue());
+            }
+        }
+        if (!outline.isValue()) return;
+        if (mode.isSelected("Tube")) renderNeon(event, currentBox, tint, visibility);
+        else renderOutline(event, currentBox, tint, visibility);
     }
 
     private Box targetBox() {
@@ -361,6 +401,7 @@ public final class BlockOverlay extends Module {
 
     @Override
     public void deactivate() {
+        distortion.close();
         currentBox = null;
         lastWorld = null;
         lastFrameTime = 0L;

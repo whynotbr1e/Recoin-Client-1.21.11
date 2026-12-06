@@ -55,6 +55,7 @@ public class CommandDispatcher implements QuickLogger {
     }
 
     public boolean runCommand(String msg) {
+        if (SelfDestruct.isLocked()) return false;
         if (msg.isEmpty()) {
             return this.runCommand("help");
         }

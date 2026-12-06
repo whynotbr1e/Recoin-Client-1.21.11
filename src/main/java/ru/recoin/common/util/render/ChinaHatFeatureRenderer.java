@@ -56,12 +56,10 @@ public class ChinaHatFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
     public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, float limbAngle, float limbDistance) {
         MinecraftClient client = MinecraftClient.getInstance();
         ChinaHat chinaHat = ChinaHat.getInstance();
-        if (chinaHat == null || !chinaHat.isState() || client.player == null) {
-            return;
-        }
-        if (!shouldRender(state, client, chinaHat)) {
-            return;
-        }
+        var preview = state.getData(ru.recoin.implement.screens.menu.MenuPlayerPreview.AVATAR);
+        if (chinaHat == null || client.player == null) return;
+        if (preview == null ? !chinaHat.isState() || !shouldRender(state, client, chinaHat)
+                : preview.module() != chinaHat) return;
 
         matrices.push();
         getContextModel().head.applyTransform(matrices);
@@ -76,7 +74,7 @@ public class ChinaHatFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180.0F));
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0F));
 
-        if (state.id == client.player.getId()
+        if (preview != null || state.id == client.player.getId()
                 && (client.currentScreen instanceof InventoryScreen
                 || client.currentScreen instanceof CreativeInventoryScreen)) {
             queue.submitCustom(matrices, HAT_LAYER, (entry, consumer) ->
