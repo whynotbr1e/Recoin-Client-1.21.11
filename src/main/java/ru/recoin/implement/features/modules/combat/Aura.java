@@ -46,7 +46,6 @@ import ru.recoin.common.util.entity.EntityCompat;
 import ru.recoin.common.util.entity.PlayerInventoryUtil;
 import ru.recoin.common.util.entity.PlayerIntersectionUtil;
 import ru.recoin.common.util.entity.ScreenWalkInventorySync;
-import ru.recoin.common.util.item.VortexTalismanMatcher;
 import ru.recoin.common.util.math.ProjectionUtil;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.render.Render3DUtil;
@@ -150,9 +149,9 @@ public class Aura extends Module {
             .setValue(14.0F).range(1.0F, 20.0F).step(1.0F).visible(() -> pvpMode.isSelected("1.8"));
 
     SelectSetting aimMode = new SelectSetting("Rotation Type", "Allows you to select the rotation type")
-            .value("FunTime", "ReallyWorld", "Polar", "Snap", "eblan", "Smooth", SpookyTestSmoothMode.NAME,
-                    "HVH", "Custom", "AI", "Shard", "Legit / Funtime")
-            .selected("FunTime");
+            .value("ReallyWorld", "Polar", "Snap", "Smooth", "FunTime", SpookyTestSmoothMode.NAME,
+                    "HVH", "Custom", "AI", "Legit / Funtime")
+            .selected("ReallyWorld");
 
     ValueSetting legitSpeed = new ValueSetting("Legit Speed", "Скорость наводки, градусов в секунду")
             .setValue(110.0F).range(35.0F, 240.0F).step(1.0F).visible(() -> aimMode.isSelected("Legit / Funtime"));
@@ -202,10 +201,10 @@ public class Aura extends Module {
             "Берёт сферу или талисман с наибольшим уроном во вторую руку перед ударом и сразу возвращает прежний предмет")
             .setValue(false);
 
-    BindSetting vortexBind = new BindSetting("Вихрь", "Берет талисман Вихря во вторую руку");
-
     BooleanSetting freezePosition = new BooleanSetting("Замораживать позицию",
             "Замораживает цель в пределах 3 блоков и отпускает при смещении на 5 блоков от замороженной позиции");
+    BindSetting freezePositionBind = new BindSetting("Бинд заморозки позиции",
+            "Переключает заморозку позиции цели при включённой Attack Aura");
     @Getter(AccessLevel.NONE)
     TargetPositionFreeze targetPositionFreeze = new TargetPositionFreeze();
 
@@ -240,7 +239,7 @@ public class Aura extends Module {
                 customYawOffset, customPitchOffset, customPitchMin, customPitchMax, customHeadLead,
                 customOverlayLerp, customOverlayAimSpeed, customPointSwitchSpeed,
                 customLookAway, customLookAwayAngle, customLookAwayInterval,
-                cameraRotation, maxDamage, vortexBind, freezePosition, sprintResetMode, swingMode, otvodka);
+                cameraRotation, maxDamage, freezePosition, freezePositionBind, sprintResetMode, swingMode, otvodka);
     }
 
     private ValueSetting customValue(String name, float value, float min, float max, float step) {
@@ -263,7 +262,6 @@ public class Aura extends Module {
         super.activate();
         funTimeCombat.reset();
         if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.reset();
-        if (cachedSmoothMode instanceof ShardSecretRotation) cachedSmoothMode = null;
         wallBypass.reset();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
@@ -301,6 +299,21 @@ public class Aura extends Module {
         super.setState(enabled);
     }
 
+    @EventHandler
+    public void onFreezePositionKey(KeyEvent event) {
+        int key = freezePositionBind.getKey();
+        if (key < 0 || !event.isKeyDown(key)) return;
+        freezePosition.setValue(!freezePosition.isValue());
+        if (!isTargetPositionFreezeEnabled()) targetPositionFreeze.release(true);
+    }
+
+    private boolean isTargetPositionFreezeEnabled() {
+        if (!isState()) return false;
+        if (freezePosition.isValue()) return true;
+        AirStuck airStuck = AirStuck.getInstance();
+        return airStuck != null && airStuck.isOldPositionActive();
+    }
+
     private Mode getTargetPositionFreezeMode() {
         if (!isState()) return Mode.OFF;
         if (freezePosition.isValue()) return Mode.AURA;
@@ -315,29 +328,6 @@ public class Aura extends Module {
     @EventHandler
     public void onWorldLoad(WorldLoadEvent event) {
         targetPositionFreeze.release(false);
-    }
-
-    public void onVortexKey(KeyEvent event) {
-        if (mc.player == null || mc.world == null || mc.interactionManager == null
-                || !event.isKeyDown(vortexBind.getKey(), event.screen() == null || event.screen() instanceof InventoryScreen)) {
-            return;
-        }
-        ScreenWalkInventorySync.whenIdle(this::equipVortexTalisman);
-    }
-
-    private void equipVortexTalisman() {
-        if (mc.player == null || mc.world == null || mc.interactionManager == null
-                || (mc.currentScreen != null && !(mc.currentScreen instanceof InventoryScreen))
-                || mc.player.currentScreenHandler != mc.player.playerScreenHandler
-                || !mc.player.currentScreenHandler.getCursorStack().isEmpty()
-                || VortexTalismanMatcher.matches(mc.player.getOffHandStack())) return;
-
-        var slot = PlayerInventoryUtil.getSlot(candidate -> candidate.inventory == mc.player.getInventory()
-                && candidate.getIndex() >= 0 && candidate.getIndex() < 36
-                && VortexTalismanMatcher.matches(candidate.getStack()));
-        if (slot != null) {
-            ScreenWalkInventorySync.swapHand(slot, Hand.OFF_HAND, true);
-        }
     }
 
     private boolean ignoreWalls() {
@@ -452,8 +442,6 @@ public class Aura extends Module {
             if (target != null && canAttackWithHeldItem()) funTimeCombat.attack(this, getConfig());
             return;
         }
-        if (aimMode.isSelected("Shard") && getSmoothMode() instanceof ShardSecretRotation shard
-                && !shard.isReadyToAttack(target) && !isAirStuckTargetRotationActive()) return;
         if (target != null && canAttackWithHeldItem()
                 && (!aimMode.isSelected("AI") || NeuroRotation.isRunning())) {
             Main.getInstance().getAttackPerpetrator().performAttack(getConfig());
@@ -498,10 +486,6 @@ public class Aura extends Module {
             if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.onAttack(attackedTarget);
             return;
         }
-        if (aimMode.isSelected("eblan") && getSmoothMode() instanceof EblanSmoothMode mode) {
-            mode.onAttack(RotationController.INSTANCE.getRotation());
-            return;
-        }
         if (!aimMode.isSelected("Polar") && !aimMode.isSelected("Snap")) return;
         rotationHoldTarget = attackedTarget;
         rotationHoldStartedAt = System.nanoTime();
@@ -515,9 +499,6 @@ public class Aura extends Module {
     private void rotateToTarget(AttackPerpetrator.AttackPerpetratorConfigurable config) {
         AttackHandler attackHandler = Main.getInstance().getAttackPerpetrator().getAttackHandler();
         RotationController controller = RotationController.INSTANCE;
-        if (cachedSmoothMode instanceof ShardSecretRotation shard) {
-            shard.updateAttackWindow(attackHandler, config);
-        }
         if (MaceHelper.getInstance().getTargetDistanceBonus() > 0.0F
                 && !pointFinder.hasValidPoint(target, getRotationAimDistance(),
                 ignoreWalls(), partialOnly())) {
@@ -533,8 +514,8 @@ public class Aura extends Module {
             return;
         }
         switch (aimMode.getSelected()) {
-            case "Snap", "eblan" -> {
-                boolean snapHold = aimMode.isSelected("Snap") && isRotationHoldActive(100L);
+            case "Snap" -> {
+                boolean snapHold = isRotationHoldActive(100L);
                 if ((attackHandler.isWithinAttackRange(config) && attackHandler.canAttack(config, 1)) || snapHold) {
                     controller.rotateTo(rotation, target, 1, rotationConfig, TaskPriority.HIGH_IMPORTANCE_1, this);
                 }
@@ -548,7 +529,7 @@ public class Aura extends Module {
                 }
             }
             case "Legit / Funtime" -> controller.release(this);
-            case "Custom", "FunTime", "ReallyWorld", "Smooth", "AI" ->
+            case "Custom", "ReallyWorld", "Smooth", "AI" ->
                     controller.rotateTo(rotation, target, 1, rotationConfig, TaskPriority.HIGH_IMPORTANCE_1, this);
             default ->
                     controller.rotateTo(rotation, target, 1, rotationConfig, TaskPriority.HIGH_IMPORTANCE_1, this);
@@ -580,7 +561,7 @@ public class Aura extends Module {
         Pair<Vec3d, Box> computedPoint;
         if (smoothMode instanceof FunTimeSmoothMode funTime) {
             computedPoint = new Pair<>(funTime.aimPoint(target, targetBox, ignoreWalls()), targetBox);
-        } else if (aimMode.isSelected("Snap") || aimMode.isSelected("eblan")) {
+        } else if (aimMode.isSelected("Snap")) {
             computedPoint = pointFinder.computeSnapHitVector(target, aimDistance, AngleUtil.cameraAngle(),
                     ignoreWalls(), partialOnly());
         } else if (aimMode.isSelected("HVH")) {
@@ -648,11 +629,6 @@ public class Aura extends Module {
         return MaceHelper.getInstance().getTargetDistanceBonus();
     }
 
-    private double getFunTimeAimDistance() {
-        double velocityExtension = mc.player == null ? 0.0D : mc.player.getVelocity().length() * 3.0D;
-        return getAttackDistance() + extraAimDistance.getValue() + velocityExtension;
-    }
-
     public float getAttackDistance() {
         BackTrack backTrack = BackTrack.getInstance();
         return backTrack != null && backTrack.isSync() ? backTrack.getRange() : attackDistance.getValue();
@@ -695,12 +671,10 @@ public class Aura extends Module {
             case "ReallyWorld" -> new ReallyWorldSmoothMode();
             case "Polar" -> new PolarSmoothMode();
             case "Snap" -> new SnapSmoothMode();
-            case "eblan" -> new EblanSmoothMode();
             case "Smooth" -> new SmoothMode();
             case SpookyTestSmoothMode.NAME -> new SpookyTestSmoothMode();
             case "HVH" -> new HvhSmoothMode();
             case "AI" -> new AiRotationSmoothMode();
-            case "Shard" -> new ShardSecretRotation();
             case "Custom" -> new CustomSmoothMode();
             default -> new SnapSmoothMode();
         };
@@ -719,11 +693,8 @@ public class Aura extends Module {
     }
 
     public boolean isRenderCameraRotationActive() {
-        boolean eblanReset = aimMode.isSelected("eblan")
-                && getSmoothMode() instanceof EblanSmoothMode mode
-                && mode.hasPendingReset();
         return isState() && cameraRotation.isValue() && !isAirStuckFrozen()
-                && (target != null || eblanReset) && mc.player != null && mc.world != null;
+                && target != null && mc.player != null && mc.world != null;
     }
 
     public Angle getRenderCameraRotation(float tickProgress) {
@@ -754,7 +725,7 @@ public class Aura extends Module {
         if (clickAction != null && clickAction.isSpookyWindChargeActive()) return;
         if (RotationController.INSTANCE.getLastRotationProvider() instanceof ru.recoin.implement.features.modules.misc.ClickAction) return;
         if (otvodka.isValue()) return;
-        if (aimMode.isSelected("eblan") || aimMode.isSelected("FunTime")) return;
+        if (aimMode.isSelected("FunTime")) return;
 
         Angle angle = null;
         if (RotationController.INSTANCE.getRotation() != null) {

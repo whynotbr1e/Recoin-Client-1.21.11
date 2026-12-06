@@ -39,7 +39,8 @@ public final class ScriptsPanel {
     public static float headerAlpha = 1;
     private static ScriptsPanel active;
 
-    private static final String[] TABS = {"Модули", "Редактор", "Консоль", "MCP"};
+    private static final String[] TABS_RU = {"Модули", "Редактор", "Консоль", "MCP"};
+    private static final String[] TABS_EN = {"Modules", "Editor", "Console", "MCP"};
     private static final String[] TAB_ICONS = {"", "", "", ""};
     private static final int CARD = 0x0BFFFFFF;
     private static final int CARD_LINE = 0x12FFFFFF;
@@ -208,13 +209,14 @@ public final class ScriptsPanel {
     }
 
     private void renderSegments(MatrixStack matrix, float x, float y, float titleWidth, int mouseX, int mouseY) {
+        String[] tabs = MenuDescriptionLocalizer.isRussian() ? TABS_RU : TABS_EN;
         float segX = x + 19 + titleWidth + 12;
         float segY = y - 47;
-        FontRenderer font = medium(7.5F);
+        FontRenderer font = medium(9.0F);
         float total = 4;
-        float[] widths = new float[TABS.length];
-        for (int i = 0; i < TABS.length; i++) {
-            widths[i] = font.getStringWidth(TABS[i]) + (i == 3 && tab != 3 ? 13 : 18) + 12;
+        float[] widths = new float[tabs.length];
+        for (int i = 0; i < tabs.length; i++) {
+            widths[i] = font.getStringWidth(tabs[i]) + (i == 3 && tab != 3 ? 13 : 18) + 12;
             total += widths[i] + (i > 0 ? 2 : 0);
         }
         total += 2;
@@ -231,7 +233,7 @@ public final class ScriptsPanel {
         pillX += (targetX - pillX) * pillBlend;
         pillW += (widths[tab] - pillW) * pillBlend;
         MenuStyle.fill(matrix, pillX, segY + 2, pillW, 19, 5.5F, MenuStyle.accent());
-        for (int i = 0; i < TABS.length; i++) {
+        for (int i = 0; i < tabs.length; i++) {
             Rect chip = new Rect(cx, segY + 2, widths[i], 19);
             if (headerAlpha >= 0.5F) buttons.put("Tab:" + i, chip);
             boolean selected = tab == i;
@@ -248,20 +250,22 @@ public final class ScriptsPanel {
                 MenuKit.icon(matrix, TAB_ICONS[i], textX + 4, chip.y + chip.height / 2, 8, color);
                 textX += 12;
             }
-            MenuKit.leftCentered(matrix, font, TABS[i], textX, chip.y + chip.height / 2, color);
+            MenuKit.leftCentered(matrix, font, tabs[i], textX, chip.y + chip.height / 2, color);
             cx += widths[i] + 2;
         }
     }
 
     private float renderSettingsHeader(MatrixStack matrix, float x, float y, float width, int mouseX, int mouseY) {
-        Rect back = new Rect(x, y, 70, ROW);
+        boolean ru = MenuDescriptionLocalizer.isRussian();
+        Rect back = new Rect(x, y, 74, ROW);
         buttons.put("Back", back);
         float hovered = progress("Back", back.hover(mouseX, mouseY));
         MenuStyle.fill(matrix, back.x, back.y, back.width, back.height, 6, ColorUtil.multAlpha(0xFFFFFFFF, 0.05F + hovered * 0.05F));
         MenuStyle.outline(matrix, back.x, back.y, back.width, back.height, 6, 0.6F, CARD_LINE);
-        MenuKit.centered(matrix, medium(8), "‹  Назад", back.x + back.width / 2, back.y + back.height / 2, MenuStyle.TEXT);
-        MenuKit.leftCentered(matrix, medium(9.5F), focus.getVisibleName(), x + 82, y + ROW / 2, MenuStyle.TEXT);
-        MenuKit.leftCentered(matrix, font(7.5F), "настройки скрипта", x + 88 + medium(9.5F).getStringWidth(focus.getVisibleName()),
+        MenuKit.centered(matrix, medium(9.5F), ru ? "‹  Назад" : "‹  Back", back.x + back.width / 2, back.y + back.height / 2, MenuStyle.TEXT);
+        MenuKit.leftCentered(matrix, medium(11.0F), focus.getVisibleName(), x + 84, y + ROW / 2, MenuStyle.TEXT);
+        MenuKit.leftCentered(matrix, font(9.0F), ru ? "настройки скрипта" : "script settings",
+                x + 90 + medium(11.0F).getStringWidth(focus.getVisibleName()),
                 y + ROW / 2 + 0.5F, MenuStyle.MUTED);
         return y + ROW + 8;
     }
@@ -288,7 +292,7 @@ public final class ScriptsPanel {
                 if (script.getJar() == null || !file.equals(script.getJar().file())) continue;
                 any = true;
                 seen.add(script);
-                String runtimeError = script.isFailed() && !script.isActive() ? "скрипт упал — подробности в консоли" : null;
+                String runtimeError = script.isFailed() && !script.isActive() ? MenuKit.tr("скрипт упал — подробности в консоли", "script crashed — see console") : null;
                 result.add(new Entry(script.getName(), file, script, error != null ? error : runtimeError, line));
             }
             if (!any && error != null) result.add(new Entry(baseName(file), file, null, error, line));
@@ -324,21 +328,21 @@ public final class ScriptsPanel {
         }
         McpServer server = McpServer.INSTANCE;
         float tileW = (width - 18) / 4;
-        stat(matrix, x, y, tileW, "", "Загружено", String.valueOf(ScriptRuntime.INSTANCE.scripts().size()), plural(ScriptRuntime.INSTANCE.scripts().size()), MenuStyle.TEXT);
-        stat(matrix, x + (tileW + 6), y, tileW, "", "Включено", String.valueOf(enabled), "из " + all.size(), MenuStyle.TEXT);
-        stat(matrix, x + (tileW + 6) * 2, y, tileW, "", "Ошибки", String.valueOf(broken), broken > 0 ? "есть проблемы" : "всё чисто",
+        stat(matrix, x, y, tileW, "", MenuKit.tr("Загружено", "Loaded"), String.valueOf(ScriptRuntime.INSTANCE.scripts().size()), plural(ScriptRuntime.INSTANCE.scripts().size()), MenuStyle.TEXT);
+        stat(matrix, x + (tileW + 6), y, tileW, "", MenuKit.tr("Включено", "Enabled"), String.valueOf(enabled), MenuKit.tr("из ", "of ") + all.size(), MenuStyle.TEXT);
+        stat(matrix, x + (tileW + 6) * 2, y, tileW, "", MenuKit.tr("Ошибки", "Errors"), String.valueOf(broken), broken > 0 ? MenuKit.tr("есть проблемы", "has issues") : MenuKit.tr("всё чисто", "all clean"),
                 broken > 0 ? 0xFFFF7D88 : MenuStyle.TEXT);
-        stat(matrix, x + (tileW + 6) * 3, y, tileW, "", "MCP", server.running() ? "онлайн" : "выкл",
-                server.running() ? server.requests() + " запросов" : "", server.running() ? MenuKit.GREEN : MenuStyle.MUTED);
+        stat(matrix, x + (tileW + 6) * 3, y, tileW, "", "MCP", server.running() ? MenuKit.tr("онлайн", "online") : MenuKit.tr("выкл", "off"),
+                server.running() ? server.requests() + MenuKit.tr(" запросов", " requests") : "", server.running() ? MenuKit.GREEN : MenuStyle.MUTED);
 
         float rowY = y + 48;
-        String[] filters = {"Все", "Включённые", "С ошибками"};
+        String[] filters = {MenuKit.tr("Все", "All"), MenuKit.tr("Включённые", "Enabled"), MenuKit.tr("С ошибками", "Errors")};
         int[] counts = {all.size(), enabled, broken};
         float chipX = x;
         for (int i = 0; i < filters.length; i++) chipX = filterChip(matrix, "Filter:" + i, filters[i], counts[i], chipX, rowY, moduleFilter == i, 0, mouseX, mouseY) + 4;
         float right = x + width;
-        right = button(matrix, "New", "Новый скрипт", "", right, rowY - 2, MenuKit.Kind.PRIMARY, mouseX, mouseY) - 5;
-        right = button(matrix, "Reload", "Обновить", "", right, rowY - 2, MenuKit.Kind.SECONDARY, mouseX, mouseY) - 5;
+        right = button(matrix, "New", MenuKit.tr("Новый скрипт", "New script"), "", right, rowY - 2, MenuKit.Kind.PRIMARY, mouseX, mouseY) - 5;
+        right = button(matrix, "Reload", MenuKit.tr("Обновить", "Reload"), "", right, rowY - 2, MenuKit.Kind.SECONDARY, mouseX, mouseY) - 5;
         iconButton(matrix, "Folder", "", right - ROW, rowY - 2, ROW, mouseX, mouseY);
 
         List<Entry> visible = new ArrayList<>();
@@ -508,11 +512,11 @@ public final class ScriptsPanel {
         float footY = y + h - 15;
         float mx = x + 9;
         if (entry.broken()) {
-            mx = meta(matrix, "", entry.script() == null ? "не скомпилирован" : "отключён", mx, footY, 0xFFFF8C96, null, mouseX, mouseY, inside) + 4;
+            mx = meta(matrix, "", entry.script() == null ? MenuKit.tr("не скомпилирован", "not compiled") : MenuKit.tr("отключён", "disabled"), mx, footY, 0xFFFF8C96, null, mouseX, mouseY, inside) + 4;
             if (entry.file() != null && !jar(entry.file())) {
-                link(matrix, "Line:" + index, entry.errorLine() > 0 ? "Открыть строку " + entry.errorLine() : "Открыть файл", x + w - 9, footY, 0xFFFF8C96, mouseX, mouseY, inside);
+                link(matrix, "Line:" + index, entry.errorLine() > 0 ? MenuKit.tr("Открыть строку ", "Open line ") + entry.errorLine() : MenuKit.tr("Открыть файл", "Open file"), x + w - 9, footY, 0xFFFF8C96, mouseX, mouseY, inside);
             } else {
-                link(matrix, "Console", "Консоль", x + w - 9, footY, 0xFFFF8C96, mouseX, mouseY, inside);
+                link(matrix, "Console", MenuKit.tr("Консоль", "Console"), x + w - 9, footY, 0xFFFF8C96, mouseX, mouseY, inside);
             }
             return;
         }
@@ -520,8 +524,8 @@ public final class ScriptsPanel {
         if (count > 0) mx = meta(matrix, "", count + " " + settingsWord(count), mx, footY, MenuStyle.MUTED, "Meta:" + index, mouseX, mouseY, inside) + 4;
         Module module = entry.script() == null ? null : entry.script().getModule();
         if (module != null && module.getKey() >= 0) meta(matrix, "", StringUtil.getBindName(module.getKey()), mx, footY, MenuStyle.MUTED, null, mouseX, mouseY, inside);
-        if (entry.file() != null && !jar(entry.file())) link(matrix, "Edit:" + index, "Изменить", x + w - 9, footY, ColorUtil.overCol(accent, 0xFFFFFFFF, 0.3F), mouseX, mouseY, inside);
-        else if (count > 0) link(matrix, "Settings:" + index, "Настройки", x + w - 9, footY, ColorUtil.overCol(accent, 0xFFFFFFFF, 0.3F), mouseX, mouseY, inside);
+        if (entry.file() != null && !jar(entry.file())) link(matrix, "Edit:" + index, MenuKit.tr("Изменить", "Edit"), x + w - 9, footY, ColorUtil.overCol(accent, 0xFFFFFFFF, 0.3F), mouseX, mouseY, inside);
+        else if (count > 0) link(matrix, "Settings:" + index, MenuKit.tr("Настройки", "Settings"), x + w - 9, footY, ColorUtil.overCol(accent, 0xFFFFFFFF, 0.3F), mouseX, mouseY, inside);
     }
 
     private float meta(MatrixStack matrix, String icon, String text, float x, float cy, int color, String key, int mouseX, int mouseY, boolean inside) {
@@ -557,8 +561,8 @@ public final class ScriptsPanel {
         int accent = MenuStyle.accent();
         MenuStyle.fill(matrix, x, y, w, h, 8, ColorUtil.multAlpha(accent, 0.03F + hovered * 0.04F));
         MenuStyle.outline(matrix, x, y, w, h, 8, 0.7F, ColorUtil.multAlpha(accent, 0.35F + hovered * 0.2F));
-        String title = "Новый скрипт";
-        String hint = "или положи .java / .jar в папку";
+        String title = MenuKit.tr("Новый скрипт", "New script");
+        String hint = MenuKit.tr("или положи .java / .jar в папку", "or drop .java / .jar in folder");
         float textW = Math.max(medium(8.5F).getStringWidth(title), font(7).getStringWidth(hint));
         float cx = x + (w - (22 + 9 + textW)) / 2;
         float cy = y + h / 2;
@@ -578,7 +582,7 @@ public final class ScriptsPanel {
         MenuStyle.outline(matrix, filterField.x, filterField.y, filterField.width, filterField.height, 5, 0.6F,
                 filterFocused ? ColorUtil.multAlpha(MenuStyle.accent(), 0.6F) : CARD_LINE);
         MenuKit.icon(matrix, "", filterField.x + 9, filterField.y + 9.5F, 6.5F, 0xFF6B7180);
-        String filterShown = fileFilter.isEmpty() && !filterFocused ? "Найти файл" : fileFilter;
+        String filterShown = fileFilter.isEmpty() && !filterFocused ? MenuKit.tr("Найти файл", "Find file") : fileFilter;
         MenuKit.leftCentered(matrix, font(7), fit(filterShown, filterField.width - 24, 7), filterField.x + 16, filterField.y + 9.5F,
                 fileFilter.isEmpty() && !filterFocused ? 0xFF6B7180 : MenuStyle.TEXT);
         if (filterFocused && System.currentTimeMillis() % 1000 < 520) {
@@ -608,23 +612,23 @@ public final class ScriptsPanel {
         try {
             if (naming) {
                 nameField = new Rect(x + 6, rowY + 2, listW - 12, 19);
-                MenuKit.field(matrix, nameField.x, nameField.y, nameField.width, nameField.height, newName, "ИмяСкрипта", true, false);
+                MenuKit.field(matrix, nameField.x, nameField.y, nameField.width, nameField.height, newName, MenuKit.tr("ИмяСкрипта", "ScriptName"), true, false);
                 rowY += 25;
             } else {
                 nameField = null;
             }
-            rowY = section(matrix, "СКРИПТЫ", String.valueOf(sources.size()), x, rowY, listW);
+            rowY = section(matrix, MenuKit.tr("СКРИПТЫ", "SCRIPTS"), String.valueOf(sources.size()), x, rowY, listW);
             for (File file : sources) rowY = fileRow(matrix, file, x, rowY, listW, mouseX, mouseY) + 1;
             if (sources.isEmpty()) {
-                MenuKit.leftCentered(matrix, font(7), "нет .java — нажми +", x + 10, rowY + 8, MenuStyle.MUTED);
+                MenuKit.leftCentered(matrix, font(7), MenuKit.tr("нет .java — нажми +", "no .java — click +"), x + 10, rowY + 8, MenuStyle.MUTED);
                 rowY += 18;
             }
             if (!packages.isEmpty()) {
-                rowY = section(matrix, "ПАКЕТЫ", String.valueOf(packages.size()), x, rowY + 2, listW);
+                rowY = section(matrix, MenuKit.tr("ПАКЕТЫ", "PACKAGES"), String.valueOf(packages.size()), x, rowY + 2, listW);
                 for (File file : packages) rowY = fileRow(matrix, file, x, rowY, listW, mouseX, mouseY) + 1;
             }
             if (current != null && !jar(current)) {
-                rowY = section(matrix, "СТРУКТУРА", baseName(current), x, rowY + 2, listW);
+                rowY = section(matrix, MenuKit.tr("СТРУКТУРА", "OUTLINE"), baseName(current), x, rowY + 2, listW);
                 rowY = renderOutline(matrix, x, rowY, listW, mouseX, mouseY);
             }
         } finally {
@@ -638,8 +642,8 @@ public final class ScriptsPanel {
         MenuKit.scrollbar(matrix, x + listW - 3, listArea.y + 2, listArea.height - 4, listContent, listSmooth);
         MenuStyle.separator(matrix, x, footY - 5, listW, false);
         float half = (listW - 12 - 4) / 2;
-        footButton(matrix, "Folder", "", "Папка", "", x + 6, footY, half, mouseX, mouseY);
-        footButton(matrix, "Trash", "", "Корзина", String.valueOf(trashCount()), x + 10 + half, footY, half, mouseX, mouseY);
+        footButton(matrix, "Folder", "", MenuKit.tr("Папка", "Folder"), "", x + 6, footY, half, mouseX, mouseY);
+        footButton(matrix, "Trash", "", MenuKit.tr("Корзина", "Trash"), String.valueOf(trashCount()), x + 10 + half, footY, half, mouseX, mouseY);
 
         float codeX = x + listW + 7;
         float codeW = width - listW - 7;
@@ -677,23 +681,23 @@ public final class ScriptsPanel {
             tile = ColorUtil.multAlpha(MenuKit.RED, 0.14F);
             icon = 0xFFFF8C96;
             int line = lineOf(problems.getFirst());
-            sub = line > 0 ? "ошибка · стр " + line : "ошибка компиляции";
+            sub = line > 0 ? MenuKit.tr("ошибка · стр ", "error · line ") + line : MenuKit.tr("ошибка компиляции", "compile error");
             subColor = 0xFFFF8C96;
         } else if (isJar) {
             tile = ColorUtil.multAlpha(MenuKit.GREEN, 0.12F);
             icon = 0xFF8BE3A4;
-            sub = "пакет · только чтение";
+            sub = MenuKit.tr("пакет · только чтение", "package · read-only");
             subColor = 0xFF6B7180;
         } else if (script != null && script.isActive()) {
             tile = ColorUtil.multAlpha(accent, 0.16F);
             icon = ColorUtil.overCol(accent, 0xFFFFFFFF, 0.35F);
             int count = ScriptSettingsStore.settings(script.getScript()).size();
-            sub = "включён" + (count > 0 ? " · " + count + " " + settingsWord(count) : "");
+            sub = MenuKit.tr("включён", "enabled") + (count > 0 ? " · " + count + " " + settingsWord(count) : "");
             subColor = MenuKit.GREEN;
         } else {
             tile = 0x10FFFFFF;
             icon = MenuStyle.MUTED;
-            sub = script != null && script.isFailed() ? "упал · см. консоль" : "выключен";
+            sub = script != null && script.isFailed() ? MenuKit.tr("упал · см. консоль", "crashed · see console") : MenuKit.tr("выключен", "disabled");
             subColor = script != null && script.isFailed() ? MenuKit.AMBER : 0xFF6B7180;
         }
         MenuStyle.fill(matrix, x + 9, y + 5.5F, 15, 15, 4, tile);
@@ -795,25 +799,25 @@ public final class ScriptsPanel {
             float cx = x + width / 2;
             float cy = y + height / 2 - 8;
             MenuKit.icon(matrix, "", cx, cy - 16, 13, ColorUtil.multAlpha(MenuStyle.MUTED, 0.45F));
-            MenuKit.centered(matrix, medium(9), "Выбери файл слева или создай новый", cx, cy + 4, MenuStyle.TEXT);
-            MenuKit.centered(matrix, font(7.5F), "Ctrl+S — сохранить и перезагрузить скрипты", cx, cy + 17, MenuStyle.MUTED);
+            MenuKit.centered(matrix, medium(9), MenuKit.tr("Выбери файл слева или создай новый", "Select a file on the left or create a new one"), cx, cy + 4, MenuStyle.TEXT);
+            MenuKit.centered(matrix, font(7.5F), MenuKit.tr("Ctrl+S — сохранить и перезагрузить скрипты", "Ctrl+S — save and reload scripts"), cx, cy + 17, MenuStyle.MUTED);
             return;
         }
         float right = x + width - 5;
         Rect save = new Rect(right - 64, y + 4.5F, 64, 17);
         buttons.put("Save", save);
-        drawButton(matrix, save, "Сохранить", "", MenuKit.Kind.PRIMARY, progress("Save", save.hover(mouseX, mouseY)));
+        drawButton(matrix, save, MenuKit.tr("Сохранить", "Save"), "", MenuKit.Kind.PRIMARY, progress("Save", save.hover(mouseX, mouseY)));
         right = save.x - 4;
         LoadedScript script = loadedFor(current);
         if (script != null) {
-            String label = script.isActive() ? "Выключить" : "Включить";
+            String label = script.isActive() ? MenuKit.tr("Выключить", "Disable") : MenuKit.tr("Включить", "Enable");
             float w = medium(7).getStringWidth(label) + 16;
             Rect toggle = new Rect(right - w, y + 4.5F, w, 17);
             buttons.put("ToggleCurrent", toggle);
             drawButton(matrix, toggle, label, null, MenuKit.Kind.SECONDARY, progress("ToggleCurrent", toggle.hover(mouseX, mouseY)));
             right = toggle.x - 4;
         }
-        String deleteLabel = System.currentTimeMillis() - deleteArmed < 3000 ? "Точно?" : "";
+        String deleteLabel = System.currentTimeMillis() - deleteArmed < 3000 ? MenuKit.tr("Точно?", "Sure?") : "";
         Rect delete = new Rect(right - (deleteLabel.isEmpty() ? 17 : 44), y + 4.5F, deleteLabel.isEmpty() ? 17 : 44, 17);
         buttons.put("Delete", delete);
         float deleteHover = progress("Delete", delete.hover(mouseX, mouseY));
@@ -850,7 +854,7 @@ public final class ScriptsPanel {
         int hovered = editor.hoveredLine(mouseX, mouseY);
         int bubbleLine = hovered >= 0 && editor.problem(hovered) != null ? hovered : editor.problem(editor.caretLine()) != null ? editor.caretLine() : -1;
         if (bubbleLine >= 0 && editor.lineVisible(bubbleLine)) {
-            String text = "Строка " + (bubbleLine + 1) + ". " + editor.problem(bubbleLine);
+            String text = MenuKit.tr("Строка ", "Line ") + (bubbleLine + 1) + ". " + editor.problem(bubbleLine);
             FontRenderer font = font(7);
             float bw = Math.min(width - 60, 290);
             List<String> lines = wrap(text, font, bw - 26, 3);
@@ -872,23 +876,24 @@ public final class ScriptsPanel {
         int problems = editor.problemCount();
         if (problems > 0) {
             MenuKit.icon(matrix, "", sx + 3, cy, 6, 0xFFFF8C96);
-            String text = problems + " " + (problems == 1 ? "ошибка" : problems < 5 ? "ошибки" : "ошибок");
+            String text = problems + " " + (MenuDescriptionLocalizer.isRussian() ? (problems == 1 ? "ошибка" : problems < 5 ? "ошибки" : "ошибок") : (problems == 1 ? "error" : "errors"));
             MenuKit.leftCentered(matrix, small, text, sx + 9, cy, 0xFFFF8C96);
             sx += 18 + small.getStringWidth(text);
         } else {
             MenuKit.icon(matrix, "", sx + 3, cy, 6, MenuKit.GREEN);
-            MenuKit.leftCentered(matrix, small, "без ошибок", sx + 9, cy, MenuKit.GREEN);
-            sx += 18 + small.getStringWidth("без ошибок");
+            String okText = MenuKit.tr("без ошибок", "no errors");
+            MenuKit.leftCentered(matrix, small, okText, sx + 9, cy, MenuKit.GREEN);
+            sx += 18 + small.getStringWidth(okText);
         }
-        String position = "Стр " + (editor.caretLine() + 1) + ", стл " + (editor.caretColumn() + 1);
+        String position = MenuKit.tr("Стр ", "Ln ") + (editor.caretLine() + 1) + MenuKit.tr(", стл ", ", Col ") + (editor.caretColumn() + 1);
         MenuKit.leftCentered(matrix, small, position, sx, cy, MenuStyle.MUTED);
-        String hint = "Ctrl+S — сохранить";
+        String hint = MenuKit.tr("Ctrl+S — сохранить", "Ctrl+S — save");
         MenuKit.rightCentered(matrix, small, hint, x + width - 9, cy, ColorUtil.overCol(MenuStyle.accent(), 0xFFFFFFFF, 0.3F));
         float hintLeft = x + width - 19 - small.getStringWidth(hint);
         if (statusVisible()) {
             MenuKit.rightCentered(matrix, small, fit(status, hintLeft - sx - 6, 6.5F), hintLeft, cy, statusColor);
         } else {
-            MenuKit.rightCentered(matrix, small, editor.isDirty() ? "Не сохранено" : "Сохранено", hintLeft, cy, MenuStyle.MUTED);
+            MenuKit.rightCentered(matrix, small, editor.isDirty() ? MenuKit.tr("Не сохранено", "Unsaved") : MenuKit.tr("Сохранено", "Saved"), hintLeft, cy, MenuStyle.MUTED);
         }
     }
 
@@ -902,11 +907,11 @@ public final class ScriptsPanel {
         }
         if (!sourceFilter.isEmpty() && !sources.contains(sourceFilter)) sourceFilter = "";
         float chipX = x;
-        chipX = filterChip(matrix, "Level:-1", "Все", all.size(), chipX, y, levelFilter == -1, 0, mouseX, mouseY) + 4;
-        chipX = filterChip(matrix, "Level:0", "Инфо", counts[0], chipX, y, levelFilter == 0, 0, mouseX, mouseY) + 4;
-        chipX = filterChip(matrix, "Level:1", "Предупр.", counts[1], chipX, y, levelFilter == 1, 0xFFE8C46A, mouseX, mouseY) + 4;
-        chipX = filterChip(matrix, "Level:2", "Ошибки", counts[2], chipX, y, levelFilter == 2, 0xFFFF7D88, mouseX, mouseY) + 4;
-        filterChip(matrix, "Source", sourceFilter.isEmpty() ? "Все источники  ▾" : fit(sourceFilter, 80, 7) + "  ▾", -1, chipX, y, !sourceFilter.isEmpty(), 0, mouseX, mouseY);
+        chipX = filterChip(matrix, "Level:-1", MenuKit.tr("Все", "All"), all.size(), chipX, y, levelFilter == -1, 0, mouseX, mouseY) + 4;
+        chipX = filterChip(matrix, "Level:0", MenuKit.tr("Инфо", "Info"), counts[0], chipX, y, levelFilter == 0, 0, mouseX, mouseY) + 4;
+        chipX = filterChip(matrix, "Level:1", MenuKit.tr("Предупр.", "Warn"), counts[1], chipX, y, levelFilter == 1, 0xFFE8C46A, mouseX, mouseY) + 4;
+        chipX = filterChip(matrix, "Level:2", MenuKit.tr("Ошибки", "Errors"), counts[2], chipX, y, levelFilter == 2, 0xFFFF7D88, mouseX, mouseY) + 4;
+        filterChip(matrix, "Source", sourceFilter.isEmpty() ? MenuKit.tr("Все источники  ▾", "All sources  ▾") : fit(sourceFilter, 80, 7) + "  ▾", -1, chipX, y, !sourceFilter.isEmpty(), 0, mouseX, mouseY);
         float right = x + width;
         iconButton(matrix, "Clear", "", right - 18, y, 18, mouseX, mouseY);
         iconButton(matrix, "CopyLog", "", right - 40, y, 18, mouseX, mouseY);
@@ -958,8 +963,8 @@ public final class ScriptsPanel {
                 MenuKit.leftCentered(matrix, font, fit(line.text(), consoleList.width - 155, 7), consoleList.x + 143, cy, textColor);
             }
             if (lines.isEmpty()) {
-                MenuKit.centered(matrix, font(8), all.isEmpty() ? "Консоль пуста — тут будут log(), ошибки компиляции и падения скриптов"
-                        : "Ничего не подходит под фильтр", consoleList.x + consoleList.width / 2, consoleList.y + consoleList.height / 2, MenuStyle.MUTED);
+                MenuKit.centered(matrix, font(8), all.isEmpty() ? MenuKit.tr("Консоль пуста — тут будут log(), ошибки компиляции и падения скриптов", "Console is empty — log(), compile errors and crashes will appear here")
+                        : MenuKit.tr("Ничего не подходит под фильтр", "No matching entries"), consoleList.x + consoleList.width / 2, consoleList.y + consoleList.height / 2, MenuStyle.MUTED);
             }
         } finally {
             scissor.pop();
@@ -985,10 +990,10 @@ public final class ScriptsPanel {
         int stateColor = running ? MenuKit.GREEN : server.error() != null ? MenuKit.RED : MenuStyle.MUTED;
         MenuStyle.fill(matrix, lx, y + 10, 24, 24, 6.5F, ColorUtil.multAlpha(stateColor, 0.14F));
         MenuKit.icon(matrix, running ? "" : server.error() != null ? "" : "", lx + 12, y + 22, 10, stateColor);
-        String title = running ? "MCP-сервер работает" : server.error() != null ? "MCP-сервер не запустился" : "MCP-сервер выключен";
+        String title = running ? MenuKit.tr("MCP-сервер работает", "MCP server running") : server.error() != null ? MenuKit.tr("MCP-сервер не запустился", "MCP server failed to start") : MenuKit.tr("MCP-сервер выключен", "MCP server stopped");
         MenuKit.leftCentered(matrix, medium(9.5F), title, lx + 32, y + 17, MenuStyle.TEXT);
-        String client = server.clientName().isEmpty() ? "агент ещё не подключался" : server.clientName() + " подключён";
-        String subtitle = running ? client + " · " + server.requests() + " запросов" : server.error() != null ? server.error() : "включи, чтобы ИИ-агент писал скрипты";
+        String client = server.clientName().isEmpty() ? MenuKit.tr("агент ещё не подключался", "no agent connected yet") : server.clientName() + MenuKit.tr(" подключён", " connected");
+        String subtitle = running ? client + " · " + server.requests() + MenuKit.tr(" запросов", " requests") : server.error() != null ? server.error() : MenuKit.tr("включи, чтобы ИИ-агент писал скрипты", "enable to let an AI agent write scripts");
         MenuKit.leftCentered(matrix, font(7), fit(subtitle, innerW - 70, 7), lx + 32, y + 28, running ? MenuKit.GREEN : stateColor);
         Rect toggle = new Rect(lx + innerW - 27, y + 15, 27, 15);
         buttons.put("McpToggle", toggle);
@@ -1001,12 +1006,12 @@ public final class ScriptsPanel {
         iconButton(matrix, "CopyUrl", "", lx + innerW - 21, fieldY + 3, 18, mouseX, mouseY);
         String token = config.getToken() == null ? "" : config.getToken();
         String shownToken = showToken ? token : "•".repeat(20) + (token.length() > 3 ? token.substring(token.length() - 3) : "");
-        field(matrix, "ТОКЕН", shownToken, lx, fieldY + 29, innerW - 22);
+        field(matrix, MenuKit.tr("ТОКЕН", "TOKEN"), shownToken, lx, fieldY + 29, innerW - 22);
         iconButton(matrix, "ShowToken", "", lx + innerW - 43, fieldY + 32, 18, mouseX, mouseY);
         iconButton(matrix, "Token", "", lx + innerW - 21, fieldY + 32, 18, mouseX, mouseY);
 
         float captionY = fieldY + 64;
-        medium(6).drawString(matrix, "КЛИЕНТ", lx, captionY, DIM);
+        medium(6).drawString(matrix, MenuKit.tr("КЛИЕНТ", "CLIENT"), lx, captionY, DIM);
         McpConfig.McpClient[] clients = McpConfig.McpClient.values();
         float cellW = (innerW - 12) / 4;
         float gridY = captionY + 9;
@@ -1024,7 +1029,7 @@ public final class ScriptsPanel {
         }
         float snippetY = gridY + ((clients.length + 3) / 4) * 26 + 4;
         McpConfig.McpClient type = config.clientType();
-        String where = type.getPath() == null ? "Команда для терминала" : "Добавь в " + type.getPath();
+        String where = type.getPath() == null ? MenuKit.tr("Команда для терминала", "Terminal command") : MenuKit.tr("Добавь в ", "Add to ") + type.getPath();
         medium(6).drawString(matrix, where.toUpperCase(Locale.ROOT), lx, snippetY, DIM);
         String snippet = token.isEmpty() ? config.snippet() : config.snippet().replace(token, "••••");
         FontRenderer code = font(7);
@@ -1048,16 +1053,16 @@ public final class ScriptsPanel {
                 MenuKit.leftCentered(matrix, code, line, lx + 8, lineY, 0xFFC3E88D);
             }
         }
-        float bx = leftButton(matrix, "CopySnippet", type.getPath() == null ? "Скопировать команду" : "Скопировать конфиг", "", lx, buttonsY, ROW, MenuKit.Kind.PRIMARY, mouseX, mouseY);
-        leftButton(matrix, "CopyUrl2", "Только URL", null, bx + 5, buttonsY, ROW, MenuKit.Kind.SECONDARY, mouseX, mouseY);
+        float bx = leftButton(matrix, "CopySnippet", type.getPath() == null ? MenuKit.tr("Скопировать команду", "Copy command") : MenuKit.tr("Скопировать конфиг", "Copy config"), "", lx, buttonsY, ROW, MenuKit.Kind.PRIMARY, mouseX, mouseY);
+        leftButton(matrix, "CopyUrl2", MenuKit.tr("Только URL", "URL only"), null, bx + 5, buttonsY, ROW, MenuKit.Kind.SECONDARY, mouseX, mouseY);
 
         float rx = rightX + pad;
         float rw = rightW - pad * 2;
-        medium(6).drawString(matrix, "КАК ПОДКЛЮЧИТЬ", rx, y + 11, DIM);
+        medium(6).drawString(matrix, MenuKit.tr("КАК ПОДКЛЮЧИТЬ", "HOW TO CONNECT"), rx, y + 11, DIM);
         String[] steps = {
-                type.getPath() == null ? "Скопируй команду и выполни её в терминале" : "Скопируй конфиг и добавь его в " + type.getPath(),
-                "Открой новую сессию агента — инструменты recoin появятся сами",
-                "Попроси: «напиши скрипт и включи его»"
+                type.getPath() == null ? MenuKit.tr("Скопируй команду и выполни её в терминале", "Copy the command and run it in your terminal") : MenuKit.tr("Скопируй конфиг и добавь его в ", "Copy the config and add it to ") + type.getPath(),
+                MenuKit.tr("Открой новую сессию агента — инструменты recoin появятся сами", "Start a new agent session — recoin tools will appear automatically"),
+                MenuKit.tr("Попроси: «напиши скрипт и включи его»", "Ask: \"write a script and enable it\"")
         };
         float stepY = y + 22;
         FontRenderer stepFont = font(7.5F);
@@ -1069,11 +1074,11 @@ public final class ScriptsPanel {
             stepY += Math.max(17, lines.size() * 11 + 7);
         }
         float feedY = stepY + 6;
-        medium(6).drawString(matrix, "ПОСЛЕДНИЕ ВЫЗОВЫ", rx, feedY, DIM);
+        medium(6).drawString(matrix, MenuKit.tr("ПОСЛЕДНИЕ ВЫЗОВЫ", "RECENT CALLS"), rx, feedY, DIM);
         feedY += 9;
         List<McpTools.Call> calls = server.recentCalls();
         if (calls.isEmpty()) {
-            MenuKit.leftCentered(matrix, font(7), "Пока нет вызовов", rx, feedY + 10, MenuStyle.MUTED);
+            MenuKit.leftCentered(matrix, font(7), MenuKit.tr("Пока нет вызовов", "No calls yet"), rx, feedY + 10, MenuStyle.MUTED);
             return;
         }
         FontRenderer toolFont = font(7);
@@ -1141,6 +1146,7 @@ public final class ScriptsPanel {
     }
 
     private static String plural(int count) {
+        if (!MenuDescriptionLocalizer.isRussian()) return count == 1 ? "script" : "scripts";
         int mod10 = count % 10, mod100 = count % 100;
         if (mod10 == 1 && mod100 != 11) return "скрипт";
         if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "скрипта";
@@ -1148,6 +1154,7 @@ public final class ScriptsPanel {
     }
 
     private static String settingsWord(int count) {
+        if (!MenuDescriptionLocalizer.isRussian()) return count == 1 ? "setting" : "settings";
         int mod10 = count % 10, mod100 = count % 100;
         if (mod10 == 1 && mod100 != 11) return "настройка";
         if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "настройки";
@@ -1164,13 +1171,13 @@ public final class ScriptsPanel {
     private void select(File file) {
         if (file == null) return;
         if (jar(file)) {
-            say(file.getName() + " — пакет, его правят через MCP или вне игры", MenuStyle.MUTED);
+            say(file.getName() + MenuKit.tr(" — пакет, его правят через MCP или вне игры", " — package, edit via MCP or externally"), MenuStyle.MUTED);
             return;
         }
         if (editor.isDirty() && current != null && !current.equals(file)) save();
         String text = ScriptFiles.read(file);
         if (text == null) {
-            say("Не удалось прочитать " + file.getName(), MenuKit.RED);
+            say(MenuKit.tr("Не удалось прочитать ", "Failed to read ") + file.getName(), MenuKit.RED);
             return;
         }
         current = file;
@@ -1194,7 +1201,7 @@ public final class ScriptsPanel {
         if (current == null) return;
         String error = ScriptFiles.write(current, editor.getText());
         if (error != null) {
-            say("Не сохранилось: " + error, MenuKit.RED);
+            say(MenuKit.tr("Не сохранилось: ", "Save failed: ") + error, MenuKit.RED);
             return;
         }
         editor.markSaved();
@@ -1202,26 +1209,26 @@ public final class ScriptsPanel {
         refreshFiles();
         List<String> problems = ScriptFiles.problems(current.getName());
         editor.setProblems(problems);
-        if (problems.isEmpty()) say("Сохранено и перезагружено", MenuKit.GREEN);
-        else say("Ошибок компиляции: " + problems.size(), MenuKit.RED);
+        if (problems.isEmpty()) say(MenuKit.tr("Сохранено и перезагружено", "Saved and reloaded"), MenuKit.GREEN);
+        else say(MenuKit.tr("Ошибок компиляции: ", "Compile errors: ") + problems.size(), MenuKit.RED);
     }
 
     private void create() {
         String name = ScriptFiles.clean(newName);
         if (name.isEmpty()) {
-            say("Впиши имя скрипта латиницей", MenuKit.AMBER);
+            say(MenuKit.tr("Впиши имя скрипта латиницей", "Enter a Latin script name"), MenuKit.AMBER);
             return;
         }
         File file = ScriptFiles.file(name);
         if (file.exists()) {
             naming = false;
-            say(file.getName() + " уже есть", MenuKit.AMBER);
+            say(file.getName() + MenuKit.tr(" уже есть", " already exists"), MenuKit.AMBER);
             select(file);
             return;
         }
         String error = ScriptFiles.write(file, ScriptFiles.template(name));
         if (error != null) {
-            say("Не создалось: " + error, MenuKit.RED);
+            say(MenuKit.tr("Не создалось: ", "Creation failed: ") + error, MenuKit.RED);
             return;
         }
         naming = false;
@@ -1229,7 +1236,7 @@ public final class ScriptsPanel {
         ScriptRuntime.INSTANCE.reload();
         refreshFiles();
         select(file);
-        say("Создан " + file.getName(), MenuKit.GREEN);
+        say(MenuKit.tr("Создан ", "Created ") + file.getName(), MenuKit.GREEN);
     }
 
     private boolean statusVisible() {
@@ -1354,7 +1361,7 @@ public final class ScriptsPanel {
                 int count = ScriptRuntime.INSTANCE.reload();
                 refreshFiles();
                 int errors = ScriptRuntime.INSTANCE.loader().errors().size();
-                say("Загружено скриптов: " + count + (errors > 0 ? ", проблем: " + errors : ""), errors > 0 ? MenuKit.AMBER : MenuKit.GREEN);
+                say(MenuKit.tr("Загружено скриптов: ", "Loaded scripts: ") + count + (errors > 0 ? MenuKit.tr(", проблем: ", ", issues: ") + errors : ""), errors > 0 ? MenuKit.AMBER : MenuKit.GREEN);
                 if (current != null) editor.setProblems(ScriptFiles.problems(current.getName()));
             }
             case "Folder" -> openFolder(ScriptPaths.root());
@@ -1374,10 +1381,10 @@ public final class ScriptsPanel {
                 deleteArmed = 0;
                 String error = ScriptFiles.trash(current);
                 if (error != null) {
-                    say("Не удалилось: " + error, MenuKit.RED);
+                    say(MenuKit.tr("Не удалилось: ", "Delete failed: ") + error, MenuKit.RED);
                     return;
                 }
-                say(current.getName() + " перемещён в корзину", MenuStyle.MUTED);
+                say(current.getName() + MenuKit.tr(" перемещён в корзину", " moved to trash"), MenuStyle.MUTED);
                 openFiles.remove(current);
                 current = null;
                 editor.setText("");
@@ -1404,27 +1411,27 @@ public final class ScriptsPanel {
                             .append(line.text()).append('\n');
                 }
                 MinecraftClient.getInstance().keyboard.setClipboard(builder.toString());
-                say("Лог скопирован", MenuKit.GREEN);
+                say(MenuKit.tr("Лог скопирован", "Log copied"), MenuKit.GREEN);
             }
             case "McpToggle" -> {
                 boolean enable = !McpServer.INSTANCE.config().isEnabled();
                 McpServer.INSTANCE.setEnabled(enable);
-                if (enable && McpServer.INSTANCE.running()) say("MCP запущен", MenuKit.GREEN);
-                else if (enable) say("MCP не запустился", MenuKit.RED);
-                else say("MCP остановлен", MenuStyle.MUTED);
+                if (enable && McpServer.INSTANCE.running()) say(MenuKit.tr("MCP запущен", "MCP started"), MenuKit.GREEN);
+                else if (enable) say(MenuKit.tr("MCP не запустился", "MCP failed to start"), MenuKit.RED);
+                else say(MenuKit.tr("MCP остановлен", "MCP stopped"), MenuStyle.MUTED);
             }
             case "CopySnippet" -> {
                 MinecraftClient.getInstance().keyboard.setClipboard(McpServer.INSTANCE.config().snippet());
-                say("Скопировано вместе с токеном", MenuKit.GREEN);
+                say(MenuKit.tr("Скопировано вместе с токеном", "Copied with token"), MenuKit.GREEN);
             }
             case "CopyUrl", "CopyUrl2" -> {
                 MinecraftClient.getInstance().keyboard.setClipboard(McpServer.INSTANCE.config().url());
-                say("URL скопирован", MenuKit.GREEN);
+                say(MenuKit.tr("URL скопирован", "URL copied"), MenuKit.GREEN);
             }
             case "ShowToken" -> showToken = !showToken;
             case "Token" -> {
                 McpServer.INSTANCE.regenerate();
-                say("Токен обновлён — переподключи агента", MenuKit.AMBER);
+                say(MenuKit.tr("Токен обновлён — переподключи агента", "Token rotated — reconnect your agent"), MenuKit.AMBER);
             }
             default -> {
             }

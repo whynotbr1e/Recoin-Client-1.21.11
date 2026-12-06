@@ -66,13 +66,13 @@ public class SpiderCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Выбирает предмет для режимов FunTime модуля Spider";
+        return "Выбирает предмет для режима FunTime Old модуля Spider";
     }
 
     @Override
     public List<String> getLongDesc() {
         return Arrays.asList(
-                "Выбирает предмет, который будет использовать режим FunTime модуля Spider.",
+                "Выбирает предмет, который будет использовать режим FunTime Old модуля Spider.",
                 "",
                 "Использование:",
                 "> spider <item_id> - задать предмет (например: oak_button, stone_slab, cobblestone)",

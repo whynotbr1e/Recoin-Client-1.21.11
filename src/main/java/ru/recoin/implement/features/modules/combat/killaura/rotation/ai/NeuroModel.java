@@ -12,6 +12,10 @@ import java.nio.file.Path;
 import java.util.concurrent.ThreadLocalRandom;
 
 final class NeuroModel {
+    static final int LEGACY_FEATURES = 17;
+    static final int FEATURES = 42;
+    private final String kind;
+    private final int features;
     private final int hidden;
     private final int mix;
     private final int freezeCut;
@@ -23,9 +27,14 @@ final class NeuroModel {
     private final float[] bh;
     private final float[][] outputWeights;
     private final float[] outputBias;
+    private final NeuroTcn tcn;
 
     private NeuroModel(JsonObject json) {
-        if (!"gru".equals(json.get("kind").getAsString()) || json.get("features").getAsInt() != 17
+        kind = json.get("kind").getAsString();
+        features = json.get("features").getAsInt();
+        boolean gruModel = "gru".equals(kind);
+        if (!(gruModel && (features == LEGACY_FEATURES || features == FEATURES)
+                || "tcn".equals(kind) && features == FEATURES)
                 || !"deg".equals(json.get("units").getAsString())) {
             throw new IllegalArgumentException("Неподдерживаемый формат нейро-модели");
         }
@@ -34,22 +43,24 @@ final class NeuroModel {
         freezeCut = json.has("freezeCut") ? json.get("freezeCut").getAsInt() : 12;
         limits = vector(json.getAsJsonArray("limits"));
         error = json.has("error") ? vector(json.getAsJsonArray("error")) : new float[0];
-        JsonObject gru = json.getAsJsonObject("gru");
-        wi = matrix(gru.getAsJsonArray("wi"));
-        wh = matrix(gru.getAsJsonArray("wh"));
-        bi = vector(gru.getAsJsonArray("bi"));
-        bh = vector(gru.getAsJsonArray("bh"));
-        JsonObject out = json.getAsJsonObject("out");
-        outputWeights = matrix(out.getAsJsonArray("w"));
-        outputBias = vector(out.getAsJsonArray("b"));
-        if (hidden < 1 || mix < 1 || limits.length != 2 || wi.length != hidden * 3
-                || wh.length != hidden * 3 || bi.length != hidden * 3 || bh.length != hidden * 3
-                || outputWeights.length != mix * 6 + 1 || outputBias.length != mix * 6 + 1) {
+        if (hidden < 1 || mix < 1 || freezeCut < 1 || limits.length != 2) {
             throw new IllegalArgumentException("Повреждённые размеры нейро-модели");
         }
-        for (float[] row : wi) if (row.length != 17) throw new IllegalArgumentException("Неверный размер входа GRU");
-        for (float[] row : wh) if (row.length != hidden) throw new IllegalArgumentException("Неверный размер состояния GRU");
-        for (float[] row : outputWeights) if (row.length != hidden) throw new IllegalArgumentException("Неверный размер выхода GRU");
+        if (gruModel) {
+            JsonObject gru = json.getAsJsonObject("gru");
+            wi = weights(gru.getAsJsonArray("wi"), hidden * 3, features);
+            wh = weights(gru.getAsJsonArray("wh"), hidden * 3, hidden);
+            bi = biases(gru.getAsJsonArray("bi"), hidden * 3);
+            bh = biases(gru.getAsJsonArray("bh"), hidden * 3);
+            tcn = null;
+        } else {
+            wi = wh = null;
+            bi = bh = null;
+            tcn = new NeuroTcn(json.getAsJsonArray("tcn"), features, hidden);
+        }
+        JsonObject out = json.getAsJsonObject("out");
+        outputWeights = weights(out.getAsJsonArray("w"), mix * 6 + 1, hidden);
+        outputBias = biases(out.getAsJsonArray("b"), mix * 6 + 1);
     }
 
     static NeuroModel load(Path path) throws Exception {
@@ -62,15 +73,36 @@ final class NeuroModel {
     }
 
     int freezeCut() { return freezeCut; }
-    float[] state() { return new float[hidden]; }
+    int features() { return features; }
+    String kind() { return kind; }
+    State state() { return new State(new float[hidden], tcn == null ? null : tcn.state()); }
 
-    float[] forward(float[] input, float[] state) {
+    float[] forward(float[] input, State state) {
+        float[] activation;
+        if (tcn == null) {
+            updateGru(input, state.gru);
+            activation = state.gru;
+        } else {
+            activation = tcn.forward(input, state.tcn);
+        }
+        float[] output = new float[outputWeights.length];
+        for (int i = 0; i < output.length; i++) {
+            float sum = outputBias[i];
+            for (int j = 0; j < hidden; j++) sum += outputWeights[i][j] * activation[j];
+            output[i] = sum;
+        }
+        return output;
+    }
+
+    record State(float[] gru, NeuroTcn.History[] tcn) { }
+
+    private void updateGru(float[] input, float[] state) {
         float[] a = new float[hidden * 3];
         float[] b = new float[hidden * 3];
         for (int i = 0; i < a.length; i++) {
             float x = bi[i];
             float h = bh[i];
-            for (int j = 0; j < 17; j++) x += wi[i][j] * input[j];
+            for (int j = 0; j < features; j++) x += wi[i][j] * input[j];
             for (int j = 0; j < hidden; j++) h += wh[i][j] * state[j];
             a[i] = x;
             b[i] = h;
@@ -81,13 +113,6 @@ final class NeuroModel {
             float candidate = (float) Math.tanh(a[hidden * 2 + i] + reset * b[hidden * 2 + i]);
             state[i] = (1.0f - update) * candidate + update * state[i];
         }
-        float[] output = new float[outputWeights.length];
-        for (int i = 0; i < output.length; i++) {
-            float sum = outputBias[i];
-            for (int j = 0; j < hidden; j++) sum += outputWeights[i][j] * state[j];
-            output[i] = sum;
-        }
-        return output;
     }
 
     int sampleMix(float[] output) {
@@ -122,13 +147,22 @@ final class NeuroModel {
 
     private static float[] vector(JsonArray json) {
         float[] result = new float[json.size()];
-        for (int i = 0; i < result.length; i++) result[i] = json.get(i).getAsFloat();
+        for (int i = 0; i < result.length; i++) {
+            result[i] = json.get(i).getAsFloat();
+            if (!Float.isFinite(result[i])) throw new IllegalArgumentException("Некорректный коэффициент нейро-модели");
+        }
         return result;
     }
 
-    private static float[][] matrix(JsonArray json) {
+    static float[] biases(JsonArray json, int size) {
+        if (json.size() != size) throw new IllegalArgumentException("Неверный размер вектора нейро-модели");
+        return vector(json);
+    }
+
+    static float[][] weights(JsonArray json, int rows, int columns) {
+        if (json.size() != rows) throw new IllegalArgumentException("Неверный размер весов нейро-модели");
         float[][] result = new float[json.size()][];
-        for (int i = 0; i < result.length; i++) result[i] = vector(json.get(i).getAsJsonArray());
+        for (int i = 0; i < result.length; i++) result[i] = biases(json.get(i).getAsJsonArray(), columns);
         return result;
     }
 }

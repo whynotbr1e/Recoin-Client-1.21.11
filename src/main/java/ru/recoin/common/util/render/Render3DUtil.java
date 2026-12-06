@@ -550,6 +550,10 @@ public class Render3DUtil implements QuickImports {
     private long skullStageTime;
 
     public void drawSkull(MatrixStack matrices, LivingEntity target, float anim, int baseColor) {
+        drawSkull(matrices, target, anim, baseColor, MathHelper.clamp(target == null ? 0.0F : target.hurtTime / 10.0F, 0.0F, 1.0F));
+    }
+
+    public void drawSkull(MatrixStack matrices, LivingEntity target, float anim, int baseColor, float red) {
         if (target == null || anim <= 0.004F) return;
         long now = System.currentTimeMillis();
         float dt = Math.min(now - skullStageTime, 100L) / 1000.0F;
@@ -559,7 +563,7 @@ public class Render3DUtil implements QuickImports {
         for (int i = 0; i < skullStages.length; i++) {
             skullStages[i] = MathHelper.clamp(skullStages[i] + (i == stage ? dt : -dt) * 4.0F, 0.0F, 1.0F);
         }
-        int color = ColorUtil.overCol(baseColor, 0xFFFF4040, MathHelper.clamp(target.hurtTime / 10.0F, 0.0F, 1.0F));
+        int color = ColorUtil.overCol(baseColor, 0xFFFF4040, MathHelper.clamp(red, 0.0F, 1.0F));
         Camera camera = mc.gameRenderer.getCamera();
         Vec3d center = MathUtil.interpolate(target).add(0.0D, target.getHeight() * 0.55D, 0.0D).subtract(camera.getCameraPos());
         Matrix4f matrix = matrices.peek().getPositionMatrix();
@@ -700,70 +704,6 @@ public class Render3DUtil implements QuickImports {
         drawTextureAdditive(entry, glow, -size / 2, -size / 2, size, size, new Vector4i(color), false);
     }
 
-    public void drawGhosts3(MatrixStack matrices, LivingEntity target, float anim, float speed) {
-        drawGhosts3(matrices, target, anim, speed, false);
-    }
-
-    public void drawGhosts3(MatrixStack matrices, LivingEntity target, float anim, float speed, boolean redGhosts) {
-        if (matrices == null || target == null || anim <= 0.0F) return;
-
-        Camera camera = mc.gameRenderer.getCamera();
-        Vec3d cameraPos = camera.getCameraPos();
-        Vec3d targetPos = MathUtil.interpolate(target);
-        double time = System.currentTimeMillis() / 1000.0D * speed;
-        double rotation = time * 3.0D % (Math.PI * 2.0D);
-        double radius = target.getWidth();
-        double baseY = target.getHeight() / 2.0F + 0.2F;
-        float opacity = MathHelper.clamp(anim, 0.0F, 1.0F);
-        int segments = 14;
-        double arcStep = Math.toRadians(60.0D) / segments;
-
-        LegacyRenderSystem.enableBlend();
-        LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-        LegacyRenderSystem.disableDepthTest();
-        LegacyRenderSystem.disableCull();
-        LegacyRenderSystem.depthMask(false);
-        LegacyRenderSystem.setShaderTexture(0, glow);
-        LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
-        BufferBuilder builder = tessellator.get().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-        Matrix4f base = matrices.peek().getPositionMatrix();
-        Quaternionf cameraRotation = camera.getRotation();
-
-        try {
-            for (int orbit = 0; orbit < 4; orbit++) {
-                double timeOffset = time + orbit * 15.0D;
-                double orbitOffset = orbit * (Math.PI / 2.0D);
-                for (int segment = 0; segment <= segments; segment++) {
-                    double arcAngle = segment * arcStep;
-                    double angle = arcAngle + rotation + orbitOffset;
-                    double x = targetPos.x + radius * Math.cos(angle);
-                    double y = targetPos.y + Math.sin(timeOffset + arcAngle + orbit) * 0.7D + baseY;
-                    double z = targetPos.z + radius * Math.sin(angle);
-                    float progress = (float) segment / segments;
-
-                    Matrix4f matrix = EFFECT_MATRIX.set(base)
-                            .translate((float) (x - cameraPos.x), (float) (y - cameraPos.y), (float) (z - cameraPos.z))
-                            .rotate(cameraRotation);
-                    if (segment == segments) {
-                        drawGhostGlow(matrices, matrix, 0.46F, opacity, 0.0F, redGhosts);
-                    } else {
-                        float size = 0.32F * (0.5F + progress);
-                        int color = ColorUtil.replAlpha(redGhosts ? 0xFFFF2424 : ColorUtil.fade(segment * segments),
-                                opacity * (0.12F + 0.3F * progress));
-                        drawImmediateImage(matrix, builder, -size / 2, -size / 2, 0.0F, size, size, color);
-                    }
-                }
-            }
-            BufferRenderer.drawWithGlobalProgram(builder.end());
-        } finally {
-            LegacyRenderSystem.depthMask(true);
-            LegacyRenderSystem.enableDepthTest();
-            LegacyRenderSystem.enableCull();
-            LegacyRenderSystem.defaultBlendFunc();
-            LegacyRenderSystem.disableBlend();
-        }
-    }
-
     private final TargetScanPipeline targetScanPipeline = new TargetScanPipeline();
 
     private int targetPulseColor(float phaseDegrees, float hit) {
@@ -805,7 +745,7 @@ public class Render3DUtil implements QuickImports {
         drawGhosts2(matrices, target, anim, red, speed, false);
     }
 
-    public void drawGhosts2(MatrixStack matrices, LivingEntity target, float anim, float red, float speed, boolean redHalo) {
+    public void drawGhosts2(MatrixStack matrices, LivingEntity target, float anim, float red, float speed, boolean redGhosts) {
         Camera camera = mc.gameRenderer.getCamera();
         Vec3d center = MathUtil.interpolate(target).subtract(camera.getCameraPos())
                 .add(0.0D, target.getHeight() / 2.0D, 0.0D);
@@ -814,8 +754,8 @@ public class Render3DUtil implements QuickImports {
 
         double time = System.currentTimeMillis() * 0.001D * speed;
         double height = target.getHeight();
-        int haloColor = redHalo ? 0xFFFF2424 : ColorUtil.multRed(ColorUtil.getClientColor(), 1.0F + red * 10.0F);
-        float haloAlphaLimit = redHalo ? 0.42F : 0.35F;
+        int haloColor = redGhosts ? 0xFFFF2424 : ColorUtil.multRed(ColorUtil.getClientColor(), 1.0F + red * 10.0F);
+        float haloAlphaLimit = redGhosts ? 0.42F : 0.35F;
         int segments = GHOST_SEGMENTS;
         double tailSpan = Math.PI * 0.6D;
         double headCut = 1.0D - fade;
@@ -859,7 +799,7 @@ public class Render3DUtil implements QuickImports {
                         .translate((float) (center.x + x), (float) (center.y + y), (float) (center.z + z))
                         .rotate(cameraRotation);
                 if (segment == 0) {
-                    drawGhostGlow(matrices, matrix, size * 2.55F, (float) (fade * reveal), red, redHalo);
+                    drawGhostGlow(matrices, matrix, size * 2.55F, (float) (fade * reveal), red, redGhosts);
                     continue;
                 }
                 float whiteSize = size * 0.8F;

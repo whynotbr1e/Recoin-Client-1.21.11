@@ -60,11 +60,11 @@ public class Spider extends Module {
     static RotationConfig BLOCK_ROTATION = new RotationConfig(new SnapSmoothMode(), true, true);
 
     SelectSetting mode = new SelectSetting("Mode", "Selects the type of spider")
-            .value("Block", "HolyTime", "Matrix", "FT Rod", "FunTime", "Water Bucket", "BigCraft").selected("Block");
+            .value("Block", "HolyTime", "Matrix", "FunTime Old", "Water Bucket", "BigCraft").selected("Block");
 
     ValueSetting spiderSpeed = new ValueSetting("Speed", "Spider climb speed")
             .range(1.0f, 10.0f)
-            .visible(() -> mode.isSelected("Matrix") || mode.isSelected("FT Rod"));
+            .visible(() -> mode.isSelected("Matrix"));
     ValueSetting blockDelay = new ValueSetting("Задержка блоков", "Интервал между попытками установки блоков в мс")
             .range(0.0F, MAX_PLACEMENT_DELAY_MS).step(50.0F).setValue(0.0F)
             .visible(() -> mode.isSelected("Block"));
@@ -80,21 +80,16 @@ public class Spider extends Module {
 
     @EventHandler
     public void onMotion(MotionEvent e) {
-        if (mode.isSelected("FunTime") || funTime.isRunning()) return;
+        if (mode.isSelected("FunTime Old") || funTime.isRunning()) return;
         if (!mc.player.horizontalCollision) return;
 
         long speed = (long) MathHelper.clamp(500 - (spiderSpeed.getValue() / 2 * 100), 0, 500);
 
-        if (mode.isSelected("Matrix") || mode.isSelected("FT Rod")) {
+        if (mode.isSelected("Matrix")) {
             if (stopWatch.finished(speed)) {
                 mc.player.jump();
                 mc.player.setOnGround(true);
                 e.setOnGround(true);
-
-                if (mode.isSelected("FT Rod")) {
-                    placeRodStack();
-                }
-
                 stopWatch.reset();
             }
         }
@@ -135,7 +130,7 @@ public class Spider extends Module {
         blockTimer.setMs(MAX_PLACEMENT_DELAY_MS);
         waterBucketTimer.setMs(MAX_PLACEMENT_DELAY_MS);
         funTime.reset();
-        if (mode.isSelected("FunTime") && funTime.warnMissingItem()) setState(false);
+        if (mode.isSelected("FunTime Old") && funTime.warnMissingItem()) setState(false);
     }
 
     @Override
@@ -181,7 +176,7 @@ public class Spider extends Module {
     @EventHandler
     public void onRotationUpdate(RotationUpdateEvent e) {
         if (e.getType() != EventType.PRE) return;
-        funTime.prepare(mode.isSelected("FunTime"));
+        funTime.prepare(mode.isSelected("FunTime Old"));
         if (funTime.isRunning()) return;
         if (mode.isSelected("Block")) {
             handleBlockSpider(blockDelay.getInt());
@@ -212,41 +207,6 @@ public class Spider extends Module {
         for (int i = 0; i < 9; i++) {
             ItemStack stack = mc.player.getInventory().getStack(i);
             if (!stack.isEmpty() && stack.isIn(ItemTags.BUTTONS)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private void placeRodStack() {
-        int slotRod = getSlotForRod();
-        if (slotRod == -1) return;
-
-        int lastSlot = mc.player.getInventory().getSelectedSlot();
-        mc.player.getInventory().setSelectedSlot(slotRod);
-
-        Direction facing = mc.player.getHorizontalFacing();
-        BlockPos wallPos = mc.player.getBlockPos().offset(facing).up(1);
-
-        if (mc.world.getBlockState(wallPos).isAir()) {
-            BlockHitResult hit = new BlockHitResult(
-                    wallPos.toCenterPos(),
-                    facing.getOpposite(),
-                    wallPos,
-                    false
-            );
-
-            mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
-            mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-        }
-
-        mc.player.getInventory().setSelectedSlot(lastSlot);
-    }
-
-    private int getSlotForRod() {
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
-            if (stack.getItem() == Items.LIGHTNING_ROD) {
                 return i;
             }
         }

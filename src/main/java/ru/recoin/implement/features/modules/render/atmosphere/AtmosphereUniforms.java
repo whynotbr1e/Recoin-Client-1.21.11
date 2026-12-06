@@ -19,11 +19,11 @@ public final class AtmosphereUniforms implements AutoCloseable {
         try (var stream = getClass().getResourceAsStream("/assets/minecraft/atmosphere/systemdlc/uniforms.json")) {
             if (stream == null) throw new IllegalStateException("Missing atmosphere uniform layout");
             JsonObject root = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
-            buffer = MemoryUtil.memAlloc(root.get("size").getAsInt());
             for (var entry : root.getAsJsonArray("uniforms")) {
                 JsonObject uniform = entry.getAsJsonObject();
                 offsets.put(uniform.get("name").getAsString(), uniform.get("offset").getAsInt());
             }
+            buffer = MemoryUtil.memAlloc(root.get("size").getAsInt());
         } catch (Exception exception) {
             throw new IllegalStateException("Unable to read atmosphere uniform layout", exception);
         }
@@ -34,8 +34,16 @@ public final class AtmosphereUniforms implements AutoCloseable {
     }
 
     public void put(String name, float... values) {
+        putRange(name, values, 0, values.length);
+    }
+
+    public void putRange(String name, float[] values, int start, int count) {
+        java.util.Objects.checkFromIndexSize(start, count, values.length);
         int offset = offset(name);
-        for (int i = 0; i < values.length; i++) buffer.putFloat(offset + i * 4, Float.isFinite(values[i]) ? values[i] : 0.0F);
+        for (int i = 0; i < count; i++) {
+            float value = values[start + i];
+            buffer.putFloat(offset + i * Float.BYTES, Float.isFinite(value) ? value : 0.0F);
+        }
     }
 
     public void array(String name, float[] values) {

@@ -11,6 +11,7 @@ import ru.kotopushka.protection.friends.FriendLists;
 import ru.recoin.common.site.MarketClient;
 import ru.recoin.common.site.SiteService;
 import ru.recoin.common.util.color.ColorUtil;
+import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.core.Main;
 
 import java.net.URI;
@@ -60,7 +61,23 @@ public final class SitePanel {
     private FriendLists rowsFriends;
     private List<Player> rowsFound;
 
+    private String rowsLanguage;
+
     public SitePanel(Page page) { this.page = page; }
+
+    private static boolean isRu() {
+        return MenuDescriptionLocalizer.isRussian();
+    }
+
+    private static String friendTabLabel(String key) {
+        if (isRu()) return key;
+        return switch (key) {
+            case "Друзья" -> "Friends";
+            case "Заявки" -> "Requests";
+            case "Отправленные" -> "Sent";
+            default -> key;
+        };
+    }
 
     public void open(Page page) {
         this.page = page;
@@ -81,7 +98,7 @@ public final class SitePanel {
     private <T> void run(CompletableFuture<T> future, Consumer<T> done) {
         int requestGeneration = generation;
         busy = true;
-        message = "Загрузка…";
+        message = isRu() ? "Загрузка…" : "Loading…";
         future.whenComplete((value, error) -> MinecraftClient.getInstance().execute(() -> {
             if (requestGeneration != generation) return;
             busy = false;
@@ -93,14 +110,15 @@ public final class SitePanel {
 
     private void refresh() {
         switch (page) {
-            case CLOUD -> run(site.configs(), value -> { configs = value; message = "Облачные конфиги: " + value.size(); });
-            case MARKET -> run(site.market(), value -> { market = value; message = "Купленные конфиги доступны во вкладке «Облако»"; });
-            case FRIENDS -> run(site.refreshFriends(), value -> message = "Список друзей обновлён");
+            case CLOUD -> run(site.configs(), value -> { configs = value; message = (isRu() ? "Облачные конфиги: " : "Cloud configs: ") + value.size(); });
+            case MARKET -> run(site.market(), value -> { market = value; message = isRu() ? "Купленные конфиги доступны во вкладке «Облако»" : "Purchased configs are available in the Cloud tab"; });
+            case FRIENDS -> run(site.refreshFriends(), value -> message = isRu() ? "Список друзей обновлён" : "Friends list updated");
         }
     }
 
     public void render(DrawContext context, MatrixStack matrix, float x, float y, float width, float height,
                        int mouseX, int mouseY, String filter) {
+        boolean ru = isRu();
         if (!opened) open(page);
         buttons.clear();
         buttonGroup = "header";
@@ -108,25 +126,26 @@ public final class SitePanel {
         float right = x + width;
         if (page == Page.CLOUD) {
             input = new Rect(x, y, width - 194, 22);
-            MenuKit.field(matrix, input.x, input.y, input.width, input.height, name, "Имя облачного конфига", editing, selectedName);
-            button(matrix, new Rect(right - 188, y, 90, 22), "Сохранить", () -> {
-                if (name.isBlank() || name.strip().length() > 64) { message = "Введи имя до 64 символов"; return; }
+            MenuKit.field(matrix, input.x, input.y, input.width, input.height, name,
+                    ru ? "Имя облачного конфига" : "Cloud config name", editing, selectedName);
+            button(matrix, new Rect(right - 188, y, 90, 22), ru ? "Сохранить" : "Save", () -> {
+                if (name.isBlank() || name.strip().length() > 64) { message = isRu() ? "Введите имя до 64 символов" : "Enter a name up to 64 characters"; return; }
                 run(site.saveConfig(name.strip()), created -> { name = ""; refresh(); });
             }, mouseX, mouseY);
         } else if (page == Page.FRIENDS) {
             float tx = x;
             for (String tab : List.of("Друзья", "Заявки", "Отправленные")) {
                 String current = tab;
-                Rect rect = new Rect(tx, y, 86, 22);
-                button(matrix, rect, tab, () -> { friendTab = current; scroll = scrollTarget = 0; }, mouseX, mouseY);
-                if (friendTab.equals(tab)) MenuStyle.fill(matrix, tx + 8, y + 21, 70, 1, 0, MenuStyle.accent());
-                tx += 90;
+                Rect rect = new Rect(tx, y, 92, 22);
+                button(matrix, rect, friendTabLabel(tab), () -> { friendTab = current; scroll = scrollTarget = 0; }, mouseX, mouseY);
+                if (friendTab.equals(tab)) MenuStyle.fill(matrix, tx + 8, y + 21, 76, 1, 0, MenuStyle.accent());
+                tx += 96;
             }
         }
-        button(matrix, new Rect(right - 92, y, 92, 22), "Обновить", this::refresh, mouseX, mouseY);
+        button(matrix, new Rect(right - 92, y, 92, 22), ru ? "Обновить" : "Refresh", this::refresh, mouseX, mouseY);
         float statusY = y + 30;
-        MenuStyle.font(7).drawString(matrix, MenuStyle.fit(site.status(), width - 102, 7), x + 2, statusY, MenuStyle.MUTED);
-        button(matrix, new Rect(right - 92, y + 26, 92, 18), "Подключить", () -> {
+        MenuStyle.font(9.0F).drawString(matrix, MenuStyle.fit(site.status(), width - 102, 9.0F), x + 2, statusY, MenuStyle.MUTED);
+        button(matrix, new Rect(right - 92, y + 26, 92, 19), ru ? "Подключить" : "Connect", () -> {
             site.reconnect();
             refresh();
         }, mouseX, mouseY);
@@ -142,7 +161,7 @@ public final class SitePanel {
                 searchAt = 0;
                 String search = query;
                 run(site.searchFriends(search), players -> {
-                    if (query.equals(search)) { found = players; message = "Найдено: " + players.size(); }
+                    if (query.equals(search)) { found = players; message = (isRu() ? "Найдено: " : "Found: ") + players.size(); }
                 });
             }
         }
@@ -152,7 +171,7 @@ public final class SitePanel {
         float contentHeight = rows.size() * 38.0F;
         float limit = Math.max(0, contentHeight - list.height);
         scrollTarget = Math.max(-limit, Math.min(0, scrollTarget));
-        scroll = Math.max(-limit, (float) ru.recoin.common.util.math.MathUtil.interpolateSmooth(1.6, scroll, scrollTarget));
+        scroll = Math.max(-limit, (float) MathUtil.interpolateSmooth(1.6, scroll, scrollTarget));
         var scissor = Main.getInstance().getScissorManager();
         scissor.push(matrix.peek().getPositionMatrix(), list.x, list.y, list.width, list.height);
         try {
@@ -162,15 +181,15 @@ public final class SitePanel {
                 float rowY = list.y + i * 38 + scroll;
                 if (rowY + 36 < list.y || rowY > list.y + list.height) continue;
                 MenuStyle.fill(matrix, x, rowY, width - 6, 35, 5, 0x08FFFFFF);
-                MenuStyle.medium(8.5F).drawString(matrix, MenuStyle.fitMedium(SiteService.clean(row.title), width - 190, 8.5F), x + 8, rowY + 6, MenuStyle.TEXT);
-                MenuStyle.font(7).drawString(matrix, MenuStyle.fit(SiteService.clean(row.detail), width - 190, 7), x + 8, rowY + 20, MenuStyle.MUTED);
+                MenuStyle.medium(10.5F).drawString(matrix, MenuStyle.fitMedium(SiteService.clean(row.title), width - 196, 10.5F), x + 8, rowY + 6, MenuStyle.TEXT);
+                MenuStyle.font(9.0F).drawString(matrix, MenuStyle.fit(SiteService.clean(row.detail), width - 196, 9.0F), x + 8, rowY + 20, MenuStyle.MUTED);
                 if (page == Page.CLOUD) {
-                    button(matrix, new Rect(right - 181, rowY + 7, 58, 21), "Загрузить", () -> action(row, false), mouseX, mouseY);
-                    button(matrix, new Rect(right - 120, rowY + 7, 55, 21), "Записать", () -> {
+                    button(matrix, new Rect(right - 187, rowY + 7, 62, 21), ru ? "Загрузить" : "Load", () -> action(row, false), mouseX, mouseY);
+                    button(matrix, new Rect(right - 122, rowY + 7, 57, 21), ru ? "Записать" : "Update", () -> {
                         if (confirm("update:" + row.id)) configs.stream().filter(c -> c.id() == row.id).findFirst()
                                 .ifPresent(c -> run(site.updateConfig(c), result -> refresh()));
                     }, mouseX, mouseY);
-                    button(matrix, new Rect(right - 62, rowY + 7, 55, 21), "Удалить", () -> {
+                    button(matrix, new Rect(right - 62, rowY + 7, 55, 21), ru ? "Удалить" : "Delete", () -> {
                         if (confirm("delete:" + row.id)) run(site.deleteConfig(row.id), result -> refresh());
                     }, mouseX, mouseY);
                 } else {
@@ -181,21 +200,24 @@ public final class SitePanel {
                 }
             }
             if (rows.isEmpty()) {
-                MenuKit.centered(matrix, MenuStyle.medium(9), busy ? "Загрузка…" : "Список пуст", x + width / 2, list.y + 40, MenuStyle.MUTED);
+                MenuKit.centered(matrix, MenuStyle.medium(11), busy ? (ru ? "Загрузка…" : "Loading…") : (ru ? "Список пуст" : "List is empty"),
+                        x + width / 2, list.y + 40, MenuStyle.MUTED);
             }
         } finally { scissor.pop(); }
         MenuKit.scrollbar(matrix, right - 2, list.y, list.height, contentHeight, scroll);
-        MenuStyle.font(7).drawString(matrix, MenuStyle.fit(message, width, 7), x + 2, y + height - 11, MenuStyle.MUTED);
+        MenuStyle.font(9.0F).drawString(matrix, MenuStyle.fit(message, width, 9.0F), x + 2, y + height - 12, MenuStyle.MUTED);
     }
 
     private List<Row> rows(String filter) {
+        String lang = isRu() ? "ru" : "en";
         FriendLists friends = site.friends();
-        if (rowsPage == page && filter.equals(rowsFilter) && friendTab.equals(rowsTab)
+        if (rowsPage == page && filter.equals(rowsFilter) && friendTab.equals(rowsTab) && lang.equals(rowsLanguage)
                 && rowsConfigs == configs && rowsMarket == market && rowsFriends == friends && rowsFound == found) return cachedRows;
         List<Row> result = createRows(filter, friends);
         rowsPage = page;
         rowsFilter = filter;
         rowsTab = friendTab;
+        rowsLanguage = lang;
         rowsConfigs = configs;
         rowsMarket = market;
         rowsFriends = friends;
@@ -205,10 +227,13 @@ public final class SitePanel {
     }
 
     private List<Row> createRows(String filter, FriendLists friends) {
+        boolean ru = isRu();
         if (page == Page.CLOUD) return configs.stream().filter(c -> MenuSearch.matches(c.title(), filter))
-                .map(c -> new Row(c.id(), c.title(), "#" + c.id() + " · " + SiteService.clean(c.ownerName()), "Загрузить", "Действия")).toList();
+                .map(c -> new Row(c.id(), c.title(), "#" + c.id() + " · " + SiteService.clean(c.ownerName()),
+                        ru ? "Загрузить" : "Load", ru ? "Действия" : "Actions")).toList();
         if (page == Page.MARKET) return market.stream().filter(c -> MenuSearch.matches(c.title(), filter))
-                .map(c -> new Row(c.id(), c.title(), SiteService.clean(c.author()) + " · " + (c.price() == 0 ? "Бесплатно" : c.price() + " ₽"), "На сайте", "Скачать")).toList();
+                .map(c -> new Row(c.id(), c.title(), SiteService.clean(c.author()) + " · " + (c.price() == 0 ? (ru ? "Бесплатно" : "Free") : c.price() + " ₽"),
+                        ru ? "На сайте" : "Website", ru ? "Скачать" : "Download")).toList();
         List<Player> players = switch (friendTab) {
             case "Заявки" -> friends.incoming();
             case "Отправленные" -> friends.outgoing();
@@ -217,11 +242,12 @@ public final class SitePanel {
         List<Row> rows = new ArrayList<>();
         for (Player player : players) {
             if (!MenuSearch.matches(player.nickname() + " " + player.uid(), filter)) continue;
-            String detail = "#" + player.uid() + " · " + (player.online() ? "В сети" : "Не в сети");
+            String detail = "#" + player.uid() + " · " + (player.online() ? (ru ? "В сети" : "Online") : (ru ? "Не в сети" : "Offline"));
             if (player.game() != null) detail += " · " + SiteService.clean(player.game().activity());
             rows.add(new Row(player.uid(), player.nickname(), detail,
-                    friendTab.equals("Заявки") ? "Принять" : friendTab.equals("Отправленные") ? "Отменить" : "Удалить",
-                    friendTab.equals("Заявки") ? "Отклонить" : ""));
+                    friendTab.equals("Заявки") ? (ru ? "Принять" : "Accept")
+                            : friendTab.equals("Отправленные") ? (ru ? "Отменить" : "Cancel") : (ru ? "Удалить" : "Remove"),
+                    friendTab.equals("Заявки") ? (ru ? "Отклонить" : "Decline") : ""));
         }
         if (!filter.isBlank()) {
             java.util.Set<Long> knownUids = new java.util.HashSet<>();
@@ -230,7 +256,7 @@ public final class SitePanel {
             for (Player player : friends.outgoing()) knownUids.add(player.uid());
             for (Player player : found) {
                 boolean known = knownUids.contains(player.uid());
-                if (!known) rows.add(new Row(player.uid(), player.nickname(), "#" + player.uid(), "Добавить", ""));
+                if (!known) rows.add(new Row(player.uid(), player.nickname(), "#" + player.uid(), ru ? "Добавить" : "Add", ""));
             }
         }
         return rows;
@@ -248,21 +274,21 @@ public final class SitePanel {
         }
         String label = secondary ? row.secondary : row.action;
         String action = switch (label) {
-            case "Принять" -> "accept";
-            case "Отклонить" -> "decline";
-            case "Отменить" -> "cancel";
-            case "Добавить" -> "request";
+            case "Принять", "Accept" -> "accept";
+            case "Отклонить", "Decline" -> "decline";
+            case "Отменить", "Cancel" -> "cancel";
+            case "Добавить", "Add" -> "request";
             default -> "remove";
         };
         if (action.equals("remove") && !confirm("friend:" + row.id)) return;
-        run(site.friendAction(action, row.id), result -> message = "Список друзей обновлён");
+        run(site.friendAction(action, row.id), result -> message = isRu() ? "Список друзей обновлён" : "Friends list updated");
     }
 
     private boolean confirm(String action) {
         if (!armed.equals(action) || System.currentTimeMillis() - armedAt > 5000) {
             armed = action;
             armedAt = System.currentTimeMillis();
-            message = "Повтори действие в течение 5 секунд для подтверждения";
+            message = isRu() ? "Повторите действие в течение 5 секунд для подтверждения" : "Repeat action within 5 seconds to confirm";
             return false;
         }
         armed = "";
@@ -270,7 +296,7 @@ public final class SitePanel {
     }
 
     private void apply(String content) {
-        try { site.applyConfig(content); message = "Конфиг загружен. Предыдущие настройки сохранены локально"; }
+        try { site.applyConfig(content); message = isRu() ? "Конфиг загружен. Предыдущие настройки сохранены локально" : "Config loaded. Previous settings backed up locally"; }
         catch (Exception error) { message = SiteService.describe(error); }
     }
 

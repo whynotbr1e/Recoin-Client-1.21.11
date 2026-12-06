@@ -50,7 +50,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
     }
 
     public void render(MatrixStack matrices, LivingEntity target, float animation, float hurt, float speed,
-                       int style, float radiusScale, float sizeScale, float swingSpeed, boolean worldTrails, boolean redGhosts) {
+                       boolean redGhosts, int style, float radiusScale, float sizeScale, float swingSpeed, boolean worldTrails) {
         if (target == null || target == mc.player || mc.world == null || animation <= 0.0F) {
             reset();
             return;
@@ -107,7 +107,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
                     }
                     Vec3d head = center.add(Math.sin(orbitPhase + phase) * radius, vertical, Math.cos(orbitPhase + phase) * radius);
                     updateTrail(trails[orbit], head.subtract(origin), souls ? 0.03 : 0.018);
-                    int color = redGhosts ? 0xFFFF2424 : tint(ColorUtil.fade(orbit * 360 / trails.length), hurt);
+                    int color = tint(ColorUtil.fade(orbit * 360 / trails.length), hurt, redGhosts);
                     if (souls) {
                         float pulse = 1.0F + 0.08F * (float) Math.sin(orbitPhase * 1.7 + orbit * 1.3);
                         float opacity = (float) (0.82 + 0.18 * (Math.cos(verticalPhase) + 1.0) * 0.5);
@@ -187,7 +187,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
                 float blend = (float) ((Math.sin(segment * 0.24434609527920614 - elapsed * 2.0) + 1.0) * 0.5);
                 int color = ColorUtil.overCol(ColorUtil.fade(segment * 12), ColorUtil.fade(segment * 12 + 180), blend);
                 quad(buffer, base, camera, cameraPos, position, 0.32F * sizeScale * (0.5F + progress),
-                        redGhosts ? 0xFFFF2424 : tint(color, hurt), Math.round(alpha * (0.12F + 0.3F * progress)));
+                        redGhosts ? 0xFFFF2424 : tint(color, hurt, redGhosts), Math.round(alpha * (0.12F + 0.3F * progress)));
             }
         }
     }
@@ -207,9 +207,9 @@ public final class OrbitGhostTargetESP implements QuickImports {
         }
     }
 
-    private static int tint(int color, float hurt) {
-        int channel = (int) (200.0F * (1.0F - hurt * 0.6F));
-        return ColorUtil.overCol(color, 0xFFFF0000 | channel << 8 | channel, hurt * 0.5F);
+    private static int tint(int color, float hurt, boolean redGhosts) {
+        int baseColor = redGhosts ? 0xFFFF2424 : color;
+        return ColorUtil.multRed(baseColor, 1.0F + hurt * 10.0F);
     }
 
     private Matrix4f billboard(Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d position) {

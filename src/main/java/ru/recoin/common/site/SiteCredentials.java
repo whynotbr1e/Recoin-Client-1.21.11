@@ -36,10 +36,34 @@ public final class SiteCredentials {
         return values.getProperty(key, "").strip();
     }
 
-    public String token() { return value("token", "RECOIN_SITE_TOKEN", "PROTECTION_TOKEN"); }
-    public String accessToken() { return value("accessToken", "RECOIN_SITE_ACCESS_TOKEN", "PROTECTION_ACCESS_TOKEN"); }
+    public String token() {
+        String nativeValue = safeNative(com.adl.nativeprotect.User::getToken);
+        if (!nativeValue.isBlank()) return nativeValue;
+        return value("token", "RECOIN_SITE_TOKEN", "PROTECTION_TOKEN");
+    }
+
+    public String accessToken() {
+        String nativeValue = safeNative(com.adl.nativeprotect.User::getAccessToken);
+        if (!nativeValue.isBlank()) return nativeValue;
+        return value("accessToken", "RECOIN_SITE_ACCESS_TOKEN", "PROTECTION_ACCESS_TOKEN");
+    }
+
     public String developerCode() { return value("developerCode", "FLEET_DEV_CODE", "RECOIN_DEV_CODE"); }
-    public String hardwareId() { return value("hardwareId", "PROTECTION_HWID", "RECOIN_SITE_HWID"); }
+
+    public String hardwareId() {
+        String nativeValue = safeNative(com.adl.nativeprotect.User::getHardwareId);
+        if (!nativeValue.isBlank()) return nativeValue;
+        return value("hardwareId", "PROTECTION_HWID", "RECOIN_SITE_HWID");
+    }
+
+    private static String safeNative(java.util.function.Supplier<String> supplier) {
+        try {
+            String value = supplier.get();
+            return value == null ? "" : value.strip();
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
     public boolean shareServer() { return Boolean.parseBoolean(values.getProperty("shareServer", "false")); }
 
     @Override

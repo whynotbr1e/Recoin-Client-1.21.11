@@ -38,23 +38,6 @@ public class ClientPlayNetworkHandlerMixin implements QuickImports {
         scanChunk(mc.world.getChunk(packet.getChunkX(), packet.getChunkZ()), BlockUpdateEvent.Type.LOAD);
     }
 
-    // RETURN достигается только в главном потоке, в момент применения пакета, поэтому порядок с пингами точный
-    @Inject(method = "onPlayerActionResponse", at = @At("RETURN"))
-    private void recoin$onPlayerActionResponse(net.minecraft.network.packet.s2c.play.PlayerActionResponseS2CPacket packet, CallbackInfo ci) {
-        if (ru.recoin.common.util.bot.BotSessions.isBackground()) return;
-        ru.recoin.implement.features.modules.movement.NoSlow noSlow =
-                ru.recoin.implement.features.modules.movement.NoSlow.getInstance();
-        if (noSlow != null && noSlow.isState()) noSlow.onServerUseConfirmed(packet);
-    }
-
-    @Inject(method = "onEntityTrackerUpdate", at = @At("RETURN"))
-    private void recoin$onEntityTrackerUpdate(net.minecraft.network.packet.s2c.play.EntityTrackerUpdateS2CPacket packet, CallbackInfo ci) {
-        if (ru.recoin.common.util.bot.BotSessions.isBackground()) return;
-        ru.recoin.implement.features.modules.movement.NoSlow noSlow =
-                ru.recoin.implement.features.modules.movement.NoSlow.getInstance();
-        if (noSlow != null && noSlow.isState()) noSlow.onServerUseConfirmed(packet);
-    }
-
     @Inject(method = "onUnloadChunk", at = @At("HEAD"))
     private void onUnloadChunkHook(UnloadChunkS2CPacket packet, CallbackInfo ci) {
         if (ru.recoin.common.util.bot.BotSessions.isBackground()) return;

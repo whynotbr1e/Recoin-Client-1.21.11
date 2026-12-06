@@ -23,7 +23,6 @@ import ru.recoin.common.util.render.ItemGuiAlpha;
 import ru.recoin.common.util.render.Render2DUtil;
 import net.minecraft.client.gl.RenderPipelines;
 import ru.recoin.common.util.render.ScissorManager;
-import ru.recoin.common.util.render.pipeline.ThemeWavePipeline;
 import ru.recoin.core.Main;
 import ru.recoin.core.client.UserProfile;
 import ru.recoin.implement.features.modules.render.Hud;
@@ -54,7 +53,6 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 public class DropdownMenuComponent extends AbstractComponent {
-    private static final ThemeWavePipeline THEME_WAVE = new ThemeWavePipeline();
     private static final int TEXT = MenuStyle.TEXT;
     private static final int MUTED = MenuStyle.MUTED;
     private static final int NAV_MUTED = 0xFF6B6B6B;
@@ -67,7 +65,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             ModuleCategory.RENDER, ModuleCategory.PLAYER, ModuleCategory.MISC);
     private static final int PAGE_INSET = 16;
     private static final List<String> SECTIONS = List.of("Cosmetics", "Configs", "AutoBuy", "Scripts", "Friends",
-            "Favorites", "Bots", "Casino", "Themes", "Recording");
+            "Favorites", "Bots", "Casino", "Recording");
     private static final float GAP = 8.0F;
     private static final float HEADER_CARD_H = 27.0F;
     private static final float HEADER_H = HEADER_CARD_H;
@@ -361,11 +359,20 @@ public class DropdownMenuComponent extends AbstractComponent {
                 Bounds row = navigationBounds(x + NAV_INSET, mainTop + index * NAV_ROW_HEIGHT);
                 navigation.put(category, row);
                 float selection = drawNavigationHover(matrix, category.name(), row, mouseX, navMouseY);
-                String label = switch (category) {
-                    case RENDER -> "Visuals";
-                    case MISC -> "Miscellaneous";
-                    default -> category.getReadableName();
-                };
+                String label = russian
+                        ? switch (category) {
+                            case COMBAT -> "Бой";
+                            case MOVEMENT -> "Движение";
+                            case RENDER -> "Визуалы";
+                            case PLAYER -> "Игрок";
+                            case MISC -> "Разное";
+                            default -> category.getReadableName();
+                        }
+                        : switch (category) {
+                            case RENDER -> "Visuals";
+                            case MISC -> "Miscellaneous";
+                            default -> category.getReadableName();
+                        };
                 drawNavigationLabel(matrix, row, categoryIcon(category), label, selection);
             }
             drawNavigationHeading(matrix, russian ? "Прочее" : "Other", otherHeading - navigationScroll);
@@ -417,9 +424,6 @@ public class DropdownMenuComponent extends AbstractComponent {
                     renderPanel(context, matrix, ModuleCategory.SCRIPTS, pageX, top, pageWidth, pageY + pageHeight - top,
                             mouseX, mouseY, delta, 0);
                 }
-            } else if ("Themes".equals(section)) {
-                themeEditorPanel = null;
-                renderThemeGallery(matrix, pageX, pageY, pageWidth, pageHeight, mouseX, mouseY);
             } else if ("AutoBuy".equals(section) && search.getText().isBlank()) {
                 themeEditorPanel = null;
                 renderAutoBuyPage(context, mouseX, mouseY, delta,
@@ -483,7 +487,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private void drawNavigationHeading(MatrixStack matrix, String label, float cy) {
-        MenuKit.leftCentered(matrix, MenuStyle.font(9), label, x + MenuStyle.SIDEBAR_INSET, cy, NAV_HEADING);
+        MenuKit.leftCentered(matrix, MenuStyle.font(9.5F), label, x + MenuStyle.SIDEBAR_INSET, cy, NAV_HEADING);
     }
 
     private void drawNavigationGroup(MatrixStack matrix, float top, int rows) {
@@ -499,7 +503,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         float textOffset = Render2DUtil.getTextYOffset();
         int color = ColorUtil.overCol(NAV_MUTED, accent(), selection);
         icon.draw(matrix, navigationPixel(row.x + 15, true), centerY, color);
-        FontRenderer labelFont = MenuStyle.medium(9);
+        FontRenderer labelFont = MenuStyle.medium(10.5F);
         FontRenderer.TextBounds labelBounds = labelFont.getStringBounds(label);
         FontRenderer.TextBounds capBounds = labelFont.getStringBounds("H");
         labelFont.drawString(matrix, label, navigationPixel(row.x + 27, true) - labelBounds.x(),
@@ -553,11 +557,11 @@ public class DropdownMenuComponent extends AbstractComponent {
         MenuStyle.outline(matrix, profileButton.x, profileButton.y, profileButton.width, profileButton.height, 9, 1,
                 MenuStyle.SUBTLE_STROKE);
         drawProfileAvatar(context, x + 22, y + height - 45, 22, 11);
-        MenuKit.leftCentered(matrix, MenuStyle.medium(9), MenuStyle.fitMedium(UserProfile.getUsername(), 110, 9),
+        MenuKit.leftCentered(matrix, MenuStyle.medium(10.5F), MenuStyle.fitMedium(UserProfile.getUsername(), 110, 10.5F),
                 x + 51, y + height - 40, TEXT);
         String expiry = UserProfile.getSubscriptionDateLabel(MenuDescriptionLocalizer.isRussian());
-        MenuKit.leftCentered(matrix, MenuStyle.font(8), MenuStyle.fit(expiry, 110, 8),
-                x + 51, y + height - 29, NAV_MUTED);
+        MenuKit.leftCentered(matrix, MenuStyle.font(9), MenuStyle.fit(expiry, 110, 9),
+                x + 51, y + height - 28.5F, NAV_MUTED);
         float anim = updateProfileOpenAnimation();
         int arrowColor = ColorUtil.overCol(MenuStyle.MUTED, accent(), anim);
         if (anim <= 0.001F && !profileButton.hover(mouseX, mouseY)) return;
@@ -657,11 +661,11 @@ public class DropdownMenuComponent extends AbstractComponent {
         MenuStyle.fill(matrix, contentX, panelY + 38, contentWidth, 48, 9, MenuStyle.moduleBackground());
         MenuStyle.outline(matrix, contentX, panelY + 38, contentWidth, 48, 9, 1, MenuStyle.SUBTLE_STROKE);
         drawProfileAvatar(context, contentX + 9, panelY + 47, 30, 15);
-        MenuKit.leftCentered(matrix, MenuStyle.medium(12), MenuStyle.fitMedium(UserProfile.getUsername(), contentWidth - 58, 12),
+        MenuKit.leftCentered(matrix, MenuStyle.medium(12.5F), MenuStyle.fitMedium(UserProfile.getUsername(), contentWidth - 58, 12.5F),
                 contentX + 48, panelY + 54, TEXT);
-        MenuKit.leftCentered(matrix, MenuStyle.font(9), MenuStyle.fit(UserProfile.getSubscriptionDateLabel(russian), contentWidth - 58, 9),
-                contentX + 48, panelY + 70, MUTED);
-        MenuKit.leftCentered(matrix, MenuStyle.medium(11), russian ? "Интерфейс" : "Interface",
+        MenuKit.leftCentered(matrix, MenuStyle.font(10.5F), MenuStyle.fit(UserProfile.getSubscriptionDateLabel(russian), contentWidth - 58, 10.5F),
+                contentX + 48, panelY + 70.5F, MUTED);
+        MenuKit.leftCentered(matrix, MenuStyle.medium(13), russian ? "Интерфейс" : "Interface",
                 contentX, panelY + 103, TEXT);
 
         Hud hud = Hud.getInstance();
@@ -717,13 +721,21 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private String profileSettingName(Setting setting) {
-        if (!MenuDescriptionLocalizer.isRussian()) return setting.getName();
+        if (!MenuDescriptionLocalizer.isRussian()) {
+            return switch (setting.getName()) {
+                case "Прозрачность GUI" -> "GUI Opacity";
+                case "Сила теней" -> "Shadow Strength";
+                case "Качество блюра" -> "Blur Quality";
+                case "GUI в мире" -> "GUI in World";
+                default -> settingName(setting.getName());
+            };
+        }
         return switch (setting.getName()) {
             case "GUI Scale" -> "Масштаб GUI";
-            case "GUI Accent Color" -> "Акцент";
-            case "GUI Background Color" -> "Фон";
+            case "GUI Accent Color" -> "Цвет акцента GUI";
+            case "GUI Background Color" -> "Цвет фона GUI";
             case "HUD Blur Color" -> "Цвет блюра HUD";
-            case "3D Interface" -> "3D-анимация";
+            case "3D Interface" -> "3D-интерфейс";
             case "Language" -> "Язык";
             default -> settingName(setting.getName());
         };
@@ -772,7 +784,6 @@ public class DropdownMenuComponent extends AbstractComponent {
         return switch (name) {
             case "AutoBuy" -> MenuIcon.AUTO_BUY;
             case "Cosmetics" -> MenuIcon.COSMETICS;
-            case "Themes" -> MenuIcon.VISUALS;
             case "Scripts" -> MenuIcon.SCRIPTS;
             case "Favorites" -> MenuIcon.STAR;
             case "Configs" -> MenuIcon.CONFIGS;
@@ -785,17 +796,19 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private String sectionName(String name) {
-        if (name.equals("Recording")) return "Запись";
-        if (name.equals("Configs") && MenuDescriptionLocalizer.isRussian()) return "Конфиги";
-        if (name.equals("Friends") && MenuDescriptionLocalizer.isRussian()) return "Друзья";
-        if (name.equals("Bots") && MenuDescriptionLocalizer.isRussian()) return "Боты";
-        if (name.equals("Scripts") && MenuDescriptionLocalizer.isRussian()) return "Скрипты";
-        if (name.equals("Themes") && MenuDescriptionLocalizer.isRussian()) return "Темы";
-        if (name.equals("Favorites") && MenuDescriptionLocalizer.isRussian()) return "Избранное";
-        if (name.equals("Casino") && MenuDescriptionLocalizer.isRussian()) return "Казино";
-        if (name.equals("Cosmetics") && MenuDescriptionLocalizer.isRussian()) return "Косметика";
-        if (name.equals("AutoBuy")) return MenuDescriptionLocalizer.isRussian() ? "Автобай" : "Auto Buy";
-        return name;
+        boolean ru = MenuDescriptionLocalizer.isRussian();
+        return switch (name) {
+            case "Recording" -> ru ? "Запись" : "Recording";
+            case "Configs" -> ru ? "Конфиги" : "Configs";
+            case "Friends" -> ru ? "Друзья" : "Friends";
+            case "Bots" -> ru ? "Боты" : "Bots";
+            case "Scripts" -> ru ? "Скрипты" : "Scripts";
+            case "Favorites" -> ru ? "Избранное" : "Favorites";
+            case "Casino" -> ru ? "Казино" : "Casino";
+            case "Cosmetics" -> ru ? "Косметика" : "Cosmetics";
+            case "AutoBuy" -> ru ? "Автобай" : "Auto Buy";
+            default -> name;
+        };
     }
 
     private float pageTransitionAlpha(String page) {
@@ -869,8 +882,8 @@ public class DropdownMenuComponent extends AbstractComponent {
         cosmeticFilterBounds = new Bounds(innerX, py + 42, innerW, 27);
         MenuStyle.fill(matrix, innerX, py + 42, innerW, 27, 7,
                 highlight("cosmeticFilter", cosmeticFilterBounds.hover(mouseX, mouseY) || cosmeticFilterOpen, FIELD, 0x13FFFFFF));
-        MenuKit.leftCentered(matrix, MenuStyle.font(10), MenuStyle.fit(cosmeticTab.isEmpty()
-                        ? cosmeticLabel("All items", "Все предметы") : cosmeticGroupName(cosmeticTab), innerW - 33, 10),
+        MenuKit.leftCentered(matrix, MenuStyle.font(11.5F), MenuStyle.fit(cosmeticTab.isEmpty()
+                        ? cosmeticLabel("All items", "Все предметы") : cosmeticGroupName(cosmeticTab), innerW - 33, 11.5F),
                 innerX + 9, py + 55.5F, TEXT);
         MenuKit.icon(matrix, cosmeticFilterOpen ? "\uE080" : "\uE07F", innerX + innerW - 13, py + 55.5F, 7, MUTED);
 
@@ -878,7 +891,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         MenuStyle.fill(matrix, cosmeticEditorBounds.x, cosmeticEditorBounds.y, innerW, 32, 7,
                 highlight("cosmeticEditor", cosmeticEditorBounds.hover(mouseX, mouseY), FIELD, 0x13FFFFFF));
         MenuKit.icon(matrix, "\uE06A", innerX + 13, cosmeticEditorBounds.y + 16, 8, accent());
-        MenuKit.leftCentered(matrix, MenuStyle.font(11), cosmeticLabel("Create custom model", "Создать свою модель"),
+        MenuKit.leftCentered(matrix, MenuStyle.font(11.5F), cosmeticLabel("Create custom model", "Создать свою модель"),
                 innerX + 25, cosmeticEditorBounds.y + 16, TEXT);
 
         float listY = py + 79;
@@ -910,7 +923,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             cosmeticTabs.add(new CosmeticTabBounds(name, row));
             MenuStyle.fill(matrix, row.x, row.y, row.width, row.height, 6,
                     highlight("cosmeticTab:" + name, row.hover(mouseX, mouseY) || cosmeticTab.equals(name), FIELD, 0x16FFFFFF));
-            MenuKit.leftCentered(matrix, MenuStyle.font(10), MenuStyle.fit(label, row.width - 30, 10),
+            MenuKit.leftCentered(matrix, MenuStyle.font(11.5F), MenuStyle.fit(label, row.width - 30, 11.5F),
                     row.x + 9, rowY + 12.5F, TEXT);
             if (cosmeticTab.equals(name)) {
                 MenuKit.icon(matrix, "\uE05A", row.x + row.width - 12, rowY + 12.5F, 8, accent());
@@ -921,7 +934,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         cosmeticMasterBounds = new Bounds(pane.x, pane.y + pane.height - 28, pane.width, 28);
         MenuStyle.fill(matrix, pane.x, cosmeticMasterBounds.y, pane.width, 28, 6,
                 highlight("cosmeticMaster", cosmeticMasterBounds.hover(mouseX, mouseY), FIELD, 0x16FFFFFF));
-        MenuKit.leftCentered(matrix, MenuStyle.font(10), cosmeticLabel("Enable cosmetics", "Включить косметику"),
+        MenuKit.leftCentered(matrix, MenuStyle.font(11.5F), cosmeticLabel("Enable cosmetics", "Включить косметику"),
                 pane.x + 9, cosmeticMasterBounds.y + 14, TEXT);
         MenuControls.toggle(matrix, pane.x + pane.width - 30, cosmeticMasterBounds.y + 7,
                 module.getAnimation().getOutput().floatValue());
@@ -1233,218 +1246,6 @@ public class DropdownMenuComponent extends AbstractComponent {
         return ItemStack.EMPTY;
     }
 
-    private void renderThemeGallery(MatrixStack matrix, float px, float py, float pw, float ph,
-                                   int mouseX, int mouseY) {
-        Hud hud = Hud.getInstance();
-        List<String> themes = hud.themeSetting.getList();
-        themePageBounds = new Bounds(px, py, pw, ph);
-        int columns = 3;
-        float gap = 8.0F;
-        float cardWidth = (pw - gap * (columns - 1) - 8.0F) / columns;
-        float cardHeight = 79.0F;
-        float rowGap = 8.0F;
-        int rows = (themes.size() + columns - 1) / columns;
-        float maxScroll = Math.max(0.0F, rows * (cardHeight + rowGap) - ph + rowGap);
-        themePageScrollTarget = MathHelper.clamp(themePageScrollTarget, -maxScroll, 0);
-        themePageScroll = MathHelper.clamp(MathHelper.lerp(navigationHoverBlend, themePageScroll, themePageScrollTarget), -maxScroll, 0);
-        ScissorManager scissor = Main.getInstance().getScissorManager();
-        scissor.push(matrix.peek().getPositionMatrix(), px, py, pw, ph);
-        for (int i = 0; i < themes.size(); i++) {
-            String theme = themes.get(i);
-            int column = i % columns;
-            int row = i / columns;
-            float cardX = px + column * (cardWidth + gap);
-            float cardY = py + 4.0F + row * (cardHeight + rowGap) + themePageScroll;
-            if (cardY + cardHeight < py || cardY > py + ph) continue;
-            boolean selected = hud.themeSetting.isSelected(theme);
-            boolean hovered = new Bounds(cardX, cardY, cardWidth, cardHeight).hover(mouseX, mouseY);
-            float hover = (float) MathUtil.interpolateSmooth(1.6D,
-                    themeCardHover.getOrDefault(theme, 0.0F), hovered ? 1.0F : 0.0F);
-            themeCardHover.put(theme, hover);
-            int accent = hud.themeColorFor(theme);
-            drawImmediateRect(matrix, cardX, cardY, cardWidth, cardHeight, 7.0F, 0,
-                    ColorUtil.overCol(0xD5121A28, ColorUtil.multAlpha(accent, 0.18F), hover));
-            int startCol = hud.themeGradientStartFor(theme, System.currentTimeMillis());
-            int endCol = hud.themeGradientEndFor(theme, System.currentTimeMillis());
-            MenuStyle.gradient(matrix, cardX + 4.0F, cardY + 4.0F, cardWidth - 8.0F, 48.0F, 5.0F,
-                    startCol, endCol);
-            int outline = selected ? ColorUtil.multAlpha(accent, 0.95F) : 0xA52B3A52;
-            drawImmediateOutline(matrix, cardX, cardY, cardWidth, cardHeight, 7.0F, outline);
-            MenuStyle.font(9).drawString(matrix, MenuStyle.fit(theme, cardWidth - 36.0F, 9.0F),
-                    cardX + 7.0F, cardY + 61.0F, selected ? TEXT : 0xFFC3C7D1);
-            String number = Integer.toString(i + 1);
-            MenuStyle.font(8).drawString(matrix, number,
-                    cardX + cardWidth - MenuStyle.font(8).getStringWidth(number) - 7.0F,
-                    cardY + 62.0F, selected ? accent : MUTED);
-            themeBounds.add(new ThemeBounds(theme, new Bounds(cardX, cardY, cardWidth, cardHeight)));
-        }
-        scissor.pop();
-        if (maxScroll > 0.0F) {
-            float trackX = px + pw + 6.0F;
-            float thumbH = Math.max(22.0F, ph * ph / (ph + maxScroll));
-            float thumbY = py + (-themePageScroll / maxScroll) * (ph - thumbH);
-            drawImmediateRect(matrix, trackX, py, 2.5F, ph, 1.25F, 0, 0xFF202633);
-            drawImmediateRect(matrix, trackX, thumbY, 2.5F, thumbH, 1.25F, 0, 0xFF647EA6);
-        }
-    }
-    public void renderThemeWave(DrawContext context) {
-        if (true) return;
-        float progress = MathHelper.clamp((System.currentTimeMillis() - themeWaveStart) / 760.0F, 0.0F, 1.0F);
-
-        Render2DUtil.onRender(context);
-        context.drawDeferredElements();
-        FontRenderer.flushQueuedText(context);
-        THEME_WAVE.draw(0.0F, 0.0F, window.getScaledWidth(), window.getScaledHeight(), progress,
-                ColorUtil.multAlpha(themeWaveColor, 0.92F));
-        if (!pendingTheme.isEmpty() && progress >= 0.50F) {
-            Hud.getInstance().themeSetting.setSelected(pendingTheme);
-            pendingTheme = "";
-        }
-        if (progress >= 1.0F) themeWaveStart = -1L;
-    }
-
-    private void renderThemeEditor(MatrixStack matrix, float px, float py, float pw, float ph, int mouseX, int mouseY) {
-        Hud hud = Hud.getInstance();
-        themeEditorPanel = new Bounds(px, py, pw, ph);
-        drawThemeEditorSurface(matrix, px, py, pw, ph);
-        drawThemeEditorHeader(matrix, px, py, pw);
-
-        float innerX = px + 10.0F;
-        float innerW = pw - 20.0F;
-        float rowY = py + HEADER_H + 5.0F;
-        rowY = drawEditorColor(matrix, hud.customThemeColor1, "Основной", innerX, rowY, innerW);
-        rowY = drawEditorColor(matrix, hud.customOutlineColor, "Активная обводка", innerX, rowY, innerW);
-        rowY = drawEditorColor(matrix, hud.customInactiveOutlineColor, "Неактивная обводка", innerX, rowY, innerW);
-        rowY = drawEditorColor(matrix, hud.customActiveModuleColor, "Активные модули", innerX, rowY, innerW);
-        rowY = drawEditorColor(matrix, hud.customInactiveModuleColor, "Неактивные модули", innerX, rowY, innerW);
-        rowY = drawEditorColor(matrix, hud.customTextColor, "Текст", innerX, rowY, innerW);
-        rowY = drawEditorColor(matrix, hud.customInactiveTextColor, "Неактивный текст", innerX, rowY, innerW);
-        rowY = drawEditorColor(matrix, hud.customSliderColor, "Слайдер", innerX, rowY, innerW);
-        rowY = drawEditorColor(matrix, hud.customInactiveSliderColor, "Неактивный слайдер", innerX, rowY, innerW);
-
-        rowY += 9.0F;
-        MenuStyle.font(7).drawString(matrix, "Темы · famelov", innerX, rowY, MUTED);
-        rowY += 9.0F;
-        float dot = 10.0F;
-        float dotGap = 5.0F;
-        float dotX = innerX;
-        String hoveredTheme = null;
-        for (String theme : hud.themeSetting.getList()) {
-            boolean selected = hud.themeSetting.isSelected(theme);
-            rectangle.render(ShapeProperties.create(matrix, dotX, rowY, dot, dot)
-                    .round(dot / 2.0F).thickness(selected ? 1.0F : 0.0F)
-                    .outlineColor(selected ? TEXT : 0x00000000)
-                    .color(hud.themeColorFor(theme)).build());
-            Bounds dotBounds = new Bounds(dotX, rowY, dot, dot);
-            if (dotBounds.hover(mouseX, mouseY)) hoveredTheme = theme;
-            themeBounds.add(new ThemeBounds(theme, dotBounds));
-            dotX += dot + dotGap;
-        }
-        rowY += 18.0F;
-        if (hoveredTheme != null) {
-            String displayName = "Custom".equals(hoveredTheme)
-                    ? Objects.requireNonNullElse(hud.customThemeName.getText(), "Custom") : hoveredTheme;
-            MenuStyle.font(7).drawString(matrix, displayName + " · famelov", innerX, rowY - 6.0F, MUTED);
-        }
-        String name = Objects.requireNonNullElse(hud.customThemeName.getText(), "");
-        if (editingText == hud.customThemeName) name += "_";
-        drawImmediateRect(matrix, innerX, rowY, innerW, 13.0F, 3.0F, 0.3F, 0x331C2230);
-        MenuStyle.font(8).drawString(matrix, name.isBlank() ? "Название темы" : name,
-                innerX + 5.0F, rowY + 3.7F, name.isBlank() ? MUTED : TEXT);
-        settingBounds.put(hud.customThemeName, new Bounds(innerX, rowY, innerW, 13.0F));
-        rowY += 17.0F;
-        themePlusBounds = new Bounds(innerX, rowY, innerW, 14.0F);
-        drawImmediateRect(matrix, innerX, rowY, innerW, 14.0F, 3.0F, 0.3F, ColorUtil.multAlpha(accent(), 0.28F));
-        MenuStyle.medium(8).drawCenteredString(matrix, "Создать", innerX + innerW / 2.0F, rowY + 4.0F, TEXT);
-        themeEditorList = null;
-    }
-
-    private Bounds drawThemeModeButton(MatrixStack matrix, String label, float bx, float by, float bw, boolean selected) {
-        rectangle.render(ShapeProperties.create(matrix, bx, by, bw, 13.0F).round(4.0F)
-                .color(selected ? ColorUtil.multAlpha(accent(), 0.35F) : 0x48131735).build());
-        MenuStyle.font(8).drawCenteredString(matrix, label, bx + bw / 2.0F, by + 4.1F,
-                selected ? 0xFFFFFFFF : 0xFF8B93A8);
-        return new Bounds(bx, by, bw, 13.0F);
-    }
-
-    private float drawEditorColor(MatrixStack matrix, ColorSetting setting, String label,
-                                  float bx, float by, float bw) {
-        MenuStyle.font(8).drawString(matrix, label, bx, by + 3.6F, 0xFF8F97AB);
-        float swatchX = bx + bw - 25.0F;
-        rectangle.render(ShapeProperties.create(matrix, swatchX, by + 1.0F, 25.0F, 10.0F)
-                .round(4.0F).thickness(1.0F).outlineColor(Hud.getInstance().themeOutlineColor())
-                .color(setting.getColor()).build());
-        settingBounds.put(setting, new Bounds(swatchX, by, 25.0F, 12.0F));
-        return by + 13.0F;
-    }
-
-    private void drawThemeEditorHeader(MatrixStack matrix, float px, float py, float pw) {
-        rectangle.render(ShapeProperties.create(matrix, px + 1.0F, py + 1.0F,
-                        pw - 2.0F, HEADER_CARD_H - 1.0F)
-                .round(7.0F)
-                .color(0xFF111217).build());
-        MenuStyle.separator(matrix, px + 9.0F, py + HEADER_CARD_H - 1.0F, pw - 18.0F, false);
-        MenuStyle.medium(11).drawCenteredString(
-                matrix, "Theme Editor", px + pw / 2.0F, py + 10.3F, TEXT);
-        themeCloseBounds = new Bounds(px + pw - 19.0F, py + 6.0F, 13.0F, 13.0F);
-        Fonts.getMenuSize(13, Fonts.Type.INTER_SEMI).drawCenteredString(
-                matrix, "x", px + pw - 12.5F, py + 10.2F, 0xFF8E96AA);
-    }
-
-    private void drawThemeEditorSurface(MatrixStack matrix, float x, float y, float w, float h) {
-        boolean wasHud = Render2DUtil.isHudDecorationActive();
-        boolean wasGui = Render2DUtil.isGuiDecorationActive();
-        Render2DUtil.setHudDecorationActive(true);
-        Render2DUtil.setGuiDecorationActive(true);
-        try {
-            blur.setLiveMode(true);
-            blur.render(ShapeProperties.create(matrix, x, y, w, h)
-                    .round(8.0F).softness(5.0F).color(0xF508090D).build());
-        } finally {
-            blur.setLiveMode(false);
-            Render2DUtil.setHudDecorationActive(wasHud);
-            Render2DUtil.setGuiDecorationActive(wasGui);
-        }
-        rectangle.render(ShapeProperties.create(matrix, x, y, w, h)
-                .round(8.0F).thickness(1.0F)
-                .outlineColor(0xA52B3A52)
-                .color(0xE908090D).build());
-    }
-
-    public void toggleThemeEditor() {
-        updateThemeEditorAnimation();
-        themeEditorOpen = !themeEditorOpen;
-        section = themeEditorOpen ? "Themes" : "";
-        themeEditorAnimationStart = themeEditorAnimation;
-        themeEditorAnimationTarget = themeEditorOpen ? 1.0F : 0.0F;
-        themeEditorAnimationStartNanos = System.nanoTime();
-        themeEditorScroll = 0.0F;
-    }
-
-    public boolean isThemeEditorOpen() {
-        return themeEditorOpen;
-    }
-
-    public float updateThemeEditorAnimation() {
-        long now = System.nanoTime();
-        if (themeEditorAnimationStartNanos == 0L) {
-            themeEditorAnimationTarget = themeEditorOpen ? 1.0F : 0.0F;
-            themeEditorAnimation = themeEditorAnimationTarget;
-            themeEditorAnimationStart = themeEditorAnimation;
-            themeEditorAnimationStartNanos = now;
-            return themeEditorAnimation;
-        }
-
-        float distance = Math.abs(themeEditorAnimationTarget - themeEditorAnimationStart);
-        long duration = Math.max(120_000_000L, (long) (THEME_EDITOR_ANIMATION_NANOS * distance));
-        float progress = MathHelper.clamp(
-                (now - themeEditorAnimationStartNanos) / (float) duration, 0.0F, 1.0F);
-        float eased = progress * progress * (3.0F - 2.0F * progress);
-        themeEditorAnimation = MathHelper.lerp(eased, themeEditorAnimationStart, themeEditorAnimationTarget);
-        if (progress >= 1.0F) themeEditorAnimation = themeEditorAnimationTarget;
-        return themeEditorAnimation;
-    }
-
     private void renderPanel(DrawContext context, MatrixStack matrix, ModuleCategory category, float px, float py,
                              float pw, float ph, int mouseX, int mouseY, float delta, float entranceOffset) {
         panels.put(category, new Bounds(px, py, pw, ph));
@@ -1530,7 +1331,7 @@ public class DropdownMenuComponent extends AbstractComponent {
                     layered ? occlusions.subList(i + 1, occlusions.size()) : List.of());
         }
         if (list.isEmpty()) {
-            MenuStyle.medium(10).drawCenteredString(matrix,
+            MenuStyle.medium(11.5F).drawCenteredString(matrix,
                     MenuDescriptionLocalizer.isRussian() ? "Модули не найдены" : "No modules found",
                     px + pw / 2, py + ph / 2 - 5.0F, MUTED);
         }
@@ -1572,7 +1373,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         boolean binding = bindingModule == module;
         float bindAnimation = updateBindChip(module, binding);
         String bind = binding ? "..." : module.getKey() == GLFW.GLFW_KEY_UNKNOWN
-                ? "NONE" : StringUtil.getBindName(module.getKey());
+                ? (MenuDescriptionLocalizer.isRussian() ? "НЕТ" : "NONE") : StringUtil.getBindName(module.getKey());
         bind = MenuStyle.fit(bind, 48.0F, 9);
         float targetWidth = MenuStyle.font(9).getStringWidth(bind) + 12.0F;
         float chipWidth = (float) MathUtil.interpolateSmooth(1.0D,
@@ -1709,7 +1510,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         } else if (setting instanceof GroupSetting group) {
             drawGroup(context, matrix, group, sx, sy, sw, mouseX, mouseY, visibleTop, visibleBottom);
         } else if (setting instanceof ButtonSetting button) {
-            drawActionRow(matrix, setting, settingName(setting.getName()), buttonName(button), sx, sy, sw, mouseX, mouseY);
+            drawActionRow(matrix, setting, displayName(setting), buttonName(button), sx, sy, sw, mouseX, mouseY);
         } else if (setting instanceof TextSetting text) {
             String value = Objects.requireNonNullElse(text.getText(), "");
             boolean active = editingText == text;
@@ -1799,7 +1600,8 @@ public class DropdownMenuComponent extends AbstractComponent {
 
     private void drawBind(MatrixStack matrix, BindSetting bind, float sx, float sy, float sw) {
         boolean active = bindingSetting == bind;
-        String key = active ? "..." : bind.getKey() == GLFW.GLFW_KEY_UNKNOWN ? "None" : StringUtil.getBindName(bind.getKey());
+        String key = active ? "..." : bind.getKey() == GLFW.GLFW_KEY_UNKNOWN
+                ? (MenuDescriptionLocalizer.isRussian() ? "Нет" : "None") : StringUtil.getBindName(bind.getKey());
         drawSettingField(matrix, bind, key, MenuIcon.BIND, active, sx, sy, sw);
     }
 
@@ -1811,14 +1613,14 @@ public class DropdownMenuComponent extends AbstractComponent {
         MenuStyle.fill(matrix, sx, top, sw, FIELD_HEIGHT, 8, FIELD);
         float focus = MenuStyle.toggleProgress(fieldAnimations, setting, active);
         if (focus > 0.001F) MenuStyle.outline(matrix, sx, top, sw, FIELD_HEIGHT, 8, 1, ColorUtil.multAlpha(accent(), 0.5F * focus));
-        MenuKit.leftCentered(matrix, MenuStyle.font(10), MenuStyle.fit(value, sw - 32, 10), sx + 9, center,
+        MenuKit.leftCentered(matrix, MenuStyle.font(10.5F), MenuStyle.fit(value, sw - 32, 10.5F), sx + 9, center,
                 ColorUtil.overCol(NAV_MUTED, TEXT, focus));
         icon.draw(matrix, sx + sw - 12, center, NAV_MUTED);
     }
 
     private void drawColor(MatrixStack matrix, ColorSetting color, float sx, float sy, float sw) {
-        drawSearchLabel(matrix, displayName(color), sw - 27, 9, sx, sy + 4.5F, TEXT);
-        MenuControls.color(matrix, sx + sw - 18, sy + 1.5F, color.getColor(),
+        MenuKit.leftCentered(matrix, MenuStyle.font(12), MenuStyle.fit(displayName(color), sw - 27, 12), sx, sy + 12.5F, TEXT);
+        MenuControls.color(matrix, sx + sw - 18, sy + 3.5F, color.getColor(),
                 clickBounce(profileColorClicks.getOrDefault(color, 0L), System.nanoTime()));
     }
 
@@ -1829,13 +1631,13 @@ public class DropdownMenuComponent extends AbstractComponent {
             if (!settingVisible(color)) {
                 continue;
             }
-            if (cy + 21 > visibleTop && cy < visibleBottom) {
+            if (cy + 25 > visibleTop && cy < visibleBottom) {
                 float top = Math.max(cy, visibleTop);
-                settingBounds.put(color, new Bounds(sx, cy, sw, 21));
-                visibleSettingBounds.put(color, new Bounds(sx, top, sw, Math.min(cy + 21, visibleBottom) - top));
+                settingBounds.put(color, new Bounds(sx, cy, sw, 25));
+                visibleSettingBounds.put(color, new Bounds(sx, top, sw, Math.min(cy + 25, visibleBottom) - top));
                 drawColor(matrix, color, sx, cy, sw);
             }
-            cy += 21.0F;
+            cy += 25.0F;
         }
     }
 
@@ -1858,40 +1660,40 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private void drawSimpleRow(MatrixStack matrix, String name, String value, float sx, float sy, float sw, boolean active) {
-        value = MenuStyle.fit(value, sw * 0.52F, 9);
-        float valueWidth = value.isEmpty() ? 0.0F : MenuStyle.font(9).getStringWidth(value) + 12.0F;
-        float labelWidth = value.isEmpty() ? sw : Math.max(0.0F, sw - valueWidth - 4.0F);
-        drawSearchLabel(matrix, name, labelWidth, 9, sx, sy + 4.5F, TEXT);
+        value = MenuStyle.fit(value, sw * 0.52F, 10);
+        float valueWidth = value.isEmpty() ? 0.0F : MenuStyle.font(10).getStringWidth(value) + 14.0F;
+        float labelWidth = value.isEmpty() ? sw : Math.max(0.0F, sw - valueWidth - 6.0F);
+        MenuKit.leftCentered(matrix, MenuStyle.font(12), MenuStyle.fit(name, labelWidth, 12), sx, sy + 12.5F, TEXT);
         if (!value.isEmpty()) {
             float w = valueWidth;
-            rectangle.render(ShapeProperties.create(matrix, sx + sw - w, sy + 3.0F, w, 15.0F)
+            rectangle.render(ShapeProperties.create(matrix, sx + sw - w, sy + 4.0F, w, 17.0F)
                     .round(5.0F).quality(16).color(active ? ColorUtil.multAlpha(accent(), 0.35F) : MenuStyle.cardHover()).build());
-            drawImmediateOutline(matrix, sx + sw - w, sy + 3.0F, w, 15.0F, 5.0F,
+            drawImmediateOutline(matrix, sx + sw - w, sy + 4.0F, w, 17.0F, 5.0F,
                     active ? ColorUtil.multAlpha(accent(), 0.70F)
                             : ColorUtil.multAlpha(Hud.getInstance().themeOutlineColor(), 0.55F));
-            MenuStyle.font(9).drawCenteredString(matrix, value, sx + sw - w / 2.0F, sy + 4.5F, TEXT);
+            MenuKit.centered(matrix, MenuStyle.font(10), value, sx + sw - w / 2.0F, sy + 12.5F, TEXT);
         }
     }
 
     private void drawActionRow(MatrixStack matrix, Setting setting, String name, String value, float sx, float sy, float sw,
                                int mouseX, int mouseY) {
-        float valueWidth = MenuStyle.font(9).getStringWidth(value) + 12.0F;
+        float valueWidth = MenuStyle.font(10).getStringWidth(value) + 14.0F;
         float x = sx + sw - valueWidth;
-        float y = sy + 3.0F;
-        boolean hovered = new Bounds(x, y, valueWidth, 15.0F).hover(mouseX, mouseY);
+        float y = sy + 4.0F;
+        boolean hovered = new Bounds(x, y, valueWidth, 17.0F).hover(mouseX, mouseY);
         float state = (float) MathUtil.interpolateSmooth(MenuStyle.BUTTON_HOVER_SMOOTH,
                 actionHover.getOrDefault(setting, 0.0F), hovered ? 1.0F : 0.0F);
         actionHover.put(setting, state);
 
-        drawSearchLabel(matrix, name, Math.max(0, sw - valueWidth - 4), 9, sx, sy + 4.5F, TEXT);
+        MenuKit.leftCentered(matrix, MenuStyle.font(12), MenuStyle.fit(name, Math.max(0, sw - valueWidth - 6), 12), sx, sy + 12.5F, TEXT);
 
         int fill = ColorUtil.overCol(MenuStyle.cardHover(), ColorUtil.multAlpha(accent(), 0.32F), state);
         int outline = ColorUtil.overCol(
                 ColorUtil.multAlpha(Hud.getInstance().themeOutlineColor(), 0.55F),
                 ColorUtil.multAlpha(accent(), 0.70F), state);
-        drawImmediateRect(matrix, x, y, valueWidth, 15.0F, 5.0F, 0.2F, fill);
-        drawImmediateOutline(matrix, x, y, valueWidth, 15.0F, 5.0F, outline);
-        MenuStyle.font(9).drawCenteredString(matrix, value, x + valueWidth / 2.0F, sy + 4.5F, TEXT);
+        drawImmediateRect(matrix, x, y, valueWidth, 17.0F, 5.0F, 0.2F, fill);
+        drawImmediateOutline(matrix, x, y, valueWidth, 17.0F, 5.0F, outline);
+        MenuKit.centered(matrix, MenuStyle.font(10), value, x + valueWidth / 2.0F, sy + 12.5F, TEXT);
     }
 
     private String buttonName(ButtonSetting setting) {
@@ -2011,50 +1813,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             autoBuyPage.mouseClickedEmbedded(mouseX, mouseY, button);
             return true;
         }
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            if ("Themes".equals(section)) {
-                for (ThemeBounds theme : themeBounds) {
-                    if (!theme.bounds.hover(mouseX, mouseY)) continue;
-                    clickedTheme = theme.name;
-                    themeClickTime = System.currentTimeMillis();
-                    Hud.getInstance().themeSetting.setSelected(theme.name);
-
-                    return true;
-                }
-            }
-            if (themeEditorOpen && themeCloseBounds != null && themeCloseBounds.hover(mouseX, mouseY)) {
-                section = "";
-                themeEditorOpen = false;
-                return true;
-            }
-            if (themeEditorOpen && themePlusBounds != null && themePlusBounds.hover(mouseX, mouseY)) {
-                Hud.getInstance().themeSetting.setSelected("Custom");
-
-
-                return true;
-            }
-            if (themeEditorOpen) {
-                for (Map.Entry<Integer, Bounds> entry : themeColorCountBounds.entrySet()) {
-                    if (entry.getValue().hover(mouseX, mouseY)) {
-                        Hud.getInstance().customThemeColorCount.setSelected(String.valueOf(entry.getKey()));
-                        Hud.getInstance().themeSetting.setSelected("Custom");
-                        return true;
-                    }
-                }
-                for (ThemeBounds theme : themeBounds) {
-                    if (!theme.bounds.hover(mouseX, mouseY)) continue;
-                    clickedTheme = theme.name;
-                    themeClickTime = System.currentTimeMillis();
-                    Hud.getInstance().themeSetting.setSelected(theme.name);
-
-
-                    return true;
-                }
-            }
-        }
         boolean insidePanel = panels.values().stream().anyMatch(panel -> panel.hover(mouseX, mouseY))
-                || themeEditorPanel != null && themeEditorPanel.hover(mouseX, mouseY)
-                || themePageBounds != null && themePageBounds.hover(mouseX, mouseY)
                 || cosmeticsPageBounds != null && cosmeticsPageBounds.hover(mouseX, mouseY)
                 || "AutoBuy".equals(section) && autoBuyModuleBounds != null && autoBuyModuleBounds.hover(mouseX, mouseY);
         if (!insidePanel) {
@@ -2251,8 +2010,8 @@ public class DropdownMenuComponent extends AbstractComponent {
         }
         if (setting instanceof ButtonSetting buttonSetting) {
             String buttonName = buttonName(buttonSetting);
-            float valueWidth = MenuStyle.font(9).getStringWidth(buttonName) + 12.0F;
-            if (b == null || !new Bounds(b.x + b.width - valueWidth, b.y + 3.0F, valueWidth, 15.0F).hover(mouseX, mouseY)) {
+            float valueWidth = MenuStyle.font(10).getStringWidth(buttonName) + 14.0F;
+            if (b == null || !new Bounds(b.x + b.width - valueWidth, b.y + 4.0F, valueWidth, 17.0F).hover(mouseX, mouseY)) {
                 return false;
             }
             if (buttonSetting.getRunnable() != null) {
@@ -2329,20 +2088,6 @@ public class DropdownMenuComponent extends AbstractComponent {
             if (cosmeticFilterOpen) return true;
             cosmeticsScrollTarget = MathHelper.clamp(
                     cosmeticsScrollTarget + (float) amount * 26.0F, -cosmeticsMaxScroll, 0.0F);
-            return true;
-        }
-        if ("Themes".equals(section) && themePageBounds != null && themePageBounds.hover(mouseX, mouseY)) {
-            int count = Hud.getInstance().themeSetting.getList().size();
-            int rows = (count + 2) / 3;
-            float max = Math.max(0.0F, rows * 87.0F - themePageBounds.height + 8.0F);
-            themePageScrollTarget = MathHelper.clamp(themePageScrollTarget + (float) amount * 18.0F, -max, 0.0F);
-            return true;
-        }
-        if (themeEditorOpen && themeEditorList != null && themeEditorList.hover(mouseX, mouseY)) {
-            float contentH = (Hud.getInstance().themeSetting.getList().size() - 1) * 14.0F;
-            float max = Math.max(0.0F, contentH - themeEditorList.height);
-            themeEditorScroll = MathHelper.clamp(
-                    themeEditorScroll + (float) amount * 18.0F, -max, 0.0F);
             return true;
         }
         for (Map.Entry<ModuleCategory, Bounds> entry : panels.entrySet()) {
@@ -2589,7 +2334,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             float h = 0.0F;
             for (ColorSetting color : multiColor.getAllColors()) {
                 if (settingVisible(color)) {
-                    h += 21.0F;
+                    h += 25.0F;
                 }
             }
             return h;
@@ -2598,7 +2343,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             float progress = group.isCheckbox() ? MenuStyle.toggleProgress(profileToggleAnimation, group, group.isValue()) : 1;
             return progress <= 0 ? 25 : 25 + progress * settingListHeight(group.getSubSettings(), w - 6);
         }
-        return 21.0F;
+        return 25.0F;
     }
 
     private void toggle(Module module) {
@@ -3320,26 +3065,25 @@ public class DropdownMenuComponent extends AbstractComponent {
             return "Плавная";
         }
         return switch (value) {
-            case "Select" -> "Выбрать";
-            case "Clear" -> "Очистить";
-            case "Reset" -> "Сбросить";
-            case "Open" -> "Открыть";
+            case "Select", "Выбрать" -> MenuDescriptionLocalizer.isRussian() ? "Выбрать" : "Select";
+            case "Clear", "Очистить" -> MenuDescriptionLocalizer.isRussian() ? "Очистить" : "Clear";
+            case "Reset", "Сбросить" -> MenuDescriptionLocalizer.isRussian() ? "Сбросить" : "Reset";
+            case "Open", "Открыть" -> MenuDescriptionLocalizer.isRussian() ? "Открыть" : "Open";
             case "AI" -> "AI";
             case "BPS" -> "BPS";
             case "COORDS" -> "COORDS";
             case "English" -> "English";
             case "FPS" -> "FPS";
-            case "FT Rod" -> "FT Rod";
             case "Focused" -> "Focused";
             case "Free" -> "Free";
             case "FunTime" -> "FunTime";
+            case "FunTime Old" -> "FunTime Old";
             case "FunTime Elytra" -> "FunTime Elytra";
             case "FunTime FOV" -> "FunTime FOV";
             case "Funtime Custom" -> "Funtime Custom";
             case "GUI" -> "GUI";
             case "Grim" -> "Grim";
             case "Grim Collision" -> "Grim Collision";
-            case "Grim New" -> "Grim New";
             case "Grim Old" -> "Grim Old";
             case "Grim V2" -> "Grim V2";
             case "HUD" -> "HUD";
@@ -3649,8 +3393,8 @@ public class DropdownMenuComponent extends AbstractComponent {
                 {"Radius", "Радиус"}, {"Speed", "Скорость"}, {"Delay", "Задержка"},
                 {"Duration", "Длительность"}, {"Chance", "Шанс"}, {"Color", "Цвет"},
                 {"Mode", "Режим"}, {"Type", "Тип"}, {"Item", "Предмет"},
-                {"Items", "Предметы"}, {"Hand", "Рука"}, {"Main", "Основная"},
-                {"Off", "Вторая"}, {"Size", "Размер"}, {"Scale", "Масштаб"},
+                {"Off Hand", "Вторая рука"}, {"Main Hand", "Основная рука"},
+                {"Size", "Размер"}, {"Scale", "Масштаб"},
                 {"Glow", "Свечение"}, {"Power", "Сила"}, {"Alpha", "Прозрачность"},
                 {"Outline", "Обводка"}, {"Fill", "Заливка"}, {"Shader", "Шейдер"},
                 {"Key", "Клавиша"}, {"Auto", "Авто"}, {"Custom", "Кастом"},

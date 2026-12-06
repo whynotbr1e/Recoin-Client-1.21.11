@@ -347,11 +347,7 @@ public abstract class GameRendererMixin {
             guiRenderer.render(fogRenderer.getFogBuffer(FogRenderer.FogType.NONE));
             return;
         }
-        if (client.currentScreen instanceof MenuScreen menu) {
-            DrawContext overlayContext = new DrawContext(client, guiState,
-                    (int) client.mouse.getScaledX(client.getWindow()),
-                    (int) client.mouse.getScaledY(client.getWindow()));
-            menu.getDropdownMenuComponent().renderThemeWave(overlayContext);
+        if (client.currentScreen instanceof MenuScreen) {
             return;
         }
         if (client.currentScreen instanceof AutoBuyScreen autoBuyScreen) {

@@ -40,6 +40,24 @@ public final class User {
         return v == null ? "admin" : v;
     }
 
+    @Native
+    public static String getToken() {
+        String v = System.getenv("PROTECTION_TOKEN");
+        return v == null ? "" : v.strip();
+    }
+
+    @Native
+    public static String getAccessToken() {
+        String v = System.getenv("PROTECTION_ACCESS_TOKEN");
+        return v == null ? "" : v.strip();
+    }
+
+    @Native
+    public static String getHardwareId() {
+        String v = System.getenv("PROTECTION_HWID");
+        return v == null ? "" : v.strip();
+    }
+
     public String profile(String profile) {
         if (profile == null) return "";
         return switch (profile) {
@@ -47,6 +65,9 @@ public final class User {
             case "uid" -> Integer.toString(getUid());
             case "role" -> getRole();
             case "subTime", "expire" -> getExpire();
+            case "token" -> getToken();
+            case "accessToken" -> getAccessToken();
+            case "hwid", "hardwareId" -> getHardwareId();
             default -> "";
         };
     }

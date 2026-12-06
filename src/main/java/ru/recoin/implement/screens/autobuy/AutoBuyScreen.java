@@ -133,8 +133,8 @@ public final class AutoBuyScreen extends Screen implements ru.recoin.implement.s
         smoothScrollRow = Math.max(0, Math.min(smoothScrollRow, Math.max(0, catalog.size() - gridRows)));
 
         long enabledCount = catalog.stream().filter(item -> autoBuy.selected(item.name())).count();
-        MenuKit.caption(matrix, "Предмет", 30, 4);
-        MenuKit.captionRight(matrix, "Покупаю " + enabledCount + " из " + catalog.size(), listWidth - 10, 4);
+        MenuKit.caption(matrix, MenuKit.tr("Предмет", "Item"), 30, 4);
+        MenuKit.captionRight(matrix, MenuKit.tr("Покупаю ", "Buying ") + enabledCount + MenuKit.tr(" из ", " of ") + catalog.size(), listWidth - 10, 4);
         MenuStyle.separator(matrix, 4, LIST_TOP - 3, listWidth - 8, false);
         ScissorManager scissor = Main.getInstance().getScissorManager();
         scissor.push(matrix.peek().getPositionMatrix(), 0, gridTop, listWidth, height - gridTop);
@@ -183,8 +183,8 @@ public final class AutoBuyScreen extends Screen implements ru.recoin.implement.s
         if (focused == null) {
             float cx = rx + rw / 2.0F, cy = height / 2.0F;
             MenuKit.icon(matrix, "", cx, cy - 18, 14, ColorUtil.multAlpha(MenuStyle.MUTED, 0.45F));
-            MenuKit.centered(matrix, MenuStyle.medium(9), "Выбери предмет слева", cx, cy + 2, MenuStyle.TEXT);
-            MenuKit.centered(matrix, MenuStyle.font(8), "Здесь задаётся цена, до которой он скупается", cx, cy + 15, MenuStyle.MUTED);
+            MenuKit.centered(matrix, MenuStyle.medium(9), MenuKit.tr("Выбери предмет слева", "Select an item on the left"), cx, cy + 2, MenuStyle.TEXT);
+            MenuKit.centered(matrix, MenuStyle.font(8), MenuKit.tr("Здесь задаётся цена, до которой он скупается", "Set the max buyout price here"), cx, cy + 15, MenuStyle.MUTED);
             return;
         }
         boolean on = autoBuy.selected(focused.name());
@@ -195,14 +195,14 @@ public final class AutoBuyScreen extends Screen implements ru.recoin.implement.s
         SpecialItemIconRenderer.draw(context, focused, 0, 0);
         context.getMatrices().popMatrix();
         MenuStyle.medium(11).drawString(matrix, MenuStyle.fitMedium(focused.name(), rw - 56, 11), rx + 54, 11, MenuStyle.TEXT);
-        MenuKit.leftCentered(matrix, MenuStyle.font(8), on ? "Покупается" : "Не покупается", rx + 54, 37,
+        MenuKit.leftCentered(matrix, MenuStyle.font(8), on ? MenuKit.tr("Покупается", "Buying") : MenuKit.tr("Не покупается", "Not buying"), rx + 54, 37,
                 on ? MenuKit.GREEN : MenuStyle.MUTED);
         float toggleX = rx + rw - 24;
         editorRects.put("buy", new float[]{toggleX - 4, 30, 31, 16});
         drawEditorToggle(matrix, toggleX, 31, on, "selected:" + focused.name());
 
         float py = 64;
-        MenuKit.caption(matrix, "Максимальная цена", rx, py);
+        MenuKit.caption(matrix, MenuKit.tr("Максимальная цена", "Max price"), rx, py);
         priceFieldY = (int) py + 12;
         drawPriceField(matrix, rx, priceFieldY, rw);
         float chipY = priceFieldY + 28;
@@ -223,14 +223,14 @@ public final class AutoBuyScreen extends Screen implements ru.recoin.implement.s
 
         float ry = chipY + 34;
         MenuStyle.separator(matrix, rx, ry - 10, rw, false);
-        MenuKit.leftCentered(matrix, MenuStyle.font(9), "Авто-парс", rx, ry + 2, MenuStyle.TEXT);
-        MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), "Перепроверять цены на аукционе", rx, ry + 15, MenuStyle.MUTED);
+        MenuKit.leftCentered(matrix, MenuStyle.font(9), MenuKit.tr("Авто-парс", "Auto-reparse"), rx, ry + 2, MenuStyle.TEXT);
+        MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), MenuKit.tr("Перепроверять цены на аукционе", "Recheck auction prices"), rx, ry + 15, MenuStyle.MUTED);
         editorRects.put("reparse", new float[]{toggleX - 4, ry - 6, 31, 16});
         drawEditorToggle(matrix, toggleX, ry - 4, autoBuy.autoReparse.isValue(), "autoReparse");
 
         float by = height - 26;
         editorRects.put("search", new float[]{rx, by, rw, 22});
-        MenuKit.button(matrix, rx, by, rw, 22, "Найти на /ah", MenuKit.Kind.SECONDARY, true,
+        MenuKit.button(matrix, rx, by, rw, 22, MenuKit.tr("Найти на /ah", "Find on /ah"), MenuKit.Kind.SECONDARY, true,
                 animate(buttonHover, "search", inside(mouseX, mouseY, rx, by, rw, 22) ? 1.0F : 0.0F));
     }
 
@@ -254,7 +254,7 @@ public final class AutoBuyScreen extends Screen implements ru.recoin.implement.s
             float cx = textX + font.getStringWidth("$ " + formatted.substring(0, formattedCursorIndex(formatted, priceCursor)));
             MenuStyle.fill(matrix, cx, y + 5, 0.8F, 12, 0, MenuStyle.TEXT);
         }
-        MenuKit.rightCentered(matrix, MenuStyle.font(7.5F), "Enter сохранить", x + w - 8, y + 11,
+        MenuKit.rightCentered(matrix, MenuStyle.font(7.5F), MenuKit.tr("Enter сохранить", "Enter to save"), x + w - 8, y + 11,
                 ColorUtil.multAlpha(MenuStyle.MUTED, priceFocused ? 0.9F : 0.0F));
     }
 
@@ -389,7 +389,7 @@ public final class AutoBuyScreen extends Screen implements ru.recoin.implement.s
         int footerY = top + panelHeight - 67;
         rect(matrix, left + 8, footerY, panelWidth - 16, 59, 5, 0xD8101319, 0x90252B36);
         drawRoundedOutline(matrix, left + 8, footerY, panelWidth - 16, 59, 5, 0x90252B36);
-        font.drawString(matrix, focused == null ? "Выбери предмет" : ellipsis(focused.name(), font, 157),
+        font.drawString(matrix, focused == null ? MenuKit.tr("Выбери предмет", "Select an item") : ellipsis(focused.name(), font, 157),
                 left + 15, footerY + 8, focused == null ? 0xFF9199AA : 0xFFE1E5F0);
         int fieldX = left + 13, fieldY = footerY + 30, fieldW = (panelWidth - 136) * 5 / 6;
         rect(matrix, fieldX, fieldY, fieldW, 19, 4, 0x880C0F14,
@@ -417,7 +417,7 @@ public final class AutoBuyScreen extends Screen implements ru.recoin.implement.s
             rect(matrix, cursorX, fieldY + 5, 1, 9, 0, 0xFFE5E7EE, 0);
         }
         int buttonsX = left + panelWidth - 100;
-        button(matrix, buttonsX, footerY + 7, 87, 19, "Найти на /ah", "\uE045", false,
+        button(matrix, buttonsX, footerY + 7, 87, 19, MenuKit.tr("Найти на /ah", "Find on /ah"), "\uE045", false,
                 guiMouseX, guiMouseY, actionFont, actionIcons, accent);
         Render2DUtil.onRender(context);
         context.drawDeferredElements();

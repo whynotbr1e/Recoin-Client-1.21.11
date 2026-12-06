@@ -36,21 +36,21 @@ public final class BaseFinderScreen extends Screen implements ru.recoin.implemen
         int panelWidth = Math.min(470, width - 24);
         int x = (width - panelWidth) / 2;
         int top = 32;
-        button(basesTab ? "Базы" : "Цели поиска", x, top, panelWidth / 2 - 2, () -> {
+        button(basesTab ? MenuKit.tr("Базы", "Bases") : MenuKit.tr("Цели поиска", "Search targets"), x, top, panelWidth / 2 - 2, () -> {
             basesTab = !basesTab; editing = null; page = 0; rebuild();
         });
-        button(basesTab ? "Показать цели" : selectedOnly ? "Только выбранные" : "Весь каталог",
+        button(basesTab ? MenuKit.tr("Показать цели", "Show targets") : selectedOnly ? MenuKit.tr("Только выбранные", "Selected only") : MenuKit.tr("Весь каталог", "All targets"),
                 x + panelWidth / 2 + 2, top, panelWidth / 2 - 2, () -> {
                     if (basesTab) basesTab = false;
                     else selectedOnly = !selectedOnly;
                     page = 0; rebuild();
                 });
-        TextFieldWidget search = new TextFieldWidget(textRenderer, x, top + 25, panelWidth - 72, 20, Text.literal("Поиск"));
+        TextFieldWidget search = new TextFieldWidget(textRenderer, x, top + 25, panelWidth - 72, 20, Text.literal(MenuKit.tr("Поиск", "Search")));
         search.setText(query);
-        search.setPlaceholder(Text.literal(basesTab ? "Сервер или координаты" : "Название или ID блока / существа"));
+        search.setPlaceholder(Text.literal(basesTab ? MenuKit.tr("Сервер или координаты", "Server or coordinates") : MenuKit.tr("Название или ID блока / существа", "Block / entity name or ID")));
         search.setChangedListener(value -> query = value);
         addDrawableChild(search);
-        button("Найти", x + panelWidth - 68, top + 25, 68, () -> { page = 0; rebuild(); });
+        button(MenuKit.tr("Найти", "Search"), x + panelWidth - 68, top + 25, 68, () -> { page = 0; rebuild(); });
         rows = Math.max(1, Math.min(10, (height - 180) / 23));
         if (editing != null) {
             renderHeightEditor(x, top + 54, panelWidth);
@@ -60,14 +60,14 @@ public final class BaseFinderScreen extends Screen implements ru.recoin.implemen
             page = Math.min(page, Math.max(0, (entries.size() - 1) / rows));
             for (int i = 0; i < rows && page * rows + i < entries.size(); i++) {
                 var base = entries.get(page * rows + i);
-                String label = base.center().toShortString() + " · " + base.score() + " очк. · " + base.anarchy();
+                String label = base.center().toShortString() + " · " + base.score() + MenuKit.tr(" очк. · ", " pts · ") + base.anarchy();
                 int y = top + 52 + i * 23;
                 button(label, x, y, panelWidth - 54, () -> {
                     client.keyboard.setClipboard(base.center().getX() + " " + base.center().getY() + " " + base.center().getZ());
-                    status = "Координаты скопированы · " + base.topBlockCounts(3).stream()
+                    status = MenuKit.tr("Координаты скопированы · ", "Coordinates copied · ") + base.topBlockCounts(3).stream()
                             .map(entry -> entry.getKey().displayName() + " ×" + entry.getValue()).reduce((a, b) -> a + ", " + b).orElse("");
                 });
-                button("Убрать", x + panelWidth - 50, y, 50, () -> { BaseFinderBaseStore.remove(base); rebuild(); });
+                button(MenuKit.tr("Убрать", "Remove"), x + panelWidth - 50, y, 50, () -> { BaseFinderBaseStore.remove(base); rebuild(); });
             }
         } else {
             List<BaseFinderTarget> entries = targets();
@@ -84,30 +84,30 @@ public final class BaseFinderScreen extends Screen implements ru.recoin.implemen
         int footer = height - 72;
         button("←", x, footer, 36, () -> { page = Math.max(0, page - 1); rebuild(); });
         button("→", x + 40, footer, 36, () -> { page++; rebuild(); });
-        button("По умолчанию", x + 82, footer, Math.min(150, panelWidth - 82), () -> {
-            module.restoreDefaultTargets(); status = "Восстановлены цели по умолчанию"; rebuild();
+        button(MenuKit.tr("По умолчанию", "Defaults"), x + 82, footer, Math.min(150, panelWidth - 82), () -> {
+            module.restoreDefaultTargets(); status = MenuKit.tr("Восстановлены цели по умолчанию", "Default targets restored"); rebuild();
         });
-        button("Готово", x, footer + 26, panelWidth, this::close);
+        button(MenuKit.tr("Готово", "Done"), x, footer + 26, panelWidth, this::close);
     }
 
     private void renderHeightEditor(int x, int y, int width) {
         int[] range = module.heightRangeForTarget(editing);
-        minY = new TextFieldWidget(textRenderer, x, y + 25, width / 2 - 4, 20, Text.literal("Минимальная высота"));
-        maxY = new TextFieldWidget(textRenderer, x + width / 2 + 4, y + 25, width / 2 - 4, 20, Text.literal("Максимальная высота"));
+        minY = new TextFieldWidget(textRenderer, x, y + 25, width / 2 - 4, 20, Text.literal(MenuKit.tr("Минимальная высота", "Min height")));
+        maxY = new TextFieldWidget(textRenderer, x + width / 2 + 4, y + 25, width / 2 - 4, 20, Text.literal(MenuKit.tr("Максимальная высота", "Max height")));
         minY.setText(Integer.toString(range[0]));
         maxY.setText(Integer.toString(range[1]));
         addDrawableChild(minY);
         addDrawableChild(maxY);
-        button("Сохранить высоты", x, y + 52, width, () -> {
+        button(MenuKit.tr("Сохранить высоты", "Save heights"), x, y + 52, width, () -> {
             try {
                 module.setHeightRange(editing, Integer.parseInt(minY.getText()), Integer.parseInt(maxY.getText()));
-                editing = null; status = "Диапазон высот сохранён"; rebuild();
-            } catch (NumberFormatException error) { status = "Введите целые числа от -64 до 320"; }
+                editing = null; status = MenuKit.tr("Диапазон высот сохранён", "Height range saved"); rebuild();
+            } catch (NumberFormatException error) { status = MenuKit.tr("Введите целые числа от -64 до 320", "Enter integers from -64 to 320"); }
         });
-        button("Сбросить диапазон", x, y + 78, width, () -> {
+        button(MenuKit.tr("Сбросить диапазон", "Reset range"), x, y + 78, width, () -> {
             module.clearHeightRange(editing); editing = null; rebuild();
         });
-        button("Назад", x, height - 46, width, () -> { editing = null; rebuild(); });
+        button(MenuKit.tr("Назад", "Back"), x, height - 46, width, () -> { editing = null; rebuild(); });
     }
 
     private List<BaseFinderTarget> targets() {
@@ -137,9 +137,9 @@ public final class BaseFinderScreen extends Screen implements ru.recoin.implemen
         draw.fill(0, 0, width, height, 0xF015181E);
         draw.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, 0xFFFFFFFF);
         super.render(draw, mouseX, mouseY, delta);
-        if (editing != null) draw.drawCenteredTextWithShadow(textRenderer, editing.displayName() + " · высота Y", width / 2, 88, 0xFFB4EED1);
-        else draw.drawCenteredTextWithShadow(textRenderer, "Страница " + (page + 1) + " · выбрано " + module.selectedTargetCount()
-                + " · баз " + BaseFinderBaseStore.size(), width / 2, height - 86, 0xFFAAB2BF);
+        if (editing != null) draw.drawCenteredTextWithShadow(textRenderer, editing.displayName() + MenuKit.tr(" · высота Y", " · Y height"), width / 2, 88, 0xFFB4EED1);
+        else draw.drawCenteredTextWithShadow(textRenderer, MenuKit.tr("Страница ", "Page ") + (page + 1) + MenuKit.tr(" · выбрано ", " · selected ") + module.selectedTargetCount()
+                + MenuKit.tr(" · баз ", " · bases ") + BaseFinderBaseStore.size(), width / 2, height - 86, 0xFFAAB2BF);
         if (!status.isEmpty()) draw.drawCenteredTextWithShadow(textRenderer, textRenderer.trimToWidth(status, width - 20), width / 2, height - 17, 0xFFA7EACB);
     }
 

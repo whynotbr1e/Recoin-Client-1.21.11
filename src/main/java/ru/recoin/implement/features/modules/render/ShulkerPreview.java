@@ -118,8 +118,19 @@ public class ShulkerPreview extends Module {
         if (stack.isEmpty() || !isBundle(stack)) return;
         List<ItemStack> items = getContainerItems(stack);
         if (isHidden(items) || items.stream().allMatch(ItemStack::isEmpty)) return;
-        bundleMemory.put(memoryKey(stack, items), items.stream().map(ItemStack::copy).toList());
+        String key = memoryKey(stack, items);
+        List<ItemStack> remembered = bundleMemory.get(key);
+        if (remembered != null && sameContents(remembered, items)) return;
+        bundleMemory.put(key, items.stream().map(ItemStack::copy).toList());
         if (bundleMemory.size() > 256) bundleMemory.remove(bundleMemory.keySet().iterator().next());
+    }
+
+    private static boolean sameContents(List<ItemStack> remembered, List<ItemStack> items) {
+        if (remembered.size() != items.size()) return false;
+        for (int i = 0; i < items.size(); i++) {
+            if (!ItemStack.areEqual(remembered.get(i), items.get(i))) return false;
+        }
+        return true;
     }
 
     @EventHandler
@@ -136,6 +147,7 @@ public class ShulkerPreview extends Module {
 
     @EventHandler
     public void onWorldLoad(WorldLoadEvent event) {
+        CONTAINER_ITEMS.clear();
         bundleMemory.clear();
     }
 

@@ -349,10 +349,48 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_RU.put("Balatro-style effect settings", "Настройки эффекта в стиле Балатро");
         DESCRIPTIONS_RU.put("Speed of Balatro effect animation", "Скорость анимации эффекта Балатро");
         DESCRIPTIONS_RU.put("Selects the target esp style", "Выберите стиль подсветки цели");
+        DESCRIPTIONS_RU.put("Choose an audio file for module enable", "Выбрать аудиофайл для включения модуля");
+        DESCRIPTIONS_RU.put("Choose an audio file for module disable", "Выбрать аудиофайл для выключения модуля");
+        DESCRIPTIONS_RU.put("Selected audio file for module enable", "Выбранный аудиофайл для включения модуля");
+        DESCRIPTIONS_RU.put("Selected audio file for module disable", "Выбранный аудиофайл для выключения модуля");
+        DESCRIPTIONS_RU.put("Clear custom module toggle sounds", "Сбросить свои звуки переключения модулей");
+        DESCRIPTIONS_RU.put("Show Recoin title after watermark logo", "Показывать надпись Recoin после логотипа ватермарка");
+        DESCRIPTIONS_RU.put("Play click sounds in client menus", "Воспроизводить звуки клика в меню клиента");
+        DESCRIPTIONS_RU.put("Volume of menu click sounds", "Громкость звуков клика в меню");
+        DESCRIPTIONS_RU.put("Pitch of menu click sounds", "Тон звуков клика в меню");
+        DESCRIPTIONS_RU.put("Limits Wall Bypass to blocks with full outline and collision shapes", "Ограничивает обход стен только полными блоками");
     }
     private static final Map<String, String> DESCRIPTIONS_EN = new HashMap<>();
 
     static {
+        DESCRIPTIONS_EN.put("Масштаб интерфейса", "Interface scale");
+        DESCRIPTIONS_EN.put("Прозрачность фона меню", "Menu background opacity");
+        DESCRIPTIONS_EN.put("Сила отображения теней интерфейса", "Interface shadow strength");
+        DESCRIPTIONS_EN.put("Качество размытия в HUD и GUI", "Blur quality in HUD and GUI");
+        DESCRIPTIONS_EN.put("Отдаление и распад GUI на частицы при закрытии", "GUI zoom-out and particle breakup on close");
+        DESCRIPTIONS_EN.put("При закрытии меню остаётся панелью в мире и плавно исчезает", "Keeps menu as a fading world panel on close");
+        DESCRIPTIONS_EN.put("Прозрачность фона элементов HUD", "HUD element background opacity");
+        DESCRIPTIONS_EN.put("Сила размытия фона элементов HUD", "HUD element blur strength");
+        DESCRIPTIONS_EN.put("Цвет блюра элементов HUD", "HUD element blur color");
+        DESCRIPTIONS_EN.put("Оформление элементов HUD", "HUD element visual style");
+        DESCRIPTIONS_EN.put("Цвет иконок и элементов управления GUI", "GUI icon and control accent color");
+        DESCRIPTIONS_EN.put("Цвет тонирования блюра GUI", "GUI blur background tint color");
+        DESCRIPTIONS_EN.put("Количество мини-экранов в HUD", "Number of bot mini-screens in HUD");
+        DESCRIPTIONS_EN.put("Частота обновления каждого мини-экрана", "Refresh rate of each bot mini-screen");
+        DESCRIPTIONS_EN.put("Сообщать в чат об окончании КД дезки, трапки, заряда ветра, хоруса и перки", "Notify in chat when item cooldowns finish");
+        DESCRIPTIONS_EN.put("Сравнивать ваше HP с HP противника во время боя", "Compare your HP with enemy HP during combat");
+        DESCRIPTIONS_EN.put("Предмет, таймер и круг еды на голове цели", "Item, timer and food ring on target's head");
+        DESCRIPTIONS_EN.put("Скорость наводки, градусов в секунду", "Aim speed in degrees per second");
+        DESCRIPTIONS_EN.put("Берёт сферу или талисман с наибольшим уроном во вторую руку перед ударом и сразу возвращает прежний предмет", "Temporarily swaps highest-damage sphere/talisman to offhand on hit");
+        DESCRIPTIONS_EN.put("Берет талисман Вихря во вторую руку", "Equips Whirlwind talisman in offhand");
+        DESCRIPTIONS_EN.put("Удерживает цель Attack Aura на её старой позиции", "Holds Attack Aura target at its old position");
+        DESCRIPTIONS_EN.put("Переключает заморозку позиции цели при включённой Attack Aura", "Toggles target position freeze while Attack Aura is enabled");
+        DESCRIPTIONS_EN.put("Плавный отвод прицела после окончания атаки", "Smoothly resets aim after attacking");
+        DESCRIPTIONS_EN.put("Открывает конструктор ротаций", "Opens the custom rotation builder");
+        DESCRIPTIONS_EN.put("Интервал между попытками установки блоков в мс", "Interval between block placement attempts in ms");
+        DESCRIPTIONS_EN.put("Интервал между попытками использовать ведро воды в мс", "Interval between water bucket uses in ms");
+        DESCRIPTIONS_EN.put("Режим обхода для предметов", "Item slowdown bypass mode");
+        DESCRIPTIONS_EN.put("Скорость движения при использовании", "Movement speed while using items");
         DESCRIPTIONS_EN.put("Actions to perform", "Actions to perform");
         DESCRIPTIONS_EN.put("Apple Pay после успешной покупки на аукционе", "Apple Pay sound upon successful auction purchase");
         DESCRIPTIONS_EN.put("Auction parser", "Auction parser");

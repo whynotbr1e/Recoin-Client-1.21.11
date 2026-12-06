@@ -64,12 +64,16 @@ public class TargetESP extends Module {
             .selected("Ghosts");
 
     private final SelectSetting ghostType = new SelectSetting("Ghost Type", "Selects the ghost style")
-            .value("Вид 1", "Вид 2", "Вид 3", "Вид 4", "Вид 5", "Вид 6", "Вид 7", "Вид 8")
+            .value("Вид 1", "Вид 2", "Вид 3", "Вид 4", "Вид 5", "Вид 6", "Вид 7")
             .selected("Вид 1")
             .visible(() -> mode.isSelected("Ghosts"));
 
-    private final BooleanSetting redGhosts = new BooleanSetting("Red Ghosts", "Use red coloring for any ghost style")
-            .setValue(false).visible(() -> mode.isSelected("Ghosts"));
+    private final BooleanSetting hitEffect = new BooleanSetting("Эффект при ударе", "Краснеет или реагирует при получении целью урона")
+            .setValue(true);
+
+    private final BooleanSetting redGhosts = new BooleanSetting("Red Ghosts", "Makes ghosts red")
+            .setValue(false)
+            .visible(() -> mode.isSelected("Ghosts"));
 
     private final ValueSetting ghostSpeed = new ValueSetting("Ghost Speed", "Speed of ghost flying around the target")
             .setValue(1.0F)
@@ -87,9 +91,9 @@ public class TargetESP extends Module {
             .setValue(1.0F).range(0.5F, 3.0F).step(0.05F).visible(this::isOrbitGhost);
     private final ValueSetting ghostSwingSpeed = new ValueSetting("Скорость качания", "Скорость движения душ вверх и вниз")
             .setValue(1.0F).range(0.1F, 5.0F).step(0.1F)
-            .visible(() -> isOrbitGhost() && (ghostType.isSelected("Вид 6") || ghostType.isSelected("Вид 7")));
+            .visible(() -> isOrbitGhost() && (ghostType.isSelected("Вид 5") || ghostType.isSelected("Вид 6")));
     private final BooleanSetting ghostWorldTrails = new BooleanSetting("Плавающий хвост", "Хвост остаётся в мире при движении цели")
-            .setValue(true).visible(() -> isOrbitGhost() && !ghostType.isSelected("Вид 8"));
+            .setValue(true).visible(() -> isOrbitGhost() && !ghostType.isSelected("Вид 7"));
 
     private final CustomTargetESP customTargetESP;
     private final TextSetting customImage = new TextSetting("Путь к фотографии", "Локальный файл PNG или JPEG")
@@ -149,8 +153,12 @@ public class TargetESP extends Module {
         ButtonSetting chooseCustomImage = new ButtonSetting("Фотография", "Выбрать файл PNG или JPEG")
                 .setButtonName("Выбрать").setRunnable(() -> customTargetESP.chooseImage(customImage::setText))
                 .visible(this::isCustom);
-        setup(mode, ghostType, redGhosts, ghostSpeed, ghostRadius, ghostSize, ghostSwingSpeed, ghostWorldTrails, bloomParticleCount,
+        setup(mode, ghostType, hitEffect, redGhosts, ghostSpeed, ghostRadius, ghostSize, ghostSwingSpeed, ghostWorldTrails, bloomParticleCount,
                 chooseCustomImage, customImage, customAxis, customSpeed, customRemoveBackground, customGlow);
+    }
+
+    public boolean isHitEffectEnabled() {
+        return hitEffect.isValue();
     }
 
     private boolean isCustom() {
@@ -158,8 +166,8 @@ public class TargetESP extends Module {
     }
 
     private boolean isOrbitGhost() {
-        return mode.isSelected("Ghosts") && (ghostType.isSelected("Вид 5") || ghostType.isSelected("Вид 6")
-                || ghostType.isSelected("Вид 7") || ghostType.isSelected("Вид 8"));
+        return mode.isSelected("Ghosts") && (ghostType.isSelected("Вид 4") || ghostType.isSelected("Вид 5")
+                || ghostType.isSelected("Вид 6") || ghostType.isSelected("Вид 7"));
     }
 
     @Override
@@ -224,12 +232,12 @@ public class TargetESP extends Module {
             customTargetESP.unloadImage();
         }
         if (!isOrbitGhost()) orbitGhostTargetESP.reset();
-        if (!mode.isSelected("Ghosts") || !ghostType.isSelected("Вид 4")) {
+        if (!mode.isSelected("Ghosts") || !ghostType.isSelected("Вид 3")) {
             debudaGhostTargetESP.reset();
         }
         float tickDelta = event.getPartialTicks();
         if (mode.isSelected("Гирлянда")) {
-            float hurt = target == null ? 0.0F : MathHelper.clamp((target.hurtTime - tickDelta) / 10.0F, 0.0F, 1.0F);
+            float hurt = (!hitEffect.isValue() || target == null) ? 0.0F : MathHelper.clamp((target.hurtTime - tickDelta) / 10.0F, 0.0F, 1.0F);
             garlandTargetESP.update(event.getStack(), tickDelta, target, hurt);
             lastTarget = target;
             return;
@@ -279,7 +287,7 @@ public class TargetESP extends Module {
 
         Render3DUtil.updateTargetEsp();
         float anim = animation.getOutput().floatValue();
-        float red = MathHelper.clamp((lastTarget.hurtTime - tickDelta) / 10.0F, 0.0F, 1.0F);
+        float red = hitEffect.isValue() ? MathHelper.clamp((lastTarget.hurtTime - tickDelta) / 10.0F, 0.0F, 1.0F) : 0.0F;
 
         long now = System.currentTimeMillis();
         float delta = MathHelper.clamp((now - lastRenderTime) / 1000.0F, 0.001F, 0.1F);
@@ -291,40 +299,38 @@ public class TargetESP extends Module {
             hitAnim = red;
         }
         hitAnim = MathHelper.clamp(hitAnim, 0.0F, 1.0F);
+        float effectHit = hitEffect.isValue() ? hitAnim : 0.0F;
 
-        float cubeScale = cubeScale(anim, hitAnim);
+        float cubeScale = cubeScale(anim, effectHit);
         int glowPasses = 2;
         String selectedMode = mode.getSelected();
         switch (selectedMode) {
             case "Cube" -> Render3DUtil.drawCube(event.getStack(), lastTarget, anim, red, cubeScale, glowPasses);
             case "Black Flash" -> Render3DUtil.drawBlackFlash(event.getStack(), lastTarget, anim, red);
-            case "Skull" -> Render3DUtil.drawSkull(event.getStack(), lastTarget, anim, ColorUtil.getClientColor());
-            case "Crystals" -> crystalTargetESP.render(event.getStack(), lastTarget, anim);
+            case "Skull" -> Render3DUtil.drawSkull(event.getStack(), lastTarget, anim, ColorUtil.getClientColor(), red);
+            case "Crystals" -> crystalTargetESP.render(event.getStack(), lastTarget, anim, red);
             case "Circle" -> {
-                int color = ColorUtil.getClientColor();
+                int color = ColorUtil.multRed(ColorUtil.getClientColor(), 1.0F + red * 10.0F);
                 Render3DUtil.drawCrystalCircle(event.getStack(), lastTarget, anim, color);
             }
-            case "Молнии" -> lightningTargetESP.render(event.getStack(), tickDelta, lastTarget, anim, 1.0F);
-            case "Bloom", "Блум" -> bloomTargetESP.render(event.getStack(), tickDelta, lastTarget, anim, hitAnim, bloomParticleCount.getInt());
-            case "Swords" -> swordTargetESP.render(event.getStack(), tickDelta, lastTarget, anim, hitAnim);
-            case "Скан" -> Render3DUtil.drawTargetScan(event.getStack(), lastTarget, anim, hitAnim);
+            case "Молнии" -> lightningTargetESP.render(event.getStack(), tickDelta, lastTarget, anim, 1.0F, hitEffect.isValue());
+            case "Bloom", "Блум" -> bloomTargetESP.render(event.getStack(), tickDelta, lastTarget, anim, effectHit, bloomParticleCount.getInt());
+            case "Swords" -> swordTargetESP.render(event.getStack(), tickDelta, lastTarget, anim, effectHit);
+            case "Скан" -> Render3DUtil.drawTargetScan(event.getStack(), lastTarget, anim, effectHit);
             default -> {
                 if (isOrbitGhost()) {
                     int style = switch (ghostType.getSelected()) {
-                        case "Вид 6" -> 1;
-                        case "Вид 7" -> 2;
-                        case "Вид 8" -> 3;
+                        case "Вид 5" -> 1;
+                        case "Вид 6" -> 2;
+                        case "Вид 7" -> 3;
                         default -> 0;
                     };
-                    orbitGhostTargetESP.render(event.getStack(), lastTarget, anim, hitAnim, ghostSpeed.getValue(), style,
-                            ghostRadius.getValue(), ghostSize.getValue(), ghostSwingSpeed.getValue(), ghostWorldTrails.isValue(), redGhosts.isValue());
-                } else if (ghostType.isSelected("Вид 4")) {
-                    debudaGhostTargetESP.render(event.getStack(), lastTarget, anim, hitAnim, ghostSpeed.getValue(), redGhosts.isValue());
+                    orbitGhostTargetESP.render(event.getStack(), lastTarget, anim, red, ghostSpeed.getValue(), redGhosts.isValue(), style,
+                            ghostRadius.getValue(), ghostSize.getValue(), ghostSwingSpeed.getValue(), ghostWorldTrails.isValue());
                 } else if (ghostType.isSelected("Вид 3")) {
-                    Render3DUtil.drawGhosts3(event.getStack(), lastTarget, anim, ghostSpeed.getValue(), redGhosts.isValue());
+                    debudaGhostTargetESP.render(event.getStack(), lastTarget, anim, red, ghostSpeed.getValue(), redGhosts.isValue());
                 } else if (ghostType.isSelected("Вид 2")) {
-                    Render3DUtil.drawGhosts2(event.getStack(), lastTarget, anim, red, ghostSpeed.getValue(),
-                            redGhosts.isValue());
+                    Render3DUtil.drawGhosts2(event.getStack(), lastTarget, anim, red, ghostSpeed.getValue(), redGhosts.isValue());
                 } else {
                     Render3DUtil.drawGhosts(event.getStack(), lastTarget, anim, red, ghostSpeed.getValue(), redGhosts.isValue());
                 }

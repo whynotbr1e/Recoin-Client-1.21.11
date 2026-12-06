@@ -82,6 +82,7 @@ public class ByteBufferBuilderMixin implements RingBuilders.Backed {
 			return;
 		}
 		RingBuilders.remember(zakoopt$type, size);
+		zakoopt$type = null;
 		if (zakoopt$state == 1) {
 			ImmediateRing.builderReleased();
 			pointer = 0;

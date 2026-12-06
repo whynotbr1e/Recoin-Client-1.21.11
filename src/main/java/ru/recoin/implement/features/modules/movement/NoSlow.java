@@ -72,26 +72,12 @@ public class NoSlow extends Module {
     final Script script = new Script();
 
     boolean finish;
-    int grimAllPhase;
-    int grimAllLastUseTime;
-    boolean grimAllSawStop;
-    boolean grimAllPaused;
-    Object grimAllWorld;
-    volatile boolean grimAllHolding;
-    int grimAllHoldTicks;
-    final Queue<CommonPongC2SPacket> grimAllPongs = new ConcurrentLinkedQueue<>();
     int ticks = 0;
     int cycleCounter = 0;
     int grimLastTicks;
     final transient StopWatch grimTicksWatch = new StopWatch();
     transient boolean grimTicksCancel;
     final Queue<Runnable> preMotionTasks = new ConcurrentLinkedQueue<>();
-    final Queue<CommonPongC2SPacket> metadataPongs = new ConcurrentLinkedQueue<>();
-    volatile int metadataStage;
-    int metadataStageTicks;
-    volatile boolean metadataMovementSent;
-    boolean metadataInternalAction;
-    volatile int metadataPingId = Integer.MIN_VALUE;
     final Queue<CommonPongC2SPacket> swapPongs = new ConcurrentLinkedQueue<>();
     volatile int swapStage;
     int swapStageTicks;
@@ -115,8 +101,8 @@ public class NoSlow extends Module {
     volatile ClientPlayNetworkHandler spookyConnection;
 
     public final SelectSetting itemMode = new SelectSetting("Item Mode", "Режим обхода для предметов")
-            .value("Vanilla", "Grim New", "Grim Old", "FunTime", "ReallyWorld", "BravoHvH", "Grim Ticks", "Grim All", "Grim Last",
-                    "Grim Metadata", "Grim Swap", "HolyWorld", "Spooky");
+            .value("Vanilla", "Grim Old", "FunTime", "ReallyWorld", "BravoHvH", "Grim Ticks", "Grim Last",
+                    "Grim Swap", "HolyWorld", "Spooky");
     private final ValueSetting bravoSpeed = new ValueSetting("Bravo Speed", "Скорость движения при использовании")
             .setValue(0.6F).range(0.1F, 1.0F).step(0.05F)
             .visible(() -> itemMode.isSelected("BravoHvH"));
@@ -157,13 +143,6 @@ public class NoSlow extends Module {
             ticks = 0;
             cycleCounter = 0;
         }
-        if (itemMode.isSelected("Grim All") && mc.player != null) {
-            updateGrimAll();
-        } else {
-            grimAllPhase = 0;
-            grimAllPaused = false;
-            flushGrimAllPongs();
-        }
 
         if (PlayerInventoryComponent.script.isFinished() && MovingUtil.hasPlayerMovement()) {
             script.update();
@@ -193,19 +172,7 @@ public class NoSlow extends Module {
                         e.cancel();
                     }
                 }
-                case "Grim All" -> {
-                    if (!isGrimAllHurt() && grimAllPhase == 2 && mc.player.getItemUseTime() >= 4) e.cancel();
-                }
                 case "Grim Old" -> {
-                    if (mc.player.getOffHandStack().getUseAction().equals(UseAction.NONE) ||
-                            mc.player.getMainHandStack().getUseAction().equals(UseAction.NONE)) {
-                        PlayerIntersectionUtil.interactItem(first);
-                        PlayerIntersectionUtil.interactItem(second);
-                        e.cancel();
-                    }
-                }
-
-                case "Grim New" -> {
                     if (mc.player.getItemUseTime() < 7) {
                         PlayerInventoryUtil.updateSlots();
                         PlayerInventoryUtil.closeScreen(true);
@@ -213,7 +180,6 @@ public class NoSlow extends Module {
                         e.cancel();
                     }
                 }
-
                 case "FunTime" -> {
                     if (funTime.bypassesSlowdown()) e.cancel();
                 }
@@ -230,8 +196,6 @@ public class NoSlow extends Module {
         if (mc.player == null || !mc.player.isUsingItem() || mc.player.isGliding()) {
             return;
         }
-
-        if (isGrimAllHurt()) return;
 
         if (itemMode.isSelected("Spooky")) {
             if (isSpookyActive()) e.cancel();
@@ -272,114 +236,10 @@ public class NoSlow extends Module {
         if (itemMode.isSelected("FunTime") && funTime.bypassesSlowdown()) e.cancel();
     }
 
-    public boolean isGrimAllHurt() {
-        return itemMode.isSelected("Grim All") && mc.player != null && mc.player.hurtTime > 0;
-    }
-
-    private void updateGrimAll() {
-        if (grimAllWorld != mc.world) {
-            grimAllPongs.clear();
-            grimAllHolding = false;
-            grimAllPhase = 0;
-            grimAllLastUseTime = 0;
-            grimAllSawStop = false;
-            grimAllPaused = false;
-            grimAllWorld = mc.world;
-        }
-        boolean using = mc.player.isUsingItem() && !mc.player.isGliding();
-        int useTime = using ? mc.player.getItemUseTime() : 0;
-        if (isGrimAllHurt()) {
-            grimAllPaused = true;
-            grimAllPhase = 0;
-            grimAllSawStop = false;
-            grimAllLastUseTime = useTime;
-            flushGrimAllPongs();
-            return;
-        }
-        switch (grimAllPhase) {
-            case 0 -> {
-                if (using && (useTime == 1 || grimAllPaused) && !isSneakInputActive()) {
-                    mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                            PlayerActionC2SPacket.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, Direction.DOWN));
-                    grimAllPhase = 1;
-                    grimAllSawStop = false;
-                }
-            }
-            case 1 -> {
-                if (!using) {
-                    grimAllSawStop = true;
-                    if (!mc.options.useKey.isPressed()) grimAllPhase = 0;
-                } else if (grimAllSawStop || useTime < grimAllLastUseTime) {
-                    grimAllPhase = 2;
-                }
-            }
-            case 2 -> {
-                if (!using) {
-                    grimAllPhase = 0;
-                }
-            }
-        }
-        if (!using || !isSneakInputActive()) grimAllPaused = false;
-        grimAllLastUseTime = useTime;
-        if (grimAllHolding ? (!using || grimAllPhase != 2 || ++grimAllHoldTicks > 60) : !grimAllPongs.isEmpty()) {
-            flushGrimAllPongs();
-        }
-    }
-
     @EventHandler
     public void onPacket(PacketEvent e) {
         handleSequencePacket(e);
         handleSpookyPacket(e);
-        if (!itemMode.isSelected("Grim All")) return;
-        if (isGrimAllHurt()) {
-            flushGrimAllPongs();
-            return;
-        }
-        if (e.isReceive()) return;
-        if (e.getPacket() instanceof CommonPongC2SPacket pong) {
-            if (grimAllHolding) {
-                grimAllPongs.add(pong);
-                e.cancel();
-            }
-        } else if (grimAllHolding && (e.getPacket() instanceof PlayerActionC2SPacket
-                || e.getPacket() instanceof PlayerInteractItemC2SPacket
-                || (mc.player != null && !mc.player.isUsingItem()))) {
-            flushGrimAllPongs();
-        }
-    }
-
-    public void onServerUseConfirmed(Object packet) {
-        if (!itemMode.isSelected("Grim All")) return;
-        if (packet instanceof PlayerActionResponseS2CPacket || isSelfUsingMetadata(packet)) startGrimAllHold();
-    }
-
-    private boolean isSelfUsingMetadata(Object packet) {
-        if (!(packet instanceof EntityTrackerUpdateS2CPacket update) || mc.player == null
-                || update.id() != mc.player.getId()) return false;
-        for (DataTracker.SerializedEntry<?> entry : update.trackedValues()) {
-            // LivingEntity.LIVING_FLAGS: индекс 8, бит 1 = используется предмет
-            if (entry.id() == 8 && entry.value() instanceof Byte flags && (flags & 1) != 0) return true;
-        }
-        return false;
-    }
-
-    private void startGrimAllHold() {
-        if (!isGrimAllHurt() && grimAllPhase == 2 && !grimAllHolding && mc.player != null && mc.player.isUsingItem()) {
-            grimAllHolding = true;
-            grimAllHoldTicks = 0;
-        }
-    }
-
-    private void flushGrimAllPongs() {
-        grimAllHolding = false;
-        if (mc.getNetworkHandler() == null) {
-            grimAllPongs.clear();
-            return;
-        }
-        CommonPongC2SPacket pong;
-        while ((pong = grimAllPongs.poll()) != null) {
-            mc.getNetworkHandler().getConnection().send(pong, null);
-        }
     }
 
     public boolean isSneakInputActive() {
@@ -400,20 +260,12 @@ public class NoSlow extends Module {
     }
 
     private boolean isSequenceMode() {
-        return itemMode.isSelected("Grim Metadata") || itemMode.isSelected("Grim Swap") || itemMode.isSelected("HolyWorld");
+        return itemMode.isSelected("Grim Swap") || itemMode.isSelected("HolyWorld");
     }
 
     private void handleSequenceUse(UsingItemEvent e) {
-        if (itemMode.isSelected("Grim Metadata")) {
-            UseAction activeAction = mc.player.getActiveItem().getUseAction();
-            if (activeAction == UseAction.BOW || activeAction == UseAction.CROSSBOW) return;
-        }
-
         if (e.getType() == EventType.ON) {
             if (itemMode.isSelected("Grim Swap") && swapStage == 4) {
-                applySprint();
-                e.cancel();
-            } else if (itemMode.isSelected("Grim Metadata") && metadataStage == 7) {
                 applySprint();
                 e.cancel();
             } else if (itemMode.isSelected("HolyWorld")) {
@@ -431,19 +283,7 @@ public class NoSlow extends Module {
 
         if (e.getType() != EventType.START) return;
 
-        if (itemMode.isSelected("Grim Metadata")) {
-            if (metadataInternalAction) return;
-            if (metadataStage != 0) {
-                e.cancel();
-                return;
-            }
-            if (e.getHand() != Hand.MAIN_HAND) return;
-            UseAction action = mc.player.getMainHandStack().getUseAction();
-            if (action != UseAction.EAT && action != UseAction.DRINK) return;
-            metadataStage = 1;
-            metadataStageTicks = 0;
-            metadataMovementSent = false;
-        } else if (itemMode.isSelected("Grim Swap")) {
+        if (itemMode.isSelected("Grim Swap")) {
             if (swapInternalUse) return;
             if (swapReturnTicks > 0) {
                 e.cancel();
@@ -466,57 +306,6 @@ public class NoSlow extends Module {
     }
 
     private void handleSequencePacket(PacketEvent e) {
-        if (e.isReceive() && e.getPacket() instanceof EntityTrackerUpdateS2CPacket update
-                && mc.player != null && update.id() == mc.player.getId()) {
-            for (DataTracker.SerializedEntry<?> entry : update.trackedValues()) {
-                if (entry.id() == 8 && entry.value() instanceof Byte flags) {
-                    boolean using = (flags & 1) != 0;
-                    if (metadataStage == 2 && !using) {
-                        metadataStage = 3;
-                        metadataStageTicks = 0;
-                    } else if (metadataStage == 5 && using) {
-                        metadataStage = 6;
-                        metadataStageTicks = 0;
-                        metadataPingId = Integer.MIN_VALUE;
-                    }
-                    break;
-                }
-            }
-        }
-
-        if (e.isReceive() && metadataStage == 6 && metadataPingId == Integer.MIN_VALUE
-                && e.getPacket() instanceof CommonPingS2CPacket ping) {
-            metadataPingId = ping.getParameter();
-        }
-
-        if (e.isSend() && e.getPacket() instanceof PlayerMoveC2SPacket && metadataStage >= 1 && metadataStage <= 4) {
-            metadataMovementSent = true;
-        }
-
-        if (e.isSend() && e.getPacket() instanceof CommonPongC2SPacket pong) {
-            if (metadataStage == 3) {
-                metadataStage = 4;
-                metadataStageTicks = 0;
-            } else if (metadataStage == 6) {
-                if (pong.getParameter() != metadataPingId) return;
-                metadataStage = 7;
-                metadataStageTicks = 0;
-                e.cancel();
-                metadataPongs.add(pong);
-                return;
-            } else if (metadataStage == 7) {
-                e.cancel();
-                metadataPongs.add(pong);
-                return;
-            }
-        }
-
-        if (e.isSend() && e.getPacket() instanceof PlayerActionC2SPacket action
-                && action.getAction() == PlayerActionC2SPacket.Action.RELEASE_USE_ITEM
-                && metadataStage != 0 && !metadataInternalAction) {
-            resetGrimMetadata();
-        }
-
         if (e.isSend() && e.getPacket() instanceof CommonPongC2SPacket pong && swapStage != 0) {
             e.cancel();
             swapPongs.add(pong);
@@ -550,53 +339,6 @@ public class NoSlow extends Module {
 
     private void tickSequenceModes() {
         if (swapReturnTicks > 0) swapReturnTicks--;
-        if (metadataStage != 0) {
-            if (!itemMode.isSelected("Grim Metadata") || mc.player == null || mc.interactionManager == null) {
-                resetGrimMetadata();
-                return;
-            }
-            metadataStageTicks++;
-            if (metadataStage < 7 && !mc.options.useKey.isPressed()) {
-                resetGrimMetadata();
-                return;
-            }
-            if (metadataStage == 1 && metadataMovementSent) {
-                metadataStage = 2;
-                metadataStageTicks = 0;
-                metadataMovementSent = false;
-                preMotionTasks.add(() -> {
-                    if (metadataStage == 2 && mc.player != null) {
-                        metadataInternalAction = true;
-                        try {
-                            mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                                    PlayerActionC2SPacket.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, Direction.DOWN));
-                        } finally {
-                            metadataInternalAction = false;
-                        }
-                    }
-                });
-            } else if (metadataStage == 4 && metadataMovementSent) {
-                metadataInternalAction = true;
-                try {
-                    metadataPingId = Integer.MIN_VALUE;
-                    mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-                } finally {
-                    metadataInternalAction = false;
-                }
-                if (mc.player.isUsingItem()) {
-                    metadataStage = 5;
-                    metadataStageTicks = 0;
-                }
-            } else if (metadataStage >= 7 && !mc.player.isUsingItem()) {
-                resetGrimMetadata();
-                return;
-            }
-            if (metadataStageTicks > (metadataStage == 7 ? 80 : 40)) {
-                resetGrimMetadata();
-                return;
-            }
-        }
-
         if (swapStage != 0) {
             if (!itemMode.isSelected("Grim Swap") || mc.player == null || mc.interactionManager == null) {
                 resetGrimSwap();
@@ -647,20 +389,6 @@ public class NoSlow extends Module {
         swapSentSwapHands = false;
         swapOriginalSlot = -1;
         swapInternalUse = false;
-    }
-
-    private void resetGrimMetadata() {
-        metadataStage = 0;
-        metadataStageTicks = 0;
-        metadataMovementSent = false;
-        metadataInternalAction = false;
-        metadataPingId = Integer.MIN_VALUE;
-        if (mc.getNetworkHandler() == null) {
-            metadataPongs.clear();
-            return;
-        }
-        CommonPongC2SPacket pong;
-        while ((pong = metadataPongs.poll()) != null) mc.getNetworkHandler().getConnection().send(pong, null);
     }
 
     private void swapHandsBack(int slot) {
@@ -870,16 +598,7 @@ public class NoSlow extends Module {
         clearSpooky();
         spookyWorld = mc.world;
         spookyConnection = mc.getNetworkHandler();
-        grimAllWorld = null;
-        grimAllPhase = 0;
-        grimAllLastUseTime = 0;
-        grimAllSawStop = false;
-        grimAllPaused = false;
-        grimAllHoldTicks = 0;
-        grimAllPongs.clear();
-        grimAllHolding = false;
         resetGrimSwap();
-        resetGrimMetadata();
         preMotionTasks.clear();
         super.activate();
     }
@@ -892,11 +611,7 @@ public class NoSlow extends Module {
         spookyWorld = null;
         spookyConnection = null;
         grimTicksCancel = false;
-        grimAllPhase = 0;
-        grimAllPaused = false;
-        flushGrimAllPongs();
         resetGrimSwap();
-        resetGrimMetadata();
         preMotionTasks.clear();
         super.deactivate();
     }

@@ -78,11 +78,10 @@ public class MovingBlockCache {
 			LOOKUP.tint = MinecraftClient.getInstance().getBlockColors().getColor(state.blockState, state, state.entityBlockPos, 0);
 			Entry entry = CACHE.get(LOOKUP);
 			if (entry == null || entry.model != model) {
-				if (entry != null) {
-					free(entry);
-				}
-				entry = capture(state, model, dispatcher);
-				CACHE.put(new Key(LOOKUP.state, LOOKUP.tint), entry);
+				Entry replacement = capture(state, model, dispatcher);
+				CACHE.put(new Key(LOOKUP.state, LOOKUP.tint), replacement);
+				if (entry != null) free(entry);
+				entry = replacement;
 			}
 			Layer[] layers = entry.layers;
 			for (Layer layer : layers) {
@@ -96,6 +95,12 @@ public class MovingBlockCache {
 			}
 			return true;
 		});
+	}
+
+	public void clear() {
+		CACHE.values().forEach(MovingBlockCache::free);
+		CACHE.clear();
+		LOOKUP.state = null;
 	}
 
 	private void free(Entry entry) {
@@ -112,21 +117,31 @@ public class MovingBlockCache {
 			bytes.put(t, b);
 			return new BufferBuilder(b, t.getDrawMode(), t.getVertexFormat());
 		});
-		dispatcher.getModelRenderer().render(state, model, state.blockState, state.entityBlockPos, new MatrixStack(),
-				RenderLayerHelper.movingDelegate(source), false, state.blockState.getRenderingSeed(state.fallingBlockPos), OverlayTexture.DEFAULT_UV);
 		List<Layer> layers = new ArrayList<>();
-		builders.forEach((type, builder) -> {
-			try (BuiltBuffer mesh = builder.endNullable()) {
-				if (mesh != null) {
+		try {
+			dispatcher.getModelRenderer().render(state, model, state.blockState, state.entityBlockPos, new MatrixStack(),
+					RenderLayerHelper.movingDelegate(source), false, state.blockState.getRenderingSeed(state.fallingBlockPos), OverlayTexture.DEFAULT_UV);
+			for (var batch : builders.entrySet()) {
+				try (BuiltBuffer mesh = batch.getValue().endNullable()) {
+					if (mesh == null) continue;
 					ByteBuffer src = mesh.getBuffer();
 					ByteBuffer copy = MemoryUtil.memAlloc(src.remaining());
-					MemoryUtil.memCopy(src, copy);
-					layers.add(new Layer(type, copy, mesh.getDrawParameters().vertexCount()));
+					try {
+						MemoryUtil.memCopy(src, copy);
+						layers.add(new Layer(batch.getKey(), copy, mesh.getDrawParameters().vertexCount()));
+					} catch (RuntimeException | Error failure) {
+						MemoryUtil.memFree(copy);
+						throw failure;
+					}
 				}
 			}
-		});
-		bytes.values().forEach(BufferAllocator::close);
-		return new Entry(model, layers.toArray(new Layer[0]));
+			return new Entry(model, layers.toArray(new Layer[0]));
+		} catch (RuntimeException | Error failure) {
+			for (Layer layer : layers) MemoryUtil.memFree(layer.vertices);
+			throw failure;
+		} finally {
+			bytes.values().forEach(BufferAllocator::close);
+		}
 	}
 
 	private void emit(Layer layer, Matrix4f pose, int light, VertexConsumer target) {

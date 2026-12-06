@@ -41,6 +41,8 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
+import static ru.recoin.implement.screens.menu.MenuKit.tr;
+
 final class RoomScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports, RecoinPostGuiScreen {
     private static final int MAX_STACK = RoomView.MAX_LEVEL;
     private static final int MAX_ROOM_PETS = 3;
@@ -66,8 +68,10 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
     private static final float CARD_H = 196.0F;
     private static final int COLUMNS = 4;
     private static final int ROWS = 6;
-    private static final String[] TABS = {"Мебель", "Декор", "Трофеи", "Стиль", "Питомцы", "Дом"};
-    private static final String[] TIME_LABELS = {"Время: авто", "Время: день", "Время: вечер", "Время: ночь"};
+    private static final String[] TABS_RU = {"Мебель", "Декор", "Трофеи", "Стиль", "Питомцы", "Дом"};
+    private static final String[] TABS_EN = {"Furniture", "Decor", "Trophies", "Style", "Pets", "House"};
+    private static final String[] TIME_LABELS_RU = {"Время: авто", "Время: день", "Время: вечер", "Время: ночь"};
+    private static final String[] TIME_LABELS_EN = {"Time: Auto", "Time: Day", "Time: Evening", "Time: Night"};
     private static final int TAB_DECOR = 1;
     private static final int TAB_TROPHIES = 2;
     private static final int TAB_STYLE = 3;
@@ -97,7 +101,8 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
     private static final float TALK_Y = 640.0F;
     private static final float TALK_W = 660.0F;
     private static final float TALK_H = 330.0F;
-    private static final String[] ACTIVITY_LABELS = {"Готовить", "Музыка", "Телевизор", "С питомцем", "Обнять", "Поцеловать", "Свидание"};
+    private static final String[] ACTIVITY_LABELS_RU = {"Готовить", "Музыка", "Телевизор", "С питомцем", "Обнять", "Поцеловать", "Свидание"};
+    private static final String[] ACTIVITY_LABELS_EN = {"Cook", "Music", "Watch TV", "With Pet", "Hug", "Kiss", "Date"};
     private static final int ACTIVITY_KISS = 5;
     private static final int ACTIVITY_DATE = 6;
     private static final int ACTIVITY_HUG = 4;
@@ -110,60 +115,60 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
     private static final List<Entry> FURNITURE = new ArrayList<>();
     private static final List<Entry> DECOR = new ArrayList<>();
     private static final List<Theme> STYLES = List.of(
-            new Theme("Дуб", Items.OAK_PLANKS, 0L),
-            new Theme("Ель", Items.SPRUCE_PLANKS, 0L),
-            new Theme("Камень", Items.STONE_BRICKS, 0L),
-            new Theme("Тёмный дуб", Items.DARK_OAK_PLANKS, 300L),
-            new Theme("Вишня", Items.CHERRY_PLANKS, 600L),
-            new Theme("Сланец", Items.DEEPSLATE_TILES, 900L),
-            new Theme("Чернит", Items.POLISHED_BLACKSTONE_BRICKS, 1_500L),
-            new Theme("Пурпур", Items.PURPUR_BLOCK, 3_000L),
-            new Theme("Обсидиан", Items.OBSIDIAN, 5_000L),
-            new Theme("Синий лёд", Items.BLUE_ICE, 8_000L));
+            new Theme("Дуб", "Oak", Items.OAK_PLANKS, 0L),
+            new Theme("Ель", "Spruce", Items.SPRUCE_PLANKS, 0L),
+            new Theme("Камень", "Stone", Items.STONE_BRICKS, 0L),
+            new Theme("Тёмный дуб", "Dark Oak", Items.DARK_OAK_PLANKS, 300L),
+            new Theme("Вишня", "Cherry", Items.CHERRY_PLANKS, 600L),
+            new Theme("Сланец", "Deepslate", Items.DEEPSLATE_TILES, 900L),
+            new Theme("Чернит", "Blackstone", Items.POLISHED_BLACKSTONE_BRICKS, 1_500L),
+            new Theme("Пурпур", "Purpur", Items.PURPUR_BLOCK, 3_000L),
+            new Theme("Обсидиан", "Obsidian", Items.OBSIDIAN, 5_000L),
+            new Theme("Синий лёд", "Blue Ice", Items.BLUE_ICE, 8_000L));
 
     static {
-        furniture("Бочка", Items.BARREL, 60L);
-        furniture("Верстак", Items.CRAFTING_TABLE, 40L);
-        furniture("Сундук", Items.CHEST, 80L);
-        furniture("Красная кровать", Items.RED_BED, 150L);
-        furniture("Белая кровать", Items.WHITE_BED, 150L);
-        furniture("Синяя кровать", Items.BLUE_BED, 150L);
-        furniture("Чёрная кровать", Items.BLACK_BED, 200L);
-        furniture("Розовая кровать", Items.PINK_BED, 200L);
-        furniture("Фиолетовая кровать", Items.PURPLE_BED, 300L);
-        furniture("Книжная полка", Items.BOOKSHELF, 150L);
-        furniture("Печь", Items.FURNACE, 90L);
-        furniture("Коптильня", Items.SMOKER, 180L);
-        furniture("Ткацкий станок", Items.LOOM, 120L);
-        furniture("Картограф", Items.CARTOGRAPHY_TABLE, 140L);
-        furniture("Лекторий", Items.LECTERN, 200L);
-        furniture("Котёл", Items.CAULDRON, 160L);
-        furniture("Улей", Items.BEEHIVE, 220L);
-        furniture("Джукбокс", Items.JUKEBOX, 400L);
-        furniture("Нотный блок", Items.NOTE_BLOCK, 150L);
-        furniture("Тыква", Items.CARVED_PUMPKIN, 70L);
-        furniture("Светильник", Items.SEA_LANTERN, 300L);
-        furniture("Лампа", Items.REDSTONE_LAMP, 260L);
-        furniture("Светокамень", Items.GLOWSTONE, 240L);
-        furniture("Листва", Items.AZALEA_LEAVES, 50L);
-        furniture("Мох", Items.MOSS_BLOCK, 50L);
-        furniture("Эндер-сундук", Items.ENDER_CHEST, 1_200L);
-        furniture("Шалкер", Items.PURPLE_SHULKER_BOX, 1_800L);
-        furniture("Стол чар", Items.ENCHANTING_TABLE, 2_500L);
-        furniture("Наковальня", Items.ANVIL, 900L);
-        furniture("Маяк", Items.BEACON, 12_000L);
-        furniture("Кристаллы", Items.AMETHYST_BLOCK, 700L);
-        furniture("Золотой блок", Items.GOLD_BLOCK, 3_000L);
-        furniture("Алмазный блок", Items.DIAMOND_BLOCK, 6_000L);
-        furniture("Изумрудный блок", Items.EMERALD_BLOCK, 5_000L);
-        furniture("Незеритовый блок", Items.NETHERITE_BLOCK, 25_000L);
+        furniture("Бочка", "Barrel", Items.BARREL, 60L);
+        furniture("Верстак", "Crafting Table", Items.CRAFTING_TABLE, 40L);
+        furniture("Сундук", "Chest", Items.CHEST, 80L);
+        furniture("Красная кровать", "Red Bed", Items.RED_BED, 150L);
+        furniture("Белая кровать", "White Bed", Items.WHITE_BED, 150L);
+        furniture("Синяя кровать", "Blue Bed", Items.BLUE_BED, 150L);
+        furniture("Чёрная кровать", "Black Bed", Items.BLACK_BED, 200L);
+        furniture("Розовая кровать", "Pink Bed", Items.PINK_BED, 200L);
+        furniture("Фиолетовая кровать", "Purple Bed", Items.PURPLE_BED, 300L);
+        furniture("Книжная полка", "Bookshelf", Items.BOOKSHELF, 150L);
+        furniture("Печь", "Furnace", Items.FURNACE, 90L);
+        furniture("Коптильня", "Smoker", Items.SMOKER, 180L);
+        furniture("Ткацкий станок", "Loom", Items.LOOM, 120L);
+        furniture("Картограф", "Cartography Table", Items.CARTOGRAPHY_TABLE, 140L);
+        furniture("Лекторий", "Lectern", Items.LECTERN, 200L);
+        furniture("Котёл", "Cauldron", Items.CAULDRON, 160L);
+        furniture("Улей", "Beehive", Items.BEEHIVE, 220L);
+        furniture("Джукбокс", "Jukebox", Items.JUKEBOX, 400L);
+        furniture("Нотный блок", "Note Block", Items.NOTE_BLOCK, 150L);
+        furniture("Тыква", "Pumpkin", Items.CARVED_PUMPKIN, 70L);
+        furniture("Светильник", "Sea Lantern", Items.SEA_LANTERN, 300L);
+        furniture("Лампа", "Lamp", Items.REDSTONE_LAMP, 260L);
+        furniture("Светокамень", "Glowstone", Items.GLOWSTONE, 240L);
+        furniture("Листва", "Leaves", Items.AZALEA_LEAVES, 50L);
+        furniture("Мох", "Moss", Items.MOSS_BLOCK, 50L);
+        furniture("Эндер-сундук", "Ender Chest", Items.ENDER_CHEST, 1_200L);
+        furniture("Шалкер", "Shulker Box", Items.PURPLE_SHULKER_BOX, 1_800L);
+        furniture("Стол чар", "Enchanting Table", Items.ENCHANTING_TABLE, 2_500L);
+        furniture("Наковальня", "Anvil", Items.ANVIL, 900L);
+        furniture("Маяк", "Beacon", Items.BEACON, 12_000L);
+        furniture("Кристаллы", "Amethyst", Items.AMETHYST_BLOCK, 700L);
+        furniture("Золотой блок", "Gold Block", Items.GOLD_BLOCK, 3_000L);
+        furniture("Алмазный блок", "Diamond Block", Items.DIAMOND_BLOCK, 6_000L);
+        furniture("Изумрудный блок", "Emerald Block", Items.EMERALD_BLOCK, 5_000L);
+        furniture("Незеритовый блок", "Netherite Block", Items.NETHERITE_BLOCK, 25_000L);
         for (RoomDecor.Def def : RoomDecor.ALL.values()) {
             PRICES.put(def.id(), def.price());
-            DECOR.add(new Entry(def.id(), def.name(), def.price(), 0));
+            DECOR.add(new Entry(def.id(), def.nameRu(), def.nameEn(), def.price(), 0));
         }
         for (RoomDecor.Scene scene : RoomDecor.WINDOWS.values()) {
             PRICES.put(scene.id(), scene.price());
-            DECOR.add(new Entry(scene.id(), scene.name(), scene.price(), 0));
+            DECOR.add(new Entry(scene.id(), scene.nameRu(), scene.nameEn(), scene.price(), 0));
         }
     }
 
@@ -178,7 +183,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
     private RoomStore.Room selectedPetRoom;
     private PositionedSoundInstance song;
     private String selected;
-    private String message = "Твой дом. Выбирай вещи справа, кликай по питомцам, лампам и камину";
+    private String message = tr("Твой дом. Выбирай вещи справа, кликай по питомцам, лампам и камину", "Your home. Pick items on the right, click pets, lamps, and the fireplace");
     private int messageColor = MenuKit.SOFT;
     private int tab;
     private int page;
@@ -200,14 +205,14 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
     private Activity activity;
 
     RoomScreen(Screen parent) {
-        super(Text.literal("Комната"));
+        super(Text.literal(tr("Комната", "Room")));
         this.parent = parent;
     }
 
-    private static void furniture(String name, Item item, long price) {
+    private static void furniture(String nameRu, String nameEn, Item item, long price) {
         String id = ITEM_PREFIX + Registries.ITEM.getId(item);
         PRICES.put(id, price);
-        FURNITURE.add(new Entry(id, name, price, -1));
+        FURNITURE.add(new Entry(id, nameRu, nameEn, price, -1));
     }
 
     private static boolean isBed(String id) {
@@ -399,7 +404,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         spawnAmbient();
         spawnActivity();
         if (activity == null && !talkOpen && view.altukha.sayTime <= 0.0F && random.nextFloat() < 0.004F) {
-            List<String> lines = store.couple ? AltukhaTalk.COUPLE_AMBIENT : AltukhaTalk.AMBIENT;
+            List<String> lines = store.couple ? AltukhaTalk.coupleAmbient() : AltukhaTalk.ambient();
             speak(view.altukha, lines.get(random.nextInt(lines.size())));
         }
         tickSounds();
@@ -700,7 +705,8 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
                 me.yaw = 90.0F;
                 me.rest = 4.0F;
                 heartsAt(me);
-                speak(me, AltukhaTalk.COUPLE_AMBIENT.get(random.nextInt(AltukhaTalk.COUPLE_AMBIENT.size())));
+                List<String> coupleLines = AltukhaTalk.coupleAmbient();
+                speak(me, coupleLines.get(random.nextInt(coupleLines.size())));
             });
             return;
         }
@@ -890,8 +896,8 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
 
     private static List<Entry> styles() {
         List<Entry> result = new ArrayList<>();
-        for (Theme theme : STYLES) result.add(new Entry(FLOOR_PREFIX + pathOf(theme.item()), "Пол: " + theme.name(), theme.price(), 0));
-        for (Theme theme : STYLES) result.add(new Entry(WALL_PREFIX + pathOf(theme.item()), "Стены: " + theme.name(), theme.price(), 0));
+        for (Theme theme : STYLES) result.add(new Entry(FLOOR_PREFIX + pathOf(theme.item()), tr("Пол: ", "Floor: ") + theme.name(), theme.price(), 0));
+        for (Theme theme : STYLES) result.add(new Entry(WALL_PREFIX + pathOf(theme.item()), tr("Стены: ", "Walls: ") + theme.name(), theme.price(), 0));
         return result;
     }
 
@@ -910,11 +916,11 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         for (int i = 0; i < store.rooms.size(); i++) {
             RoomStore.Room each = store.rooms.get(i);
             numbers[each.floor]++;
-            result.add(new Entry(ROOM_PREFIX + i, (each.floor + 1) + " этаж, " + numbers[each.floor], 0L, 0));
+            result.add(new Entry(ROOM_PREFIX + i, tr((each.floor + 1) + " этаж, " + numbers[each.floor], "Floor " + (each.floor + 1) + ", #" + numbers[each.floor]), 0L, 0));
         }
-        result.add(new Entry(BUY_ROOM, "Новая комната", roomPrice(), 0));
-        result.add(new Entry(BUY_FLOOR, "Новый этаж", floorPrice(), 0));
-        result.add(new Entry(BUY_SIZE, "Расширить", sizePrice(), 0));
+        result.add(new Entry(BUY_ROOM, tr("Новая комната", "New Room"), roomPrice(), 0));
+        result.add(new Entry(BUY_FLOOR, tr("Новый этаж", "New Floor"), floorPrice(), 0));
+        result.add(new Entry(BUY_SIZE, tr("Расширить", "Expand"), sizePrice(), 0));
         return result;
     }
 
@@ -990,17 +996,17 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
 
     private String cellCaption(Entry entry) {
         String id = entry.id();
-        if (tab == TAB_STYLE) return isActive(entry) ? "выбрано" : isThemeOwned(entry) ? "куплено" : format(entry.price());
+        if (tab == TAB_STYLE) return isActive(entry) ? tr("выбрано", "selected") : isThemeOwned(entry) ? tr("куплено", "owned") : format(entry.price());
         if (tab == TAB_TROPHIES) return framedCount(id) + " / " + entry.limit();
         if (tab == TAB_PETS) {
             String pet = id.substring(PET_PREFIX.length());
-            if (room.pets.contains(pet)) return "в комнате";
-            if (store.pets.contains(pet)) return "куплен";
-            return isLimitedPetLocked(pet) ? "лимитка" : format(entry.price());
+            if (room.pets.contains(pet)) return tr("в комнате", "in room");
+            if (store.pets.contains(pet)) return tr("куплен", "owned");
+            return isLimitedPetLocked(pet) ? tr("лимитка", "limited") : format(entry.price());
         }
         if (tab == TAB_HOUSE) {
-            if (id.startsWith(ROOM_PREFIX)) return isActive(entry) ? "выбрана" : "выбрать";
-            if (id.equals(BUY_SIZE) && room.size >= MAX_SIZE) return "максимум";
+            if (id.startsWith(ROOM_PREFIX)) return isActive(entry) ? tr("выбрана", "selected") : tr("выбрать", "select");
+            if (id.equals(BUY_SIZE) && room.size >= MAX_SIZE) return tr("максимум", "max");
             return format(entry.price());
         }
         return format(entry.price());
@@ -1011,7 +1017,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
     }
 
     private static String format(long value) {
-        if (value >= 1_000L) return (value / 1_000L) + (value % 1_000L >= 100L ? "." + (value % 1_000L) / 100L : "") + "к";
+        if (value >= 1_000L) return (value / 1_000L) + (value % 1_000L >= 100L ? "." + (value % 1_000L) / 100L : "") + tr("к", "k");
         return String.valueOf(value);
     }
 
@@ -1031,13 +1037,13 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
             drawLabels(matrix, kit);
 
             float textX = kit.x(280.0F);
-            kit.text(matrix, kit.bold(30.0F), "Мой дом", textX, kit.y(30.0F), kit.line(30.0F), MenuKit.WHITE);
-            kit.text(matrix, kit.medium(12.0F), "ПКМ — идти, ЛКМ — выбрать или нажать, X — убрать вещь, R — повернуть",
+            kit.text(matrix, kit.bold(30.0F), tr("Мой дом", "My Home"), textX, kit.y(30.0F), kit.line(30.0F), MenuKit.WHITE);
+            kit.text(matrix, kit.medium(12.0F), tr("ПКМ — идти, ЛКМ — выбрать или нажать, X — убрать вещь, R — повернуть", "RMB — walk, LMB — select or interact, X — remove item, R — rotate"),
                     textX, kit.y(68.0F), kit.line(12.0F), MenuKit.SOFT);
-            kit.text(matrix, kit.medium(12.0F), "Пробел — к персонажу, тянуть ЛКМ — крутить, тянуть ПКМ — двигать, колесо — ближе",
+            kit.text(matrix, kit.medium(12.0F), tr("Пробел — к персонажу, тянуть ЛКМ — крутить, тянуть ПКМ — двигать, колесо — ближе", "Space — focus character, drag LMB — orbit, drag RMB — pan, scroll — zoom"),
                     textX, kit.y(84.0F), kit.line(12.0F), MenuKit.SOFT);
             kit.text(matrix, kit.medium(14.0F), message, textX, kit.y(1030.0F), kit.line(14.0F), messageColor);
-            footerButton(matrix, kit, timeX(kit), kit.y(30.0F), 170.0F, TIME_LABELS[store.timeMode], mouseX, mouseY);
+            footerButton(matrix, kit, timeX(kit), kit.y(30.0F), 170.0F, tr(TIME_LABELS_RU[store.timeMode], TIME_LABELS_EN[store.timeMode]), mouseX, mouseY);
 
             drawPetCard(matrix, kit, mouseX, mouseY);
             drawTalkCard(matrix, kit, mouseX, mouseY);
@@ -1072,7 +1078,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
                 RoomStore.PetInfo data = info(pet.id);
                 float[] tag = view.project(site.ox() + pet.x, site.oy() + 1.1F + pet.lift, site.oz() + pet.z);
                 FontRenderer font = kit.medium(11.0F);
-                String name = data.foodNow() < 25.0F ? data.name + " (голоден)" : data.name;
+                String name = data.foodNow() < 25.0F ? data.name + tr(" (голоден)", " (hungry)") : data.name;
                 int color = data.foodNow() < 25.0F ? MenuKit.DANGER : pet == selectedPet ? MenuKit.GOLD : MenuKit.WHITE;
                 float nameY = placeLabel(used, tag[0], tag[1], kit.width(font, name) + kit.s(4.0F), kit.line(11.0F));
                 kit.textCenter(matrix, font, name, tag[0], nameY, kit.line(11.0F), color);
@@ -1137,7 +1143,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
     }
 
     private float tabWidth() {
-        return (PANEL_W - 32.0F - (TABS.length - 1) * TAB_GAP) / TABS.length;
+        return (PANEL_W - 32.0F - (TABS_RU.length - 1) * TAB_GAP) / TABS_RU.length;
     }
 
     private void drawPetCard(MatrixStack matrix, MenuKit kit, int mouseX, int mouseY) {
@@ -1148,19 +1154,19 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         kit.glass(matrix, x, y, kit.s(CARD_W), kit.s(CARD_H), kit.s(16.0F), 0x88121420, MenuKit.GLASS_OUTLINE);
         String name = renaming ? data.name + "_" : data.name;
         kit.text(matrix, kit.bold(19.0F), name, x + kit.s(16.0F), y + kit.s(12.0F), kit.line(19.0F), renaming ? MenuKit.ACCENT : MenuKit.WHITE);
-        kit.text(matrix, kit.medium(12.0F), "Любовь: " + data.love, x + kit.s(16.0F), y + kit.s(44.0F), kit.line(12.0F), MenuKit.SOFT);
+        kit.text(matrix, kit.medium(12.0F), tr("Любовь: ", "Love: ") + data.love, x + kit.s(16.0F), y + kit.s(44.0F), kit.line(12.0F), MenuKit.SOFT);
         float barW = kit.s(CARD_W - 32.0F);
         float barY = y + kit.s(66.0F);
         kit.rect(matrix, x + kit.s(16.0F), barY, barW, kit.s(9.0F), kit.s(4.0F), 0x24FFFFFF, 0);
         float food = data.foodNow() / 100.0F;
         if (food > 0.01F) kit.rect(matrix, x + kit.s(16.0F), barY, Math.max(kit.s(9.0F), barW * food), kit.s(9.0F), kit.s(4.0F), food < 0.25F ? MenuKit.DANGER : 0xFF7BE07B, 0);
-        kit.text(matrix, kit.medium(11.0F), "Сытость " + Math.round(data.foodNow()) + "%", x + kit.s(16.0F), barY + kit.s(11.0F), kit.line(11.0F), MenuKit.SOFT);
+        kit.text(matrix, kit.medium(11.0F), tr("Сытость ", "Hunger ") + Math.round(data.foodNow()) + "%", x + kit.s(16.0F), barY + kit.s(11.0F), kit.line(11.0F), MenuKit.SOFT);
         float buttonY = y + kit.s(106.0F);
-        footerButton(matrix, kit, x + kit.s(16.0F), buttonY, 128.0F, "Корм · " + FOOD_PRICE, mouseX, mouseY);
-        footerButton(matrix, kit, x + kit.s(150.0F), buttonY, 128.0F, "Лакомство · " + TREAT_PRICE, mouseX, mouseY);
-        footerButton(matrix, kit, x + kit.s(284.0F), buttonY, 128.0F, "Погладить", mouseX, mouseY);
-        footerButton(matrix, kit, x + kit.s(16.0F), buttonY + kit.s(48.0F), 196.0F, renaming ? "Готово (Enter)" : "Переименовать", mouseX, mouseY);
-        footerButton(matrix, kit, x + kit.s(218.0F), buttonY + kit.s(48.0F), 194.0F, "Закрыть", mouseX, mouseY);
+        footerButton(matrix, kit, x + kit.s(16.0F), buttonY, 128.0F, tr("Корм · ", "Food · ") + FOOD_PRICE, mouseX, mouseY);
+        footerButton(matrix, kit, x + kit.s(150.0F), buttonY, 128.0F, tr("Лакомство · ", "Treat · ") + TREAT_PRICE, mouseX, mouseY);
+        footerButton(matrix, kit, x + kit.s(284.0F), buttonY, 128.0F, tr("Погладить", "Pet"), mouseX, mouseY);
+        footerButton(matrix, kit, x + kit.s(16.0F), buttonY + kit.s(48.0F), 196.0F, renaming ? tr("Готово (Enter)", "Done (Enter)") : tr("Переименовать", "Rename"), mouseX, mouseY);
+        footerButton(matrix, kit, x + kit.s(218.0F), buttonY + kit.s(48.0F), 194.0F, tr("Закрыть", "Close"), mouseX, mouseY);
     }
 
     private boolean clickPetCard(MenuKit kit, double mx, double my) {
@@ -1193,7 +1199,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         store.save();
         sound(SoundEvents.ENTITY_GENERIC_EAT.value());
         hearts(selectedPetRoom, selectedPet);
-        say(data.name + " доволен", MenuKit.GOLD);
+        say(data.name + tr(" доволен", " is happy"), MenuKit.GOLD);
     }
 
     private void stroke(RoomView.Pet pet) {
@@ -1222,16 +1228,16 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         float y = kit.y(PANEL_Y);
         float w = kit.s(PANEL_W);
         kit.glass(matrix, x, y, w, kit.s(PANEL_H), kit.s(18.0F), MenuKit.GLASS, MenuKit.GLASS_OUTLINE);
-        kit.text(matrix, kit.medium(15.0F), "Коины: " + CasinoWallet.balance(), x + kit.s(16.0F), y + kit.s(12.0F), kit.line(15.0F), MenuKit.GOLD);
+        kit.text(matrix, kit.medium(15.0F), tr("Коины: ", "Coins: ") + CasinoWallet.balance(), x + kit.s(16.0F), y + kit.s(12.0F), kit.line(15.0F), MenuKit.GOLD);
 
         float tabW = tabWidth();
-        for (int i = 0; i < TABS.length; i++) {
+        for (int i = 0; i < TABS_RU.length; i++) {
             float tx = x + kit.s(16.0F + i * (tabW + TAB_GAP));
             float ty = y + kit.s(44.0F);
             boolean active = tab == i;
             boolean hovered = MenuKit.inside(mouseX, mouseY, tx, ty, kit.s(tabW), kit.s(TAB_H));
             kit.rect(matrix, tx, ty, kit.s(tabW), kit.s(TAB_H), kit.s(10.0F), active ? 0x6687BDFF : hovered ? MenuKit.GLASS_HOVER : MenuKit.GLASS, 0);
-            kit.textCenter(matrix, kit.medium(9.5F), TABS[i], tx + kit.s(tabW) / 2.0F, ty, kit.s(TAB_H), active ? MenuKit.WHITE : MenuKit.SOFT);
+            kit.textCenter(matrix, kit.medium(9.5F), tr(TABS_RU[i], TABS_EN[i]), tx + kit.s(tabW) / 2.0F, ty, kit.s(TAB_H), active ? MenuKit.WHITE : MenuKit.SOFT);
         }
 
         List<Entry> list = entries();
@@ -1252,12 +1258,12 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
 
         float footerY = y + kit.s(PANEL_H - 16.0F - BUTTON_H);
         if (list.isEmpty()) {
-            kit.textCenter(matrix, kit.medium(13.0F), "Пока пусто: выбей что-нибудь в казино", x + w / 2.0F, y + kit.s(200.0F), kit.line(13.0F), MenuKit.SOFT);
+            kit.textCenter(matrix, kit.medium(13.0F), tr("Пока пусто: выбей что-нибудь в казино", "Nothing yet: win items in the casino"), x + w / 2.0F, y + kit.s(200.0F), kit.line(13.0F), MenuKit.SOFT);
         }
         footerButton(matrix, kit, x + kit.s(16.0F), footerY, 44.0F, "<", mouseX, mouseY);
         footerButton(matrix, kit, x + kit.s(68.0F), footerY, 44.0F, ">", mouseX, mouseY);
         kit.text(matrix, kit.medium(13.0F), (page + 1) + " / " + pages(list), x + kit.s(122.0F), footerY, kit.s(BUTTON_H), MenuKit.SOFT);
-        footerButton(matrix, kit, x + w - kit.s(136.0F), footerY, 120.0F, "Назад", mouseX, mouseY);
+        footerButton(matrix, kit, x + w - kit.s(136.0F), footerY, 120.0F, tr("Назад", "Back"), mouseX, mouseY);
 
         FontRenderer.flushQueuedText(context);
         Render2DUtil.onRender(context);
@@ -1343,7 +1349,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
             return true;
         }
         if (button == 0 && MenuKit.inside(mx, my, timeX(kit), kit.y(30.0F), kit.s(170.0F), kit.s(BUTTON_H))) {
-            store.timeMode = (store.timeMode + 1) % TIME_LABELS.length;
+            store.timeMode = (store.timeMode + 1) % TIME_LABELS_RU.length;
             store.save();
             sound(SoundEvents.BLOCK_LEVER_CLICK);
             return true;
@@ -1404,7 +1410,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         if (!MenuKit.inside(mx, my, x, y, w, kit.s(PANEL_H))) return false;
 
         float tabW = tabWidth();
-        for (int i = 0; i < TABS.length; i++) {
+        for (int i = 0; i < TABS_RU.length; i++) {
             float tx = x + kit.s(16.0F + i * (tabW + TAB_GAP));
             if (MenuKit.inside(mx, my, tx, y + kit.s(44.0F), kit.s(tabW), kit.s(TAB_H))) {
                 tab = i;
@@ -1445,15 +1451,15 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
             default -> {
                 selected = entry.id().equals(selected) ? null : entry.id();
                 boolean wall = tab == TAB_TROPHIES || entry.id().startsWith(RoomDecor.WINDOW_PREFIX);
-                String hint = wall ? ". Кликни по стене" : ". Кликни по полу";
-                say(selected == null ? "Выбор снят" : "Выбрано: " + entry.name() + hint, MenuKit.SOFT);
+                String hint = wall ? tr(". Кликни по стене", ". Click on a wall") : tr(". Кликни по полу", ". Click on the floor");
+                say(selected == null ? tr("Выбор снят", "Selection cleared") : tr("Выбрано: ", "Selected: ") + entry.name() + hint, MenuKit.SOFT);
             }
         }
     }
 
     private boolean pay(long price) {
         if (CasinoWallet.spend(price)) return true;
-        say("Не хватает коинов: нужно " + price, MenuKit.DANGER);
+        say(tr("Не хватает коинов: нужно ", "Not enough coins: need ") + price, MenuKit.DANGER);
         return false;
     }
 
@@ -1467,7 +1473,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         else room.wallTexture = path;
         store.save();
         sound(SoundEvents.BLOCK_WOOD_PLACE);
-        say("Готово: " + entry.name(), MenuKit.GOLD);
+        say(tr("Готово: ", "Applied: ") + entry.name(), MenuKit.GOLD);
     }
 
     private void pickPet(Entry entry) {
@@ -1475,7 +1481,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         if (room.pets.remove(pet)) {
             syncPets(room);
             store.save();
-            say(info(pet).name + " ушёл из комнаты", MenuKit.SOFT);
+            say(info(pet).name + tr(" ушёл из комнаты", " left the room"), MenuKit.SOFT);
             return;
         }
         for (RoomStore.Room each : store.rooms) {
@@ -1483,7 +1489,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         }
         if (!store.pets.contains(pet)) {
             if (isLimitedPetLocked(pet)) {
-                say("Этот питомец выбивается в рулетке «Затмение»", MenuKit.DANGER);
+                say(tr("Этот питомец выбивается в рулетке «Затмение»", "This pet is won in the Eclipse roulette"), MenuKit.DANGER);
                 return;
             }
             if (!pet.equals("eclipse_spirit") && !pay(entry.price())) return;
@@ -1491,39 +1497,39 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         }
         if (room.pets.size() >= MAX_ROOM_PETS) {
             store.save();
-            say("В комнате максимум " + MAX_ROOM_PETS + " питомца", MenuKit.DANGER);
+            say(tr("В комнате максимум " + MAX_ROOM_PETS + " питомца", "Maximum " + MAX_ROOM_PETS + " pets per room"), MenuKit.DANGER);
             return;
         }
         room.pets.add(pet);
         syncPets(room);
         store.save();
         sound(SoundEvents.ENTITY_CAT_AMBIENT);
-        say(info(pet).name + " теперь живёт здесь. Кликни по нему, чтобы покормить или назвать", MenuKit.GOLD);
+        say(info(pet).name + tr(" теперь живёт здесь. Кликни по нему, чтобы покормить или назвать", " now lives here. Click to feed or rename"), MenuKit.GOLD);
     }
 
     private void pickHouse(Entry entry) {
         String id = entry.id();
         if (id.startsWith(ROOM_PREFIX)) {
             switchRoom(store.rooms.get(Integer.parseInt(id.substring(ROOM_PREFIX.length()))));
-            say("Выбрана комната: " + entry.name(), MenuKit.SOFT);
+            say(tr("Выбрана комната: ", "Selected room: ") + entry.name(), MenuKit.SOFT);
             return;
         }
         if (id.equals(BUY_ROOM)) {
             int count = 0;
             for (RoomStore.Room each : store.rooms) if (each.floor == room.floor) count++;
             if (!fitsBelow(room.floor, 8.0F)) {
-                say("Сначала сделай шире этаж ниже, иначе комната повиснет в воздухе", MenuKit.DANGER);
+                say(tr("Сначала сделай шире этаж ниже, иначе комната повиснет в воздухе", "Expand the floor below first, otherwise the room will float"), MenuKit.DANGER);
                 return;
             }
             if (count >= ROOMS_PER_FLOOR) {
-                say("На этаже максимум " + ROOMS_PER_FLOOR + " комнаты, купи новый этаж", MenuKit.DANGER);
+                say(tr("На этаже максимум " + ROOMS_PER_FLOOR + " комнаты, купи новый этаж", "Max " + ROOMS_PER_FLOOR + " rooms per floor, buy a new floor"), MenuKit.DANGER);
                 return;
             }
             if (!pay(roomPrice())) return;
             addRoom(room.floor);
         } else if (id.equals(BUY_FLOOR)) {
             if (store.floors >= MAX_FLOORS) {
-                say("Максимум " + MAX_FLOORS + " этажей", MenuKit.DANGER);
+                say(tr("Максимум " + MAX_FLOORS + " этажей", "Maximum " + MAX_FLOORS + " floors"), MenuKit.DANGER);
                 return;
             }
             if (!pay(floorPrice())) return;
@@ -1531,16 +1537,16 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
             addRoom(store.floors - 1);
         } else if (id.equals(BUY_SIZE)) {
             if (room.size >= MAX_SIZE) {
-                say("Комната уже максимального размера", MenuKit.DANGER);
+                say(tr("Комната уже максимального размера", "Room is already at max size"), MenuKit.DANGER);
                 return;
             }
             if (!fitsBelow(room.floor, 2.0F)) {
-                say("Сначала сделай шире этаж ниже", MenuKit.DANGER);
+                say(tr("Сначала сделай шире этаж ниже", "Expand the floor below first"), MenuKit.DANGER);
                 return;
             }
             if (!pay(sizePrice())) return;
             room.size += 2;
-            say("Ширина комнаты теперь " + room.size, MenuKit.GOLD);
+            say(tr("Ширина комнаты теперь ", "Room width is now ") + room.size, MenuKit.GOLD);
         }
         store.save();
         sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE);
@@ -1564,7 +1570,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         store.rooms.add(next);
         store.rooms.sort(Comparator.comparingInt(each -> each.floor));
         switchRoom(next);
-        say("Новая комната на " + (floor + 1) + " этаже", MenuKit.GOLD);
+        say(tr("Новая комната на " + (floor + 1) + " этаже", "New room on floor " + (floor + 1)), MenuKit.GOLD);
     }
 
     private RoomView.Pet petAt(double mx, double my) {
@@ -1592,7 +1598,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
                 openTalk();
                 return;
             }
-            say("Выбран персонаж: " + residentName(resident) + ". ПКМ — куда идти", MenuKit.SOFT);
+            say(tr("Выбран персонаж: ", "Selected character: ") + residentName(resident) + tr(". ПКМ — куда идти", ". RMB — walk to"), MenuKit.SOFT);
             return;
         }
         RoomView.Pet pet = petAt(mx, my);
@@ -1621,16 +1627,16 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
                     frame.closed = !frame.closed;
                     store.save();
                     sound(SoundEvents.BLOCK_WOOD_PLACE);
-                    say(frame.closed ? "Шторы закрыты" : "Шторы открыты", MenuKit.SOFT);
+                    say(frame.closed ? tr("Шторы закрыты", "Curtains closed") : tr("Шторы открыты", "Curtains opened"), MenuKit.SOFT);
                     return;
                 }
             }
-            say("Выбрана комната", MenuKit.SOFT);
+            say(tr("Выбрана комната", "Room selected"), MenuKit.SOFT);
             return;
         }
         RoomStore.Placed item = topAt(room, hit.x(), hit.y());
         if (item == null) {
-            say("Выбрана комната", MenuKit.SOFT);
+            say(tr("Выбрана комната", "Room selected"), MenuKit.SOFT);
             return;
         }
         RoomDecor.Def def = RoomDecor.of(item.id);
@@ -1647,7 +1653,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
             item.off = !item.off;
             store.save();
             sound(SoundEvents.BLOCK_LEVER_CLICK);
-            say(item.off ? "Выключено" : "Включено", MenuKit.SOFT);
+            say(item.off ? tr("Выключено", "Turned off") : tr("Включено", "Turned on"), MenuKit.SOFT);
             return;
         }
         if (def == null) return;
@@ -1661,7 +1667,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
                 item.fill += 3;
                 store.save();
                 sound(SoundEvents.ENTITY_GENERIC_EAT.value());
-                say("Миска наполнена, порций: " + item.fill, MenuKit.GOLD);
+                say(tr("Миска наполнена, порций: ", "Bowl filled, portions: ") + item.fill, MenuKit.GOLD);
             }
             case BALL -> {
                 sound(SoundEvents.ENTITY_SLIME_JUMP);
@@ -1680,19 +1686,19 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
     }
 
     private void nextOutfit() {
-        List<String> names = List.of("топ и шорты", "бикини с рубашкой", "худи и джинсы");
+        List<String> names = List.of(tr("топ и шорты", "top & shorts"), tr("бикини с рубашкой", "bikini & shirt"), tr("худи и джинсы", "hoodie & jeans"));
         view.outfit = (Math.floorMod(view.outfit, names.size()) + 1) % names.size();
         store.outfit = view.outfit;
         store.save();
         sound(SoundEvents.BLOCK_WOODEN_DOOR_OPEN);
-        say("Она переоделась: " + names.get(view.outfit) + ". Shift + клик — взять вещь из шкафа", MenuKit.GOLD);
+        say(tr("Она переоделась: ", "She changed into: ") + names.get(view.outfit) + tr(". Shift + клик — взять вещь из шкафа", ". Shift + click — take item from wardrobe"), MenuKit.GOLD);
     }
 
     private void nextHeldItem() {
         List<String> weapons = new ArrayList<>();
         for (Entry entry : trophies()) if (frameIcon(entry.id()) == null) weapons.add(entry.id());
         if (weapons.isEmpty()) {
-            say("В шкафу пусто: выбей косметику в казино", MenuKit.SOFT);
+            say(tr("В шкафу пусто: выбей косметику в казино", "Wardrobe is empty: win cosmetics in the casino"), MenuKit.SOFT);
             return;
         }
         int index = view.heldId == null ? -1 : weapons.indexOf(view.heldId);
@@ -1700,7 +1706,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         store.held = view.heldId == null ? "" : view.heldId;
         store.save();
         sound(SoundEvents.BLOCK_WOODEN_DOOR_OPEN);
-        say(view.heldId == null ? "Убрал всё обратно в шкаф" : "Взял из шкафа новую вещь", MenuKit.GOLD);
+        say(view.heldId == null ? tr("Убрал всё обратно в шкаф", "Put everything back in the wardrobe") : tr("Взял из шкафа новую вещь", "Took a new item from the wardrobe"), MenuKit.GOLD);
     }
 
     private void stopSong() {
@@ -1715,18 +1721,18 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         songIndex++;
         if (songIndex >= tracks.size()) {
             songIndex = -1;
-            say("Джукбокс выключен", MenuKit.SOFT);
+            say(tr("Джукбокс выключен", "Jukebox turned off"), MenuKit.SOFT);
             return;
         }
         mc.getMusicTracker().stop();
         song = PositionedSoundInstance.ui(tracks.get(songIndex), 1.0F);
         mc.getSoundManager().play(song);
-        say("Играет пластинка " + (songIndex + 1) + " из " + tracks.size() + ". Клик — следующая", MenuKit.GOLD);
+        say(tr("Играет пластинка " + (songIndex + 1) + " из " + tracks.size() + ". Клик — следующая", "Playing disc " + (songIndex + 1) + " of " + tracks.size() + ". Click for next"), MenuKit.GOLD);
     }
 
     private void placeFurniture(RoomView.Hit hit) {
         if (hit.isWall()) {
-            say("Мебель ставится на пол", MenuKit.SOFT);
+            say(tr("Мебель ставится на пол", "Furniture goes on the floor"), MenuKit.SOFT);
             return;
         }
         boolean flat = isFlat(selected);
@@ -1735,21 +1741,21 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         boolean door = hit.y() == RoomView.DOOR_Z && (hit.x() == 0 || hit.x() == room.size - 1);
         boolean bedFootDoor = isBed(selected) && hit.y() - 1 == RoomView.DOOR_Z && (hit.x() == 0 || hit.x() == room.size - 1);
         if (!flat && (door || bedFootDoor)) {
-            say("Здесь проход к двери, поставь рядом", MenuKit.DANGER);
+            say(tr("Здесь проход к двери, поставь рядом", "That blocks the doorway, place nearby"), MenuKit.DANGER);
             return;
         }
         if (!flat && level > 0 && (RoomDecor.of(selected) != null || isBed(selected) || RoomDecor.of(below.id) != null)) {
-            say("Сверху ставятся только обычные блоки", MenuKit.DANGER);
+            say(tr("Сверху ставятся только обычные блоки", "Only regular blocks can be stacked on top"), MenuKit.DANGER);
             return;
         }
         if (below != null && isBed(below.id)) {
-            say("На кровать ничего не поставить", MenuKit.DANGER);
+            say(tr("На кровать ничего не поставить", "Cannot place items on a bed"), MenuKit.DANGER);
             return;
         }
         if (flat) {
             RoomStore.Placed old = rugOf(room);
             if (old != null && old.id.equals(selected)) {
-                say("Этот ковёр уже лежит в комнате", MenuKit.DANGER);
+                say(tr("Этот ковёр уже лежит в комнате", "This rug is already in the room"), MenuKit.DANGER);
                 return;
             }
             if (old != null) {
@@ -1758,16 +1764,16 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
             }
         }
         if (level >= MAX_STACK) {
-            say("Выше " + MAX_STACK + " ставить нельзя", MenuKit.DANGER);
+            say(tr("Выше " + MAX_STACK + " ставить нельзя", "Cannot stack higher than " + MAX_STACK), MenuKit.DANGER);
             return;
         }
         if (isBed(selected)) {
             if (hit.y() < 1) {
-                say("Кровати нужны две клетки: отодвинь её от стены", MenuKit.DANGER);
+                say(tr("Кровати нужны две клетки: отодвинь её от стены", "A bed needs two tiles: move it away from the wall"), MenuKit.DANGER);
                 return;
             }
             if (level > 0 || topLevel(room, hit.x(), hit.y() - 1) > 0) {
-                say("Для кровати нужны две свободные клетки на полу", MenuKit.DANGER);
+                say(tr("Для кровати нужны две свободные клетки на полу", "A bed needs two free floor tiles"), MenuKit.DANGER);
                 return;
             }
         }
@@ -1778,12 +1784,12 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         room.placed.add(item);
         store.save();
         sound(SoundEvents.BLOCK_STONE_PLACE);
-        say("-" + price + " коинов", MenuKit.SOFT);
+        say("-" + price + tr(" коинов", " coins"), MenuKit.SOFT);
     }
 
     private void hangOnWall(RoomView.Hit hit) {
         if (!hit.isWall()) {
-            say("Это вешается на стену: кликни по стене", MenuKit.SOFT);
+            say(tr("Это вешается на стену: кликни по стене", "This hangs on a wall: click on a wall"), MenuKit.SOFT);
             return;
         }
         boolean window = selected.startsWith(RoomDecor.WINDOW_PREFIX);
@@ -1791,13 +1797,13 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
             int limit = 0;
             for (Entry entry : trophies()) if (entry.id().equals(selected)) limit = entry.limit();
             if (framedCount(selected) >= limit) {
-                say("Этот трофей уже висит на стене", MenuKit.DANGER);
+                say(tr("Этот трофей уже висит на стене", "This trophy is already on the wall"), MenuKit.DANGER);
                 return;
             }
         }
         for (RoomStore.Framed frame : room.frames) {
             if (frame.side == hit.side() && frame.along == hit.along() && frame.row == hit.row()) {
-                say("Здесь уже что-то висит", MenuKit.DANGER);
+                say(tr("Здесь уже что-то висит", "Something is already hanging here"), MenuKit.DANGER);
                 return;
             }
         }
@@ -1806,7 +1812,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         room.frames.add(new RoomStore.Framed(selected, hit.side(), hit.along(), hit.row()));
         store.save();
         sound(SoundEvents.ENTITY_ITEM_FRAME_ADD_ITEM);
-        say(window ? RoomDecor.WINDOWS.get(selected).painting() ? "Картина повешена" : "Окно готово. Клик по нему двигает шторы" : "Повешено в рамку", MenuKit.GOLD);
+        say(window ? RoomDecor.WINDOWS.get(selected).painting() ? tr("Картина повешена", "Painting hung") : tr("Окно готово. Клик по нему двигает шторы", "Window placed. Click it to toggle curtains") : tr("Повешено в рамку", "Placed in frame"), MenuKit.GOLD);
     }
 
     private String residentName(RoomView.Resident resident) {
@@ -1838,7 +1844,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
                 info(pet.id).love++;
                 store.save();
             });
-            say(residentName(me) + " идёт гладить питомца", MenuKit.SOFT);
+            say(residentName(me) + tr(" идёт гладить питомца", " is going to pet the pet"), MenuKit.SOFT);
             return;
         }
         RoomView.Hit hit = view.pick(mx, my, RoomScreen::topLevel);
@@ -1924,11 +1930,11 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         float x = kit.x(TALK_X);
         float y = kit.y(TALK_Y);
         kit.glass(matrix, x, y, kit.s(TALK_W), kit.s(TALK_H), kit.s(16.0F), 0xB0121420, MenuKit.GLASS_OUTLINE);
-        kit.text(matrix, kit.bold(19.0F), "Девушка", x + kit.s(16.0F), y + kit.s(10.0F), kit.line(19.0F), MenuKit.WHITE);
+        kit.text(matrix, kit.bold(19.0F), tr("Девушка", "Girl"), x + kit.s(16.0F), y + kit.s(10.0F), kit.line(19.0F), MenuKit.WHITE);
         kit.text(matrix, kit.medium(12.0F), AltukhaTalk.level(store.bond, store.couple) + " · " + store.bond + " / 100", x + kit.s(120.0F), y + kit.s(16.0F), kit.line(12.0F), MenuKit.GOLD);
         footerButton(matrix, kit, x + kit.s(TALK_W - 60.0F), y + kit.s(6.0F), 44.0F, "X", mouseX, mouseY);
         if (!store.couple && store.bond >= COUPLE_BOND) {
-            footerButton(matrix, kit, x + kit.s(TALK_W - 66.0F - COUPLE_BUTTON_W), y + kit.s(6.0F), COUPLE_BUTTON_W, "Предложить встречаться", mouseX, mouseY);
+            footerButton(matrix, kit, x + kit.s(TALK_W - 66.0F - COUPLE_BUTTON_W), y + kit.s(6.0F), COUPLE_BUTTON_W, tr("Предложить встречаться", "Ask to date"), mouseX, mouseY);
         }
         float barW = kit.s(TALK_W - 32.0F);
         kit.rect(matrix, x + kit.s(16.0F), y + kit.s(46.0F), barW, kit.s(6.0F), kit.s(3.0F), 0x24FFFFFF, 0);
@@ -1936,16 +1942,16 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         drawWrapped(matrix, kit, kit.medium(14.0F), answer != null ? answer : topic.line(), x + kit.s(16.0F), y + kit.s(60.0F), kit.s(TALK_W - 32.0F), MenuKit.WHITE);
         if (answer != null) {
             float[] row = talkReplyRow(kit, 0);
-            footerButton(matrix, kit, row[0], row[1], TALK_W - 32.0F, "Поговорить ещё", mouseX, mouseY);
+            footerButton(matrix, kit, row[0], row[1], TALK_W - 32.0F, tr("Поговорить ещё", "Talk more"), mouseX, mouseY);
         } else {
             for (int i = 0; i < topic.replies().size(); i++) {
                 float[] row = talkReplyRow(kit, i);
                 footerButton(matrix, kit, row[0], row[1], TALK_W - 32.0F, topic.replies().get(i).text(), mouseX, mouseY);
             }
         }
-        for (int i = 0; i < ACTIVITY_LABELS.length; i++) {
+        for (int i = 0; i < ACTIVITY_LABELS_RU.length; i++) {
             float[] cell = talkActivity(kit, i);
-            footerButton(matrix, kit, cell[0], cell[1], 86.0F, ACTIVITY_LABELS[i], mouseX, mouseY);
+            footerButton(matrix, kit, cell[0], cell[1], 86.0F, tr(ACTIVITY_LABELS_RU[i], ACTIVITY_LABELS_EN[i]), mouseX, mouseY);
         }
     }
 
@@ -1961,13 +1967,13 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         if (!store.couple && store.bond >= COUPLE_BOND && MenuKit.inside(mx, my, x + kit.s(TALK_W - 66.0F - COUPLE_BUTTON_W), y + kit.s(6.0F), kit.s(COUPLE_BUTTON_W), kit.s(BUTTON_H))) {
             store.couple = true;
             store.save();
-            answer = "Я думала, ты никогда не спросишь. Давай попробуем.";
-            speak(view.altukha, "Давай попробуем");
+            answer = tr("Я думала, ты никогда не спросишь. Давай попробуем.", "I thought you'd never ask. Let's try.");
+            speak(view.altukha, tr("Давай попробуем", "Let's try"));
             sound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE);
             heartsAt(view.altukha);
             return true;
         }
-        for (int i = 0; i < ACTIVITY_LABELS.length; i++) {
+        for (int i = 0; i < ACTIVITY_LABELS_RU.length; i++) {
             float[] cell = talkActivity(kit, i);
             if (MenuKit.inside(mx, my, cell[0], cell[1], kit.s(86.0F), kit.s(BUTTON_H))) {
                 startActivity(i);
@@ -2010,12 +2016,12 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
     private void startDate() {
         RoomView.Resident her = view.altukha;
         if (!store.couple) {
-            speak(her, "Сначала позови меня встречаться");
+            speak(her, tr("Сначала позови меня встречаться", "Ask me out first"));
             return;
         }
         Spot spot = findSpot(item -> RoomDecor.of(item.id) != null && RoomDecor.of(item.id).kind() == RoomDecor.Kind.SEAT);
         if (spot == null) {
-            speak(her, "Нужен стул или диван: они в разделе «Декор»");
+            speak(her, tr("Нужен стул или диван: они в разделе «Декор»", "We need a chair or sofa: check the Decor tab"));
             return;
         }
         activity = new Activity(ACTIVITY_DATE, spot.site(), spot.item(), null);
@@ -2043,7 +2049,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         RoomView.Resident me = view.player;
         RoomView.Resident her = view.altukha;
         if (!store.couple && (kind == ACTIVITY_KISS || store.bond < 50)) {
-            speak(her, "Мы пока не настолько близки");
+            speak(her, tr("Мы пока не настолько близки", "We're not that close yet"));
             return;
         }
         RoomView.Site site = siteOnFloor(her.y);
@@ -2090,7 +2096,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
                 talkOpen = false;
                 return;
             }
-            speak(her, "У нас нет питомцев. Купи кого-нибудь!");
+            speak(her, tr("У нас нет питомцев. Купи кого-нибудь!", "We don't have any pets. Buy one!"));
             return;
         }
         Spot spot = findSpot(item -> switch (kind) {
@@ -2099,8 +2105,9 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
             default -> RoomDecor.of(item.id) != null && RoomDecor.of(item.id).kind() == RoomDecor.Kind.TV;
         });
         if (spot == null) {
-            speak(her, kind == ACTIVITY_COOK ? "Нам нужна печь: она в разделе «Мебель»"
-                    : kind == ACTIVITY_MUSIC ? "Нам нужен джукбокс: он в разделе «Мебель»" : "Нам нужен телевизор: он в разделе «Декор»");
+            speak(her, kind == ACTIVITY_COOK ? tr("Нам нужна печь: она в разделе «Мебель»", "We need a furnace: check the Furniture tab")
+                    : kind == ACTIVITY_MUSIC ? tr("Нам нужен джукбокс: он в разделе «Мебель»", "We need a jukebox: check the Furniture tab")
+                    : tr("Нам нужен телевизор: он в разделе «Декор»", "We need a TV: check the Decor tab"));
             return;
         }
         activity = new Activity(kind, spot.site(), spot.item(), null);
@@ -2170,11 +2177,11 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
 
     private List<String> activityLines(int kind) {
         return switch (kind) {
-            case ACTIVITY_COOK -> AltukhaTalk.COOKING;
-            case ACTIVITY_MUSIC -> AltukhaTalk.MUSIC;
-            case ACTIVITY_TV -> AltukhaTalk.MOVIE;
-            case ACTIVITY_DATE -> AltukhaTalk.DATE;
-            default -> AltukhaTalk.PLAY;
+            case ACTIVITY_COOK -> AltukhaTalk.cooking();
+            case ACTIVITY_MUSIC -> AltukhaTalk.music();
+            case ACTIVITY_TV -> AltukhaTalk.movie();
+            case ACTIVITY_DATE -> AltukhaTalk.date();
+            default -> AltukhaTalk.play();
         };
     }
 
@@ -2208,18 +2215,18 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         }
         if (current.kind == ACTIVITY_KISS) {
             addBond(1);
-            speak(view.altukha, "Ещё увидимся за ужином");
+            speak(view.altukha, tr("Ещё увидимся за ужином", "See you at dinner"));
             return;
         }
         if (current.kind == ACTIVITY_DATE) {
             addBond(4);
             heartsAt(view.altukha);
-            say("Хорошо посидели вдвоём. Отношения +4", MenuKit.GOLD);
+            say(tr("Хорошо посидели вдвоём. Отношения +4", "Nice time together. Bond +4"), MenuKit.GOLD);
             return;
         }
         if (current.kind == ACTIVITY_HUG) {
             addBond(2);
-            say("Обнялись. Отношения +2", MenuKit.GOLD);
+            say(tr("Обнялись. Отношения +2", "Shared a hug. Bond +2"), MenuKit.GOLD);
             return;
         }
         addBond(3);
@@ -2228,13 +2235,13 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
                 for (String id : each.pets) info(id).feed(15.0F);
             }
             store.save();
-            say(store.couple ? "Поужинали вместе, питомцам тоже досталось. Отношения +3" : "Ужин готов: все питомцы немного наелись. Дружба +3", MenuKit.GOLD);
+            say(store.couple ? tr("Поужинали вместе, питомцам тоже досталось. Отношения +3", "Had dinner together, pets got some too. Bond +3") : tr("Ужин готов: все питомцы немного наелись. Дружба +3", "Dinner is ready: all pets had a snack. Friendship +3"), MenuKit.GOLD);
         } else if (current.pet != null) {
             info(current.pet.id).love += 2;
             store.save();
-            say("Поиграли с питомцем. Любовь +2, дружба +3", MenuKit.GOLD);
+            say(tr("Поиграли с питомцем. Любовь +2, дружба +3", "Played with the pet. Love +2, friendship +3"), MenuKit.GOLD);
         } else {
-            say("Хорошо провели время. Дружба +3", MenuKit.GOLD);
+            say(tr("Хорошо провели время. Дружба +3", "Had a great time. Friendship +3"), MenuKit.GOLD);
         }
     }
 
@@ -2284,7 +2291,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
                     if (price > 0L) CasinoWallet.refund(price);
                     store.save();
                     sound(SoundEvents.ENTITY_ITEM_FRAME_REMOVE_ITEM);
-                    say("Снято со стены", MenuKit.SOFT);
+                    say(tr("Снято со стены", "Removed from wall"), MenuKit.SOFT);
                     return;
                 }
             }
@@ -2301,7 +2308,7 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
         if (price > 0L) CasinoWallet.refund(price);
         store.save();
         sound(SoundEvents.BLOCK_WOOD_BREAK);
-        say("+" + price + " коинов", MenuKit.SOFT);
+        say("+" + price + tr(" коинов", " coins"), MenuKit.SOFT);
     }
 
     private void sound(SoundEvent sound) {
@@ -2393,9 +2400,19 @@ final class RoomScreen extends Screen implements ru.recoin.implement.screens.Rec
     private record Spot(RoomView.Site site, RoomStore.Placed item) {
     }
 
-    private record Entry(String id, String name, long price, int limit) {
+    private record Entry(String id, String nameRu, String nameEn, long price, int limit) {
+        Entry(String id, String name, long price, int limit) {
+            this(id, name, name, price, limit);
+        }
+
+        String name() {
+            return tr(nameRu, nameEn);
+        }
     }
 
-    private record Theme(String name, Item item, long price) {
+    private record Theme(String nameRu, String nameEn, Item item, long price) {
+        String name() {
+            return tr(nameRu, nameEn);
+        }
     }
 }

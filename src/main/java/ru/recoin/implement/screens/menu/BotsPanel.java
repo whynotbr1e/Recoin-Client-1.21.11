@@ -40,7 +40,8 @@ public final class BotsPanel {
     private static final float CHAT_PADDING = 8;
     private static final float NOTICE_LINE = 17;
     private static final Pattern LINE_BREAK = Pattern.compile("\\R");
-    private static final String[] TABS = {"Чат", "Инвентарь", "Настройки", "Общее", "Модули", "Уведомления", "Экран"};
+    private static final String[] TABS_RU = {"Чат", "Инвентарь", "Настройки", "Общее", "Модули", "Уведомления", "Экран"};
+    private static final String[] TABS_EN = {"Chat", "Inventory", "Settings", "General", "Modules", "Alerts", "Screen"};
     private static final int NAME = 0, ADDRESS = 1, CHAT = 2, BROADCAST = 3;
     private static final int PASSWORD = 4, COMMAND = 5;
 
@@ -96,16 +97,22 @@ public final class BotsPanel {
         for (BotSession session : sessions) if (!forgotten.contains(session.getName())) known.putIfAbsent(session.getName(), session.getAddress());
         BotSession current = resolveSelected(sessions);
         syncSettings();
+        boolean ru = MenuDescriptionLocalizer.isRussian();
         long online = sessions.stream().filter(value -> value.getState() == BotSession.State.PLAYING).count();
-        MenuKit.leftCentered(matrix, MenuStyle.font(8), "В игре: " + online + " из " + known.size(), x + 2, y + 11, MenuStyle.MUTED);
+        MenuKit.leftCentered(matrix, MenuStyle.font(9.5F),
+                online + (ru ? " в игре · " : " in game · ") + known.size() + (ru ? " аккаунтов" : " accounts"),
+                x + 2, y + 11, MenuStyle.MUTED);
         boolean canConnect = known.keySet().stream().anyMatch(name -> {
             BotSession session = BotSessions.find(name);
             return session == null || session.getState() == BotSession.State.DISCONNECTED;
         });
         boolean canDisconnect = sessions.stream().anyMatch(session -> !session.isActive() && session.getState() != BotSession.State.DISCONNECTED);
-        button(matrix, "Toolbar:connect", new Rect(x + width - 169, y, 81, 22), null, "Включить всех", MenuKit.Kind.SECONDARY, canConnect, mouseX, mouseY);
-        button(matrix, "Toolbar:disconnect", new Rect(x + width - 82, y, 82, 22), null, "Отключить всех", MenuKit.Kind.DANGER, canDisconnect, mouseX, mouseY);
-        renderSidebar(matrix, sessions, x, y + 34, SIDEBAR_W, height - 50, mouseX, mouseY);
+        button(matrix, "Toolbar:connect", new Rect(x + width - 177, y, 86, 22), null,
+                ru ? "Включить всех" : "Connect all", MenuKit.Kind.SECONDARY, canConnect, mouseX, mouseY);
+        button(matrix, "Toolbar:disconnect", new Rect(x + width - 86, y, 86, 22), null,
+                ru ? "Отключить всех" : "Disconnect all", MenuKit.Kind.DANGER, canDisconnect, mouseX, mouseY);
+        MenuStyle.separator(matrix, x, y + 29, width, false);
+        renderSidebar(matrix, sessions, x, y + 37, SIDEBAR_W, height - 51, mouseX, mouseY);
 
         float mx = x + SIDEBAR_W + GAP;
         float mw = width - SIDEBAR_W - GAP;
@@ -154,12 +161,13 @@ public final class BotsPanel {
 
     private void renderSidebar(MatrixStack matrix, List<BotSession> sessions, float x, float y, float w, float h,
                                int mouseX, int mouseY) {
+        boolean ru = MenuDescriptionLocalizer.isRussian();
         MenuStyle.fill(matrix, x, y, w, h, 8, MenuStyle.card());
-        MenuKit.caption(matrix, "Боты", x + 10, y + 9);
+        MenuKit.caption(matrix, ru ? "Боты" : "Bots", x + 10, y + 9);
         long playing = sessions.stream().filter(s -> s.getState() == BotSession.State.PLAYING).count();
         String counter = playing + "/" + sessions.size();
-        FontRenderer counterFont = MenuStyle.medium(6.5F);
-        MenuKit.tag(matrix, counter, x + w - 10 - counterFont.getStringWidth(counter) - 9, y + 12, MenuStyle.accent());
+        FontRenderer counterFont = MenuStyle.medium(8.0F);
+        MenuKit.tag(matrix, counter, x + w - 10 - counterFont.getStringWidth(counter) - 10, y + 12, MenuStyle.accent());
 
         float formH = 3 * MenuKit.CONTROL_H + 2 * 4 + 10;
         list = new Rect(x + 4, y + 24, w - 8, h - 24 - formH - 6);
@@ -182,7 +190,7 @@ public final class BotsPanel {
             if (names.isEmpty()) {
                 MenuKit.icon(matrix, "\uE0BE", list.x + list.width / 2, list.y + list.height / 2 - 12, 13,
                         ColorUtil.multAlpha(MenuStyle.MUTED, 0.45F));
-                MenuKit.centered(matrix, MenuStyle.font(7.5F), "Пока пусто", list.x + list.width / 2, list.y + list.height / 2 + 6,
+                MenuKit.centered(matrix, MenuStyle.font(9.5F), ru ? "Пока пусто" : "Empty", list.x + list.width / 2, list.y + list.height / 2 + 6,
                         MenuStyle.MUTED);
             }
         } finally {
@@ -193,12 +201,13 @@ public final class BotsPanel {
         float fieldW = w - 16;
         fields[NAME] = new Rect(x + 8, fy + 4, fieldW, MenuKit.CONTROL_H);
         fields[ADDRESS] = new Rect(x + 8, fields[NAME].y + MenuKit.CONTROL_H + 4, fieldW, MenuKit.CONTROL_H);
-        field(matrix, fields[NAME].x, fields[NAME].y, fieldW, MenuKit.CONTROL_H, inputs[NAME], "Ник бота", editing == NAME, selectAll);
-        field(matrix, fields[ADDRESS].x, fields[ADDRESS].y, fieldW, MenuKit.CONTROL_H, inputs[ADDRESS], "Адрес сервера",
-                editing == ADDRESS, selectAll);
+        field(matrix, fields[NAME].x, fields[NAME].y, fieldW, MenuKit.CONTROL_H, inputs[NAME],
+                ru ? "Ник бота" : "Bot nickname", editing == NAME, selectAll);
+        field(matrix, fields[ADDRESS].x, fields[ADDRESS].y, fieldW, MenuKit.CONTROL_H, inputs[ADDRESS],
+                ru ? "Адрес сервера" : "Server address", editing == ADDRESS, selectAll);
         Rect connect = new Rect(x + 8, fields[ADDRESS].y + MenuKit.CONTROL_H + 4, fieldW, MenuKit.CONTROL_H);
         boolean ready = !inputs[NAME].isBlank() && !inputs[ADDRESS].isBlank();
-        button(matrix, "Connect", connect, null, "Подключить", MenuKit.Kind.PRIMARY, ready, mouseX, mouseY);
+        button(matrix, "Connect", connect, null, ru ? "Подключить" : "Connect", MenuKit.Kind.PRIMARY, ready, mouseX, mouseY);
     }
 
     private static Identifier skinOf(BotSession session) {
@@ -239,10 +248,11 @@ public final class BotsPanel {
 
         float tx = ax + avatar + 7;
         float textW = row.x + row.width - tx - 6;
-        String nick = MenuStyle.fitMedium(session.getName(), textW - (session.isActive() ? 18 : 0), 8.5F);
-        MenuKit.leftCentered(matrix, MenuStyle.medium(8.5F), nick, tx, row.y + 11, MenuStyle.TEXT);
+        String nick = MenuStyle.fitMedium(session.getName(), textW - (session.isActive() ? 22 : 0), 10.0F);
+        MenuKit.leftCentered(matrix, MenuStyle.medium(10.0F), nick, tx, row.y + 11, MenuStyle.TEXT);
         if (session.isActive()) {
-            MenuKit.tag(matrix, "ты", tx + MenuStyle.medium(8.5F).getStringWidth(nick) + 4, row.y + 11, MenuStyle.accent());
+            MenuKit.tag(matrix, MenuDescriptionLocalizer.isRussian() ? "вы" : "you",
+                    tx + MenuStyle.medium(10.0F).getStringWidth(nick) + 4, row.y + 11, MenuStyle.accent());
         }
         String sub;
         int subColor = MenuStyle.MUTED;
@@ -254,11 +264,12 @@ public final class BotsPanel {
             sub = singleLine(stateText(session));
             subColor = ColorUtil.multAlpha(stateColor, 0.9F);
         }
-        MenuKit.leftCentered(matrix, MenuStyle.font(7), MenuStyle.fit(sub, textW, 7), tx, row.y + 23, subColor);
+        MenuKit.leftCentered(matrix, MenuStyle.font(8.5F), MenuStyle.fit(sub, textW, 8.5F), tx, row.y + 23, subColor);
     }
 
     private void renderTabs(MatrixStack matrix, float x, float y, float w, int mouseX, int mouseY) {
-        for (int i = 0; i < TABS.length; i++) {
+        String[] tabs = MenuDescriptionLocalizer.isRussian() ? TABS_RU : TABS_EN;
+        for (int i = 0; i < tabs.length; i++) {
             int row = i < 4 ? 0 : 1;
             int columns = row == 0 ? 4 : 3;
             int column = row == 0 ? i : i - 4;
@@ -275,54 +286,59 @@ public final class BotsPanel {
                         ColorUtil.multAlpha(MenuStyle.accent(), pick * 0.14F));
             }
             int color = i == tab ? MenuStyle.TEXT : ColorUtil.overCol(MenuStyle.MUTED, MenuStyle.TEXT, hv * 0.6F);
-            MenuKit.centered(matrix, MenuStyle.medium(7.5F), TABS[i], rect.x + rect.width / 2, rect.y + rect.height / 2, color);
+            MenuKit.centered(matrix, MenuStyle.medium(9.0F), tabs[i], rect.x + rect.width / 2, rect.y + rect.height / 2, color);
         }
     }
 
     private void renderNoBot(MatrixStack matrix, boolean empty, float x, float y, float w, float h) {
+        boolean ru = MenuDescriptionLocalizer.isRussian();
         MenuStyle.fill(matrix, x, y, w, h, 8, MenuStyle.card());
         float cx = x + w / 2;
         float cy = y + h / 2 - 8;
         MenuKit.icon(matrix, "\uE0BE", cx, cy - 16, 16, ColorUtil.multAlpha(MenuStyle.MUTED, 0.45F));
-        String title = empty ? "Ботов пока нет" : selected == null ? "Выберите бота слева" : "Бот не подключён";
-        String hint = empty ? "Введите ник бота и адрес сервера" : selected == null ? "" : "Нажмите «Подключить» над вкладками";
+        String title = empty ? MenuKit.tr("Ботов пока нет", "No bots yet") : selected == null ? MenuKit.tr("Выберите бота слева", "Select a bot on the left") : MenuKit.tr("Бот не подключён", "Bot is not connected");
+        String hint = empty ? MenuKit.tr("Введите ник бота и адрес сервера", "Enter a bot nickname and server address") : selected == null ? "" : MenuKit.tr("Нажмите «Подключить» над вкладками", "Click Connect above the tabs");
         MenuKit.centered(matrix, MenuStyle.medium(9.5F), title, cx, cy + 6, MenuStyle.TEXT);
         MenuKit.centered(matrix, MenuStyle.font(8), hint, cx, cy + 19, MenuStyle.MUTED);
         if (empty) {
-            FontRenderer small = MenuStyle.font(7);
-            float tabWidth = MenuStyle.medium(6.5F).getStringWidth("Tab") + 8;
-            float enterWidth = MenuStyle.medium(6.5F).getStringWidth("Enter") + 8;
-            float total = tabWidth + 4 + small.getStringWidth("поле") + 12 + enterWidth + 4 + small.getStringWidth("подключить");
+            String fieldWord = ru ? "поле" : "field";
+            String connectWord = ru ? "подключить" : "connect";
+            FontRenderer small = MenuStyle.font(8.5F);
+            float tabWidth = MenuStyle.medium(8.0F).getStringWidth("Tab") + 9;
+            float enterWidth = MenuStyle.medium(8.0F).getStringWidth("Enter") + 9;
+            float total = tabWidth + 4 + small.getStringWidth(fieldWord) + 12 + enterWidth + 4 + small.getStringWidth(connectWord);
             float hx = cx - total / 2;
-            float hy = cy + 36;
+            float hy = cy + 38;
             hx += MenuKit.keycap(matrix, "Tab", hx, hy) + 4;
-            MenuKit.leftCentered(matrix, small, "поле", hx, hy, MenuStyle.MUTED);
-            hx += small.getStringWidth("поле") + 12;
+            MenuKit.leftCentered(matrix, small, fieldWord, hx, hy, MenuStyle.MUTED);
+            hx += small.getStringWidth(fieldWord) + 12;
             hx += MenuKit.keycap(matrix, "Enter", hx, hy) + 4;
-            MenuKit.leftCentered(matrix, small, "подключить", hx, hy, MenuStyle.MUTED);
+            MenuKit.leftCentered(matrix, small, connectWord, hx, hy, MenuStyle.MUTED);
         }
     }
 
     private void renderBotHeader(MatrixStack matrix, BotSession session, float x, float y, float w, int mouseX, int mouseY) {
+        boolean ru = MenuDescriptionLocalizer.isRussian();
         float h = 36;
         MenuStyle.fill(matrix, x, y, w, h, 8, MenuStyle.card());
         int stateColor = stateColor(session);
-        FontRenderer title = MenuStyle.medium(9.5F);
-        float actionsW = !session.isActive() && session.getState() == BotSession.State.PLAYING ? 157 : 100;
-        String name = MenuStyle.fitMedium(session.getName(), w - actionsW - 65, 9.5F);
+        FontRenderer title = MenuStyle.medium(11.0F);
+        float actionsW = !session.isActive() && session.getState() == BotSession.State.PLAYING ? 162 : 104;
+        String name = MenuStyle.fitMedium(session.getName(), w - actionsW - 65, 11.0F);
         MenuKit.leftCentered(matrix, title, name, x + 10, y + 12, MenuStyle.TEXT);
         String state = switch (session.getState()) {
-            case PLAYING -> "в игре";
-            case DISCONNECTED -> "отключён";
-            default -> "вход";
+            case PLAYING -> ru ? "в игре" : "in game";
+            case DISCONNECTED -> ru ? "отключён" : "offline";
+            default -> ru ? "вход" : "joining";
         };
         MenuKit.tag(matrix, state,
                 x + 16 + title.getStringWidth(name), y + 12, stateColor);
         String info = session.getState() == BotSession.State.DISCONNECTED ? session.getStatus() : session.getAddress();
         ClientPlayerEntity player = session.getPlayer();
         if (session.getState() == BotSession.State.PLAYING && player != null) {
-            info += String.format(Locale.ROOT, "   %.0f HP   %d еды   %d %d %d   %.1f мс", session.health(),
-                    player.getHungerManager().getFoodLevel(), player.getBlockX(), player.getBlockY(), player.getBlockZ(),
+            info += String.format(Locale.ROOT, ru ? "   %.0f HP   %d еды   %d %d %d   %.1f мс" : "   %.0f HP   %d food   %d %d %d   %.1f ms",
+                    session.health(), player.getHungerManager().getFoodLevel(),
+                    player.getBlockX(), player.getBlockY(), player.getBlockZ(),
                     session.getTickMillis());
         }
         MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(singleLine(info), w - 20, 7.5F), x + 10, y + 29,
@@ -330,30 +346,34 @@ public final class BotsPanel {
 
         float right = x + w - 8;
         if (session.getState() != BotSession.State.DISCONNECTED) {
-            Rect disconnect = new Rect(right - 70, y + 3, 70, 18);
-            button(matrix, "Disconnect:" + session.getName(), disconnect, null, "Отключить", MenuKit.Kind.DANGER, true, mouseX, mouseY);
+            Rect disconnect = new Rect(right - 74, y + 3, 74, 18);
+            button(matrix, "Disconnect:" + session.getName(), disconnect, null,
+                    ru ? "Отключить" : "Disconnect", MenuKit.Kind.DANGER, true, mouseX, mouseY);
             right = disconnect.x - 5;
         } else {
-            Rect reconnect = new Rect(right - 92, y + 3, 92, 18);
-            button(matrix, "Reconnect:" + session.getName(), reconnect, null, "Переподключить", MenuKit.Kind.PRIMARY, true, mouseX, mouseY);
+            Rect reconnect = new Rect(right - 96, y + 3, 96, 18);
+            button(matrix, "Reconnect:" + session.getName(), reconnect, null,
+                    ru ? "Переподключить" : "Reconnect", MenuKit.Kind.PRIMARY, true, mouseX, mouseY);
             right = reconnect.x - 5;
         }
         if (!session.isActive() && session.getState() == BotSession.State.PLAYING) {
-            Rect control = new Rect(right - 74, y + 3, 74, 18);
-            button(matrix, "Switch:" + session.getName(), control, null, "Управлять", MenuKit.Kind.SECONDARY, true, mouseX, mouseY);
+            Rect control = new Rect(right - 76, y + 3, 76, 18);
+            button(matrix, "Switch:" + session.getName(), control, null,
+                    ru ? "Управлять" : "Control", MenuKit.Kind.SECONDARY, true, mouseX, mouseY);
         }
     }
 
     private void renderOfflineHeader(MatrixStack matrix, float x, float y, float w, int mouseX, int mouseY) {
+        boolean ru = MenuDescriptionLocalizer.isRussian();
         MenuStyle.fill(matrix, x, y, w, 36, 8, MenuStyle.card());
-        MenuKit.leftCentered(matrix, MenuStyle.medium(9.5F), selected == null ? "Выберите бота" : selected,
+        MenuKit.leftCentered(matrix, MenuStyle.medium(11.0F), selected == null ? (ru ? "Выберите бота" : "Select a bot") : selected,
                 x + 10, y + 12, MenuStyle.TEXT);
         if (selected == null) return;
         String reason = BotPreferences.disconnectReason(selected);
-        MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(reason.isBlank() ? "Не подключён" : singleLine(reason), w - 20, 7.5F),
+        MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(reason.isBlank() ? MenuKit.tr("Не подключён", "Not connected") : singleLine(reason), w - 20, 7.5F),
                 x + 10, y + 29, reason.isBlank() ? MenuStyle.MUTED : MenuKit.RED);
         button(matrix, "Reconnect:" + selected, new Rect(x + w - 100, y + 3, 92, 18), null,
-                "Подключить", MenuKit.Kind.PRIMARY, true, mouseX, mouseY);
+                MenuKit.tr("Подключить", "Connect"), MenuKit.Kind.PRIMARY, true, mouseX, mouseY);
     }
 
     private void renderChat(MatrixStack matrix, BotSession session, float x, float y, float w, float h, int mouseX, int mouseY) {
@@ -377,7 +397,7 @@ public final class BotsPanel {
         chatSmooth = (float) MathUtil.interpolateSmooth(2, chatSmooth, chatScroll);
         chatSmooth = Math.max(0, Math.min(maximum, chatSmooth));
         if (lines.isEmpty()) {
-            MenuKit.centered(matrix, MenuStyle.font(8), session.getState() == BotSession.State.PLAYING ? "Чат пока пуст" : "Бот не в игре",
+            MenuKit.centered(matrix, MenuStyle.font(8), session.getState() == BotSession.State.PLAYING ? MenuKit.tr("Чат пока пуст", "Chat is empty") : MenuKit.tr("Бот не в игре", "Bot is not in game"),
                     x + w / 2, y + historyArea.height / 2, MenuStyle.MUTED);
         } else {
             var scissor = Main.getInstance().getScissorManager();
@@ -401,10 +421,10 @@ public final class BotsPanel {
         float iy = y + h - inputH;
         fields[CHAT] = new Rect(x, iy, w - sendW - 5, inputH);
         boolean playing = session.getState() == BotSession.State.PLAYING;
-        field(matrix, x, iy, fields[CHAT].width, inputH, inputs[CHAT], playing ? "Сообщение или /команда от " + session.getName()
-                : "Бот не в игре", editing == CHAT, selectAll);
+        field(matrix, x, iy, fields[CHAT].width, inputH, inputs[CHAT], playing ? MenuKit.tr("Сообщение или /команда от ", "Message or /command from ") + session.getName()
+                : MenuKit.tr("Бот не в игре", "Bot is not in game"), editing == CHAT, selectAll);
         Rect send = new Rect(x + w - sendW, iy, sendW, inputH);
-        button(matrix, "Send", send, null, "Отправить", MenuKit.Kind.PRIMARY, playing && !inputs[CHAT].isBlank(), mouseX, mouseY);
+        button(matrix, "Send", send, null, MenuKit.tr("Отправить", "Send"), MenuKit.Kind.PRIMARY, playing && !inputs[CHAT].isBlank(), mouseX, mouseY);
     }
 
     private void renderInventory(DrawContext context, MatrixStack matrix, BotSession session, float x, float y, float w, float h,
@@ -412,15 +432,15 @@ public final class BotsPanel {
         ClientPlayerEntity player = session.getPlayer();
         MenuStyle.fill(matrix, x, y, w, h, 8, MenuStyle.card());
         if (session.getState() != BotSession.State.PLAYING || player == null) {
-            MenuKit.centered(matrix, MenuStyle.font(8), "Бот не в игре", x + w / 2, y + h / 2, MenuStyle.MUTED);
+            MenuKit.centered(matrix, MenuStyle.font(8), MenuKit.tr("Бот не в игре", "Bot is not in game"), x + w / 2, y + h / 2, MenuStyle.MUTED);
             return;
         }
         List<Slot> slots = player.playerScreenHandler.slots;
         int hotbar = player.getInventory().getSelectedSlot();
         float gridX = x + 10 + SLOT_PITCH + 8;
         float gridY = y + 18;
-        MenuKit.caption(matrix, "Броня", x + 10, y + 7);
-        MenuKit.caption(matrix, "Инвентарь", gridX, y + 7);
+        MenuKit.caption(matrix, MenuKit.tr("Броня", "Armor"), x + 10, y + 7);
+        MenuKit.caption(matrix, MenuKit.tr("Инвентарь", "Inventory"), gridX, y + 7);
         Slot hovered = null;
         for (int id = 5; id <= 8; id++) {
             if (drawSlot(context, matrix, slots, id, x + 10, gridY + (id - 5) * SLOT_PITCH, false, mouseX, mouseY)) hovered = slots.get(id);
@@ -440,20 +460,20 @@ public final class BotsPanel {
 
         float statsY = hotbarY + SLOT_PITCH + 10;
         int armor = player.getArmor();
-        String stats = String.format(Locale.ROOT, "%.0f HP   %d еды   %d брони   %d ур.", session.health(),
+        String stats = String.format(Locale.ROOT, MenuKit.tr("%.0f HP   %d еды   %d брони   %d ур.", "%.0f HP   %d food   %d armor   %d lvl"), session.health(),
                 player.getHungerManager().getFoodLevel(), armor, player.experienceLevel);
         MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), stats, gridX, statsY, MenuStyle.MUTED);
-        MenuKit.leftCentered(matrix, MenuStyle.font(7), "ЛКМ: выбрать, ПКМ: выбросить стопку", gridX, statsY + 12,
+        MenuKit.leftCentered(matrix, MenuStyle.font(7), MenuKit.tr("ЛКМ — выбрать, ПКМ — выбросить стак", "LMB — select, RMB — drop stack"), gridX, statsY + 12,
                 ColorUtil.multAlpha(MenuStyle.MUTED, 0.7F));
 
         float sideX = gridX + 9 * SLOT_PITCH + 10;
         float sideW = x + w - 8 - sideX;
         Slot focus = hovered != null ? hovered : selectedSlot >= 0 && selectedSlot < slots.size() ? slots.get(selectedSlot) : null;
         ItemStack stack = focus == null ? ItemStack.EMPTY : focus.getStack();
-        MenuKit.caption(matrix, "Предмет", sideX, y + 7);
+        MenuKit.caption(matrix, MenuKit.tr("Предмет", "Item"), sideX, y + 7);
         MenuStyle.fill(matrix, sideX, gridY, sideW, 34, 6, MenuKit.FIELD);
         if (stack.isEmpty()) {
-            MenuKit.centered(matrix, MenuStyle.font(7.5F), "Пусто", sideX + sideW / 2, gridY + 17, MenuStyle.MUTED);
+            MenuKit.centered(matrix, MenuStyle.font(7.5F), MenuKit.tr("Пусто", "Empty"), sideX + sideW / 2, gridY + 17, MenuStyle.MUTED);
         } else {
             context.drawItem(stack, Math.round(sideX + 6), Math.round(gridY + 9));
             FontRenderer font = MenuStyle.medium(7.5F);
@@ -463,14 +483,14 @@ public final class BotsPanel {
         }
         boolean hasSelection = selectedSlot >= 0 && selectedSlot < slots.size() && slots.get(selectedSlot).hasStack();
         float by = gridY + 40;
-        String[][] actions = {{"Drop", "Выбросить"}, {"DropOne", "Выбросить 1"}, {"Hand", "Взять в руку"}, {"Move", "Переложить"}};
+        String[][] actions = {{"Drop", MenuKit.tr("Выбросить", "Drop")}, {"DropOne", MenuKit.tr("Выбросить 1", "Drop 1")}, {"Hand", MenuKit.tr("Взять в руку", "Hold")}, {"Move", MenuKit.tr("Переложить", "Quick move")}};
         for (String[] action : actions) {
             Rect rect = new Rect(sideX, by, sideW, 17);
             button(matrix, "Inv:" + action[0], rect, null, action[1], MenuKit.Kind.SECONDARY, hasSelection, mouseX, mouseY);
             by += 19;
         }
         Rect dropAll = new Rect(sideX, by + 2, sideW, 17);
-        button(matrix, "Inv:DropAll", dropAll, null, "Выбросить всё", MenuKit.Kind.DANGER, true, mouseX, mouseY);
+        button(matrix, "Inv:DropAll", dropAll, null, MenuKit.tr("Выбросить всё", "Drop all"), MenuKit.Kind.DANGER, true, mouseX, mouseY);
     }
 
     private boolean drawSlot(DrawContext context, MatrixStack matrix, List<Slot> slots, int id, float sx, float sy, boolean held,
@@ -516,7 +536,7 @@ public final class BotsPanel {
             if (onProgress > 0.01F) MenuStyle.fill(matrix, cx, cy, cardW, cardH, 8, ColorUtil.multAlpha(MenuStyle.accent(), onProgress * 0.09F));
             MenuKit.leftCentered(matrix, MenuStyle.medium(9), MenuStyle.fitMedium(module, cardW - 84, 9), cx + 12, cy + 16,
                     usable ? MenuStyle.TEXT : MenuStyle.MUTED);
-            String sub = !usable ? "Бот не в игре" : on ? "Работает" : "Выключен";
+            String sub = !usable ? MenuKit.tr("Бот не в игре", "Bot is not in game") : on ? MenuKit.tr("Работает", "Running") : MenuKit.tr("Выключена", "Disabled");
             MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), sub, cx + 12, cy + 31,
                     on && usable ? MenuKit.GREEN : MenuStyle.MUTED);
             MenuStyle.toggle(matrix, cx + cardW - 36, cy + cardH / 2 - 6, onProgress);
@@ -525,15 +545,15 @@ public final class BotsPanel {
             buttons.put("ModuleSettings:" + module + ":" + session.getName(), new Hit(settings, null, usable));
         }
         if (modules.isEmpty()) {
-            MenuKit.centered(matrix, MenuStyle.font(8), "Нет функций для ботов", x + w / 2, y + h / 2, MenuStyle.MUTED);
+            MenuKit.centered(matrix, MenuStyle.font(8), MenuKit.tr("Нет функций для ботов", "No bot modules available"), x + w / 2, y + h / 2, MenuStyle.MUTED);
             return;
         }
         float rows = (float) Math.ceil(modules.size() / 2.0F);
         float by = y + rows * (cardH + 8) + 4;
         float half = (w - 8) / 2;
-        button(matrix, "BotAll:on:" + session.getName(), new Rect(x, by, half, 20), null, "Включить все", MenuKit.Kind.SECONDARY, usable,
+        button(matrix, "BotAll:on:" + session.getName(), new Rect(x, by, half, 20), null, MenuKit.tr("Включить все", "Enable all"), MenuKit.Kind.SECONDARY, usable,
                 mouseX, mouseY);
-        button(matrix, "BotAll:off:" + session.getName(), new Rect(x + half + 8, by, half, 20), null, "Выключить все", MenuKit.Kind.SECONDARY,
+        button(matrix, "BotAll:off:" + session.getName(), new Rect(x + half + 8, by, half, 20), null, MenuKit.tr("Выключить все", "Disable all"), MenuKit.Kind.SECONDARY,
                 usable, mouseX, mouseY);
     }
 
@@ -541,8 +561,8 @@ public final class BotsPanel {
         long playing = sessions.stream().filter(s -> s.getState() == BotSession.State.PLAYING).count();
         long joining = sessions.stream().filter(s -> s.getState() == BotSession.State.CONNECTING || s.getState() == BotSession.State.LOGIN).count();
         double health = sessions.stream().filter(s -> s.getState() == BotSession.State.PLAYING).mapToDouble(BotSession::health).average().orElse(0);
-        String[][] stats = {{String.valueOf(sessions.size()), "всего"}, {String.valueOf(playing), "в игре"},
-                {String.valueOf(joining), "заходят"}, {playing == 0 ? "Нет данных" : String.format(Locale.ROOT, "%.0f", health), "средний HP"}};
+        String[][] stats = {{String.valueOf(sessions.size()), MenuKit.tr("всего", "total")}, {String.valueOf(playing), MenuKit.tr("в игре", "in game")},
+                {String.valueOf(joining), MenuKit.tr("заходят", "joining")}, {playing == 0 ? "—" : String.format(Locale.ROOT, "%.0f", health), MenuKit.tr("средний HP", "avg HP")}};
         int[] colors = {MenuStyle.TEXT, MenuKit.GREEN, MenuKit.AMBER, MenuStyle.accent()};
         float statW = (w - 24) / 4;
         for (int i = 0; i < stats.length; i++) {
@@ -554,40 +574,40 @@ public final class BotsPanel {
 
         float sy = y + 42;
         float half = (w - 8) / 2;
-        MenuKit.caption(matrix, "Подключение", x, sy);
+        MenuKit.caption(matrix, MenuKit.tr("Подключение", "Connection"), x, sy);
         long offline = known.keySet().stream().filter(name -> {
             BotSession session = BotSessions.find(name);
             return session == null || session.getState() == BotSession.State.DISCONNECTED;
         }).count();
         button(matrix, "All:connect", new Rect(x, sy + 10, half, 22), null,
-                "Включить всех ботов" + (offline > 0 ? " (" + offline + ")" : ""), MenuKit.Kind.PRIMARY, offline > 0, mouseX, mouseY);
-        button(matrix, "All:disconnect", new Rect(x + half + 8, sy + 10, half, 22), null, "Отключить всех ботов", MenuKit.Kind.DANGER,
+                MenuKit.tr("Включить всех ботов", "Connect all bots") + (offline > 0 ? " (" + offline + ")" : ""), MenuKit.Kind.PRIMARY, offline > 0, mouseX, mouseY);
+        button(matrix, "All:disconnect", new Rect(x + half + 8, sy + 10, half, 22), null, MenuKit.tr("Отключить всех ботов", "Disconnect all bots"), MenuKit.Kind.DANGER,
                 sessions.stream().anyMatch(s -> !s.isActive() && s.getState() != BotSession.State.DISCONNECTED), mouseX, mouseY);
 
         sy += 36;
-        MenuKit.caption(matrix, "Функции у всех ботов", x, sy);
+        MenuKit.caption(matrix, MenuKit.tr("Функции у всех ботов", "Modules on all bots"), x, sy);
         float my = sy + 10;
         for (String module : BotSessions.botModules()) {
             MenuStyle.fill(matrix, x, my, w, 22, 6, MenuStyle.card());
             long on = sessions.stream().filter(s -> s.getState() == BotSession.State.PLAYING && BotSessions.isModuleEnabled(s, module)).count();
             MenuKit.leftCentered(matrix, MenuStyle.medium(8.5F), module, x + 10, my + 11, MenuStyle.TEXT);
-            MenuKit.leftCentered(matrix, MenuStyle.font(7), "работает у " + on + " из " + playing,
+            MenuKit.leftCentered(matrix, MenuStyle.font(7), MenuKit.tr("работает у " + on + " из " + playing, "active on " + on + " of " + playing),
                     x + 16 + MenuStyle.medium(8.5F).getStringWidth(module), my + 11, MenuStyle.MUTED);
-            button(matrix, "Mass:off:" + module, new Rect(x + w - 74, my + 2, 70, 18), null, "Выкл всем", MenuKit.Kind.SECONDARY,
+            button(matrix, "Mass:off:" + module, new Rect(x + w - 74, my + 2, 70, 18), null, MenuKit.tr("Выкл всем", "Off all"), MenuKit.Kind.SECONDARY,
                     playing > 0, mouseX, mouseY);
-            button(matrix, "Mass:on:" + module, new Rect(x + w - 148, my + 2, 70, 18), null, "Вкл всем", MenuKit.Kind.SECONDARY,
+            button(matrix, "Mass:on:" + module, new Rect(x + w - 148, my + 2, 70, 18), null, MenuKit.tr("Вкл всем", "On all"), MenuKit.Kind.SECONDARY,
                     playing > 0, mouseX, mouseY);
             my += 26;
         }
 
         float by = Math.max(my + 4, y + h - MenuKit.CONTROL_H - 14);
-        MenuKit.caption(matrix, "Сообщение от всех ботов", x, by);
+        MenuKit.caption(matrix, MenuKit.tr("Сообщение от всех ботов", "Broadcast from all bots"), x, by);
         float iy = by + 10;
         float sendW = 96;
         fields[BROADCAST] = new Rect(x, iy, w - sendW - 5, MenuKit.CONTROL_H);
-        field(matrix, x, iy, fields[BROADCAST].width, MenuKit.CONTROL_H, inputs[BROADCAST], "Текст или /команда для каждого бота",
+        field(matrix, x, iy, fields[BROADCAST].width, MenuKit.CONTROL_H, inputs[BROADCAST], MenuKit.tr("Текст или /команда для каждого бота", "Text or /command for every bot"),
                 editing == BROADCAST, selectAll);
-        button(matrix, "Broadcast", new Rect(x + w - sendW, iy, sendW, MenuKit.CONTROL_H), null, "Всем отправить", MenuKit.Kind.PRIMARY,
+        button(matrix, "Broadcast", new Rect(x + w - sendW, iy, sendW, MenuKit.CONTROL_H), null, MenuKit.tr("Всем отправить", "Send all"), MenuKit.Kind.PRIMARY,
                 playing > 0 && !inputs[BROADCAST].isBlank(), mouseX, mouseY);
     }
 
@@ -608,7 +628,7 @@ public final class BotsPanel {
         icon(matrix, "bot", row.x + 18, row.y + row.height / 2, 13, MenuStyle.MUTED);
         MenuKit.leftCentered(matrix, MenuStyle.medium(8.5F), MenuStyle.fitMedium(name, row.width - 41, 8.5F),
                 row.x + 35, row.y + 11, MenuStyle.TEXT);
-        MenuKit.leftCentered(matrix, MenuStyle.font(7), "Не подключён", row.x + 35, row.y + 23, MenuStyle.MUTED);
+        MenuKit.leftCentered(matrix, MenuStyle.font(7), MenuKit.tr("Не подключён", "Not connected"), row.x + 35, row.y + 23, MenuStyle.MUTED);
         buttons.put(key, new Hit(row, list));
     }
 
@@ -623,7 +643,7 @@ public final class BotsPanel {
     private void renderSettings(MatrixStack matrix, float x, float y, float w, float h, int mouseX, int mouseY) {
         BotPreferences.Profile profile = BotPreferences.profile(selected);
         float half = (w - 8) / 2;
-        String[] labels = {"Пароль для входа", "Команда после входа"};
+        String[] labels = {MenuKit.tr("Пароль для входа", "Login password"), MenuKit.tr("Команда после входа", "Post-login command")};
         int[] indexes = {PASSWORD, COMMAND};
         for (int i = 0; i < indexes.length; i++) {
             int index = indexes[i];
@@ -632,18 +652,18 @@ public final class BotsPanel {
             MenuKit.caption(matrix, labels[i], fx + 2, fy + 3);
             fields[index] = new Rect(fx, fy + 14, half, 22);
             String shown = index == PASSWORD ? "•".repeat(inputs[index].length()) : inputs[index];
-            field(matrix, fx, fy + 14, half, 22, shown, "Не задано", editing == index, selectAll);
+            field(matrix, fx, fy + 14, half, 22, shown, MenuKit.tr("Не задано", "Not set"), editing == index, selectAll);
         }
         float toggleWidth = (w - 10) / 3;
         button(matrix, "Preference:autoLogin", new Rect(x, y + 52, toggleWidth, 20), null,
-                (profile.autoLogin ? "✓ " : "") + "Автовход", MenuKit.Kind.SECONDARY, true, mouseX, mouseY);
+                (profile.autoLogin ? "✓ " : "") + MenuKit.tr("Автовход", "Auto-login"), MenuKit.Kind.SECONDARY, true, mouseX, mouseY);
         button(matrix, "Preference:autoReconnect", new Rect(x + toggleWidth + 5, y + 52, toggleWidth, 20), null,
-                (profile.autoReconnect ? "✓ " : "") + "Перезаход", MenuKit.Kind.SECONDARY, true, mouseX, mouseY);
+                (profile.autoReconnect ? "✓ " : "") + MenuKit.tr("Перезаход", "Reconnect"), MenuKit.Kind.SECONDARY, true, mouseX, mouseY);
         button(matrix, "Preference:notifications", new Rect(x + (toggleWidth + 5) * 2, y + 52, toggleWidth, 20), null,
-                (profile.notifications ? "✓ " : "") + "Уведомления", MenuKit.Kind.SECONDARY, true, mouseX, mouseY);
-        button(matrix, "SaveSettings", new Rect(x, y + 83, w - 89, 23), null, "Сохранить настройки бота", MenuKit.Kind.PRIMARY, true, mouseX, mouseY);
+                (profile.notifications ? "✓ " : "") + MenuKit.tr("Уведомления", "Alerts"), MenuKit.Kind.SECONDARY, true, mouseX, mouseY);
+        button(matrix, "SaveSettings", new Rect(x, y + 83, w - 89, 23), null, MenuKit.tr("Сохранить настройки бота", "Save bot settings"), MenuKit.Kind.PRIMARY, true, mouseX, mouseY);
         BotSession session = BotSessions.find(selected);
-        button(matrix, "Forget", new Rect(x + w - 83, y + 83, 83, 23), null, "Удалить", MenuKit.Kind.DANGER,
+        button(matrix, "Forget", new Rect(x + w - 83, y + 83, 83, 23), null, MenuKit.tr("Удалить", "Delete"), MenuKit.Kind.DANGER,
                 session == null || !session.isActive(), mouseX, mouseY);
     }
 
@@ -653,7 +673,7 @@ public final class BotsPanel {
         profile.password = inputs[PASSWORD];
         profile.command = inputs[COMMAND].strip();
         BotPreferences.save();
-        say("Настройки " + selected + " сохранены", MenuKit.GREEN);
+        say(MenuKit.tr("Настройки " + selected + " сохранены", "Settings for " + selected + " saved"), MenuKit.GREEN);
     }
 
     private void renderNotifications(MatrixStack matrix, String name, float x, float y, float w, float h) {
@@ -661,7 +681,7 @@ public final class BotsPanel {
         List<BotPreferences.Notice> notices = BotPreferences.notices(name);
         if (notices.isEmpty()) {
             icon(matrix, "bell", x + w / 2, y + h / 2 - 13, 19, MenuStyle.MUTED);
-            MenuKit.centered(matrix, MenuStyle.font(8), "Здесь появятся события бота и фарма", x + w / 2, y + h / 2 + 12, MenuStyle.MUTED);
+            MenuKit.centered(matrix, MenuStyle.font(8), MenuKit.tr("Здесь появятся события бота и фарма", "Bot and farming events will appear here"), x + w / 2, y + h / 2 + 12, MenuStyle.MUTED);
             return;
         }
         historyArea = new Rect(x + CHAT_PADDING, y + CHAT_PADDING, w - 2 * CHAT_PADDING, h - 2 * CHAT_PADDING);
@@ -683,8 +703,8 @@ public final class BotsPanel {
     private void renderScreen(MatrixStack matrix, BotSession session, float x, float y, float w, float h, int mouseX, int mouseY) {
         MenuStyle.fill(matrix, x, y, w, h, 7, MenuStyle.card());
         icon(matrix, "monitor", x + w / 2, y + 26, 22, MenuStyle.accent());
-        MenuKit.centered(matrix, MenuStyle.medium(9), session.isActive() ? "Вы управляете этим ботом" : "Экран " + session.getName(), x + w / 2, y + 51, MenuStyle.TEXT);
-        String currentScreen = session.getScreen() == null ? "Игровой мир" : session.getScreen().getTitle().getString();
+        MenuKit.centered(matrix, MenuStyle.medium(9), session.isActive() ? MenuKit.tr("Вы управляете этим ботом", "You are controlling this bot") : MenuKit.tr("Экран ", "Screen of ") + session.getName(), x + w / 2, y + 51, MenuStyle.TEXT);
+        String currentScreen = session.getScreen() == null ? MenuKit.tr("Игровой мир", "Game world") : session.getScreen().getTitle().getString();
         MenuKit.centered(matrix, MenuStyle.font(7.5F), MenuStyle.fit(singleLine(currentScreen), w - 24, 7.5F), x + w / 2, y + 68,
                 MenuStyle.MUTED);
         if (session.getPlayer() != null) {
@@ -693,7 +713,7 @@ public final class BotsPanel {
             MenuKit.centered(matrix, MenuStyle.font(7), position, x + w / 2, y + 84, MenuStyle.MUTED);
         }
         button(matrix, "View:" + session.getName(), new Rect(x + w / 2 - 89, y + Math.min(h - 32, 105), 178, 23), null,
-                session.isActive() ? "Этот экран уже открыт" : "Открыть экран бота", MenuKit.Kind.PRIMARY,
+                session.isActive() ? MenuKit.tr("Этот экран уже открыт", "This screen is already open") : MenuKit.tr("Открыть экран бота", "Open bot screen"), MenuKit.Kind.PRIMARY,
                 !session.isActive() && session.getState() == BotSession.State.PLAYING, mouseX, mouseY);
     }
 
@@ -741,17 +761,17 @@ public final class BotsPanel {
 
     private static String worldName(ClientPlayerEntity player) {
         return switch (player.getEntityWorld().getRegistryKey().getValue().getPath()) {
-            case "the_nether" -> "незер";
-            case "the_end" -> "энд";
-            default -> "обычный мир";
+            case "the_nether" -> MenuKit.tr("незер", "nether");
+            case "the_end" -> MenuKit.tr("энд", "end");
+            default -> MenuKit.tr("обычный мир", "overworld");
         };
     }
 
     private String stateText(BotSession session) {
         return switch (session.getState()) {
-            case CONNECTING, LOGIN -> session.getStatus().isBlank() ? "заходит" : session.getStatus();
-            case PLAYING -> "в игре";
-            case DISCONNECTED -> "отключён" + (session.getStatus().isBlank() ? "" : ": " + session.getStatus());
+            case CONNECTING, LOGIN -> session.getStatus().isBlank() ? MenuKit.tr("заходит", "joining") : session.getStatus();
+            case PLAYING -> MenuKit.tr("в игре", "in game");
+            case DISCONNECTED -> MenuKit.tr("отключён", "offline") + (session.getStatus().isBlank() ? "" : ": " + session.getStatus());
         };
     }
 
@@ -840,7 +860,7 @@ public final class BotsPanel {
                 forgotten.add(name);
                 BotPreferences.forget(name);
                 selectBot(null);
-                say(name + " удалён из списка", MenuStyle.MUTED);
+                say(name + MenuKit.tr(" удалён из списка", " removed from list"), MenuStyle.MUTED);
             }
             case "ModuleSettings" -> {
                 BotSession session = BotSessions.find(parts[2]);
@@ -862,14 +882,14 @@ public final class BotsPanel {
                 if (session == null) return;
                 boolean enable = !BotSessions.isModuleEnabled(session, parts[1]);
                 BotSessions.setModule(session, parts[1], enable);
-                say(session.getName() + ": " + parts[1] + (enable ? " включена" : " выключена"), MenuStyle.MUTED);
+                say(session.getName() + ": " + parts[1] + (enable ? MenuKit.tr(" включена", " enabled") : MenuKit.tr(" выключена", " disabled")), MenuStyle.MUTED);
             }
             case "BotAll" -> {
                 BotSession session = BotSessions.find(parts[2]);
                 if (session == null) return;
                 boolean enable = parts[1].equals("on");
                 for (String module : BotSessions.botModules()) BotSessions.setModule(session, module, enable);
-                say(session.getName() + ": все функции " + (enable ? "включены" : "выключены"), MenuStyle.MUTED);
+                say(session.getName() + MenuKit.tr(": все функции ", ": all modules ") + (enable ? MenuKit.tr("включены", "enabled") : MenuKit.tr("выключены", "disabled")), MenuStyle.MUTED);
             }
             case "Mass" -> {
                 boolean enable = parts[1].equals("on");
@@ -879,7 +899,8 @@ public final class BotsPanel {
                     BotSessions.setModule(session, parts[2], enable);
                     count++;
                 }
-                say(parts[2] + (enable ? " включена" : " выключена") + " у " + count + " " + plural(count), MenuStyle.MUTED);
+                say(MenuKit.tr(parts[2] + (enable ? " включена" : " выключена") + " у " + count + " " + plural(count),
+                        parts[2] + (enable ? " enabled" : " disabled") + " on " + count + " " + plural(count)), MenuStyle.MUTED);
             }
             case "All", "Toolbar" -> {
                 if (parts[1].equals("connect")) connectAll();
@@ -888,22 +909,22 @@ public final class BotsPanel {
             case "Switch", "View" -> {
                 BotSession session = BotSessions.find(parts[1]);
                 if (session == null) return;
-                if (BotSessions.switchTo(session)) say("Теперь ты за " + session.getName(), MenuKit.GREEN);
-                else say(session.getName() + " ещё не в игре", MenuKit.AMBER);
+                if (BotSessions.switchTo(session)) say(MenuKit.tr("Теперь ты за ", "Now controlling ") + session.getName(), MenuKit.GREEN);
+                else say(session.getName() + MenuKit.tr(" ещё не в игре", " is not in game yet"), MenuKit.AMBER);
             }
             case "Disconnect" -> {
                 BotSession session = BotSessions.find(parts[1]);
                 if (session == null) return;
                 BotPreferences.pauseReconnect(session.getName(), true);
                 BotSessions.disconnect(session);
-                say(session.getName() + " выходит", MenuStyle.MUTED);
+                say(session.getName() + MenuKit.tr(" выходит", " disconnecting"), MenuStyle.MUTED);
             }
             case "Reconnect" -> {
                 String address = known.get(parts[1]);
                 if (address == null) return;
                 BotPreferences.pauseReconnect(parts[1], false);
                 String error = BotSessions.connect(parts[1], address);
-                say(error != null ? error : parts[1] + " заходит на " + address, error != null ? MenuKit.RED : MenuStyle.MUTED);
+                say(error != null ? error : parts[1] + MenuKit.tr(" заходит на ", " joining ") + address, error != null ? MenuKit.RED : MenuStyle.MUTED);
             }
             default -> {
             }
@@ -914,7 +935,7 @@ public final class BotsPanel {
         String name = inputs[NAME].strip();
         String address = inputs[ADDRESS].strip();
         if (name.isEmpty() || address.isEmpty()) {
-            say(name.isEmpty() ? "Впиши ник бота" : "Впиши адрес сервера", MenuKit.AMBER);
+            say(name.isEmpty() ? MenuKit.tr("Впиши ник бота", "Enter bot nickname") : MenuKit.tr("Впиши адрес сервера", "Enter server address"), MenuKit.AMBER);
             editing = name.isEmpty() ? NAME : ADDRESS;
             return;
         }
@@ -927,7 +948,7 @@ public final class BotsPanel {
         known.put(name, address);
         forgotten.remove(name);
         selectBot(name);
-        say(name + " заходит на " + address, MenuStyle.MUTED);
+        say(name + MenuKit.tr(" заходит на ", " joining ") + address, MenuStyle.MUTED);
         inputs[NAME] = "";
     }
 
@@ -942,8 +963,8 @@ public final class BotsPanel {
             if (error == null) count++;
             else lastError = error;
         }
-        if (count > 0) say("Заходят " + count + " " + plural(count), MenuKit.GREEN);
-        else say(lastError != null ? lastError : "Все боты уже в игре", lastError != null ? MenuKit.RED : MenuStyle.MUTED);
+        if (count > 0) say(MenuKit.tr("Заходят ", "Connecting ") + count + " " + plural(count), MenuKit.GREEN);
+        else say(lastError != null ? lastError : MenuKit.tr("Все боты уже в игре", "All bots are already in game"), lastError != null ? MenuKit.RED : MenuStyle.MUTED);
     }
 
     private void disconnectAll() {
@@ -955,14 +976,14 @@ public final class BotsPanel {
             BotSessions.disconnect(session);
             count++;
         }
-        say(count > 0 ? "Отключено " + count + " " + plural(count) : "Некого отключать", MenuStyle.MUTED);
+        say(count > 0 ? MenuKit.tr("Отключено ", "Disconnected ") + count + " " + plural(count) : MenuKit.tr("Некого отключать", "No bots to disconnect"), MenuStyle.MUTED);
     }
 
     private void sendChat(BotSession session) {
         String message = inputs[CHAT].strip();
         if (session == null || message.isEmpty()) return;
         if (session.getState() != BotSession.State.PLAYING) {
-            say(session.getName() + " не в игре", MenuKit.AMBER);
+            say(session.getName() + MenuKit.tr(" не в игре", " is not in game"), MenuKit.AMBER);
             return;
         }
         BotSessions.sendChat(session, message);
@@ -980,7 +1001,7 @@ public final class BotsPanel {
             count++;
         }
         inputs[BROADCAST] = "";
-        say(count > 0 ? "Отправлено от " + count + " " + plural(count) : "Нет ботов в игре", count > 0 ? MenuKit.GREEN : MenuKit.AMBER);
+        say(count > 0 ? MenuKit.tr("Отправлено от ", "Sent from ") + count + " " + plural(count) : MenuKit.tr("Нет ботов в игре", "No bots in game"), count > 0 ? MenuKit.GREEN : MenuKit.AMBER);
     }
 
     private void dropSlot(int slot, boolean stack) {
@@ -1002,7 +1023,7 @@ public final class BotsPanel {
                             SlotActionType.THROW, player);
                 }
             });
-            say(session.getName() + " выбросил всё", MenuStyle.MUTED);
+            say(session.getName() + MenuKit.tr(" выбросил всё", " dropped everything"), MenuStyle.MUTED);
             return;
         }
         if (selectedSlot < 0) return;
@@ -1041,6 +1062,7 @@ public final class BotsPanel {
     }
 
     private static String plural(int count) {
+        if (!MenuDescriptionLocalizer.isRussian()) return count == 1 ? "bot" : "bots";
         int mod10 = count % 10, mod100 = count % 100;
         if (mod10 == 1 && mod100 != 11) return "бот";
         if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "бота";

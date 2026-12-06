@@ -14,21 +14,22 @@ public final class RecordingPanel {
     private float width;
 
     public void render(MatrixStack matrix, float x, float y, float pageWidth, int mouseX, int mouseY) {
+        boolean ru = MenuDescriptionLocalizer.isRussian();
         GameRecording.State state = recording.state();
         String status = switch (state) {
-            case IDLE -> "Запись выключена";
-            case RECORDING -> "Запись идёт";
-            case SAVING -> "Сохранение записи…";
+            case IDLE -> ru ? "Запись выключена" : "Recording is off";
+            case RECORDING -> ru ? "Запись идёт" : "Recording in progress";
+            case SAVING -> ru ? "Сохранение записи…" : "Saving recording…";
         };
         int statusColor = state == GameRecording.State.RECORDING ? MenuKit.RED : MenuStyle.TEXT;
-        MenuKit.leftCentered(matrix, MenuStyle.medium(10), status, x + 2, y + 9, statusColor);
+        MenuKit.leftCentered(matrix, MenuStyle.medium(12), status, x + 2, y + 9, statusColor);
         left = x;
-        top = y + 23.0F;
-        width = Math.min(pageWidth, 240.0F);
-        button(matrix, 0, "Открыть расположение файлов", MenuKit.Kind.SECONDARY, true, mouseX, mouseY);
-        button(matrix, 1, "Включить запись · F9", MenuKit.Kind.PRIMARY,
+        top = y + 25.0F;
+        width = Math.min(pageWidth, 250.0F);
+        button(matrix, 0, ru ? "Открыть папку с записями" : "Open recordings folder", MenuKit.Kind.SECONDARY, true, mouseX, mouseY);
+        button(matrix, 1, ru ? "Включить запись · F9" : "Start recording · F9", MenuKit.Kind.PRIMARY,
                 state == GameRecording.State.IDLE, mouseX, mouseY);
-        button(matrix, 2, "Выключить запись · F10", state == GameRecording.State.RECORDING
+        button(matrix, 2, ru ? "Выключить запись · F10" : "Stop recording · F10", state == GameRecording.State.RECORDING
                 ? MenuKit.Kind.DANGER : MenuKit.Kind.SECONDARY,
                 state == GameRecording.State.RECORDING, mouseX, mouseY);
     }

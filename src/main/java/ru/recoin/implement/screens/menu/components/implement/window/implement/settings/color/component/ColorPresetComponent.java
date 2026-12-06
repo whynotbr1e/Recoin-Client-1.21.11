@@ -41,7 +41,10 @@ public class ColorPresetComponent extends AbstractComponent {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         if (!colorPresetButtonList.isEmpty()) {
-            Fonts.getMenuSize(11).drawString(ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices()), "Prepared swatches", x + 6, y + 112, 0xFF8F97AB);
+            String presetsTitle = ru.recoin.implement.screens.menu.MenuDescriptionLocalizer.isRussian()
+                    ? "Готовые цвета" : "Prepared swatches";
+            Fonts.getMenuSize(11).drawString(ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices()),
+                    presetsTitle, x + 6, y + 112, 0xFF8F97AB);
         }
 
         int xOffset = 0,

@@ -6,7 +6,6 @@ import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.packet.c2s.play.ClientTickEndC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
@@ -21,7 +20,6 @@ import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.api.feature.module.setting.implement.SelectSetting;
-import ru.recoin.implement.events.player.MoveEvent;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 import ru.recoin.implement.events.player.InputEvent;
@@ -31,7 +29,7 @@ import ru.recoin.implement.events.packet.PacketEvent;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class Velocity extends Module {
     SelectSetting mode = new SelectSetting("Mode", "Velocity mode")
-            .value("Jump Reset", "Matrix", "Vanilla", "Grim", "Spooky")
+            .value("Jump Reset", "Matrix", "Vanilla", "Grim")
             .selected("Jump Reset");
     BooleanSetting correctMovement = new BooleanSetting("Correct Movement",
             "Automatically correct movement direction during knockback")
@@ -50,12 +48,6 @@ public class Velocity extends Module {
     int lastPlayerDamageAge;
     @NonFinal
     int lastVelocityAge = Integer.MIN_VALUE;
-    @NonFinal
-    volatile int spookyFreeze;
-    @NonFinal
-    boolean spookyPacketFreeze;
-    @NonFinal
-    Vec3d spookyFreezePosition = Vec3d.ZERO;
 
     public static Velocity getInstance() {
         return Instance.get(Velocity.class);
@@ -69,8 +61,6 @@ public class Velocity extends Module {
     @Override
     public void deactivate() {
         clearJumpReset();
-        spookyFreeze = 0;
-        spookyPacketFreeze = false;
         velocityFlag = false;
         correctionCooldown = 0;
         pendingVelocity = null;
@@ -89,10 +79,6 @@ public class Velocity extends Module {
     @EventHandler
     public void onPacket(PacketEvent event) {
         if (mc.player == null) {
-            return;
-        }
-        if (event.isSend()) {
-            handleSpookySend(event);
             return;
         }
         if (event.getType() != PacketEvent.Type.RECEIVE) {
@@ -143,7 +129,6 @@ public class Velocity extends Module {
                 event.cancel();
                 velocityFlag = true;
             }
-            case "Spooky" -> spookyFreeze = 1;
             case "Jump Reset" -> {
                 if ((long) mc.player.age - lastPlayerDamageAge > 1) break;
                 Vec3d vel = packet.getVelocity();
@@ -173,34 +158,6 @@ public class Velocity extends Module {
             return;
         }
 
-    }
-
-    @EventHandler
-    public void onMove(MoveEvent event) {
-        if (mc.player == null || !mode.isSelected("Spooky") || spookyFreeze <= 0) {
-            return;
-        }
-        if (!spookyPacketFreeze) spookyFreezePosition = mc.player.getEntityPos();
-        event.setMovement(Vec3d.ZERO);
-        mc.player.setPosition(spookyFreezePosition.x, spookyFreezePosition.y, spookyFreezePosition.z);
-        mc.player.setVelocity(Vec3d.ZERO);
-        spookyFreeze--;
-        spookyPacketFreeze = true;
-    }
-
-    private void handleSpookySend(PacketEvent event) {
-        if (!spookyPacketFreeze) {
-            return;
-        }
-        if (!mode.isSelected("Spooky")) {
-            spookyPacketFreeze = false;
-            return;
-        }
-        if (event.getPacket() instanceof PlayerMoveC2SPacket) {
-            event.cancel();
-        } else if (event.getPacket() instanceof ClientTickEndC2SPacket) {
-            spookyPacketFreeze = false;
-        }
     }
 
     @Native

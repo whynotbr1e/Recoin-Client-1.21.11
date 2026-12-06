@@ -62,7 +62,8 @@ public class ColorWindow extends AbstractWindow {
         ru.recoin.api.system.font.Fonts.getMenuSize(18, ru.recoin.api.system.font.Fonts.Type.COMBINED_ICONS)
                 .drawString(matrix, "\uE057", x + 7.0F, y + 4.5F, 0xFF8F97AB);
         ru.recoin.api.system.font.Fonts.getMenuSize(11, ru.recoin.api.system.font.Fonts.Type.INTER_SEMI)
-                .drawString(matrix, "Палитра", x + 20.0F, y + 6.0F, 0xFFE1E4EB);
+                .drawString(matrix, ru.recoin.implement.screens.menu.MenuDescriptionLocalizer.isRussian() ? "Палитра" : "Palette",
+                        x + 20.0F, y + 6.0F, 0xFFE1E4EB);
 
         alphaComponent.position(x, y);
         hueComponent.position(x, y);

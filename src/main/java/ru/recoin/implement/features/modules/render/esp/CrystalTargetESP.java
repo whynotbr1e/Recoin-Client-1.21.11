@@ -40,6 +40,10 @@ public final class CrystalTargetESP implements QuickImports {
     };
 
     public void render(MatrixStack matrices, LivingEntity target, float anim) {
+        render(matrices, target, anim, 0.0F);
+    }
+
+    public void render(MatrixStack matrices, LivingEntity target, float anim, float red) {
         if (target == null || anim <= 0.001F || mc.gameRenderer == null || mc.player == null) return;
 
         Camera camera = mc.gameRenderer.getCamera();
@@ -50,7 +54,8 @@ public final class CrystalTargetESP implements QuickImports {
         float moving = (System.currentTimeMillis() % 360_000L) / 2.5F + anim;
         float radius = target.getWidth() * 1.5F;
         float scale = 1.25F - 0.5F * anim;
-        int color = ColorUtil.multAlpha(ColorUtil.getClientColor(), anim);
+        int baseColor = ColorUtil.multRed(ColorUtil.getClientColor(), 1.0F + red * 10.0F);
+        int color = ColorUtil.multAlpha(baseColor, anim);
 
         LegacyRenderSystem.enableBlend();
         LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
@@ -88,7 +93,7 @@ public final class CrystalTargetESP implements QuickImports {
         };
         for (float[] pass : glowPasses) {
             float glowSize = pass[0];
-            int bloomColor = ColorUtil.multAlpha(ColorUtil.getClientColor(), pass[1]);
+            int bloomColor = ColorUtil.multAlpha(baseColor, pass[1]);
             BufferBuilder glows = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
             for (int i = 0; i < 360; i += 20) {
                 double angle = Math.toRadians(i + moving * 0.3F);
