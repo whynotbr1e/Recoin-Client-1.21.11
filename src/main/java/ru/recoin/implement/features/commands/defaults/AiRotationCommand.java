@@ -83,9 +83,8 @@ public final class AiRotationCommand extends Command {
         return List.of(
                 "> ai train <профиль> — записать ручной аим",
                 "> ai stop — сохранить запись или остановить AI",
-                "> ai learn <профиль> — обучить GRU и TCN на 42 входах",
-                "> ai run <профиль> — запустить GRU",
-                "> ai run <профиль>-tcn — запустить TCN",
+                "> ai learn <профиль> — обучить GRU-модель 17→32→19",
+                "> ai run <профиль> — запустить модель",
                 "> ai status — показать состояние"
         );
     }

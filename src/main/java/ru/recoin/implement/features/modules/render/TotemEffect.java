@@ -56,7 +56,8 @@ public final class TotemEffect extends Module {
     }
 
     @Override
-    public void deactivate() {
+    public void clearWorldState() {
+        effectWorld = null;
         ghosts.clear();
         pendingTotems.clear();
     }
@@ -71,7 +72,7 @@ public final class TotemEffect extends Module {
     @EventHandler
     public void onTick(TickEvent event) {
         if (effectWorld != mc.world) {
-            deactivate();
+            clearWorldState();
             effectWorld = mc.world;
         }
         if (mc.world == null) return;

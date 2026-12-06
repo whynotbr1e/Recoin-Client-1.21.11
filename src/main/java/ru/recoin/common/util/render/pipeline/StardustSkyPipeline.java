@@ -16,7 +16,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-import java.nio.ByteBuffer;
+import org.lwjgl.system.MemoryStack;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
@@ -36,6 +36,7 @@ public final class StardustSkyPipeline {
                     .withDepthWrite(false).withBlend(ADDITIVE).build());
     private static final long START = System.nanoTime();
     private static final Vector4f MODULATOR = new Vector4f();
+    private static final Vector4f SECONDARY_COLOR = new Vector4f();
     private static final Vector3f OFFSET = new Vector3f();
     private static final Matrix4f TEXTURE = new Matrix4f();
     private static final Matrix4f INVERSE_VIEW_PROJECTION = new Matrix4f();
@@ -43,7 +44,6 @@ public final class StardustSkyPipeline {
     private static final Vector3f CAMERA_DIRECTION = new Vector3f();
     private static final StardustSkyPipeline INSTANCE = new StardustSkyPipeline();
 
-    private DynamicUniformStorage<SkyData> uniforms;
     private GpuBuffer dome;
     private int vertexCount;
     private boolean failed;
@@ -75,14 +75,18 @@ public final class StardustSkyPipeline {
             float time = (float)((System.nanoTime() - START) % 4_096_000_000_000L) / 1.0E9F;
             int width = Math.max(1, client.getWindow().getFramebufferWidth());
             int height = Math.max(1, client.getWindow().getFramebufferHeight());
-            Vector4f primaryColor = color(primary, intensity);
-            Vector4f secondaryColor = color(secondary, 1.0F);
-            SkyData data = new SkyData(primaryColor, secondaryColor,
-                    new Vector4f(CAMERA_DIRECTION, rain), new Vector4f(width, height, time, timeOfDay),
-                    new Vector4f(intensity, density, tickDelta, 0), new Matrix4f(INVERSE_VIEW_PROJECTION), mode);
-            GpuBufferSlice skyUbo = uniformStorage().write(data);
-            MODULATOR.set(primaryColor);
-            OFFSET.set(secondaryColor.x, secondaryColor.y, secondaryColor.z);
+            setColor(MODULATOR, primary, intensity);
+            setColor(SECONDARY_COLOR, secondary, 1.0F);
+            OFFSET.set(SECONDARY_COLOR.x, SECONDARY_COLOR.y, SECONDARY_COLOR.z);
+            GpuBufferSlice skyUbo;
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                var data = stack.malloc(UBO_SIZE);
+                Std140Builder.intoBuffer(data).putVec4(MODULATOR).putVec4(SECONDARY_COLOR)
+                        .putVec4(CAMERA_DIRECTION.x, CAMERA_DIRECTION.y, CAMERA_DIRECTION.z, rain)
+                        .putVec4(width, height, time, timeOfDay).putVec4(intensity, density, tickDelta, 0)
+                        .putMat4f(INVERSE_VIEW_PROJECTION).putIVec4(mode, 0, 0, 0);
+                skyUbo = EffectUniforms.write(data.flip());
+            }
             GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                     .write(RenderSystem.getModelViewMatrix(), MODULATOR, OFFSET, TEXTURE.identity());
             try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
@@ -100,9 +104,12 @@ public final class StardustSkyPipeline {
         }
     }
 
-    private DynamicUniformStorage<SkyData> uniformStorage() {
-        if (uniforms == null) uniforms = new DynamicUniformStorage<>("Stardust Sky UBO", UBO_SIZE, 4);
-        return uniforms;
+    public void close() {
+        if (dome != null) {
+            dome.close();
+            dome = null;
+        }
+        failed = false;
     }
 
     private void ensureDome() {
@@ -131,19 +138,8 @@ public final class StardustSkyPipeline {
                 (float)Math.sin(angle) * radius * 128.0F);
     }
 
-    private static Vector4f color(int rgb, float alpha) {
-        return new Vector4f((rgb >>> 16 & 255) / 255.0F, (rgb >>> 8 & 255) / 255.0F,
+    private static void setColor(Vector4f target, int rgb, float alpha) {
+        target.set((rgb >>> 16 & 255) / 255.0F, (rgb >>> 8 & 255) / 255.0F,
                 (rgb & 255) / 255.0F, alpha);
     }
-
-    private record SkyData(Vector4f primary, Vector4f secondary, Vector4f cameraWeather,
-                           Vector4f resolutionTime, Vector4f params, Matrix4f inverse, int mode)
-            implements DynamicUniformStorage.Uploadable {
-        @Override public void write(ByteBuffer buffer) {
-            Std140Builder.intoBuffer(buffer).putVec4(primary).putVec4(secondary).putVec4(cameraWeather)
-                    .putVec4(resolutionTime).putVec4(params).putMat4f(inverse).putIVec4(mode, 0, 0, 0);
-        }
-    }
 }
-
-

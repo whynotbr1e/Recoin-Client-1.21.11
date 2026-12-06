@@ -79,14 +79,14 @@ public final class Ambience extends Module {
     }
 
     @Override
-    public void deactivate() {
+    public void clearWorldState() {
         fireflyList.clear();
         footprintList.clear();
         steps.clear();
         cloudList.clear();
         star = null;
         slowMo = 0.0F;
-        super.deactivate();
+        PIPELINE.close();
     }
 
     public float nightFactor() {

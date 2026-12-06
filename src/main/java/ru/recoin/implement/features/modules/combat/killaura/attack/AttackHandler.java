@@ -467,10 +467,6 @@ public class AttackHandler implements QuickImports {
             damageAccessorySwap.prepare(wallOwner, config.getTarget());
             if (damageAccessorySwap.isWaiting(wallOwner, config.getTarget())) return false;
         }
-        if (wallOwner != null && !wallOwner.prepareWallBypass(config)) {
-            damageAccessorySwap.restore();
-            return false;
-        }
 
         Aura aura = Aura.getInstance();
         attack(config);

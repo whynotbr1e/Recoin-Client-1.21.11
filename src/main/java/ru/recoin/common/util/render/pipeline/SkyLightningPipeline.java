@@ -30,20 +30,24 @@ public final class SkyLightningPipeline {
             .withDepthWrite(false).withCull(false).build());
     private static final SkyLightningPipeline INSTANCE = new SkyLightningPipeline();
     private static final long START = System.nanoTime();
-    private GpuBuffer uniform;
     private GpuBuffer vertex;
 
     public static SkyLightningPipeline getInstance() {
         return INSTANCE;
     }
 
+    public void close() {
+        if (vertex != null) {
+            vertex.close();
+            vertex = null;
+        }
+    }
+
     public void draw(Framebuffer target, float yaw, float pitch, float fov, int color, float width,
                      int branches, int count, float[] boltA, float[] boltB) {
         if (target == null || target.getColorAttachmentView() == null || count <= 0) return;
         var device = RenderSystem.getDevice();
-        if (uniform == null) {
-            uniform = device.createBuffer(() -> "recoin:sky_lightning_uniform",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, SIZE);
+        if (vertex == null) {
             vertex = device.createBuffer(() -> "recoin:sky_lightning_vertex", GpuBuffer.USAGE_VERTEX, 4);
         }
         double yawRad = Math.toRadians(yaw);
@@ -70,7 +74,7 @@ public final class SkyLightningPipeline {
             for (int i = 0; i < MAX_BOLTS * 4; i++) data.putFloat(boltB[i]);
             data.flip();
             var encoder = device.createCommandEncoder();
-            encoder.writeToBuffer(uniform.slice(), data);
+            var uniform = EffectUniforms.write(data);
             try (var pass = encoder.createRenderPass(() -> "recoin:sky_lightning",
                     target.getColorAttachmentView(), OptionalInt.empty())) {
                 pass.setPipeline(PIPELINE);

@@ -66,7 +66,8 @@ public final class MotionBlur extends Module {
     }
 
     @Override
-    public void deactivate() {
+    public void clearWorldState() {
+        pipeline.close();
         hasCurrent = false;
         hasPrev = false;
     }

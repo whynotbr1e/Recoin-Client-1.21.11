@@ -72,8 +72,7 @@ public final class SkyShaderPipeline {
         data.putFloat(windSpeed).putFloat(windDirection).putFloat(fogDensity).putFloat(horizonDissolve);
         data.putFloat(skyLift).putFloat(edgeSoftness).putFloat(0.0F).putFloat(0.0F);
         data.flip();
-        if (uniform == null || uniform.size() < data.remaining()) {
-            if (uniform != null) uniform.close();
+        if (uniform == null) {
             uniform = RenderSystem.getDevice().createBuffer(() -> "recoin:custom_sky_uniform",
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, data.remaining());
         }
@@ -91,8 +90,8 @@ public final class SkyShaderPipeline {
     }
 
     private void ensure() {
-        if (data != null) return;
-        data = MemoryUtil.memAlloc(96);
+        if (data == null) data = MemoryUtil.memAlloc(96);
+        if (vertex != null) return;
         BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES,
                 VertexFormats.POSITION);
         for (int ring = 0; ring < 20; ring++) {
@@ -109,6 +108,21 @@ public final class SkyShaderPipeline {
             vertexCount = built.getDrawParameters().vertexCount();
             vertex = RenderSystem.getDevice().createBuffer(() -> "recoin:custom_sky_dome",
                     GpuBuffer.USAGE_VERTEX, built.getBuffer());
+        }
+    }
+
+    public void close() {
+        if (vertex != null) {
+            vertex.close();
+            vertex = null;
+        }
+        if (uniform != null) {
+            uniform.close();
+            uniform = null;
+        }
+        if (data != null) {
+            MemoryUtil.memFree(data);
+            data = null;
         }
     }
 

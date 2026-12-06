@@ -123,8 +123,8 @@ public final class Winter extends Module {
     }
 
     @Override
-    public void deactivate() {
-        super.deactivate();
+    public void clearWorldState() {
+        pipeline.close();
         hasCurrent = false;
         snowWorld = null;
         synchronized (snowflakes) {

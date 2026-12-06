@@ -1,7 +1,6 @@
 import argparse
 import csv
 import glob
-import json
 import math
 import os
 import sys
@@ -15,9 +14,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DATA_DIR = os.path.join(ROOT, "run", "Rockstar", "neuro", "data")
 MODEL_PATH = os.path.join(ROOT, "run", "Rockstar", "neuro", "aim.json")
 
-FEATURES = 42
-# Channels whose sign changes when a trace is reflected horizontally.
-MIRROR = (0, 2, 4, 6, 8, 10, 17, 20, 23, 26, 32)
+FEATURES = 17
 LIMITS = (179.0, 90.0)
 MIN_SIZE = 0.5
 MIN_LEN = 24
@@ -64,8 +61,6 @@ def geometry(rows):
 
     return dict(
         dyaw=dyaw, dpitch=dpitch, gcd=col("gcd"), dist=col("dist"), on=col("on"),
-        relative=np.column_stack((rx, ry, rz)), yaw=yaw, pitch=pitch,
-        tyaw=tyaw, tpitch=tpitch, ground=col("ground"), sprint=col("sprint"),
         since=since, run=run,
         size_yaw=np.maximum(np.degrees(np.arctan2(bw / 2.0, flat)), MIN_SIZE),
         size_pitch=np.maximum(np.degrees(np.arctan2(bh / 2.0, flat)), MIN_SIZE),
@@ -99,8 +94,6 @@ def parse_row(row):
         if not math.isfinite(value):
             return None
         out[name] = value
-    for name in ("ground", "sprint"):
-        out[name] = 1.0 if row.get(name) == "1" else 0.0
     try:
         out["t"] = int(row["t"])
     except (TypeError, ValueError, KeyError):
@@ -143,13 +136,13 @@ def load_file(path):
         tid = row["tid"] if live else None
         if tick is None or prev_t is None or tick != prev_t + 1 or tid != prev_id:
             if len(current) >= MIN_LEN:
-                episodes.append(current)
+                episodes.append(geometry(current))
             current = []
         if live:
             current.append(row)
         prev_t, prev_id = tick, tid
     if len(current) >= MIN_LEN:
-        episodes.append(current)
+        episodes.append(geometry(current))
     if broken:
         share = 100.0 * broken / len(rows)
         warn(f"{name}: битых строк {broken} из {len(rows)}"
@@ -170,59 +163,30 @@ def load(directory):
     return sessions, seen, broken, skipped
 
 
-def transform(value):
-    return math.asinh(value) / 3.0
-
-
-def features(episode, i, dyaw, dpitch, errors_yaw, errors_pitch, run, on):
-    initial_yaw = wrap(episode["tyaw"][0] - episode["yaw"][0] + dyaw[0])
-    initial_pitch = episode["tpitch"][0] - episode["pitch"][0] + dpitch[0]
-    ey1 = errors_yaw[i - 1] if i else initial_yaw
-    ep1 = errors_pitch[i - 1] if i else initial_pitch
-    ey2 = errors_yaw[i - 2] if i >= 2 else initial_yaw
-    ep2 = errors_pitch[i - 2] if i >= 2 else initial_pitch
-    wanted_yaw = wrap(ey1 + episode["vyaw"][i])
-    wanted_pitch = ep1 + episode["vpitch"][i]
-    yaw = math.radians(episode["tyaw"][i] - wanted_yaw)
-    pitch = episode["tpitch"][i] - wanted_pitch
-    size_yaw, size_pitch = episode["size_yaw"][i], episode["size_pitch"][i]
-    relative = episode["relative"]
-    velocity = relative[i] - relative[i - 1] if i else np.zeros(3)
-    acceleration = velocity - (relative[i - 1] - relative[i - 2]) if i >= 2 else np.zeros(3)
-    sin_yaw, cos_yaw = math.sin(yaw), math.cos(yaw)
-
-    def local(vector):
-        x, y, z = vector
-        return [transform(x * cos_yaw + z * sin_yaw), transform(y),
-                transform(z * cos_yaw - x * sin_yaw)]
-
-    history_yaw = dyaw[max(0, i - 5):i]
-    history_pitch = dpitch[max(0, i - 5):i]
-
-    def rms(history):
-        return transform(math.sqrt(float(history @ history) / max(len(history), 1)))
-
-    def flips(history):
-        return np.count_nonzero(history[:-1] * history[1:] < 0) / 4.0
-
+def features(ey, ep, dey, dep, vy, vp, dy1, dp1, dy2, dp2,
+             dist, size_yaw, size_pitch, on, since, run):
+    a = lambda v: float(np.arcsinh(v)) / 3.0
     return [
-        transform(ey1), transform(ep1), transform(wrap(ey1 - ey2)), transform(ep1 - ep2),
-        transform(episode["vyaw"][i]), transform(episode["vpitch"][i]),
-        transform(dyaw[i - 1]) if i else 0.0, transform(dpitch[i - 1]) if i else 0.0,
-        transform(dyaw[i - 2]) if i >= 2 else 0.0, transform(dpitch[i - 2]) if i >= 2 else 0.0,
-        transform(ey1 / size_yaw), transform(ep1 / size_pitch),
-        math.log(max(episode["dist"][i], 0.05) + 0.5) / 2.0,
+        a(ey), a(ep), a(dey), a(dep), a(vy), a(vp),
+        a(dy1), a(dp1), a(dy2), a(dp2),
+        a(ey / size_yaw), a(ep / size_pitch),
+        math.log(max(dist, 0.05) + 0.5) / 2.0,
         math.log(size_yaw) / 3.0,
-        float(on), episode["since"][i - 1] / 20.0 if i else 1.0, run / MAX_RUN,
-        *local(relative[i]), *local(velocity), *local(acceleration),
-        transform(wanted_yaw), transform(wanted_pitch),
-        transform(1.0 - abs(wanted_yaw) / size_yaw),
-        transform(1.0 - abs(wanted_pitch) / size_pitch),
-        math.log(size_pitch) / 3.0, transform(episode["gcd"][i]),
-        transform(dyaw[i - 3]) if i >= 3 else 0.0, transform(dpitch[i - 3]) if i >= 3 else 0.0,
-        rms(history_yaw), rms(history_pitch), flips(history_yaw), flips(history_pitch),
-        min(i, 40) / 40.0, episode["ground"][i], episode["sprint"][i], pitch / 90.0,
+        1.0 if on > 0.5 else 0.0,
+        since / 20.0,
+        run / MAX_RUN,
     ]
+
+
+def state_of(ep, i, ey1, ep1, ey2, ep2, dy1, dp1, dy2, dp2, on, run):
+    return (ey1, ep1, wrap(ey1 - ey2), ep1 - ep2, ep["vyaw"][i], ep["vpitch"][i],
+            dy1, dp1, dy2, dp2,
+            ep["dist"][i], ep["size_yaw"][i], ep["size_pitch"][i], on, ep["since"][i - 1], run)
+
+
+def mirrored(s):
+    return (-s[0], s[1], -s[2], s[3], -s[4], s[5], -s[6], s[7], -s[8], s[9],
+            s[10], s[11], s[12], s[13], s[14], s[15])
 
 
 def build_sequences(episodes, mirror=True):
@@ -232,21 +196,19 @@ def build_sequences(episodes, mirror=True):
         if n <= 4:
             continue
         plain, flipped, ys, flipped_ys = [], [], [], []
-        for i in range(n):
-            on = i > 0 and abs(episode["ey"][i - 1]) <= episode["size_yaw"][i - 1] \
-                and abs(episode["ep"][i - 1]) <= episode["size_pitch"][i - 1]
-            row = features(episode, i, episode["dyaw"], episode["dpitch"], episode["ey"],
-                           episode["ep"], episode["run"][i - 1] if i else 0.0, on)
+        for i in range(3, n):
+            s = state_of(episode, i, episode["ey"][i - 1], episode["ep"][i - 1],
+                         episode["ey"][i - 2], episode["ep"][i - 2],
+                         episode["dyaw"][i - 1], episode["dpitch"][i - 1],
+                         episode["dyaw"][i - 2], episode["dpitch"][i - 2],
+                         episode["on"][i - 1], episode["run"][i - 1])
             frozen = abs(episode["dyaw"][i]) < 1e-9 and abs(episode["dpitch"][i]) < 1e-9
             live = 0.0 if frozen else 1.0
-            plain.append(row)
+            plain.append(features(*s))
             ys.append([unsquash(episode["dyaw"][i]), live,
                        unsquash(episode["dpitch"][i]), live, 1.0 if frozen else 0.0, 1.0])
             if mirror:
-                reflected = row.copy()
-                for index in MIRROR:
-                    reflected[index] = -reflected[index]
-                flipped.append(reflected)
+                flipped.append(features(*mirrored(s)))
                 flipped_ys.append([unsquash(-episode["dyaw"][i]), live,
                                    unsquash(episode["dpitch"][i]), live,
                                    1.0 if frozen else 0.0, 1.0])
@@ -280,16 +242,12 @@ def rollout(model, episode, rng, temp=1.0, keep=1, scale=0.0, error=None):
     ey[:3], ep[:3] = episode["ey"][:3], episode["ep"][:3]
     dyaw[:3], dpitch[:3] = episode["dyaw"][:3], episode["dpitch"][:3]
     hidden, run = None, 0.0
-    for i in range(3):
-        on = i > 0 and abs(ey[i - 1]) <= episode["size_yaw"][i - 1] \
-            and abs(ep[i - 1]) <= episode["size_pitch"][i - 1]
-        *_, hidden = step(model, features(episode, i, dyaw, dpitch, ey, ep, run, on), hidden)
-        run = episode["run"][i]
     for i in range(3, n):
         on = 1.0 if abs(ey[i - 1]) <= episode["size_yaw"][i - 1] \
                     and abs(ep[i - 1]) <= episode["size_pitch"][i - 1] else 0.0
-        mu, sigma, freeze, rho, weight, hidden = step(
-            model, features(episode, i, dyaw, dpitch, ey, ep, run, on), hidden)
+        s = state_of(episode, i, ey[i - 1], ep[i - 1], ey[i - 2], ep[i - 2],
+                     dyaw[i - 1], dpitch[i - 1], dyaw[i - 2], dpitch[i - 2], on, run)
+        mu, sigma, freeze, rho, weight, hidden = step(model, features(*s), hidden)
 
         drift_yaw = wrap(ey[i - 1] + episode["vyaw"][i])
         drift_pitch = ep[i - 1] + episode["vpitch"][i]
@@ -350,55 +308,10 @@ def ontarget(episodes, errors_yaw, errors_pitch):
     return float(np.mean((np.abs(errors_yaw) <= size_yaw) & (np.abs(errors_pitch) <= size_pitch)))
 
 
-def split_sessions(sessions):
-    if len(sessions) > 1:
-        groups = list(sessions.values())
-        held = max(1, math.ceil(len(groups) * 0.15))
-        return [ep for group in groups[:-held] for ep in group], [
-            ep for group in groups[-held:] for ep in group]
-    episodes = next(iter(sessions.values()))
-    if len(episodes) > 1:
-        held = max(1, math.ceil(len(episodes) * 0.15))
-        return episodes[:-held], episodes[-held:]
-    rows = episodes[0]
-    if len(rows) < 32:
-        return [], []
-    split = min(len(rows) - 16, max(16, int(len(rows) * 0.85)))
-    return [rows[:split]], [rows[split:]]
-
-
-def train_architecture(kind, path, args, sequences, validation, episodes, error, real_windows):
-    best_model, best_val = None, float("inf")
-    for seed in range(args.seeds):
-        print(f"\n{kind.upper()} {seed + 1}/{args.seeds}"
-              + (" — авто, пока падает val" if args.epochs <= 0 else f" — {args.epochs} эпох"))
-        model, val = train_policy(sequences, validation, FEATURES, args.hidden, args.epochs, seed,
-                                  mix=args.mix, kind=kind)
-        if val < best_val:
-            best_model, best_val = model, val
-    if best_model is None:
-        return None
-
-    print(f"\n{kind.upper()}  {FEATURES} входов, лучший val {best_val:.4f}")
-    picked = measure(best_model, episodes, error, real_windows)[0]
-    fake_dy = np.concatenate([p[0] for p in picked])
-    fake_dp = np.concatenate([p[1] for p in picked])
-    print()
-    compare("рука", stream_stats(np.concatenate([e["dyaw"] for e in episodes]),
-                                  np.concatenate([e["dpitch"] for e in episodes])),
-            "модель", stream_stats(fake_dy, fake_dp))
-
-    count, gap = export(best_model, path, FEATURES, LIMITS, KNOB, FREEZE_CUT,
-                        validation[0][0][:12], error)
-    print(f"\nвыгружено {count} параметров в {path}, сверка раскладки {gap:.2e}")
-    return best_val
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default=DATA_DIR)
     ap.add_argument("--out", default=MODEL_PATH)
-    ap.add_argument("--architecture", choices=("gru", "tcn", "both"), default="both")
     ap.add_argument("--hidden", type=int, default=32)
     ap.add_argument("--mix", type=int, default=MIX)
     ap.add_argument("--epochs", type=int, default=400, help="0 — авто, пока падает val")
@@ -408,58 +321,71 @@ def main():
     ap.add_argument("--traceback", action="store_true", help="полный трейсбек вместо короткой ошибки")
     args = ap.parse_args()
 
-    outputs = {args.architecture: args.out}
-    if args.architecture == "both":
-        stem, extension = os.path.splitext(args.out)
-        tcn_path = stem + "-tcn" + extension
-        if os.path.isfile(tcn_path):
-            with open(tcn_path, encoding="utf-8") as fh:
-                if json.load(fh).get("kind") != "tcn":
-                    return fail(f"Путь для TCN уже занят другой моделью: {tcn_path}. Выбери другое имя профиля.")
-        outputs = {"gru": args.out, "tcn": tcn_path}
-
     globals()["FREEZE_CUT"] = args.freeze_cut
     globals()["MAX_RUN"] = float(args.freeze_cut)
     sessions, seen, broken, skipped = load(args.data)
-    if not sessions:
+    episodes = [e for group in sessions.values() for e in group]
+    if not episodes:
         return nothing_to_learn(args.data, seen, broken, skipped)
-    train_rows, val_rows = split_sessions(sessions)
-    if not train_rows:
-        return fail("Нужно минимум 32 последовательных тика или несколько эпизодов записи.")
-    train_episodes = [geometry(rows) for rows in train_rows]
-    val_episodes = [geometry(rows) for rows in val_rows]
-    ticks = sum(len(e) for e in train_rows + val_rows)
-    sequences = build_sequences(train_episodes, not args.no_mirror)
-    validation = build_sequences(val_episodes, mirror=False)
-    val_ticks = sum(len(e) for e in val_rows)
-    print(f"сессий {len(sessions)}, эпизодов {len(train_rows) + len(val_rows)}, боевых тиков {ticks} "
-          f"({ticks / 1200:.1f} мин), тиков для проверки {val_ticks}"
+    ticks = sum(len(e["ey"]) for e in episodes)
+    sequences = build_sequences(episodes, not args.no_mirror)
+    print(f"сессий {len(sessions)}, эпизодов {len(episodes)}, боевых тиков {ticks} "
+          f"({ticks / 1200:.1f} мин), последовательностей {len(sequences)}"
           + (f", битых строк {broken}" if broken else ""))
-    if not all(np.isfinite(x).all() for x, _ in sequences + validation):
-        return fail("В датасете есть нечисловые значения. Запиши бой заново через .ai train.")
-    real_windows = np.concatenate([windows(e["dyaw"], e["dpitch"]) for e in val_episodes])
-    error = residuals(train_episodes)
-    scores = {}
-    for kind, path in outputs.items():
-        val = train_architecture(kind, path, args, sequences, validation, val_episodes, error, real_windows)
-        if val is None:
-            return fail(f"{kind.upper()}: не удалось получить конечное значение NLL.")
-        scores[kind] = val
-    print("\nNLL + BCE паузы на проверке  " + "  ".join(f"{kind.upper()} {val:.4f}" for kind, val in scores.items()))
+    if not sequences:
+        return fail("Из датасета не собралось ни одной обучающей последовательности — данных мало."
+                    " Запиши ещё боя: .neuro record <имя>")
+    if not all(np.isfinite(x).all() for x, _ in sequences):
+        return fail("В датасете нечисловые значения (nan) — на таком обучаться нельзя."
+                    " Запиши бой заново, старые файлы лежат в .neuro dir")
+    if ticks < 12000:
+        print("мало данных: нужно 20-40 тысяч боевых тиков")
+
+    best_model, best_val = None, float("inf")
+    for seed in range(args.seeds):
+        print(f"\nмодель {seed + 1}/{args.seeds}"
+              + (" — авто, пока падает val" if args.epochs <= 0 else f" — {args.epochs} эпох"))
+        model, val = train_policy(sequences, FEATURES, args.hidden, args.epochs, seed,
+                                  mix=args.mix)
+        if val < best_val:
+            best_model, best_val = model, val
+    if best_model is None or not math.isfinite(best_val):
+        return fail("Обучение разошлось: ошибка не считается (nan). Обычно так выглядит битый"
+                    " датасет — запиши бой заново, старые файлы лежат в .neuro dir")
+    print(f"\nлучшая: val {best_val:.4f}")
+
+    real_dy = np.concatenate([e["dyaw"] for e in episodes])
+    real_dp = np.concatenate([e["dpitch"] for e in episodes])
+    real_windows = np.concatenate([windows(e["dyaw"], e["dpitch"]) for e in episodes])
+    hand_on = float(np.mean(np.concatenate([e["on"] for e in episodes])))
+    hand_box = ontarget(episodes, np.concatenate([e["ey"] for e in episodes]),
+                        np.concatenate([e["ep"] for e in episodes]))
+    print(f"\nрука: луч в хитбоксе {100 * hand_on:.0f}%, |ошибка| <= 1 хитбокса {100 * hand_box:.0f}%")
+
+    error = residuals(episodes)
+    picked = measure(best_model, episodes, error, real_windows)[0]
+    fake_dy = np.concatenate([p[0] for p in picked])
+    fake_dp = np.concatenate([p[1] for p in picked])
+    print()
+    compare("рука", stream_stats(real_dy, real_dp), "модель", stream_stats(fake_dy, fake_dp))
+
+    count = export(best_model, args.out, FEATURES, LIMITS, KNOB, FREEZE_CUT, error)
+    gap = verify(best_model, args.out, sequences[0][0][:12])
+    print(f"\nвыгружено {count} весов в {args.out}, сверка раскладки {gap:.2e}")
     return 0
 
 
 def nothing_to_learn(directory, seen, broken, skipped):
     """Почему учиться не на чем — разными словами: одно «нет данных» игроку ничего не объясняет."""
     if seen == 0 and skipped == 0:
-        return fail(f"Датасетов нет: в папке {directory} пусто. Запиши бой: .ai train <имя>")
+        return fail(f"Датасетов нет: в папке {directory} пусто. Запиши бой: .neuro record <имя>")
     if seen == 0:
         return fail(f"Ни один датасет не подошёл ({skipped} шт., причины выше). Запиши бой заново:"
-                    " .ai train <имя>")
+                    " .neuro record <имя>")
     if broken * 2 >= seen:
         return fail(f"Датасет битый: из {seen} строк повреждено {broken}, а из уцелевших не набралось"
                     " ни одного отрезка боя. Так выглядит оборванная запись — запиши бой заново"
-                    " (.ai train <имя>)")
+                    " (.neuro record <имя>), а старые файлы удали: .neuro dir")
     return fail(f"Учиться не на чем: строк {seen}, а подряд {MIN_LEN} боевых тиков нет ни разу."
                 " Тренер берёт только тики, где рядом цель и целится рука, а не клиент — бей руками,"
                 " ауру и аим-ассист выключи.")
@@ -475,5 +401,5 @@ if __name__ == "__main__":
             raise
         # трейсбек уезжает игроку в чат восемью строками, из которых ему не следует ничего
         print(f"!! Обучение сорвалось: {type(e).__name__}: {e}")
-        print("!! Если повторяется — запиши бой заново через .ai train")
+        print("!! Если повторяется — запиши бой заново, старые датасеты лежат в .neuro dir")
         sys.exit(1)

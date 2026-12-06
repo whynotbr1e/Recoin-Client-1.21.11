@@ -51,7 +51,6 @@ public final class WardenHelper extends Module implements QuickImports {
     public void onTick(TickEvent event) {
         if (mc.player == null || mc.world == null) return;
         if (scannedWorld != mc.world) {
-            chests.clear();
             durations.clear();
             scannedWorld = mc.world;
         } else if (mc.player.age % 10 != 0) return;
@@ -81,6 +80,13 @@ public final class WardenHelper extends Module implements QuickImports {
             if (duration == 0L) WardenTimerCache.remove(anarchy, chest);
             else WardenTimerCache.update(anarchy, chest, now + duration);
         }
+    }
+
+    @Override
+    public void clearWorldState() {
+        scannedWorld = null;
+        chests.clear();
+        durations.clear();
     }
 
     @EventHandler

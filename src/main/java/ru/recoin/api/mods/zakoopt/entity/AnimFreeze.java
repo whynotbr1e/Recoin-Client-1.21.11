@@ -26,8 +26,19 @@ import java.util.function.Consumer;
 @UtilityClass
 public class AnimFreeze {
 	public long frame;
-	private final BufferAllocator SCRATCH = new BufferAllocator(16384);
-	private ByteBuffer emitBuffer = MemoryUtil.memAlloc(16384);
+	private BufferAllocator scratch;
+	private ByteBuffer emitBuffer;
+
+	public void clearBuffers() {
+		if (scratch != null) {
+			scratch.close();
+			scratch = null;
+		}
+		if (emitBuffer != null) {
+			MemoryUtil.memFree(emitBuffer);
+			emitBuffer = null;
+		}
+	}
 
 	@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 	public final class Holder {
@@ -71,7 +82,8 @@ public class AnimFreeze {
 		Capture capture = find(holder, model, type, sprite);
 		long tick = entity.getEntityWorld().getTime();
 		if (capture.tick != tick) {
-			BufferBuilder builder = TypeBuilders.create(SCRATCH, type);
+			if (scratch == null) scratch = new BufferAllocator(16384);
+			BufferBuilder builder = TypeBuilders.create(scratch, type);
 			draw.accept(sprite == null ? builder : sprite.getTextureSpecificVertexConsumer(builder));
 			capture.count = 0;
 			try (BuiltBuffer mesh = builder.endNullable()) {
@@ -124,7 +136,9 @@ public class AnimFreeze {
 		int stride = format.getVertexSize();
 		int pos = TypeBuilders.positionOffset(format);
 		int size = capture.count * stride;
-		if (emitBuffer.capacity() < size) {
+		if (emitBuffer == null) {
+			emitBuffer = MemoryUtil.memAlloc(Math.max(16384, size));
+		} else if (emitBuffer.capacity() < size) {
 			emitBuffer = MemoryUtil.memRealloc(emitBuffer, size * 2);
 		}
 		long dst = MemoryUtil.memAddress0(emitBuffer);

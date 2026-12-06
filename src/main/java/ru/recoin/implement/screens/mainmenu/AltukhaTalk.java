@@ -320,22 +320,12 @@ final class AltukhaTalk {
         for (Topic topic : primary) if (!seen.contains(topic.line())) fresh.add(topic);
         if (couple) for (Topic topic : romantic) if (!seen.contains(topic.line())) fresh.add(topic);
         Topic topic = null;
-        if (russian) {
-            if (!fresh.isEmpty() && random.nextInt(3) == 0) topic = fresh.get(random.nextInt(fresh.size()));
-            for (int attempt = 0; topic == null && attempt < 2000; attempt++) {
-                Topic candidate = AltukhaTalkGenerator.generate(random, couple, pets);
-                if (!seen.contains(candidate.line())) topic = candidate;
-            }
-            if (topic == null) topic = fresh.isEmpty() ? AltukhaTalkGenerator.generate(random, couple, pets) : fresh.getFirst();
-        } else {
-            if (!fresh.isEmpty()) {
-                topic = fresh.get(random.nextInt(fresh.size()));
-            } else {
-                List<Topic> all = new ArrayList<>(primary);
-                if (couple) all.addAll(romantic);
-                topic = all.get(random.nextInt(all.size()));
-            }
+        if (!fresh.isEmpty() && random.nextInt(3) == 0) topic = fresh.get(random.nextInt(fresh.size()));
+        for (int attempt = 0; topic == null && attempt < 2000; attempt++) {
+            Topic candidate = AltukhaTalkGenerator.generate(random, couple, pets);
+            if (!seen.contains(candidate.line())) topic = candidate;
         }
+        if (topic == null) topic = fresh.isEmpty() ? AltukhaTalkGenerator.generate(random, couple, pets) : fresh.getFirst();
         seen.add(topic.line());
         return topic;
     }

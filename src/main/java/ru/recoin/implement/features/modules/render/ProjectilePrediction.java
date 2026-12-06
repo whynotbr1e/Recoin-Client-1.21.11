@@ -59,6 +59,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import java.util.Objects;
 
 @FieldDefaults(level = AccessLevel.PRIVATE)
@@ -78,6 +81,9 @@ public class ProjectilePrediction extends Module {
     }
 
     private final List<Point> points = new ArrayList<>();
+    private final Map<UUID, Vec3d> tagPositions = new HashMap<>();
+    private Object tagWorld;
+    private double tagSmoothing = 1.0D;
     private final ProjectileEntityIndex collisionIndex = new ProjectileEntityIndex();
     private final String[] durationLabels = new String[300];
     private Locale durationLocale;
@@ -182,11 +188,19 @@ public class ProjectilePrediction extends Module {
 
     @EventHandler
     public void onWorldRender(WorldRenderEvent e) {
+        if (tagWorld != mc.world) {
+            tagWorld = mc.world;
+            points.clear();
+            tagPositions.clear();
+            lastHandFrameNanos = 0L;
+        }
         if (mc.player == null || mc.world == null) return;
         points.clear();
         splashRings.clear();
         handPathIndex = 0;
         long frameNanos = System.nanoTime();
+        tagSmoothing = lastHandFrameNanos == 0L ? 1.0D
+                : 1.0D - Math.exp(-Math.min(frameNanos - lastHandFrameNanos, 250_000_000L) / 75_000_000.0D);
         handSmoothing = lastHandFrameNanos == 0L ? 1.0D
                 : 1.0D - Math.exp(-Math.min(frameNanos - lastHandFrameNanos, 250_000_000L) / 20_000_000.0D);
         lastHandFrameNanos = frameNanos;
@@ -239,6 +253,7 @@ public class ProjectilePrediction extends Module {
                 }
             }
         }
+        tagPositions.keySet().retainAll(points.stream().map(Point::id).collect(java.util.stream.Collectors.toSet()));
         splashRings.forEach(this::renderSplashRadius);
         renderGlow(e.getStack());
     }
@@ -625,10 +640,16 @@ public class ProjectilePrediction extends Module {
     }
 
     private void BreakingBad(Entity entity, Vec3d pos, int ticks) {
+        UUID id = entity.getUuid();
+        Vec3d previous = tagPositions.get(id);
+        if (previous != null && previous.squaredDistanceTo(pos) < 64.0D) {
+            pos = previous.lerp(pos, tagSmoothing);
+        }
+        tagPositions.put(id, pos);
         switch (entity) {
-            case ItemEntity item -> points.add(new Point(item.getStack(), pos, ticks, null));
-            case ThrownItemEntity thrown -> points.add(new Point(thrown.getStack(), pos, ticks, ownerEntity(thrown)));
-            case PersistentProjectileEntity persistent -> points.add(new Point(persistent.getItemStack(), pos, ticks, ownerEntity(persistent)));
+            case ItemEntity item -> points.add(new Point(id, item.getStack(), pos, ticks, null));
+            case ThrownItemEntity thrown -> points.add(new Point(id, thrown.getStack(), pos, ticks, ownerEntity(thrown)));
+            case PersistentProjectileEntity persistent -> points.add(new Point(id, persistent.getItemStack(), pos, ticks, ownerEntity(persistent)));
             default -> {}
         }
     }
@@ -699,11 +720,17 @@ public class ProjectilePrediction extends Module {
     }
 
     @Override
-    public void deactivate() {
+    public void clearWorldState() {
         collisionIndex.clear();
         points.clear();
+        tagPositions.clear();
+        tagWorld = null;
+        lastHandFrameNanos = 0L;
         splashRings.clear();
         glowLines.clear();
+        smoothedHandPaths.clear();
+        predictedHandItem = null;
+        lastHandFrameNanos = 0L;
     }
 
     private static float bowPull(float useTicks) {
@@ -735,7 +762,7 @@ public class ProjectilePrediction extends Module {
         return from.squaredDistanceTo(first.getPos()) <= from.squaredDistanceTo(second.getPos()) ? first : second;
     }
 
-    private record Point(ItemStack stack, Vec3d pos, int ticks, Entity owner) {}
+    private record Point(UUID id, ItemStack stack, Vec3d pos, int ticks, Entity owner) {}
     private record SplashRing(Vec3d pos, boolean inHand) {}
     private record GlowLine(List<Vec3d> points, int[] colors, boolean closed, float widthScale, Vec3d planeNormal) {}
 }

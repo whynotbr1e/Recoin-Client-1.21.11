@@ -129,7 +129,11 @@ public abstract class WorldRendererMixin {
         PlayerGlass glass = PlayerGlass.getInstance();
         if (entityOutlineFramebuffer == null) return;
         if (recoin$hasGlassModels && glass != null && glass.isState()) {
-            glass.draw(MinecraftClient.getInstance().getFramebuffer(), entityOutlineFramebuffer);
+            Framebuffer target = MinecraftClient.getInstance().getFramebuffer();
+            Framebuffer outline = entityOutlineFramebuffer;
+            Main main = Main.getInstance();
+            if (main == null) glass.draw(target, outline);
+            else main.renderWorldOverlay(() -> glass.draw(target, outline));
         }
         ShaderESP shader = ShaderESP.getInstance();
         if (recoin$hasGlowModels && shader != null && shader.isState()) {
@@ -268,8 +272,7 @@ public abstract class WorldRendererMixin {
         pass.setRenderer(() -> {
             Main main = Main.getInstance();
             if (main == null) return;
-            RenderSystem.setShaderFog(fogBuffer);
-            main.renderDeferredWorldFeatures();
+            main.renderWorldFeaturesInGraph(fogBuffer);
         });
     }
 
@@ -278,6 +281,12 @@ public abstract class WorldRendererMixin {
         ShaderESP shader = ShaderESP.getInstance();
         Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
         if (shader == null || !shader.isState() || main == null || entityOutlineFramebuffer == null) return;
-        recoin$shaderEspGlow.drawModels(main, shader.getGlowRadius(), shader.getGlowIntensity(), shader.isFillEnabled());
+        Main instance = Main.getInstance();
+        if (instance == null) {
+            recoin$shaderEspGlow.drawModels(main, shader.getGlowRadius(), shader.getGlowIntensity(), shader.isFillEnabled());
+        } else {
+            instance.renderWorldOverlay(() -> recoin$shaderEspGlow.drawModels(main, shader.getGlowRadius(),
+                    shader.getGlowIntensity(), shader.isFillEnabled()));
+        }
     }
 }

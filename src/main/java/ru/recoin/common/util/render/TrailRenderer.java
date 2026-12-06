@@ -26,8 +26,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 @UtilityClass
 public class TrailRenderer implements QuickImports {
     private static final ConcurrentLinkedQueue<TrailData> TRAIL_QUEUE = new ConcurrentLinkedQueue<>();
-    private static final ConcurrentLinkedQueue<DebugLineData> DEBUG_LINE_QUEUE = new ConcurrentLinkedQueue<>();
-    private static final ConcurrentLinkedQueue<TailData> TAIL_QUEUE = new ConcurrentLinkedQueue<>();
+    private static final ConcurrentLinkedQueue<List<Trails.Trail>> DEBUG_LINE_QUEUE = new ConcurrentLinkedQueue<>();
+    private static final ConcurrentLinkedQueue<List<Trails.Trail>> TAIL_QUEUE = new ConcurrentLinkedQueue<>();
     private static final ConcurrentLinkedQueue<TrailData> THREAD_QUEUE = new ConcurrentLinkedQueue<>();
     private static final int MAX_THREAD_SAMPLES = 160;
     private static final Identifier FIREFLY = Identifier.of("textures/particles/firefly.png");
@@ -46,7 +46,7 @@ public class TrailRenderer implements QuickImports {
             return;
         }
 
-        DEBUG_LINE_QUEUE.add(new DebugLineData(new Matrix4f(stack.peek().getPositionMatrix()), trails, module));
+        DEBUG_LINE_QUEUE.add(trails);
     }
 
     public void queueTails(MatrixStack stack, List<Trails.Trail> trails, Trails module) {
@@ -54,7 +54,7 @@ public class TrailRenderer implements QuickImports {
             return;
         }
 
-        TAIL_QUEUE.add(new TailData(new Matrix4f(stack.peek().getPositionMatrix()), trails, module));
+        TAIL_QUEUE.add(trails);
     }
 
     public void queueThreads(MatrixStack stack, List<Trails.Trail> trails, Trails module) {
@@ -75,6 +75,13 @@ public class TrailRenderer implements QuickImports {
         if (!THREAD_QUEUE.isEmpty()) {
             renderThreadBatch();
         }
+    }
+
+    public void clearFrameBatches() {
+        TRAIL_QUEUE.clear();
+        DEBUG_LINE_QUEUE.clear();
+        TAIL_QUEUE.clear();
+        THREAD_QUEUE.clear();
     }
 
     private void renderThreadBatch() {
@@ -311,10 +318,8 @@ public class TrailRenderer implements QuickImports {
         int fade0 = ColorUtil.fade(0);
         int fade180 = ColorUtil.fade(180);
         int fade90 = ColorUtil.fade(90);
-        while (!DEBUG_LINE_QUEUE.isEmpty()) {
-            DebugLineData data = DEBUG_LINE_QUEUE.poll();
-            List<Trails.Trail> trails = data.trails;
-            Trails module = data.module;
+        List<Trails.Trail> trails;
+        while ((trails = DEBUG_LINE_QUEUE.poll()) != null) {
 
             float heightPercent = Trails.FIXED_HEIGHT / 100.0F;
 
@@ -367,10 +372,9 @@ public class TrailRenderer implements QuickImports {
         Vec3d cameraPos = camera.getCameraPos();
         Quaternionf rotation = camera.getRotation();
 
-        while (!TAIL_QUEUE.isEmpty()) {
-            TailData data = TAIL_QUEUE.poll();
-
-            for (Trails.Trail trail : data.trails) {
+        List<Trails.Trail> trails;
+        while ((trails = TAIL_QUEUE.poll()) != null) {
+            for (Trails.Trail trail : trails) {
                 Vec3d pos = trail.currentPos;
                 Matrix4f matrix = TAIL_MATRIX.translation((float) (pos.x - cameraPos.x),
                         (float) (pos.y - cameraPos.y + 0.9F), (float) (pos.z - cameraPos.z)).rotate(rotation);
@@ -467,9 +471,4 @@ public class TrailRenderer implements QuickImports {
     private record TrailData(Matrix4f matrix, List<Trails.Trail> trails, Trails module) {
     }
 
-    private record DebugLineData(Matrix4f matrix, List<Trails.Trail> trails, Trails module) {
-    }
-
-    private record TailData(Matrix4f matrix, List<Trails.Trail> trails, Trails module) {
-    }
 }

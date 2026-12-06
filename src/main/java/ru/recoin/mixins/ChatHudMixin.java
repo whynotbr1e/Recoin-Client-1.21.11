@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.Constant;
 import ru.recoin.implement.features.modules.misc.ChatHelper;
+import ru.recoin.implement.features.modules.player.KTLeave;
 
 import java.util.List;
 
@@ -46,13 +47,18 @@ public abstract class ChatHudMixin {
             return;
         }
 
+        String key = message.getString();
+        if (KTLeave.hideChat(key)) {
+            ci.cancel();
+            return;
+        }
+
         ChatHelper helper = ChatHelper.getInstance();
         if (helper == null || !helper.isAntiSpamEnabled()) {
             recoin$resetSpamState();
             return;
         }
 
-        String key = message.getString();
         if (key.equals(recoin$lastMessageKey) && recoin$lastOriginalMessage != null && !messages.isEmpty()) {
             recoin$spamCount++;
             messages.removeFirst();

@@ -23,6 +23,7 @@ import ru.recoin.common.util.particle.ParticleUpdateExecutor;
 import ru.recoin.common.util.render.TrailRenderer;
 import ru.recoin.common.util.spatial.BlockCollisionGrid;
 import ru.recoin.implement.events.player.TickEvent;
+import ru.recoin.implement.events.player.EntityRemovalEvent;
 import ru.recoin.implement.events.render.WorldRenderEvent;
 import ru.recoin.implement.features.modules.particles.types.WorldParticle;
 
@@ -123,10 +124,23 @@ public class Trails extends Module implements IParticleModule {
         if (mc.world != null) {
             mc.world.getPlayers().forEach(player -> ((IEntityTrails) player).getTrails().clear());
         }
+        super.deactivate();
+    }
+
+    @Override
+    public void clearWorldState() {
+        TrailRenderer.clearFrameBatches();
         particles.clear();
         particleSpawnTimes.clear();
         particleCollisionGrid.clear();
         lastTrailUpdateTime = 0L;
+    }
+
+    @EventHandler
+    public void onEntityRemoved(EntityRemovalEvent event) {
+        if (event.entity() instanceof PlayerEntity player && player.getEntityWorld() == mc.world) {
+            particleSpawnTimes.remove(player.getId());
+        }
     }
 
     @EventHandler
@@ -157,9 +171,12 @@ public class Trails extends Module implements IParticleModule {
             lastTrailUpdateTime = currentTime;
             updateTrails();
         }
-        queuePlayerTrails(event.getStack());
-
-        TrailRenderer.renderBatches();
+        try {
+            queuePlayerTrails(event.getStack());
+            TrailRenderer.renderBatches();
+        } finally {
+            TrailRenderer.clearFrameBatches();
+        }
     }
 
     private void spawnParticles() {

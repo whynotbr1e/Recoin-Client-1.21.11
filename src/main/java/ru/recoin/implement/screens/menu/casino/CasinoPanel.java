@@ -41,7 +41,7 @@ public final class CasinoPanel {
     private static final int GREEN = 0xFF4CD964;
     private static final int RED = 0xFFFF5A5F;
     private static final float GAP = 6.0F;
-    private static final float CONTROL_H = 22.0F;
+    private static final float CONTROL_H = 24.0F;
     private static final float RADIUS = 7.0F;
 
     private static final ItemStack[] HORSE_ICONS = {
@@ -153,15 +153,15 @@ public final class CasinoPanel {
         float headCy = cursor + 12;
         chevron(matrix, left + 9, headCy - 3, 12, 6, 2.2F, true, YELLOW);
         chevron(matrix, left + 9, headCy + 3.5F, 12, 6, 2.2F, true, YELLOW_DIM);
-        FontRenderer titleFont = MenuStyle.medium(13.0F);
+        FontRenderer titleFont = medium(13.0F);
         String headerTitle = russian ? "КАЗИНО" : "CASINO";
         centeredY(matrix, titleFont, headerTitle, left + 21, headCy, MenuStyle.TEXT);
         float statsX = left + 27 + titleFont.getStringWidth(headerTitle);
-        centeredY(matrix, MenuStyle.font(9.0F),
+        centeredY(matrix, font(9.0F),
                 (russian ? "игр " : "games ") + CasinoWallet.rounds() + (russian ? "  ·  рекорд " : "  ·  best ") + format(CasinoWallet.biggestWin()),
                 statsX, headCy + 0.5F, MenuStyle.MUTED);
         String balance = format(CasinoWallet.balance());
-        FontRenderer balanceFont = MenuStyle.medium(10.5F);
+        FontRenderer balanceFont = medium(10.5F);
         float pillW = balanceFont.getStringWidth(balance) + 30;
         float pillX = right - pillW;
         MenuStyle.fill(matrix, pillX, headCy - 11, pillW, 22, 11, WELL);
@@ -170,21 +170,21 @@ public final class CasinoPanel {
         centeredY(matrix, balanceFont, balance, pillX + 22, headCy, GOLD_LIGHT);
         cursor += 28;
 
-        Rect tabs = new Rect(left, cursor, right - left, 24);
-        MenuStyle.fill(matrix, tabs.x, tabs.y, tabs.width, tabs.height, 12, WELL);
+        Rect tabs = new Rect(left, cursor, right - left, 26);
+        MenuStyle.fill(matrix, tabs.x, tabs.y, tabs.width, tabs.height, 13, WELL);
         float tabW = (tabs.width - 4) / games.length;
         for (int i = 0; i < games.length; i++) {
             Rect tab = new Rect(tabs.x + 2 + i * tabW, tabs.y + 2, tabW, tabs.height - 4);
             buttons.put("tab:" + i, tab);
             boolean selected = game == i;
-            if (selected) MenuStyle.fill(matrix, tab.x, tab.y, tab.width, tab.height, 10, YELLOW);
-            else drawHover(matrix, "tab:" + i, tab, mouseX, mouseY, 10);
+            if (selected) MenuStyle.fill(matrix, tab.x, tab.y, tab.width, tab.height, 11, YELLOW);
+            else drawHover(matrix, "tab:" + i, tab, mouseX, mouseY, 11);
             String label = games[i] + (i == NEW_YEAR_TAB || i == ECLIPSE_TAB ? " " + CasinoWallet.spinsLeft() + "/" + CasinoWallet.DAILY_SPINS
                     : i == STORE && !CasinoWallet.inventory().isEmpty() ? " " + CasinoWallet.inventory().size() : "");
-            centered(matrix, MenuStyle.medium(9.5F), MenuStyle.fit(label, tab.width - 6, 9.5F), tab.x + tab.width / 2, tab.y + tab.height / 2,
+            centered(matrix, medium(9.0F), fit(label, tab.width - 6, 9.0F), tab.x + tab.width / 2, tab.y + tab.height / 2,
                     selected ? INK : MenuStyle.MUTED);
         }
-        cursor += 24 + GAP;
+        cursor += 26 + GAP;
 
         if (game == RACE || game == ROCKET) {
             Rect bar = new Rect(left, cursor, right - left, CONTROL_H + 10);
@@ -215,7 +215,7 @@ public final class CasinoPanel {
         int lineColor = peek ? hovered.color() : statusColor;
         float statusY = y + height - 13;
         MenuStyle.fill(matrix, left + 2, statusY + 2, 4, 4, 2, lineColor);
-        MenuStyle.font(7.5F).drawString(matrix, MenuStyle.fit(line, right - left - 14, 7.5F), left + 11, statusY, lineColor);
+        font(7.5F).drawString(matrix, fit(line, right - left - 14, 7.5F), left + 11, statusY, lineColor);
     }
 
     private void drawBetControls(MatrixStack matrix, Rect card, int mouseX, int mouseY) {
@@ -223,19 +223,19 @@ public final class CasinoPanel {
         long balance = CasinoWallet.balance();
         bet = Math.max(1, Math.min(bet, Math.max(1, balance)));
         float cy = card.y + card.height / 2;
-        MenuStyle.medium(10.5F).drawString(matrix, russian ? "Ставка" : "Bet", card.x + 10, cy - 5.0F, MenuStyle.TEXT);
+        medium(10.5F).drawString(matrix, russian ? "Ставка" : "Bet", card.x + 10, cy - 5.0F, MenuStyle.TEXT);
 
         String[][] after = {{"bet:+100", "+100"}, {"bet:+1000", russian ? "+1К" : "+1K"}, {"bet:half", "½"}, {"bet:double", "×2"}, {"bet:all", russian ? "Всё" : "Max"}};
         String[][] before = {{"bet:-1000", russian ? "-1К" : "-1K"}, {"bet:-100", "-100"}};
-        float chip = 34;
-        float valueW = 92;
+        float chip = 38;
+        float valueW = 94;
         float total = (before.length + after.length) * (chip + 4) + valueW + 4;
         float bx = card.x + card.width - 6 - total;
         for (String[] b : before) bx += chip(matrix, b[0], b[1], bx, cy - CONTROL_H / 2, chip, mouseX, mouseY) + 4;
         MenuStyle.fill(matrix, bx, cy - CONTROL_H / 2, valueW, CONTROL_H, 6, WELL);
         MenuStyle.outline(matrix, bx, cy - CONTROL_H / 2, valueW, CONTROL_H, 6, 0.6F, ColorUtil.multAlpha(GOLD, 0.4F));
         coin(matrix, bx + 11, cy, 4.5F);
-        centered(matrix, MenuStyle.medium(10), format(bet), bx + valueW / 2 + 5, cy, GOLD_LIGHT);
+        centered(matrix, medium(10), format(bet), bx + valueW / 2 + 5, cy, GOLD_LIGHT);
         bx += valueW + 4;
         for (String[] b : after) bx += chip(matrix, b[0], b[1], bx, cy - CONTROL_H / 2, chip, mouseX, mouseY) + 4;
     }
@@ -262,9 +262,9 @@ public final class CasinoPanel {
             else if (!busy()) drawHover(matrix, "horse:" + i, lane, mouseX, mouseY, 6);
             float cy = ly + laneH / 2;
             MenuStyle.fill(matrix, lane.x + 6, cy - 7, 14, 14, 4, ColorUtil.multAlpha(HORSE_COLORS[i], 0.22F));
-            centered(matrix, MenuStyle.medium(8), String.valueOf(i + 1), lane.x + 13, cy, HORSE_COLORS[i]);
-            MenuStyle.medium(9).drawString(matrix, horseName(i), lane.x + 26, cy - 8, MenuStyle.TEXT);
-            MenuStyle.font(7.5F).drawString(matrix, "×" + trim(HORSE_ODDS[i]), lane.x + 26, cy + 2, HORSE_COLORS[i]);
+            centered(matrix, medium(8), String.valueOf(i + 1), lane.x + 13, cy, HORSE_COLORS[i]);
+            medium(9).drawString(matrix, horseName(i), lane.x + 26, cy - 8, MenuStyle.TEXT);
+            font(7.5F).drawString(matrix, "×" + trim(HORSE_ODDS[i]), lane.x + 26, cy + 2, HORSE_COLORS[i]);
             for (float dx = trackLeft; dx < trackRight - 4; dx += 9) {
                 MenuStyle.fill(matrix, dx, cy - 0.4F, 4, 0.8F, 0.4F, 0x1EFFFFFF);
             }
@@ -289,7 +289,7 @@ public final class CasinoPanel {
             context.drawItem(HORSE_ICONS[i], Math.round(hx), Math.round(ly + laneH / 2 - 8 - bounce));
             if (raceWinner == i && !racing) {
                 String win = MenuKit.tr("ПОБЕДА", "WIN");
-                FontRenderer f = MenuStyle.medium(8);
+                FontRenderer f = medium(8);
                 MenuStyle.fill(matrix, hx - f.getStringWidth(win) - 12, ly + laneH / 2 - 6, f.getStringWidth(win) + 8, 12, 4, YELLOW);
                 centered(matrix, f, win, hx - f.getStringWidth(win) / 2 - 8, ly + laneH / 2, INK);
             }
@@ -403,10 +403,10 @@ public final class CasinoPanel {
             float iconCy = r.y + 24;
             glow(matrix, r.x + r.width / 2, iconCy, 20, tone);
             bigItem(context, box.icon(), r.x + r.width / 2, iconCy, 2.0F);
-            centered(matrix, MenuStyle.medium(9), MenuStyle.fit(box.name(), r.width - 8, 9), r.x + r.width / 2, r.y + 47,
+            centered(matrix, medium(9), fit(box.name(), r.width - 8, 9), r.x + r.width / 2, r.y + 47,
                     picked ? MenuStyle.TEXT : MenuStyle.MUTED);
             String price = format(box.price());
-            FontRenderer pf = MenuStyle.medium(7.5F);
+            FontRenderer pf = medium(7.5F);
             float pw = pf.getStringWidth(price) + 18;
             float px = r.x + (r.width - pw) / 2;
             MenuStyle.fill(matrix, px, r.y + 54, pw, 12, 6, WELL);
@@ -420,7 +420,7 @@ public final class CasinoPanel {
         drawStrip(context, matrix, spinner, area, stripY);
 
         float rowY = stripY + 68;
-        MenuStyle.font(7.5F).drawString(matrix, hovered != null ? hoverText(hovered) : MenuKit.tr("Содержимое кейса", "Case contents"), area.x + 10, rowY,
+        font(7.5F).drawString(matrix, hovered != null ? hoverText(hovered) : MenuKit.tr("Содержимое кейса", "Case contents"), area.x + 10, rowY,
                 hovered != null ? hovered.color() : MenuStyle.MUTED);
         int items = box.items().size();
         float cellW = (area.width - 16 - (items - 1) * 4) / items;
@@ -428,7 +428,7 @@ public final class CasinoPanel {
             CasinoItems.CasinoItem item = box.items().get(i);
             Rect r = new Rect(area.x + 8 + i * (cellW + 4), rowY + 11, cellW, 36);
             itemCell(context, matrix, null, item, r, false, mouseX, mouseY, shortFormat(item.value()));
-            centered(matrix, MenuStyle.font(6.5F), percent(box.chance(i)), r.x + r.width / 2, r.y + r.height + 6, MenuStyle.MUTED);
+            centered(matrix, font(6.5F), percent(box.chance(i)), r.x + r.width / 2, r.y + r.height + 6, MenuStyle.MUTED);
         }
 
         boolean affordable = CasinoWallet.balance() >= box.price();
@@ -440,7 +440,7 @@ public final class CasinoPanel {
         if (enabled) buttons.put(key, r);
         MenuStyle.fill(matrix, r.x, r.y, r.width, r.height, 4, WELL);
         if (enabled) drawHover(matrix, key, r, mx, my, 4);
-        centered(matrix, MenuStyle.medium(9), next ? ">" : "<", r.x + r.width / 2, r.y + r.height / 2, enabled ? YELLOW : MenuStyle.MUTED);
+        centered(matrix, medium(9), next ? ">" : "<", r.x + r.width / 2, r.y + r.height / 2, enabled ? YELLOW : MenuStyle.MUTED);
     }
 
     private void openCase() {
@@ -480,8 +480,8 @@ public final class CasinoPanel {
 
         if (inv.isEmpty()) {
             chevron(matrix, grid.x + grid.width / 2, grid.y + grid.height / 2 - 22, 18, 9, 3.0F, false, YELLOW_DIM);
-            centered(matrix, MenuStyle.medium(10), MenuKit.tr("Склад пуст", "Inventory is empty"), grid.x + grid.width / 2, grid.y + grid.height / 2 - 4, MenuStyle.TEXT);
-            centered(matrix, MenuStyle.font(7.5F), MenuKit.tr("Всё, что выпадет из кейсов, попадает сюда", "Everything you unbox from cases appears here"),
+            centered(matrix, medium(10), MenuKit.tr("Склад пуст", "Inventory is empty"), grid.x + grid.width / 2, grid.y + grid.height / 2 - 4, MenuStyle.TEXT);
+            centered(matrix, font(7.5F), MenuKit.tr("Всё, что выпадет из кейсов, попадает сюда", "Everything you unbox from cases appears here"),
                     grid.x + grid.width / 2, grid.y + grid.height / 2 + 10, MenuStyle.MUTED);
         }
         for (int slot = 0; slot < perPage; slot++) {
@@ -551,7 +551,7 @@ public final class CasinoPanel {
             long shown = upgrading ? upgradeFromValue : bet;
             glow(matrix, lcx, iconCy - 6, 22, GOLD);
             coin(matrix, lcx, iconCy - 9, 9.0F);
-            centered(matrix, MenuStyle.medium(12), format(shown), lcx, iconCy + 9, GOLD_LIGHT);
+            centered(matrix, medium(12), format(shown), lcx, iconCy + 9, GOLD_LIGHT);
             float chipsW = Math.min(leftCard.width - 16, 140);
             segment(matrix, new String[]{"bet:-100", "bet:+100", "bet:half", "bet:double", "bet:all"},
                     new String[]{"-100", "+100", "½", "×2", MenuKit.tr("Всё", "Max")}, -1,
@@ -571,7 +571,7 @@ public final class CasinoPanel {
             showcase(context, matrix, to, rcx, iconCy);
             if (fromValue > 0) {
                 String mult = "×" + String.format(Locale.ROOT, "%.1f", to.value() / (float) fromValue);
-                FontRenderer mf = MenuStyle.medium(7);
+                FontRenderer mf = medium(7);
                 float mw = mf.getStringWidth(mult) + 8;
                 MenuStyle.fill(matrix, rightCard.x + rightCard.width - mw - 8, rightCard.y + 6, mw, 11, 3, ColorUtil.multAlpha(YELLOW, 0.16F));
                 centered(matrix, mf, mult, rightCard.x + rightCard.width - mw / 2 - 8, rightCard.y + 11.5F, YELLOW);
@@ -616,10 +616,10 @@ public final class CasinoPanel {
         int targetIndex = to == null ? -1 : targets.indexOf(to);
         targetPage = itemGrid(context, matrix, "tgt:", targets, targetPage, tgtBox, targetIndex, mouseX, mouseY);
         if (own.isEmpty()) {
-            centered(matrix, MenuStyle.font(7.5F), MenuKit.tr("Пусто — открой кейс", "Empty — open a case"), invBox.x + invBox.width / 2, invBox.y + 18 + (invBox.height - 18) / 2, MenuStyle.MUTED);
+            centered(matrix, font(7.5F), MenuKit.tr("Пусто — открой кейс", "Empty — open a case"), invBox.x + invBox.width / 2, invBox.y + 18 + (invBox.height - 18) / 2, MenuStyle.MUTED);
         }
         if (fromValue <= 0) {
-            centered(matrix, MenuStyle.font(7.5F), MenuKit.tr("Тут появятся цели", "Targets will appear here"), tgtBox.x + tgtBox.width / 2, tgtBox.y + 18 + (tgtBox.height - 18) / 2, MenuStyle.MUTED);
+            centered(matrix, font(7.5F), MenuKit.tr("Тут появятся цели", "Targets will appear here"), tgtBox.x + tgtBox.width / 2, tgtBox.y + 18 + (tgtBox.height - 18) / 2, MenuStyle.MUTED);
         }
     }
 
@@ -652,13 +652,13 @@ public final class CasinoPanel {
         }
 
         if (done) {
-            centered(matrix, MenuStyle.medium(11), upgradeWin ? MenuKit.tr("УСПЕХ", "WIN") : MenuKit.tr("МИМО", "MISS"), cx, cy - 4, upgradeWin ? GREEN : RED);
-            centered(matrix, MenuStyle.font(7), percent(chance), cx, cy + 9, MenuStyle.MUTED);
+            centered(matrix, medium(11), upgradeWin ? MenuKit.tr("УСПЕХ", "WIN") : MenuKit.tr("МИМО", "MISS"), cx, cy - 4, upgradeWin ? GREEN : RED);
+            centered(matrix, font(7), percent(chance), cx, cy + 9, MenuStyle.MUTED);
             return;
         }
         chevron(matrix, cx, cy - 15, 12, 6, 2.2F, true, chance > 0 ? YELLOW : YELLOW_DIM);
-        centered(matrix, MenuStyle.medium(14), percent(chance), cx, cy + 1, chance > 0 ? MenuStyle.TEXT : MenuStyle.MUTED);
-        centered(matrix, MenuStyle.font(6.5F), MenuKit.tr("шанс", "chance"), cx, cy + 13, MenuStyle.MUTED);
+        centered(matrix, medium(14), percent(chance), cx, cy + 1, chance > 0 ? MenuStyle.TEXT : MenuStyle.MUTED);
+        centered(matrix, font(6.5F), MenuKit.tr("шанс", "chance"), cx, cy + 13, MenuStyle.MUTED);
     }
 
     private CasinoItems.CasinoItem pickByMultiplier(long fromValue, float multiplier) {
@@ -745,9 +745,9 @@ public final class CasinoPanel {
     private void showcase(DrawContext context, MatrixStack matrix, CasinoItems.CasinoItem item, float cx, float cy) {
         glow(matrix, cx, cy - 4, 24, item.color());
         bigItem(context, item.icon(), cx, cy - 6, 2.2F);
-        centered(matrix, MenuStyle.medium(8.5F), MenuStyle.fit(item.name(), 140, 8.5F), cx, cy + 18, MenuStyle.TEXT);
+        centered(matrix, medium(8.5F), fit(item.name(), 140, 8.5F), cx, cy + 18, MenuStyle.TEXT);
         String value = format(item.value());
-        FontRenderer vf = MenuStyle.medium(8);
+        FontRenderer vf = medium(8);
         float vw = vf.getStringWidth(value) + 9;
         coin(matrix, cx - vw / 2 + 3, cy + 29, 3.0F);
         centeredY(matrix, vf, value, cx - vw / 2 + 9, cy + 29, GOLD_LIGHT);
@@ -760,20 +760,20 @@ public final class CasinoPanel {
             int color = i == 1 ? YELLOW : ColorUtil.multAlpha(YELLOW, 0.4F);
             chevron(matrix, cx, base + (up ? (2 - i) : i) * 7 - 7, 18, 8, 3.2F, up, color);
         }
-        centered(matrix, MenuStyle.font(7), hint, cx, cy + 22, MenuStyle.MUTED);
+        centered(matrix, font(7), hint, cx, cy + 22, MenuStyle.MUTED);
     }
 
     private void cardTitle(MatrixStack matrix, Rect card, String title) {
-        centered(matrix, MenuStyle.medium(8.5F), title, card.x + card.width / 2, card.y + 12, MenuStyle.TEXT);
+        centered(matrix, medium(8.5F), title, card.x + card.width / 2, card.y + 12, MenuStyle.TEXT);
     }
 
     private void listHeader(MatrixStack matrix, Rect box, String title, int count) {
         MenuStyle.fill(matrix, box.x + 7, box.y + 5, 12, 12, 3, YELLOW);
         chevron(matrix, box.x + 13, box.y + 10, 6, 3, 1.4F, true, INK);
         chevron(matrix, box.x + 13, box.y + 13, 6, 3, 1.4F, true, INK);
-        FontRenderer f = MenuStyle.medium(8.5F);
+        FontRenderer f = medium(8.5F);
         centeredY(matrix, f, title, box.x + 24, box.y + 11, MenuStyle.TEXT);
-        centeredY(matrix, MenuStyle.font(7), String.valueOf(count), box.x + 28 + f.getStringWidth(title), box.y + 11.5F, MenuStyle.MUTED);
+        centeredY(matrix, font(7), String.valueOf(count), box.x + 28 + f.getStringWidth(title), box.y + 11.5F, MenuStyle.MUTED);
     }
 
     private int itemGrid(DrawContext context, MatrixStack matrix, String prefix, List<CasinoItems.CasinoItem> items, int page,
@@ -806,7 +806,7 @@ public final class CasinoPanel {
         float rowY = stripY + 76;
         sectionTitle(matrix, area.x + 10, rowY + 4, MenuKit.tr("Новогодняя коллекция  ", "New Year Collection  ") + NewYearCollection.unlockedCount() + "/" + NewYearCollection.ITEMS.size(),
                 MenuStyle.TEXT, area.width - 20);
-        MenuStyle.font(7.5F).drawString(matrix, MenuKit.tr("Шанс на предмет " + Math.round(COSMETIC_CHANCE * 100) + "% за прокрут · "
+        font(7.5F).drawString(matrix, MenuKit.tr("Шанс на предмет " + Math.round(COSMETIC_CHANCE * 100) + "% за прокрут · "
                 + CasinoWallet.DAILY_SPINS + " бесплатных прокрутов в день",
                 Math.round(COSMETIC_CHANCE * 100) + "% item chance per spin · "
                 + CasinoWallet.DAILY_SPINS + " free spins per day"), area.x + 10, rowY + 13, MenuStyle.MUTED);
@@ -820,8 +820,8 @@ public final class CasinoPanel {
             MenuStyle.outline(matrix, cx, cellY, cellW, 30, 6, owned ? 0.9F : 0.6F, owned ? GREEN : LINE);
             Render2DUtil.onRender(context);
             context.drawItem(NewYearCollection.icon(item), Math.round(cx + 7), Math.round(cellY + 7));
-            MenuStyle.font(8).drawString(matrix, MenuStyle.fit(item, cellW - 34, 8), cx + 28, cellY + 7, owned ? MenuStyle.TEXT : MenuStyle.MUTED);
-            MenuStyle.font(7).drawString(matrix, owned ? MenuKit.tr("получено", "unlocked") : MenuKit.tr("закрыто", "locked"), cx + 28, cellY + 17, owned ? GREEN : MenuStyle.MUTED);
+            font(8).drawString(matrix, fit(CosmeticCollections.displayName(item), cellW - 34, 8), cx + 28, cellY + 7, owned ? MenuStyle.TEXT : MenuStyle.MUTED);
+            font(7).drawString(matrix, owned ? MenuKit.tr("получено", "unlocked") : MenuKit.tr("закрыто", "locked"), cx + 28, cellY + 17, owned ? GREEN : MenuStyle.MUTED);
         }
 
         int left = CasinoWallet.spinsLeft();
@@ -857,7 +857,7 @@ public final class CasinoPanel {
         sectionTitle(matrix, area.x + 10, rowY + 4, MenuKit.tr("Лимитированная коллекция «Затмение»  ", "Limited \"Eclipse\" Collection  ") + EclipseCollection.unlockedCount() + "/" + EclipseCollection.ITEMS.size(),
                 MenuStyle.TEXT, area.width - 20);
         LocalDate last = EclipseCollection.LAST_DAY;
-        MenuStyle.font(7.5F).drawString(matrix, EclipseCollection.isAvailable()
+        font(7.5F).drawString(matrix, EclipseCollection.isAvailable()
                 ? MenuKit.tr("Выпадает до " + String.format("%02d.%02d.%d", last.getDayOfMonth(), last.getMonthValue(), last.getYear()) + " · шанс " + Math.round(ECLIPSE_CHANCE * 100) + "% за прокрут · прокруты общие",
                         "Available until " + String.format("%02d.%02d.%d", last.getDayOfMonth(), last.getMonthValue(), last.getYear()) + " · " + Math.round(ECLIPSE_CHANCE * 100) + "% chance · shared spins")
                 : MenuKit.tr("Коллекция больше не выпадает", "Collection is no longer available"), area.x + 10, rowY + 13, MenuStyle.MUTED);
@@ -872,7 +872,7 @@ public final class CasinoPanel {
             MenuStyle.outline(matrix, cx, cellY, cellW, 30, 6, owned ? 0.9F : 0.6F, owned ? ECLIPSE_COLOR : LINE);
             Render2DUtil.onRender(context);
             context.drawItem(EclipseCollection.icon(item), Math.round(cx + cellW / 2 - 8), Math.round(cellY + 2));
-            centered(matrix, MenuStyle.font(6.5F), MenuStyle.fit(item, cellW - 4, 6.5F), cx + cellW / 2, cellY + 24, owned ? MenuStyle.TEXT : MenuStyle.MUTED);
+            centered(matrix, font(6.5F), fit(CosmeticCollections.displayName(item), cellW - 4, 6.5F), cx + cellW / 2, cellY + 24, owned ? MenuStyle.TEXT : MenuStyle.MUTED);
         }
 
         int left = CasinoWallet.spinsLeft();
@@ -903,8 +903,9 @@ public final class CasinoPanel {
         Prize prize = spinner.table[spinner.result];
         if (prize.cosmetic != null) {
             CasinoWallet.unlock(prize.cosmetic);
-            say(MenuKit.tr("НЕВЕРОЯТНО! Выпал «" + prize.cosmetic + "» — он уже в Косметике",
-                    "INCREDIBLE! Unboxed \"" + prize.cosmetic + "\" — now in Cosmetics"), 0xFF5CE6E0);
+            String shownName = CosmeticCollections.displayName(prize.cosmetic);
+            say(MenuKit.tr("НЕВЕРОЯТНО! Выпал «" + shownName + "» — он уже в Косметике",
+                    "INCREDIBLE! Unboxed \"" + shownName + "\" — now in Cosmetics"), 0xFF5CE6E0);
         } else if (prize.coins > 0) {
             CasinoWallet.pay(prize.coins);
             say("+" + prize.coins + MenuKit.tr(" коинов", " coins"), GREEN);
@@ -968,7 +969,7 @@ public final class CasinoPanel {
                 context.drawItem(icon, Math.round(cx + CELL / 2 - 8), Math.round(stripY + 13));
                 String caption = prize.cosmetic != null ? MenuKit.tr("ПРИЗ", "PRIZE") : prize.item != null ? shortFormat(prize.item.value())
                         : prize.coins > 0 ? "+" + prize.coins : "—";
-                centered(matrix, MenuStyle.medium(7.5F), caption, cx + CELL / 2, stripY + 42, prize.item != null ? GOLD_LIGHT : prize.color);
+                centered(matrix, medium(7.5F), caption, cx + CELL / 2, stripY + 42, prize.item != null ? GOLD_LIGHT : prize.color);
             }
         } finally {
             context.disableScissor();
@@ -1061,10 +1062,10 @@ public final class CasinoPanel {
             }
         }
 
-        centered(matrix, MenuStyle.medium(24), "×" + two(shown), graph.x + graph.width / 2, graph.y + graph.height / 2 - 6, lineColor);
+        centered(matrix, medium(24), "×" + two(shown), graph.x + graph.width / 2, graph.y + graph.height / 2 - 6, lineColor);
         String sub = lost ? MenuKit.tr("ВЗОРВАЛАСЬ", "CRASHED") : rocketCashed > 0.0F ? MenuKit.tr("Забрал на ×", "Cashed out at ×") + two(rocketCashed)
                 : rocketRunning ? MenuKit.tr("Забери, пока не взорвалась!", "Cash out before it crashes!") : MenuKit.tr("Чем дольше ждёшь — тем больше выигрыш", "The longer you wait, the higher the payout");
-        centered(matrix, MenuStyle.font(8.5F), sub, graph.x + graph.width / 2, graph.y + graph.height / 2 + 16,
+        centered(matrix, font(8.5F), sub, graph.x + graph.width / 2, graph.y + graph.height / 2 + 16,
                 lost ? RED : rocketCashed > 0.0F ? GREEN : MenuStyle.MUTED);
 
         if (rocketRunning && rocketCashed <= 0.0F) {
@@ -1225,7 +1226,7 @@ public final class CasinoPanel {
 
     private void sectionTitle(MatrixStack matrix, float x, float cy, String text, int color, float maxWidth) {
         MenuStyle.fill(matrix, x, cy - 4, 2, 8, 1, YELLOW);
-        centeredY(matrix, MenuStyle.medium(9), MenuStyle.fit(text, maxWidth, 9), x + 6, cy, color);
+        centeredY(matrix, medium(9), fit(text, maxWidth, 9), x + 6, cy, color);
     }
 
     private void coin(MatrixStack matrix, float cx, float cy, float r) {
@@ -1272,7 +1273,7 @@ public final class CasinoPanel {
     private void segment(MatrixStack matrix, String[] keys, String[] labels, int active, Rect r, boolean enabled, int mx, int my) {
         MenuStyle.fill(matrix, r.x, r.y, r.width, r.height, 4, WELL);
         float w = r.width / keys.length;
-        FontRenderer font = MenuStyle.medium(7);
+        FontRenderer font = medium(7);
         for (int i = 0; i < keys.length; i++) {
             Rect s = new Rect(r.x + i * w, r.y, w, r.height);
             if (enabled) buttons.put(keys[i], s);
@@ -1288,12 +1289,12 @@ public final class CasinoPanel {
         buttons.put(key, rect);
         MenuStyle.fill(matrix, x, y, w, CONTROL_H, 6, WELL);
         if (!busy()) drawHover(matrix, key, rect, mx, my, 6);
-        centered(matrix, MenuStyle.medium(8.5F), label, x + w / 2, y + CONTROL_H / 2, busy() ? MenuStyle.MUTED : MenuStyle.TEXT);
+        centered(matrix, medium(8.5F), label, x + w / 2, y + CONTROL_H / 2, busy() ? MenuStyle.MUTED : MenuStyle.TEXT);
         return w;
     }
 
     private void actionButton(MatrixStack matrix, String key, String label, Rect area, boolean enabled, int mx, int my) {
-        float w = Math.min(area.width - 40, Math.max(170, MenuStyle.medium(10).getStringWidth(label) + 40));
+        float w = Math.min(area.width - 40, Math.max(170, medium(10).getStringWidth(label) + 40));
         button(matrix, key, label, area.x + (area.width - w) / 2, area.y + area.height - 8 - 24, w, enabled, mx, my);
     }
 
@@ -1301,7 +1302,7 @@ public final class CasinoPanel {
         float gap = 6;
         float w = (area.width - 16 - gap * (keys.length - 1)) / keys.length;
         for (int i = 0; i < keys.length; i++) {
-            button(matrix, keys[i], MenuStyle.fit(labels[i], w - 12, 10), area.x + 8 + i * (w + gap),
+            button(matrix, keys[i], fit(labels[i], w - 12, 10), area.x + 8 + i * (w + gap),
                     area.y + area.height - 8 - 24, w, enabled[i], mx, my);
         }
     }
@@ -1310,7 +1311,7 @@ public final class CasinoPanel {
         if (pages <= 1) return;
         String name = grid.endsWith(":") ? grid.substring(0, grid.length() - 1) : grid;
         String text = (page + 1) + "/" + pages;
-        FontRenderer font = MenuStyle.font(7);
+        FontRenderer font = font(7);
         float textW = font.getStringWidth(text);
         float size = 13;
         Rect next = new Rect(right - size, cy - size / 2, size, size);
@@ -1322,7 +1323,7 @@ public final class CasinoPanel {
             if (enabled) buttons.put(key, r);
             MenuStyle.fill(matrix, r.x, r.y, r.width, r.height, 4, WELL);
             if (enabled) drawHover(matrix, key, r, mx, my, 4);
-            centered(matrix, MenuStyle.medium(8.5F), isNext ? ">" : "<", r.x + r.width / 2, r.y + r.height / 2,
+            centered(matrix, medium(8.5F), isNext ? ">" : "<", r.x + r.width / 2, r.y + r.height / 2,
                     enabled ? YELLOW : MenuStyle.MUTED);
         }
         centered(matrix, font, text, prev.x + size + 4 + textW / 2, cy, MenuStyle.MUTED);
@@ -1341,7 +1342,7 @@ public final class CasinoPanel {
         if (!selected && key != null) drawHover(matrix, key, r, mx, my, 5);
         float iconY = r.y + r.height / 2 - 8;
         if (caption != null) {
-            FontRenderer f = MenuStyle.medium(6.5F);
+            FontRenderer f = medium(6.5F);
             float w = f.getStringWidth(caption) + 6;
             float vx = r.x + (r.width - w) / 2;
             coin(matrix, vx + 1.8F, r.y + 6.5F, 1.8F);
@@ -1367,7 +1368,7 @@ public final class CasinoPanel {
             MenuStyle.fill(matrix, x, y, w, 24, 6, WELL);
             MenuStyle.outline(matrix, x, y, w, 24, 6, 0.6F, LINE);
         }
-        FontRenderer font = MenuStyle.medium(10);
+        FontRenderer font = medium(10);
         boolean icon = key.equals("up:go");
         float textW = font.getStringWidth(label) + (icon ? 12 : 0);
         float tx = x + (w - textW) / 2;
@@ -1385,6 +1386,22 @@ public final class CasinoPanel {
         value += ((rect.hover(mx, my) ? 1.0F : 0.0F) - value) * blend;
         hover.put(key, value);
         if (value > 0.01F) MenuStyle.fill(matrix, rect.x, rect.y, rect.width, rect.height, radius, ColorUtil.multAlpha(0xFFFFFFFF, value * 0.07F));
+    }
+
+    private static float scaledFontSize(float size) {
+        return size <= 14.0F ? size + 2.0F : size;
+    }
+
+    private static FontRenderer font(float size) {
+        return MenuStyle.font(scaledFontSize(size));
+    }
+
+    private static FontRenderer medium(float size) {
+        return MenuStyle.medium(scaledFontSize(size));
+    }
+
+    private static String fit(String text, float width, float size) {
+        return MenuStyle.fit(text, width, scaledFontSize(size));
     }
 
     private void centered(MatrixStack matrix, FontRenderer font, String text, float cx, float cy, int color) {

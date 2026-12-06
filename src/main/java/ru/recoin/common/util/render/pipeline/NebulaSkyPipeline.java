@@ -29,19 +29,23 @@ public final class NebulaSkyPipeline {
             .withDepthWrite(false).withCull(false).build());
     private static final NebulaSkyPipeline INSTANCE = new NebulaSkyPipeline();
     private static final long START = System.nanoTime();
-    private GpuBuffer uniform;
     private GpuBuffer vertex;
 
     public static NebulaSkyPipeline getInstance() {
         return INSTANCE;
     }
 
+    public void close() {
+        if (vertex != null) {
+            vertex.close();
+            vertex = null;
+        }
+    }
+
     public void draw(Framebuffer target, Camera camera, float fov, int primary, int secondary) {
         if (target == null || target.getColorAttachmentView() == null || camera == null) return;
         var device = RenderSystem.getDevice();
-        if (uniform == null) {
-            uniform = device.createBuffer(() -> "recoin:nebula_uniform",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 160);
+        if (vertex == null) {
             vertex = device.createBuffer(() -> "recoin:nebula_vertex", GpuBuffer.USAGE_VERTEX, 4);
         }
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -60,7 +64,7 @@ public final class NebulaSkyPipeline {
             data.putFloat(0.0F).putFloat(1.0F).putFloat(0.0F).putFloat(0.0F);
             data.flip();
             var encoder = device.createCommandEncoder();
-            encoder.writeToBuffer(uniform.slice(), data);
+            var uniform = EffectUniforms.write(data);
             try (var pass = encoder.createRenderPass(() -> "recoin:nebula_sky",
                     target.getColorAttachmentView(), OptionalInt.empty())) {
                 pass.setPipeline(PIPELINE);

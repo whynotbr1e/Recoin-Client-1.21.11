@@ -11,6 +11,9 @@ import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import net.minecraft.client.gl.Framebuffer;
 import ru.recoin.common.util.render.LegacyRenderSystem;
 import ru.recoin.common.util.render.pipeline.AuroraSkyPipeline;
+import ru.recoin.common.util.render.pipeline.SkyShaderPipeline;
+import ru.recoin.common.util.render.pipeline.StardustSkyPipeline;
+import ru.recoin.common.util.render.pipeline.NebulaSkyPipeline;
 import ru.recoin.api.feature.module.setting.implement.ColorSetting;
 import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.api.feature.module.setting.implement.SelectSetting;
@@ -23,7 +26,6 @@ import net.minecraft.util.math.Vec3d;
 import org.joml.Vector3f;
 import org.joml.Matrix4f;
 import ru.recoin.common.util.render.pipeline.FogBlurPipeline;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import ru.recoin.implement.events.player.GlobalTickEvent;
 import java.awt.Color;
 
@@ -97,10 +99,6 @@ public class WorldTweaks extends Module {
         setup(modeSetting, timeSetting, distanceSetting, fogBlurStrength, skyShader, skyColorMode, skyColor,
                 starDensity, skyBrightness, skyTime, auroraColors, auroraLowColor, auroraHighColor, auroraIntensity,
                 auroraSpeed, auroraHeight, auroraQuality, auroraOnlyNight, auroraHorizonGlow);
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
-            fogBlur.close();
-            FOG_PIPELINE.close();
-        });
     }
 
     private static final AtmospherePipeline FOG_PIPELINE = new AtmospherePipeline();
@@ -258,8 +256,17 @@ public class WorldTweaks extends Module {
 
     @Override
     public void deactivate() {
+        super.deactivate();
+        fixedSkyFov = -1.0F;
+    }
+
+    @Override
+    public void clearWorldState() {
         fogBlur.close();
         FOG_PIPELINE.close();
-        fixedSkyFov = -1.0F;
+        AuroraSkyPipeline.getInstance().close();
+        SkyShaderPipeline.getInstance().close();
+        StardustSkyPipeline.getInstance().close();
+        NebulaSkyPipeline.getInstance().close();
     }
 }

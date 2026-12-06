@@ -92,7 +92,8 @@ final class AltManagerScreen extends Screen implements QuickImports, RecoinPostG
     private boolean animationStarted;
 
     AltManagerScreen(Screen parent) {
-        super(Text.literal("Менеджер аккаунтов"));
+        super(Text.literal(ru.recoin.implement.screens.menu.MenuDescriptionLocalizer.isRussian()
+                ? "Менеджер аккаунтов" : "Account Manager"));
         this.parent = parent;
     }
 

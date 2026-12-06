@@ -1,0 +1,94 @@
+package ru.recoin.common.util.wardentest;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.client.network.ServerInfo;
+import net.minecraft.text.Text;
+import net.minecraft.scoreboard.ScoreboardDisplaySlot;
+import net.minecraft.scoreboard.ScoreboardObjective;
+import net.minecraft.scoreboard.ScoreboardEntry;
+import net.minecraft.scoreboard.Team;
+import net.minecraft.scoreboard.Scoreboard;
+import ru.recoin.mixins.wardentest.WardenTestPlayerListHudAccessor;
+
+public final class Class_1f7ad3e8 {
+   public static Pattern 字拃 = Pattern.compile("(?iu)(?:анархия|anarchy)\\s*[-#№:]?\\s*(\\d{1,5})");
+
+   public static boolean 方帣() {
+      MinecraftClient var0 = MinecraftClient.getInstance();
+      ClientPlayNetworkHandler var1 = var0.getNetworkHandler();
+      if (var0.player != null && var1 != null) {
+         ServerInfo var2 = var1.getServerInfo();
+         String var3 = var2 != null ? var2.address.toLowerCase(Locale.ROOT) : "";
+         String var4 = var1.getBrand() != null ? var1.getBrand().toLowerCase(Locale.ROOT) : "";
+         return var3.contains("funtime") || var4.contains("funtime");
+      } else {
+         return false;
+      }
+   }
+
+   public static int 方帢() {
+      int var0 = 方帧();
+      return var0 < 0 ? 方帤() : var0;
+   }
+
+   public static int 方帧() {
+      ClientWorld var0 = MinecraftClient.getInstance().world;
+      if (var0 == null) {
+         return -1;
+      }
+
+      Scoreboard var1 = var0.getScoreboard();
+      ScoreboardObjective var2 = var1.getObjectiveForSlot(ScoreboardDisplaySlot.SIDEBAR);
+      if (var2 == null) {
+         return -1;
+      }
+
+      int var3 = 方帥(var2.getDisplayName().getString());
+      if (var3 >= 0) {
+         return var3;
+      }
+
+      for (ScoreboardEntry var5 : var1.getScoreboardEntries(var2)) {
+         Team var6 = var1.getScoreHolderTeam(var5.owner());
+         var3 = 方帥(Team.decorateName(var6, var5.name()).getString());
+         if (var3 >= 0) {
+            return var3;
+         }
+      }
+
+      return -1;
+   }
+
+   public static int 方帤() {
+      Text var0 = ((WardenTestPlayerListHudAccessor)MinecraftClient.getInstance().inGameHud.getPlayerListHud()).nightix$header();
+      if (var0 != null) {
+         String[] var1 = 方带(var0.getString()).split("-");
+         if (var1.length >= 2) {
+            String var2 = var1[1].trim().replaceAll("[^0-9]", "");
+            return !var2.isEmpty() && var2.length() <= 5 ? Integer.parseInt(var2) : -1;
+         } else {
+            return -1;
+         }
+      } else {
+         return -1;
+      }
+   }
+
+   public static int 方帥(String var0) {
+      if (var0 != null && !var0.isBlank()) {
+         Matcher var1 = 字拃.matcher(方带(var0));
+         return !var1.find() ? -1 : Integer.parseInt(var1.group(1));
+      } else {
+         return -1;
+      }
+   }
+
+   public static String 方带(String var0) {
+      return var0.replace('–', '-').replace('—', '-');
+   }
+}

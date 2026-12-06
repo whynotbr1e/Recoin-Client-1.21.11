@@ -4,7 +4,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import ru.recoin.api.event.events.Event;
 import ru.recoin.api.event.events.EventStoppable;
-import ru.recoin.api.event.types.Priority;
 import ru.recoin.common.util.logger.LoggerUtil;
 import ru.recoin.api.system.logger.implement.MinecraftLogger;
 import ru.recoin.api.feature.module.exception.ModuleException;
@@ -18,16 +17,20 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class EventManager {
     private static final Map<Class<? extends Event>, List<MethodData>> REGISTRY_MAP = new HashMap<>();
     private static volatile Map<Class<? extends Event>, MethodData[]> CACHE_MAP = new HashMap<>();
     private static final MinecraftLogger MINECRAFT_LOGGER = new MinecraftLogger();
-    private static final Map<Method, MethodHandle> INVOKER_FACTORIES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final ClassValue<Map<Method, MethodHandle>> INVOKER_FACTORIES = new ClassValue<>() {
+        @Override
+        protected Map<Method, MethodHandle> computeValue(Class<?> owner) {
+            return new HashMap<>();
+        }
+    };
     private static final ClassValue<List<Method>> HANDLERS = new ClassValue<>() {
         @Override
         protected List<Method> computeValue(Class<?> type) {
@@ -65,46 +68,36 @@ public final class EventManager {
         return List.copyOf(methods);
     }
 
-    public synchronized void register(Object object) {
-        for (final Method method : HANDLERS.get(object.getClass())) {
-            register(method, object);
+    public void register(Object object) {
+        registerHandlers(object, null);
+    }
+
+    public void register(Object object, Class<? extends Event> eventClass) {
+        if (eventClass != null) registerHandlers(object, eventClass);
+    }
+
+    private static synchronized void registerHandlers(Object object, Class<? extends Event> filter) {
+        for (Method method : HANDLERS.get(object.getClass())) {
+            if (filter == null || method.getParameterTypes()[0] == filter) register(method, object);
         }
         updateCache();
     }
 
-    public synchronized void register(Object object, Class<? extends Event> eventClass) {
-        for (final Method method : HANDLERS.get(object.getClass())) {
-            if (isMethodBad(method, eventClass)) {
-                continue;
-            }
-
-            register(method, object);
-        }
-        updateCache();
+    public void unregister(Object object) {
+        unregisterHandlers(object, null);
     }
 
-    public synchronized void unregister(Object object) {
-        for (final List<MethodData> dataList : REGISTRY_MAP.values()) {
-            for (final MethodData data : dataList) {
-                if (data.source().equals(object)) {
-                    dataList.remove(data);
-                }
+    public void unregister(Object object, Class<? extends Event> eventClass) {
+        if (eventClass != null) unregisterHandlers(object, eventClass);
+    }
+
+    private static synchronized void unregisterHandlers(Object object, Class<? extends Event> filter) {
+        for (var entry : REGISTRY_MAP.entrySet()) {
+            if (filter == null || entry.getKey() == filter) {
+                entry.getValue().removeIf(data -> data.source().equals(object));
             }
         }
-
         cleanMap(true);
-    }
-
-    public synchronized void unregister(Object object, Class<? extends Event> eventClass) {
-        if (REGISTRY_MAP.containsKey(eventClass)) {
-            for (final MethodData data : REGISTRY_MAP.get(eventClass)) {
-                if (data.source().equals(object)) {
-                    REGISTRY_MAP.get(eventClass).remove(data);
-                }
-            }
-
-            cleanMap(true);
-        }
     }
 
     @FunctionalInterface
@@ -112,8 +105,12 @@ public final class EventManager {
         void invoke(Event event) throws Throwable;
     }
 
-    private void register(Method method, Object object) {
+    private static void register(Method method, Object object) {
         Class<? extends Event> indexClass = (Class<? extends Event>) method.getParameterTypes()[0];
+        List<MethodData> listeners = REGISTRY_MAP.computeIfAbsent(indexClass, ignored -> new ArrayList<>());
+        for (MethodData existing : listeners) {
+            if (existing.source() == object && existing.target().equals(method)) return;
+        }
         EventInvoker invoker;
         try {
             invoker = generatedInvoker(method, object);
@@ -132,25 +129,16 @@ public final class EventManager {
 
         final MethodData data = new MethodData(object, method, invoker, method.getAnnotation(EventHandler.class).value());
 
-        if (REGISTRY_MAP.containsKey(indexClass)) {
-            if (!REGISTRY_MAP.get(indexClass).contains(data)) {
-                REGISTRY_MAP.get(indexClass).add(data);
-                sortListValue(indexClass);
-            }
-        } else {
-            REGISTRY_MAP.put(indexClass, new CopyOnWriteArrayList<MethodData>() {
-                private static final long serialVersionUID = 666L;
-                {
-                    add(data);
-                }
-            });
-        }
+        int insertion = listeners.size();
+        while (insertion > 0 && listeners.get(insertion - 1).priority() > data.priority()) insertion--;
+        listeners.add(insertion, data);
     }
 
     private static EventInvoker generatedInvoker(Method method, Object object) throws Throwable {
-        MethodHandle factory = INVOKER_FACTORIES.get(method);
+        Class<?> owner = method.getDeclaringClass();
+        Map<Method, MethodHandle> factories = INVOKER_FACTORIES.get(owner);
+        MethodHandle factory = factories.get(method);
         if (factory == null) {
-            Class<?> owner = method.getDeclaringClass();
             MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(owner, MethodHandles.lookup());
             MethodHandle target = lookup.unreflect(method);
             CallSite site = LambdaMetafactory.metafactory(lookup, "invoke",
@@ -160,54 +148,26 @@ public final class EventManager {
                     target,
                     MethodType.methodType(void.class, method.getParameterTypes()[0]));
             factory = site.getTarget();
-            INVOKER_FACTORIES.put(method, factory);
+            factories.put(method, factory);
         }
         return Modifier.isStatic(method.getModifiers()) ? (EventInvoker) factory.invoke() : (EventInvoker) factory.invoke(object);
     }
 
-    public synchronized void removeEntry(Class<? extends Event> indexClass) {
-        Iterator<Map.Entry<Class<? extends Event>, List<MethodData>>> mapIterator = REGISTRY_MAP.entrySet().iterator();
-
-        while (mapIterator.hasNext()) {
-            if (mapIterator.next().getKey().equals(indexClass)) {
-                mapIterator.remove();
-                break;
-            }
+    public void removeEntry(Class<? extends Event> indexClass) {
+        synchronized (EventManager.class) {
+            REGISTRY_MAP.remove(indexClass);
+            updateCache();
         }
-        updateCache();
     }
 
     public static synchronized void cleanMap(boolean onlyEmptyEntries) {
-        Iterator<Map.Entry<Class<? extends Event>, List<MethodData>>> mapIterator = REGISTRY_MAP.entrySet().iterator();
-
-        while (mapIterator.hasNext()) {
-            if (!onlyEmptyEntries || mapIterator.next().getValue().isEmpty()) {
-                mapIterator.remove();
-            }
-        }
+        if (onlyEmptyEntries) REGISTRY_MAP.values().removeIf(List::isEmpty);
+        else REGISTRY_MAP.clear();
         updateCache();
-    }
-
-    private static void sortListValue(Class<? extends Event> indexClass) {
-        List<MethodData> sortedList = new CopyOnWriteArrayList<MethodData>();
-
-        for (final byte priority : Priority.VALUE_ARRAY) {
-            for (final MethodData data : REGISTRY_MAP.get(indexClass)) {
-                if (data.priority() == priority) {
-                    sortedList.add(data);
-                }
-            }
-        }
-
-        REGISTRY_MAP.put(indexClass, sortedList);
     }
 
     private static boolean isMethodBad(Method method) {
         return method.getParameterCount() != 1 || !method.isAnnotationPresent(EventHandler.class);
-    }
-
-    private static boolean isMethodBad(Method method, Class<? extends Event> eventClass) {
-        return isMethodBad(method) || !method.getParameterTypes()[0].equals(eventClass);
     }
 
     public static Event callEvent(final Event event) {

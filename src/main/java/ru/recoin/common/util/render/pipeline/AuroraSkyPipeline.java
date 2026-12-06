@@ -29,20 +29,24 @@ public final class AuroraSkyPipeline {
             .withDepthWrite(false).withCull(false).build());
     private static final AuroraSkyPipeline INSTANCE = new AuroraSkyPipeline();
     private static final long START = System.nanoTime();
-    private GpuBuffer uniform;
     private GpuBuffer vertex;
 
     public static AuroraSkyPipeline getInstance() {
         return INSTANCE;
     }
 
+    public void close() {
+        if (vertex != null) {
+            vertex.close();
+            vertex = null;
+        }
+    }
+
     public void draw(Framebuffer target, float yaw, float pitch, float fov, int colorA, int colorB,
                      float intensity, float height, float speed, int slices, float visibility, float horizonGlow) {
         if (target == null || target.getColorAttachmentView() == null || visibility <= 0.001F) return;
         var device = RenderSystem.getDevice();
-        if (uniform == null) {
-            uniform = device.createBuffer(() -> "recoin:aurora_sky_uniform",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, SIZE);
+        if (vertex == null) {
             vertex = device.createBuffer(() -> "recoin:aurora_sky_vertex", GpuBuffer.USAGE_VERTEX, 4);
         }
         double yawRad = Math.toRadians(yaw);
@@ -67,7 +71,7 @@ public final class AuroraSkyPipeline {
             data.putFloat(speed).putFloat(slices).putFloat(visibility).putFloat(horizonGlow);
             data.flip();
             var encoder = device.createCommandEncoder();
-            encoder.writeToBuffer(uniform.slice(), data);
+            var uniform = EffectUniforms.write(data);
             try (var pass = encoder.createRenderPass(() -> "recoin:aurora_sky",
                     target.getColorAttachmentView(), OptionalInt.empty())) {
                 pass.setPipeline(PIPELINE);

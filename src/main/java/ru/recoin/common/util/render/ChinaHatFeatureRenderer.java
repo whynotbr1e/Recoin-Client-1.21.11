@@ -76,30 +76,33 @@ public class ChinaHatFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180.0F));
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0F));
 
-        MatrixStack hatMatrices = new MatrixStack();
-        hatMatrices.peek().getPositionMatrix().set(matrices.peek().getPositionMatrix());
-        hatMatrices.peek().getNormalMatrix().set(matrices.peek().getNormalMatrix());
-
         if (state.id == client.player.getId()
                 && (client.currentScreen instanceof InventoryScreen
                 || client.currentScreen instanceof CreativeInventoryScreen)) {
-            queue.submitCustom(hatMatrices, HAT_LAYER, (entry, consumer) -> renderHatGeometry(entry, consumer, radius));
+            queue.submitCustom(matrices, HAT_LAYER, (entry, consumer) ->
+                    renderHatGeometry(new Strip(consumer), entry.getPositionMatrix(), radius));
         } else {
-            PENDING_HATS.add(new PendingHat(hatMatrices.peek().copy(), radius));
+            PENDING_HATS.add(new PendingHat(new Matrix4f(matrices.peek().getPositionMatrix()), radius));
         }
         matrices.pop();
     }
 
     public static void renderPending() {
+        if (PENDING_HATS.isEmpty()) return;
         try {
+            BufferBuilder fill = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLE_STRIP, VertexFormats.POSITION_COLOR);
+            Strip strip = new Strip(fill);
             for (PendingHat hat : PENDING_HATS) {
-                BufferBuilder fill = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLE_STRIP, VertexFormats.POSITION_COLOR);
-                renderHatGeometry(hat.entry(), fill, hat.radius());
-                HAT_LAYER.draw(fill.end());
+                renderHatGeometry(strip, hat.matrix(), hat.radius());
             }
+            HAT_LAYER.draw(fill.end());
         } finally {
-            PENDING_HATS.clear();
+            clearPending();
         }
+    }
+
+    public static void clearPending() {
+        PENDING_HATS.clear();
     }
 
     private boolean shouldRender(PlayerEntityRenderState state, MinecraftClient client, ChinaHat chinaHat) {
@@ -119,12 +122,11 @@ public class ChinaHatFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
         return playerName != null && FriendUtils.isFriend(playerName);
     }
 
-    private static void renderHatGeometry(MatrixStack.Entry entry, VertexConsumer consumer, float radius) {
-        Strip strip = new Strip(consumer, entry.getPositionMatrix());
+    private static void renderHatGeometry(Strip strip, Matrix4f matrix, float radius) {
         for (int ring = 0; ring < RINGS; ring++) {
             float outer = ring / (float) RINGS;
             float inner = (ring + 1) / (float) RINGS;
-            strip.restart();
+            strip.restart(matrix);
             for (int segment = 0; segment <= SEGMENTS; segment++) {
                 float angle = segment * STEP * MathHelper.RADIANS_PER_DEGREE;
                 float sin = MathHelper.sin(angle);
@@ -157,24 +159,25 @@ public class ChinaHatFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
 
     private static final class Strip {
         private final VertexConsumer consumer;
-        private final Matrix4f matrix;
+        private Matrix4f matrix;
         private boolean started;
         private boolean pendingBreak;
         private float lastX, lastY, lastZ;
         private int lastColor;
 
-        private Strip(VertexConsumer consumer, Matrix4f matrix) {
+        private Strip(VertexConsumer consumer) {
             this.consumer = consumer;
-            this.matrix = matrix;
         }
 
-        private void restart() {
+        private void restart(Matrix4f nextMatrix) {
+            // Degenerate bridge: repeat the old endpoint in its own coordinate system.
+            if (started) emit(lastX, lastY, lastZ, lastColor);
+            matrix = nextMatrix;
             pendingBreak = started;
         }
 
         private void vertex(float x, float y, float z, int color) {
             if (pendingBreak) {
-                emit(lastX, lastY, lastZ, lastColor);
                 emit(x, y, z, color);
                 pendingBreak = false;
             }
@@ -195,6 +198,6 @@ public class ChinaHatFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
         return ColorUtil.replAlpha(Hud.getInstance().themeFadeColor(7, offset), alpha);
     }
 
-    private record PendingHat(MatrixStack.Entry entry, float radius) {
+    private record PendingHat(Matrix4f matrix, float radius) {
     }
 }

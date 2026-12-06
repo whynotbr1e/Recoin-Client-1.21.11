@@ -67,9 +67,6 @@ public final class NeuroRotation {
             CONTROLLER.reset();
             RETURN_CONTROLLER.reset();
             previousValid = false;
-            attackTargetId = -1;
-            attackTick = -100;
-            attacked = false;
             recorded = 0;
             tick = 0;
             recentTargetTicks = 0;
@@ -100,17 +97,17 @@ public final class NeuroRotation {
 
     public static synchronized String run(String requested) {
         if (writer != null) return "Сначала останови запись";
-        String selected = sanitizeModel(requested);
+        String selected = sanitize(requested);
         try {
             NeuroModel loaded = NeuroModel.load(rootDirectory().resolve(selected + ".json"));
-            if (loaded == null) return "Модель " + selected + " не найдена. Обучи её через .ai train и .ai learn";
+            if (loaded == null) return "GRU-модель " + selected + " не найдена. Старые .ai-модели несовместимы; обучи новую через .ai train и .ai learn";
             profile = selected;
             model = loaded;
             running = true;
             targetId = Integer.MIN_VALUE;
             CONTROLLER.reset();
             RETURN_CONTROLLER.reset();
-            status = loaded.kind().toUpperCase(Locale.ROOT) + " запущена: " + selected + " (" + loaded.features() + " входов)";
+            status = "GRU-модель запущена: " + selected;
             return status;
         } catch (Exception error) {
             status = "Ошибка модели: " + error.getMessage();
@@ -121,8 +118,7 @@ public final class NeuroRotation {
     public static synchronized boolean ensureRunning() {
         if (running && model != null) return true;
         if (writer != null) return false;
-        run(profile);
-        return running && model != null;
+        return run(profile).startsWith("GRU-модель запущена");
     }
 
     public static synchronized Angle predict(Angle current, LivingEntity target) {
@@ -144,8 +140,7 @@ public final class NeuroRotation {
         returnTicks = 0;
         float error = 0.45f * model.error(ThreadLocalRandom.current().nextFloat());
         float[] step = CONTROLLER.step(model, current.getYaw(), current.getPitch(), desiredYaw, desiredPitch,
-                widthYaw, widthPitch, distance, error, gcd(), 0.7f, 4, 1.1f,
-                delta, MC.player.isOnGround(), MC.player.isSprinting());
+                widthYaw, widthPitch, distance, error, gcd(), 0.7f, 4, 1.1f);
         return new Angle(current.getYaw() + step[0], MathHelper.clamp(current.getPitch() + step[1], -90, 90));
     }
 
@@ -157,7 +152,6 @@ public final class NeuroRotation {
             RETURN_CONTROLLER.reset();
             returnTicks = 0;
         }
-        if (model.features() == NeuroModel.FEATURES) return null;
         float differenceYaw = MathHelper.wrapDegrees(desired.getYaw() - current.getYaw());
         float differencePitch = desired.getPitch() - current.getPitch();
         if (Math.abs(differenceYaw) <= Math.max(3, gcd()) && Math.abs(differencePitch) <= Math.max(3, gcd())) {
@@ -170,7 +164,7 @@ public final class NeuroRotation {
             return null;
         }
         float[] step = RETURN_CONTROLLER.step(model, current.getYaw(), current.getPitch(), desired.getYaw(),
-                desired.getPitch(), 5, 15, 3, 0, gcd(), 0.7f, 4, 1.1f, Vec3d.ZERO, false, false);
+                desired.getPitch(), 5, 15, 3, 0, gcd(), 0.7f, 4, 1.1f);
         return new Angle(current.getYaw() + step[0], MathHelper.clamp(current.getPitch() + step[1], -90, 90));
     }
 
@@ -289,10 +283,9 @@ public final class NeuroRotation {
             command.add(rootDirectory().resolve(selected + ".json").toString());
             ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(logPath().toFile());
             builder.environment().put("PYTHONIOENCODING", "utf-8");
-            builder.environment().put("PYTHONUNBUFFERED", "1");
             int exit = builder.start().waitFor();
             synchronized (NeuroRotation.class) {
-                status = exit == 0 ? "Готово. GRU: .ai run " + selected + " | TCN: .ai run " + selected + "-tcn"
+                status = exit == 0 ? "Обучение завершено: " + selected + ". Запусти .ai run " + selected
                         : "Обучение не удалось (код " + exit + "). Проверь .ai log и Python с numpy/torch";
             }
         } catch (Exception error) {
@@ -307,7 +300,7 @@ public final class NeuroRotation {
     public static boolean isTraining() { return learning; }
     public static String getStatus() { return status + (writer == null ? "" : " (" + recorded + " тиков)"); }
     public static String getProfile() { return profile; }
-    public static String setProfile(String requested) { profile = sanitizeModel(requested); return "Активный нейро-профиль: " + profile; }
+    public static String setProfile(String requested) { profile = sanitize(requested); return "Активный нейро-профиль: " + profile; }
     public static Path logPath() { return rootDirectory().resolve("training.log"); }
 
     public static List<String> listProfiles() {
@@ -326,13 +319,7 @@ public final class NeuroRotation {
     private static Path rootDirectory() { return MC.runDirectory.toPath().resolve("Recoin").resolve("Neuro"); }
     private static Path dataDirectory() { return rootDirectory().resolve("data"); }
     private static String sanitize(String value) {
-        return sanitize(value, 48);
-    }
-    private static String sanitizeModel(String value) {
-        return sanitize(value, 52);
-    }
-    private static String sanitize(String value, int maxLength) {
         String name = value == null ? "" : value.trim().replaceAll("[^a-zA-Z0-9_-]", "_");
-        return name.isEmpty() ? "default" : name.substring(0, Math.min(name.length(), maxLength));
+        return name.isEmpty() ? "default" : name.substring(0, Math.min(name.length(), 48));
     }
 }

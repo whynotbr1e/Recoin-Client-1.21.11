@@ -17,8 +17,8 @@ import java.util.Map;
 import java.util.Set;
 
 public final class ScriptCodeEditor {
-    private static final float FONT_SIZE = 8.5F;
-    private static final float LINE_HEIGHT = 12.5F;
+    private static final float FONT_SIZE = 10.5F;
+    private static final float LINE_HEIGHT = 14.5F;
     private static final float GUTTER = 30.0F;
     private static final int KEYWORD = 0xFFC792EA;
     private static final int STRING = 0xFFC3E88D;

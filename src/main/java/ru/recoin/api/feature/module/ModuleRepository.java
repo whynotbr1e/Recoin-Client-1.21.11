@@ -175,6 +175,8 @@ public class ModuleRepository {
                 new AutoMine(),
                 new AnchorFarming(),
                 new AutoWarden(),
+                new AutoWardenTest(),
+                new KTLeave(),
                 new ru.recoin.implement.features.modules.misc.autolooter.AutoLooter(),
                 new ru.recoin.implement.features.modules.movement.Baritone(),
                 new AutoMedka(),

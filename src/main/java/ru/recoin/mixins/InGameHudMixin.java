@@ -1,5 +1,6 @@
 package ru.recoin.mixins;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -16,6 +17,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.ScoreboardDisplaySlot;
 import net.minecraft.scoreboard.ScoreboardObjective;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import org.spongepowered.asm.mixin.Final;
@@ -41,6 +43,7 @@ import ru.recoin.implement.features.modules.render.CooldownHotbar;
 import ru.recoin.implement.features.modules.render.CrossHair;
 import ru.recoin.implement.features.modules.render.Hud;
 import ru.recoin.implement.features.modules.render.NoRender;
+import ru.recoin.implement.features.modules.player.KTLeave;
 import ru.recoin.implement.features.draggables.Notifications;
 import ru.recoin.implement.screens.hud.HudEditorOverlay;
 
@@ -70,6 +73,17 @@ public abstract class InGameHudMixin implements QuickImports {
 
     @Shadow
     protected abstract void renderMountHealth(DrawContext context);
+
+    @ModifyExpressionValue(method = "renderStatusBars", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/entity/player/PlayerEntity;getHealth()F"))
+    private float recoin$ktLeaveHealth(float health) {
+        return KTLeave.isActive() ? KTLeave.getHudHealth() : health;
+    }
+
+    @Inject(method = {"setTitle", "setSubtitle"}, at = @At("HEAD"), cancellable = true)
+    private void recoin$ktLeaveHideTitle(Text title, CallbackInfo ci) {
+        if (KTLeave.isActive()) ci.cancel();
+    }
 
     @Unique
     private float recoin$tabScale = 1.0F;

@@ -56,7 +56,8 @@ public final class WorldLightning extends Module {
     }
 
     @Override
-    public void deactivate() {
+    public void clearWorldState() {
+        SkyLightningPipeline.getInstance().close();
         bolts.clear();
         nextStrikeAt = 0L;
         strikeWorld = null;

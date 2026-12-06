@@ -94,6 +94,10 @@ public class FontRenderer {
         PIPELINE.flushQueuedText(context);
     }
 
+    public static void closePipeline() {
+        PIPELINE.close();
+    }
+
     public record TextOcclusion(float x, float y, float width, float height) {
     }
 

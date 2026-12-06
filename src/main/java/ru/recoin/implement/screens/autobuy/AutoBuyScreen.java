@@ -111,8 +111,8 @@ public final class AutoBuyScreen extends Screen implements QuickImports {
         context.getMatrices().popMatrix();
     }
 
-    private static final int LIST_ROW = 26;
-    private static final int LIST_TOP = 18;
+    private static final int LIST_ROW = 28;
+    private static final int LIST_TOP = 20;
     private static final long[] PRICE_PRESETS = {100_000L, 250_000L, 500_000L, 1_000_000L, 5_000_000L};
     private final Map<String, float[]> editorRects = new HashMap<>();
     private int priceFieldY;
@@ -161,10 +161,10 @@ public final class AutoBuyScreen extends Screen implements QuickImports {
                 itemEnabledColor.put(item.name(), enabled);
                 float cy = iy + (LIST_ROW - 2) / 2.0F;
                 String price = on ? MenuKit.compact(autoBuy.selectedPrices().getOrDefault(item.name(), 500_000L)) : "";
-                float priceW = price.isEmpty() ? 0 : MenuStyle.medium(8).getStringWidth(price) + 10;
-                MenuKit.leftCentered(matrix, MenuStyle.font(8.5F), MenuStyle.fit(item.name(), listWidth - 52 - priceW, 8.5F), 31, cy,
+                float priceW = price.isEmpty() ? 0 : MenuStyle.medium(10.0F).getStringWidth(price) + 10;
+                MenuKit.leftCentered(matrix, MenuStyle.font(10.5F), MenuStyle.fit(item.name(), listWidth - 52 - priceW, 10.5F), 31, cy,
                         ColorUtil.overCol(MenuStyle.MUTED, MenuStyle.TEXT, Math.max(enabled, hover * 0.6F)));
-                if (on) MenuKit.rightCentered(matrix, MenuStyle.medium(8), price, listWidth - 14, cy, MenuStyle.accent());
+                if (on) MenuKit.rightCentered(matrix, MenuStyle.medium(10.0F), price, listWidth - 14, cy, MenuStyle.accent());
             }
         } finally {
             context.disableScissor();
@@ -182,9 +182,9 @@ public final class AutoBuyScreen extends Screen implements QuickImports {
         int rw = width - rx - 4;
         if (focused == null) {
             float cx = rx + rw / 2.0F, cy = height / 2.0F;
-            MenuKit.icon(matrix, "", cx, cy - 18, 14, ColorUtil.multAlpha(MenuStyle.MUTED, 0.45F));
-            MenuKit.centered(matrix, MenuStyle.medium(9), MenuKit.tr("Выбери предмет слева", "Select an item on the left"), cx, cy + 2, MenuStyle.TEXT);
-            MenuKit.centered(matrix, MenuStyle.font(8), MenuKit.tr("Здесь задаётся цена, до которой он скупается", "Set the max buyout price here"), cx, cy + 15, MenuStyle.MUTED);
+            MenuKit.icon(matrix, "", cx, cy - 20, 14, ColorUtil.multAlpha(MenuStyle.MUTED, 0.45F));
+            MenuKit.centered(matrix, MenuStyle.medium(11.0F), MenuKit.tr("Выбери предмет слева", "Select an item on the left"), cx, cy + 2, MenuStyle.TEXT);
+            MenuKit.centered(matrix, MenuStyle.font(9.5F), MenuKit.tr("Здесь задаётся цена, до которой он скупается", "Set the max buyout price here"), cx, cy + 18, MenuStyle.MUTED);
             return;
         }
         boolean on = autoBuy.selected(focused.name());
@@ -194,8 +194,8 @@ public final class AutoBuyScreen extends Screen implements QuickImports {
         context.getMatrices().scale(2.0F, 2.0F);
         SpecialItemIconRenderer.draw(context, focused, 0, 0);
         context.getMatrices().popMatrix();
-        MenuStyle.medium(11).drawString(matrix, MenuStyle.fitMedium(focused.name(), rw - 56, 11), rx + 54, 11, MenuStyle.TEXT);
-        MenuKit.leftCentered(matrix, MenuStyle.font(8), on ? MenuKit.tr("Покупается", "Buying") : MenuKit.tr("Не покупается", "Not buying"), rx + 54, 37,
+        MenuStyle.medium(12.5F).drawString(matrix, MenuStyle.fitMedium(focused.name(), rw - 56, 12.5F), rx + 54, 10, MenuStyle.TEXT);
+        MenuKit.leftCentered(matrix, MenuStyle.font(10.0F), on ? MenuKit.tr("Покупается", "Buying") : MenuKit.tr("Не покупается", "Not buying"), rx + 54, 37,
                 on ? MenuKit.GREEN : MenuStyle.MUTED);
         float toggleX = rx + rw - 24;
         editorRects.put("buy", new float[]{toggleX - 4, 30, 31, 16});
@@ -203,58 +203,58 @@ public final class AutoBuyScreen extends Screen implements QuickImports {
 
         float py = 64;
         MenuKit.caption(matrix, MenuKit.tr("Максимальная цена", "Max price"), rx, py);
-        priceFieldY = (int) py + 12;
+        priceFieldY = (int) py + 14;
         drawPriceField(matrix, rx, priceFieldY, rw);
-        float chipY = priceFieldY + 28;
+        float chipY = priceFieldY + 30;
         float chipX = rx;
         long current = parsePrice();
         for (long preset : PRICE_PRESETS) {
             String label = MenuKit.compact(preset);
-            float w = MenuStyle.medium(7.5F).getStringWidth(label) + 14;
+            float w = MenuStyle.medium(9.5F).getStringWidth(label) + 14;
             boolean picked = current == preset;
-            boolean hovered = inside(mouseX, mouseY, chipX, chipY, w, 16);
+            boolean hovered = inside(mouseX, mouseY, chipX, chipY, w, 19);
             float hover = animate(buttonHover, "preset:" + preset, hovered ? 1.0F : 0.0F);
-            MenuStyle.fill(matrix, chipX, chipY, w, 16, 8, picked ? ColorUtil.multAlpha(MenuStyle.accent(), 0.22F)
+            MenuStyle.fill(matrix, chipX, chipY, w, 19, 8, picked ? ColorUtil.multAlpha(MenuStyle.accent(), 0.22F)
                     : ColorUtil.multAlpha(0xFFFFFFFF, 0.05F + hover * 0.05F));
-            MenuKit.centered(matrix, MenuStyle.medium(7.5F), label, chipX + w / 2, chipY + 8, picked ? MenuStyle.accent() : MenuStyle.TEXT);
-            editorRects.put("preset:" + preset, new float[]{chipX, chipY, w, 16});
+            MenuKit.centered(matrix, MenuStyle.medium(9.5F), label, chipX + w / 2, chipY + 9.5F, picked ? MenuStyle.accent() : MenuStyle.TEXT);
+            editorRects.put("preset:" + preset, new float[]{chipX, chipY, w, 19});
             chipX += w + 4;
         }
 
-        float ry = chipY + 34;
+        float ry = chipY + 36;
         MenuStyle.separator(matrix, rx, ry - 10, rw, false);
-        MenuKit.leftCentered(matrix, MenuStyle.font(9), MenuKit.tr("Авто-парс", "Auto-reparse"), rx, ry + 2, MenuStyle.TEXT);
-        MenuKit.leftCentered(matrix, MenuStyle.font(7.5F), MenuKit.tr("Перепроверять цены на аукционе", "Recheck auction prices"), rx, ry + 15, MenuStyle.MUTED);
+        MenuKit.leftCentered(matrix, MenuStyle.font(10.5F), MenuKit.tr("Авто-парс", "Auto-reparse"), rx, ry + 2, MenuStyle.TEXT);
+        MenuKit.leftCentered(matrix, MenuStyle.font(9.5F), MenuKit.tr("Перепроверять цены на аукционе", "Recheck auction prices"), rx, ry + 17, MenuStyle.MUTED);
         editorRects.put("reparse", new float[]{toggleX - 4, ry - 6, 31, 16});
         drawEditorToggle(matrix, toggleX, ry - 4, autoBuy.autoReparse.isValue(), "autoReparse");
 
-        float by = height - 26;
-        editorRects.put("search", new float[]{rx, by, rw, 22});
-        MenuKit.button(matrix, rx, by, rw, 22, MenuKit.tr("Найти на /ah", "Find on /ah"), MenuKit.Kind.SECONDARY, true,
-                animate(buttonHover, "search", inside(mouseX, mouseY, rx, by, rw, 22) ? 1.0F : 0.0F));
+        float by = height - 28;
+        editorRects.put("search", new float[]{rx, by, rw, 25});
+        MenuKit.button(matrix, rx, by, rw, 25, MenuKit.tr("Найти на /ah", "Find on /ah"), MenuKit.Kind.SECONDARY, true,
+                animate(buttonHover, "search", inside(mouseX, mouseY, rx, by, rw, 25) ? 1.0F : 0.0F));
     }
 
     private void drawPriceField(MatrixStack matrix, float x, float y, float w) {
-        FontRenderer font = MenuStyle.font(9);
-        MenuStyle.fill(matrix, x, y, w, 22, 6, MenuKit.FIELD);
-        MenuStyle.outline(matrix, x, y, w, 22, 6, 0.6F, priceFocused ? ColorUtil.multAlpha(MenuStyle.accent(), 0.8F) : MenuStyle.border());
+        FontRenderer font = MenuStyle.font(10.5F);
+        MenuStyle.fill(matrix, x, y, w, 24, 6, MenuKit.FIELD);
+        MenuStyle.outline(matrix, x, y, w, 24, 6, 0.6F, priceFocused ? ColorUtil.multAlpha(MenuStyle.accent(), 0.8F) : MenuStyle.border());
         String formatted = formatPriceDigits(priceInput);
-        float textX = x + 7;
+        float textX = x + 8;
         float textY = y + 7;
         if (priceFocused && hasPriceSelection()) {
             int first = formattedCursorIndex(formatted, Math.min(priceCursor, priceSelectionAnchor));
             int last = formattedCursorIndex(formatted, Math.max(priceCursor, priceSelectionAnchor));
             float sx = textX + font.getStringWidth("$ " + formatted.substring(0, first));
-            MenuStyle.fill(matrix, sx, y + 5.5F, font.getStringWidth(formatted.substring(first, last)), 11, 1,
+            MenuStyle.fill(matrix, sx, y + 6.0F, font.getStringWidth(formatted.substring(first, last)), 12, 1,
                     ColorUtil.multAlpha(MenuStyle.accent(), 0.35F));
         }
         font.drawString(matrix, "$ ", textX, textY, MenuStyle.MUTED);
         font.drawString(matrix, formatted, textX + font.getStringWidth("$ "), textY, MenuStyle.TEXT);
         if (priceFocused && !hasPriceSelection() && System.currentTimeMillis() % 1000 < 500) {
             float cx = textX + font.getStringWidth("$ " + formatted.substring(0, formattedCursorIndex(formatted, priceCursor)));
-            MenuStyle.fill(matrix, cx, y + 5, 0.8F, 12, 0, MenuStyle.TEXT);
+            MenuStyle.fill(matrix, cx, y + 5.5F, 0.8F, 13, 0, MenuStyle.TEXT);
         }
-        MenuKit.rightCentered(matrix, MenuStyle.font(7.5F), MenuKit.tr("Enter сохранить", "Enter to save"), x + w - 8, y + 11,
+        MenuKit.rightCentered(matrix, MenuStyle.font(9.0F), MenuKit.tr("Enter сохранить", "Enter to save"), x + w - 8, y + 12,
                 ColorUtil.multAlpha(MenuStyle.MUTED, priceFocused ? 0.9F : 0.0F));
     }
 
@@ -284,7 +284,7 @@ public final class AutoBuyScreen extends Screen implements QuickImports {
         if (focused == null) return true;
         int rx = listWidth + 16;
         int rw = width - rx - 4;
-        priceFocused = inside(mx, my, rx, priceFieldY, rw, 22);
+        priceFocused = inside(mx, my, rx, priceFieldY, rw, 24);
         priceDragging = priceFocused;
         if (priceFocused) {
             priceCursor = priceIndexAt(mx);
@@ -693,9 +693,9 @@ public final class AutoBuyScreen extends Screen implements QuickImports {
     }
 
     private int priceIndexAt(double mouseX) {
-        FontRenderer font = embedded ? MenuStyle.font(9) : Fonts.getMenuSize(9, Fonts.Type.INTER_SEMI);
+        FontRenderer font = embedded ? MenuStyle.font(10.5F) : Fonts.getMenuSize(9, Fonts.Type.INTER_SEMI);
         int fieldX = embedded ? listWidth + 16 : left + 13;
-        float relativeX = (float) mouseX - fieldX - 7 - font.getStringWidth("$ ");
+        float relativeX = (float) mouseX - fieldX - (embedded ? 8 : 7) - font.getStringWidth("$ ");
         String formatted = formatPriceDigits(priceInput);
         for (int i = 0; i < priceInput.length(); i++) {
             float width = font.getStringWidth(formatted.substring(0, formattedCursorIndex(formatted, i + 1)));

@@ -92,5 +92,10 @@ public class Module extends SettingRepository implements QuickImports {
     }
 
     public void deactivate() {
+        clearWorldState();
+    }
+
+    /** Drop transient state when the client replaces or unloads its world. */
+    public void clearWorldState() {
     }
 }

@@ -12,7 +12,6 @@ import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.MinecraftClient;
@@ -31,6 +30,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
@@ -149,7 +149,6 @@ public class FontPipeline {
     private GpuBuffer uniformBuffer;
     private GpuBuffer dummyVertexBuffer;
     private ByteBuffer dataBuffer;
-    private boolean initialized;
     private FontAtlas currentAtlas;
     private float currentOutlineWidth;
     private int currentOutlineColor;
@@ -252,17 +251,31 @@ public class FontPipeline {
     }
 
     private void ensureInitialized() {
-        if (initialized) return;
-        dataBuffer = MemoryUtil.memAlloc(BUFFER_SIZE);
-        ByteBuffer dummyData = MemoryUtil.memAlloc(4);
-        dummyData.putInt(0);
-        dummyData.flip();
-        dummyVertexBuffer = RenderSystem.getDevice().createBuffer(
-                () -> "recoin:font_dummy_vertex",
-                GpuBuffer.USAGE_VERTEX,
-                dummyData);
-        MemoryUtil.memFree(dummyData);
-        initialized = true;
+        if (dataBuffer == null) dataBuffer = MemoryUtil.memAlloc(BUFFER_SIZE);
+        if (dummyVertexBuffer == null) {
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                dummyVertexBuffer = RenderSystem.getDevice().createBuffer(
+                        () -> "recoin:font_dummy_vertex", GpuBuffer.USAGE_VERTEX, stack.calloc(4));
+            }
+        }
+    }
+
+    void close() {
+        charBatch.clear();
+        guiTextBatches.clear();
+        currentAtlas = null;
+        if (uniformBuffer != null) {
+            uniformBuffer.close();
+            uniformBuffer = null;
+        }
+        if (dummyVertexBuffer != null) {
+            dummyVertexBuffer.close();
+            dummyVertexBuffer = null;
+        }
+        if (dataBuffer != null) {
+            MemoryUtil.memFree(dataBuffer);
+            dataBuffer = null;
+        }
     }
 
     public void drawText(FontAtlas atlas, String text, float x, float y, float size, int color) {
@@ -423,8 +436,8 @@ public class FontPipeline {
         float scale = size / atlas.getFontSize();
         float cursorX = x;
         float cursorY = y;
-        float pivotX = x + getTextWidth(atlas, text, size) / 2F;
-        float pivotY = y + getTextHeight(atlas, text, size) / 2F;
+        float pivotX = rotation == 0 ? x : x + getTextWidth(atlas, text, size) / 2F;
+        float pivotY = rotation == 0 ? y : y + getTextHeight(atlas, text, size) / 2F;
         float rotationRad = (float) Math.toRadians(rotation);
         int currentColor = color;
         int prevCodePoint = -1;
@@ -487,37 +500,32 @@ public class FontPipeline {
     }
 
     public void flush() {
-        if (charBatch.isEmpty() || currentAtlas == null) {
+        try {
+            if (!charBatch.isEmpty() && currentAtlas != null) drawBatch();
+        } finally {
             charBatch.clear();
             currentAtlas = null;
-            return;
         }
+    }
 
+    private void drawBatch() {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.getFramebuffer() == null) {
-            charBatch.clear();
-            currentAtlas = null;
-            return;
-        }
+        if (client.getFramebuffer() == null) return;
 
         AbstractTexture texture = client.getTextureManager().getTexture(currentAtlas.getTextureId());
-        GpuTexture gpuTexture;
+        GpuTextureView textureView;
         try {
-            gpuTexture = texture.getGlTexture();
+            textureView = texture.getGlTextureView();
         } catch (Exception exception) {
-            charBatch.clear();
-            currentAtlas = null;
             return;
         }
 
         prepareUniformData(currentAtlas, currentOutlineWidth, currentOutlineColor);
-        int size = dataBuffer.remaining();
-        if (uniformBuffer == null || uniformBuffer.size() < size) {
-            if (uniformBuffer != null) uniformBuffer.close();
+        if (uniformBuffer == null) {
             uniformBuffer = RenderSystem.getDevice().createBuffer(
                     () -> "recoin:font_uniform",
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
-                    size);
+                    BUFFER_SIZE);
         }
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -525,7 +533,6 @@ public class FontPipeline {
         GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
                 .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
         GpuSampler sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
-        GpuTextureView textureView = RenderSystem.getDevice().createTextureView(gpuTexture);
 
         try (RenderPass renderPass = encoder.createRenderPass(
                 () -> "recoin:font_pass",
@@ -542,9 +549,6 @@ public class FontPipeline {
             renderPass.draw(0, charBatch.size() * 6);
         }
 
-        textureView.close();
-        charBatch.clear();
-        currentAtlas = null;
     }
 
     private void prepareUniformData(FontAtlas atlas, float outlineWidth, int outlineColor) {

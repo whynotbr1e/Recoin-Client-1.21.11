@@ -577,9 +577,12 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Target Health Style", "Стиль здоровья таргета");
         OPTIONS.add("Thick Bar", "Толстая полоска");
         LABELS.add("W-Tap", "W-тап");
-        LABELS.add("Авто /event delay", "Задержка авто /event");
-        LABELS.add("Рисовать текущий Yaw или Pitch", "Показывать текущие углы поворота");
-        LABELS.add("Только в AFK", "Только в АФК");
+        LABELS.addEnOnly("Авто /event delay", "Auto /event delay");
+        LABELS.addEnOnly("Рисовать текущий Yaw или Pitch", "Draw Current Yaw / Pitch");
+        LABELS.addEnOnly("Только в AFK", "Only in AFK");
+        LABELS.addRuOnly("Авто /event delay", "Задержка авто /event");
+        LABELS.addRuOnly("Рисовать текущий Yaw или Pitch", "Показывать текущие углы поворота");
+        LABELS.addRuOnly("Только в AFK", "Только в АФК");
 
         OPTIONS.add("All Living", "Все существа");
         OPTIONS.add("Ash", "Пепел");
@@ -605,7 +608,7 @@ public final class ModuleSettingLocalizer {
         OPTIONS.add("Percent", "Проценты");
         OPTIONS.add("Silent Hill", "Сайлент Хилл");
         OPTIONS.add("Skull", "Череп");
-        OPTIONS.add("Snap", "Рывок");
+        OPTIONS.add("Snap", "Снап");
         OPTIONS.add("Summer", "Лето");
         OPTIONS.add("TIME", "Время");
         OPTIONS.add("Target", "Цель");
@@ -634,7 +637,6 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Freeze Position Bind", "Бинд заморозки позиции");
         LABELS.add("Block Delay", "Задержка блоков");
         LABELS.add("Bucket Delay", "Задержка ведра");
-        LABELS.add("Wall Bypass Full Blocks Only", "Обход стен только через полные блоки");
         LABELS.add("Separate Armor Slots", "Разделять слоты брони");
         LABELS.add("Armor Durability", "Прочность брони");
         LABELS.add("Armor HUD View", "Вид брони в HUD");
@@ -1036,6 +1038,129 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Ping", "Пинг)");
         LABELS.add("Spoof Clicks", "Подменять клики");
         LABELS.add("Peter Pose", "Поза Питера");
+
+        // Remaining Russian setting names -> English (EN UI only)
+        LABELS.addEnOnly("Анимации", "Animations");
+        LABELS.addEnOnly("Блоки", "Blocks");
+        LABELS.addEnOnly("Быстрый", "Fast");
+        LABELS.addEnOnly("Дистанция", "Distance");
+        LABELS.addEnOnly("Длительность", "Duration");
+        LABELS.addEnOnly("Заливка", "Fill");
+        LABELS.addEnOnly("Искажение", "Distortion");
+        LABELS.addEnOnly("Качество", "Quality");
+        LABELS.addEnOnly("Кнопка ускорения", "Boost Key");
+        LABELS.addEnOnly("Количество", "Count");
+        LABELS.addEnOnly("Макс. дистанция", "Max Distance");
+        LABELS.addEnOnly("Основной цвет", "Primary Color");
+        LABELS.addEnOnly("Преломление", "Refraction");
+        LABELS.addEnOnly("При ударе", "On Hit");
+        LABELS.addEnOnly("Прозрачность", "Opacity");
+        LABELS.addEnOnly("Прыгать при использовании", "Jump On Use");
+        LABELS.addEnOnly("Радиус", "Radius");
+        LABELS.addEnOnly("Радиус поиска", "Search Radius");
+        LABELS.addEnOnly("Радуга", "Rainbow");
+        LABELS.addEnOnly("Размер", "Size");
+        LABELS.addEnOnly("Светлячки", "Fireflies");
+        LABELS.addEnOnly("Свечение", "Glow");
+        LABELS.addEnOnly("Северное сияние", "Aurora");
+        LABELS.addEnOnly("Сила свечения", "Glow Strength");
+        LABELS.addEnOnly("Скорость 2", "Speed 2");
+        LABELS.addEnOnly("Тотемы", "Totems");
+        LABELS.addEnOnly("Хроматическая аберрация", "Chromatic Aberration");
+        LABELS.addEnOnly("Цвет", "Color");
+        LABELS.addEnOnly("Цвет свечения", "Glow Color");
+        LABELS.addEnOnly("Цели", "Targets");
+        LABELS.addEnOnly("Шалкеры", "Shulkers");
+        LABELS.addEnOnly("Шейдер", "Shader");
+        LABELS.addEnOnly("Элитры", "Elytra");
+        LABELS.addEnOnly("Энд-анархия", "End Anarchy");
+        LABELS.addEnOnly("Эффекты", "Effects");
+        LABELS.addEnOnly("Яркость", "Brightness");
+
+        // Remaining Russian option & button names -> English (EN UI only)
+        OPTIONS.addEnOnly("Выбрать", "Select");
+        OPTIONS.addEnOnly("Открыть", "Open");
+        OPTIONS.addEnOnly("Открыть меню", "Open Menu");
+        OPTIONS.addEnOnly("Очистить", "Clear");
+        OPTIONS.addEnOnly("Показать", "Show");
+        OPTIONS.addEnOnly("Разложить", "Apply");
+        OPTIONS.addEnOnly("Сохранить", "Save");
+        OPTIONS.addEnOnly("Аура", "Aura");
+        OPTIONS.addEnOnly("Блоки", "Blocks");
+        OPTIONS.addEnOnly("Вода", "Water");
+        OPTIONS.addEnOnly("Всегда", "Always");
+        OPTIONS.addEnOnly("Галактика", "Galaxy");
+        OPTIONS.addEnOnly("Динамический", "Dynamic");
+        OPTIONS.addEnOnly("Камера", "Camera");
+        OPTIONS.addEnOnly("Лава", "Lava");
+        OPTIONS.addEnOnly("Матрица", "Matrix");
+        OPTIONS.addEnOnly("Огонь", "Fire");
+        OPTIONS.addEnOnly("Плазма", "Plasma");
+        OPTIONS.addEnOnly("Пламя", "Flame");
+        OPTIONS.addEnOnly("По центру", "Center");
+        OPTIONS.addEnOnly("Рассвет", "Dawn");
+        OPTIONS.addEnOnly("Сверху слева", "Top Left");
+        OPTIONS.addEnOnly("Сверху справа", "Top Right");
+        OPTIONS.addEnOnly("Светлячки", "Fireflies");
+        OPTIONS.addEnOnly("Свечение 2", "Glow 2");
+        OPTIONS.addEnOnly("Себя", "Self");
+        OPTIONS.addEnOnly("Северное сияние", "Aurora");
+        OPTIONS.addEnOnly("Сердечки", "Hearts");
+        OPTIONS.addEnOnly("Слева", "Left");
+        OPTIONS.addEnOnly("Снег", "Snow");
+        OPTIONS.addEnOnly("Снежинки", "Snowflakes");
+        OPTIONS.addEnOnly("Снизу", "Bottom");
+        OPTIONS.addEnOnly("Снизу слева", "Bottom Left");
+        OPTIONS.addEnOnly("Снизу справа", "Bottom Right");
+        OPTIONS.addEnOnly("Справа", "Right");
+        OPTIONS.addEnOnly("Стекло", "Glass");
+        OPTIONS.addEnOnly("Тема", "Theme");
+        OPTIONS.addEnOnly("Туманность", "Nebula");
+        OPTIONS.addEnOnly("Черная дыра", "Black Hole");
+        OPTIONS.addEnOnly("Шалкер", "Shulker");
+        OPTIONS.addEnOnly("Электро", "Electro");
+        OPTIONS.addEnOnly("Клинок Затмения", "Eclipse Blade");
+        OPTIONS.addEnOnly("Молот Затмения", "Eclipse Hammer");
+        OPTIONS.addEnOnly("Крылья Затмения", "Eclipse Wings");
+        OPTIONS.addEnOnly("Часы Затмения", "Eclipse Watch");
+        OPTIONS.addEnOnly("Дух Затмения", "Eclipse Spirit");
+        OPTIONS.addEnOnly("Леденцовый меч", "Candy Cane Sword");
+        OPTIONS.addEnOnly("Ёлочная булава", "Christmas Tree Mace");
+        OPTIONS.addEnOnly("Снежные крылья", "Snow Wings");
+
+        // User-selected English options -> Russian (RU UI only)
+        OPTIONS.addRuOnly("Mine Base", "Копать базу");
+        OPTIONS.addRuOnly("Eating", "Еде");
+        OPTIONS.addRuOnly("Auto Totem", "Авто-тотеме");
+        OPTIONS.addRuOnly("Effects", "Эффекты");
+        OPTIONS.addRuOnly("Logo", "Лого");
+        OPTIONS.addRuOnly("Release", "Релиз");
+        OPTIONS.addRuOnly("Red-Black", "Красно-чёрная");
+        OPTIONS.addRuOnly("Synthwave", "Синтвейв");
+        OPTIONS.addRuOnly("Gas Giant", "Газовый гигант");
+        OPTIONS.addRuOnly("Rift", "Разлом");
+        OPTIONS.addRuOnly("Crimson", "Багровый");
+        OPTIONS.addRuOnly("Cosmic", "Космос");
+        OPTIONS.addRuOnly("Aurora Sky", "Северное сияние");
+        OPTIONS.addRuOnly("Shield Break", "Ломать щит");
+        OPTIONS.addRuOnly("TNT", "Динамит");
+        OPTIONS.addRuOnly("TNT Minecart", "Вагонетка с динамитом");
+
+        // Sounds pack options -> Russian (RU UI only)
+        OPTIONS.addRuOnly("Type 3", "Тип 3");
+        OPTIONS.addRuOnly("Puk", "Пук");
+        OPTIONS.addRuOnly("Pum", "Пум");
+        OPTIONS.addRuOnly("DeltaPuk", "ДельтаПук");
+        OPTIONS.addRuOnly("Cin", "Цин");
+        OPTIONS.addRuOnly("Tutu", "Туту");
+        OPTIONS.addRuOnly("Bubbles", "Пузырьки");
+        OPTIONS.addRuOnly("Celestial", "Целестиал");
+        OPTIONS.addRuOnly("Slide", "Скольжение");
+        OPTIONS.addRuOnly("Droplet", "Капля");
+        OPTIONS.addRuOnly("Heavy", "Тяжёлый");
+        OPTIONS.addRuOnly("Pop", "Хлопок");
+        OPTIONS.addRuOnly("VL", "ВЛ");
+        OPTIONS.addRuOnly("On-Off", "Вкл-Выкл");
     }
 
     private ModuleSettingLocalizer() {
@@ -1061,6 +1186,14 @@ public final class ModuleSettingLocalizer {
         private void add(String en, String ru) {
             russian.putIfAbsent(en, ru);
             english.putIfAbsent(ru, en);
+        }
+
+        private void addEnOnly(String ru, String en) {
+            english.putIfAbsent(ru, en);
+        }
+
+        private void addRuOnly(String en, String ru) {
+            russian.putIfAbsent(en, ru);
         }
 
         private String get(String value) {

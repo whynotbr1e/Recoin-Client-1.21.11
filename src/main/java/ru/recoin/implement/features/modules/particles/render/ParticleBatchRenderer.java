@@ -148,12 +148,8 @@ public class ParticleBatchRenderer implements QuickImports {
             renderFireflyBatch();
         }
 
-        if (!CUBE_PARTICLES.isEmpty()) {
-            renderCubeBatch();
-        }
-
-        if (!PYRAMID_PARTICLES.isEmpty()) {
-            renderPyramidBatch();
+        if (!CUBE_PARTICLES.isEmpty() || !PYRAMID_PARTICLES.isEmpty()) {
+            renderWireframeBatch();
         }
 
         if (!TEXT_PARTICLES.isEmpty()) {
@@ -215,7 +211,7 @@ public class ParticleBatchRenderer implements QuickImports {
         LegacyRenderSystem.disableDepthTest();
     }
 
-    private static void renderCubeBatch() {
+    private static void renderWireframeBatch() {
         LegacyRenderSystem.enableBlend();
         LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
         LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
@@ -228,6 +224,21 @@ public class ParticleBatchRenderer implements QuickImports {
                 VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR
         );
 
+        try {
+            appendCubes(bufferBuilder);
+            appendPyramids(bufferBuilder);
+            BufferRenderer.drawWithGlobalProgram(bufferBuilder.end());
+        } finally {
+            LegacyRenderSystem.defaultBlendFunc();
+            LegacyRenderSystem.enableCull();
+            LegacyRenderSystem.depthMask(true);
+            LegacyRenderSystem.depthFunc(GL11.GL_LESS);
+            LegacyRenderSystem.disableBlend();
+            LegacyRenderSystem.disableDepthTest();
+        }
+    }
+
+    private static void appendCubes(BufferBuilder bufferBuilder) {
         while (!CUBE_PARTICLES.isEmpty()) {
             CubeParticleData data = CUBE_PARTICLES.poll();
             float r = ((data.color >> 16) & 0xFF) / 255f;
@@ -274,29 +285,9 @@ public class ParticleBatchRenderer implements QuickImports {
 
             releaseMatrix(data.matrix);
         }
-
-        BufferRenderer.drawWithGlobalProgram(bufferBuilder.end());
-        LegacyRenderSystem.defaultBlendFunc();
-        LegacyRenderSystem.enableCull();
-        LegacyRenderSystem.depthMask(true);
-        LegacyRenderSystem.depthFunc(GL11.GL_LESS);
-        LegacyRenderSystem.disableBlend();
-        LegacyRenderSystem.disableDepthTest();
     }
 
-    private static void renderPyramidBatch() {
-        LegacyRenderSystem.enableBlend();
-        LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-        LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-        LegacyRenderSystem.enableDepthTest();
-        LegacyRenderSystem.depthFunc(GL11.GL_LEQUAL);
-        LegacyRenderSystem.disableCull();
-        LegacyRenderSystem.depthMask(false);
-
-        BufferBuilder bufferBuilder = Tessellator.getInstance().begin(
-                VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR
-        );
-
+    private static void appendPyramids(BufferBuilder bufferBuilder) {
         while (!PYRAMID_PARTICLES.isEmpty()) {
             PyramidParticleData data = PYRAMID_PARTICLES.poll();
             float r = ((data.color >> 16) & 0xFF) / 255f;
@@ -325,14 +316,6 @@ public class ParticleBatchRenderer implements QuickImports {
 
             releaseMatrix(data.matrix);
         }
-
-        BufferRenderer.drawWithGlobalProgram(bufferBuilder.end());
-        LegacyRenderSystem.defaultBlendFunc();
-        LegacyRenderSystem.enableCull();
-        LegacyRenderSystem.depthMask(true);
-        LegacyRenderSystem.depthFunc(GL11.GL_LESS);
-        LegacyRenderSystem.disableBlend();
-        LegacyRenderSystem.disableDepthTest();
     }
 
     private static void renderTextBatch() {

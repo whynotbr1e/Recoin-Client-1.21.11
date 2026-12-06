@@ -411,6 +411,11 @@ public class Render3DUtil implements QuickImports {
     }
 
     public void drawBox(MatrixStack.Entry entry, Box box, int color, float width, boolean line, boolean fill, boolean depth) {
+        drawBox(entry, box, color, width, line, fill, depth, 0.3F);
+    }
+
+    public void drawBox(MatrixStack.Entry entry, Box box, int color, float width, boolean line, boolean fill, boolean depth,
+                        float fillAlpha) {
         box = box.expand(1e-3);
 
         double x1 = box.minX;
@@ -430,7 +435,7 @@ public class Render3DUtil implements QuickImports {
         Vec3d p011 = new Vec3d(x1, y2, z2);
 
         if (fill) {
-            int fillColor = ColorUtil.multAlpha(color, 0.3f);
+            int fillColor = ColorUtil.multAlpha(color, fillAlpha);
             drawQuad(entry, p000, p100, p101, p001, fillColor, depth);
             drawQuad(entry, p000, p010, p110, p100, fillColor, depth);
             drawQuad(entry, p100, p110, p111, p101, fillColor, depth);
@@ -682,6 +687,10 @@ public class Render3DUtil implements QuickImports {
     }
 
     private final TargetScanPipeline targetScanPipeline = new TargetScanPipeline();
+
+    public void closeTargetScan() {
+        targetScanPipeline.close();
+    }
 
     private int targetPulseColor(float phaseDegrees, float hit) {
         int accent = ColorUtil.getClientColor();

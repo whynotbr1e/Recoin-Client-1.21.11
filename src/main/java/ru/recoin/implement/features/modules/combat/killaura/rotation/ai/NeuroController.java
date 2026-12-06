@@ -1,14 +1,11 @@
 package ru.recoin.implement.features.modules.combat.killaura.rotation.ai;
 
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
 
-import java.util.Arrays;
 import java.util.concurrent.ThreadLocalRandom;
 
 final class NeuroController {
-    private NeuroModel.State state;
-    private final NeuroFeatures features = new NeuroFeatures();
+    private float[] state;
     private float freeze = 20;
     private float stalled;
     private float targetYaw;
@@ -31,18 +28,13 @@ final class NeuroController {
 
     float[] step(NeuroModel model, float yaw, float pitch, float desiredYaw, float desiredPitch,
                  float widthYaw, float widthPitch, double targetDistance, float progress, float gcd,
-                 float temperature, int candidates, float speed, Vec3d relative, boolean ground, boolean sprint) {
+                 float temperature, int candidates, float speed) {
         if (state == null) {
             state = model.state();
             targetYaw = desiredYaw;
             targetPitch = desiredPitch;
             errorYaw = previousErrorYaw = MathHelper.wrapDegrees(desiredYaw - yaw);
             errorPitch = previousErrorPitch = desiredPitch - pitch;
-            if (model.features() == NeuroModel.FEATURES) {
-                stepYaw = stepPitch = olderStepYaw = olderStepPitch = 0;
-                onTarget = false;
-                features.reset();
-            }
         }
         halfYaw = Math.max(0.5f, widthYaw);
         halfPitch = Math.max(0.5f, widthPitch);
@@ -65,10 +57,6 @@ final class NeuroController {
                 freeze / 20,
                 stalled / model.freezeCut()
         };
-        if (model.features() == NeuroModel.FEATURES) {
-            input = Arrays.copyOf(input, model.features());
-            features.append(input, relative, yaw, pitch, wantedYaw, wantedPitch, halfYaw, halfPitch, gcd, ground, sprint);
-        }
         float[] output = model.forward(input, state);
         float selectedYaw = 0;
         float selectedPitch = 0;
@@ -103,7 +91,6 @@ final class NeuroController {
         olderStepPitch = stepPitch;
         stepYaw = selectedYaw;
         stepPitch = selectedPitch;
-        if (model.features() == NeuroModel.FEATURES) features.observe(selectedYaw, selectedPitch);
         previousErrorYaw = errorYaw;
         previousErrorPitch = errorPitch;
         errorYaw = MathHelper.wrapDegrees(desiredYaw - (yaw + selectedYaw));

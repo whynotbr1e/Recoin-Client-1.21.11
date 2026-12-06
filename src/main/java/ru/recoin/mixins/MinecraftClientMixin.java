@@ -48,11 +48,6 @@ import java.io.IOException;
 @Environment(EnvType.CLIENT)
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientMixin implements QuickImports {
-    @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
-    private void recoin$spearAttributeSwap(CallbackInfoReturnable<Boolean> cir) {
-        var boost = ru.recoin.implement.features.modules.combat.SpearBoost.getInstance();
-        if (boost != null && boost.handleAttackClick()) cir.setReturnValue(true);
-    }
     @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
     private void recoin$protectAutomatedItemTransaction(CallbackInfo ci) {
         if (ru.recoin.common.util.entity.PlayerInventoryComponent.isInventoryActionBusy()) ci.cancel();
@@ -145,6 +140,12 @@ public abstract class MinecraftClientMixin implements QuickImports {
                 LoggerUtil.error("Error occurred while saving files: " + e.getMessage() + " " + e.getCause());
             }
         }
+    }
+
+    @Inject(method = "setWorld(Lnet/minecraft/client/world/ClientWorld;Z)V", at = @At("HEAD"))
+    private void recoin$releaseWorldState(CallbackInfo ci) {
+        Main main = Main.getInstance();
+        if (main != null) main.clearWorldRenderState();
     }
 
     @Inject(at = @At("TAIL"), method = "stop")

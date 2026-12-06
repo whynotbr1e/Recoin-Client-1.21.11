@@ -32,12 +32,12 @@ public final class MenuKit {
     public enum Kind { PRIMARY, SECONDARY, DANGER }
 
     public static void caption(MatrixStack matrix, String text, float x, float y) {
-        MenuStyle.font(8.5F).drawString(matrix, text.toUpperCase(java.util.Locale.ROOT), x, y, ColorUtil.multAlpha(MenuStyle.MUTED, 0.85F));
+        MenuStyle.font(9.5F).drawString(matrix, text.toUpperCase(java.util.Locale.ROOT), x, y, ColorUtil.multAlpha(MenuStyle.MUTED, 0.85F));
     }
 
     public static void captionRight(MatrixStack matrix, String text, float right, float y) {
         String upper = text.toUpperCase(java.util.Locale.ROOT);
-        FontRenderer font = MenuStyle.font(8.5F);
+        FontRenderer font = MenuStyle.font(9.5F);
         font.drawString(matrix, upper, right - font.getStringWidth(upper), y, ColorUtil.multAlpha(MenuStyle.MUTED, 0.85F));
     }
 
@@ -81,7 +81,7 @@ public final class MenuKit {
         }
         MenuStyle.fill(matrix, x, y, w, h, 6, fill);
         if (kind == Kind.SECONDARY) MenuStyle.outline(matrix, x, y, w, h, 6, 0.6F, MenuStyle.border());
-        centered(matrix, MenuStyle.medium(10.0F), label, x + w / 2, y + h / 2, text);
+        centered(matrix, MenuStyle.medium(10.5F), label, x + w / 2, y + h / 2, text);
     }
 
     public static void iconButton(MatrixStack matrix, float x, float y, float size, String glyph, int color, float hover) {

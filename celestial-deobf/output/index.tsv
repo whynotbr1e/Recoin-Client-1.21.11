@@ -1,0 +1,2196 @@
+CLASS	SUPER	DES_KEY	STRINGS_COUNT	PREVIEW
+celestial.NotificationStyle	java.lang.Object	-	0	
+celestial.SkinProvider	java.lang.Object	-	4	xx | textures | Celestial-Skin-Worker | skins/
+celestial.StaffViewer	celestial.core.Module	-	18	Staff Viewer | Отображает активный персонал\nна сервере | Сообщать об изменении\nстатуса персонала | - | 6 | A
+celestial.ZipStream	java.util.zip.DeflaterOutputStream	-	1	Zip entry is null
+celestial.core.AnimValue	java.lang.Object	-	0	
+celestial.core.BlurShader	java.lang.Object	-	6	textureIn | texelSize | direction | radius | weights | celestial/shaders/gaussian.frag
+celestial.core.ButtonSetting	celestial.core.Setting	-	0	
+celestial.core.Category	java.lang.Enum	-	31	COMBAT | Combat | combat | Основные | MOVEMENT | Movement
+celestial.core.CheckGroup	java.lang.Object	-	0	
+celestial.core.ClickGuiScreen	celestial.vm_3	-	2	ClickGUI | shaders/post/desaturate.json
+celestial.core.ClickGuiTheme	celestial.rrtN_2	-	15	Открыть меню | Цвет | Клиентский | Кастомный | change_mode | Первый цвет
+celestial.core.ColorHelper	java.lang.Object	-	0	
+celestial.core.ConfigManager	java.lang.Object	-	5	configs | creeperfarm | misc | proxy | Celestial
+celestial.core.EventTarget	java.lang.Object	-	0	
+celestial.core.FontManager	java.lang.Object	-	3	montserrat | pixel | INSTANCE
+celestial.core.FuntimeEnchantment	java.lang.Object	-	1	FuntimeCustomEnchantmentWrapper{enchantment='', level=}
+celestial.core.GroupSetting	celestial.core.Setting	-	0	
+celestial.core.GuiComponent	java.lang.Object	-	0	
+celestial.core.GuiList	celestial.rrtw_3	-	1	Нету :(
+celestial.core.HudWidget	celestial.rrvR_1	-	2	Персонал не найден | Staff Viewer
+celestial.core.KeyBind	java.lang.Object	-	258	KEY_NONE | None | MOUSE_1 | LButton | MOUSE_2 | RButton
+celestial.core.MinecraftAccessor	java.lang.Object	-	0	
+celestial.core.Module	celestial.rrwI_2	-	0	
+celestial.core.ModuleManager	java.util.ArrayList	-	0	
+celestial.core.PacketEvent	java.lang.Object	-	0	
+celestial.core.RenderEvent	java.lang.Object	-	0	
+celestial.core.ReversedList	java.util.ArrayList	-	0	
+celestial.core.Setting	java.lang.Object	-	0	
+celestial.core.ShaderManager	java.lang.Object	-	32	rounded_rect | gradient_rounded_rect | glow_rect | outline_gradient_rect | substring_font | glow_esp
+celestial.core.SyntheticSwitch	java.lang.Object	-	0	
+celestial.core.TargetHud	celestial.rrvj_1	-	5	Target HUD | HP: Неизвестно | HP:  |  +  |  AB
+celestial.core.ThemeManager	java.lang.Object	-	1	INSTANCE
+celestial.core.ThemeType	java.lang.Enum	-	4	Клиентский | Кастомный | CLIENT | CUSTOM
+celestial.modules.combat.AntiBot	celestial.core.Module	-	6	Anti Bot | Детектит НПС/ботов от античита | Режим | Matrix | ReallyWorld | change_mode
+celestial.modules.combat.AttackAura	celestial.core.Module	-	48	Silent | Attack Aura | Автоматически бьет окружающих\nвас существ | celestial/images/glow.png | Сортировка | Умная
+celestial.modules.combat.AutoExplosion	celestial.core.Module	-	4	Auto Explosion | Автоматически взрывает кристалл\nпосле установки обсидиана | Смотреть на кристалл | Коррекция движения
+celestial.modules.combat.AutoGApple	celestial.core.Module	-	3	Auto GApple | Автоматически ест золотое яблоко\nпри определённом здоровье | Здоровье
+celestial.modules.combat.AutoPotion	celestial.core.Module	-	9	Auto Pot | Автоматически кидает зелья | Только в ПВП | Авто. выключение | Кидать | \d+
+celestial.modules.combat.AutoSwap	celestial.core.Module	-	20	Auto Swap | Автоматически меняет предмет\nв правой руке | Режим | Умный | Бинд | change_mode
+celestial.modules.combat.AutoTotem	celestial.core.Module	-	22	Auto Totem | Автоматически берет тотем в руку | Режим | Funtime | Advanced | change_mode
+celestial.modules.combat.BowSpam	celestial.core.Module	-	3	Bow Spam | Позволяет быстро стрелять из лука | Задержка
+celestial.modules.combat.Criticals	celestial.core.Module	-	3	Criticals | Позволяет всегда бить\nкритическами ударами | Необходимо использовать версию 1.17.1 или выше
+celestial.modules.combat.FastSwap	celestial.core.Module	-	2	Fast Swap | Меняет предмет в основной руке
+celestial.modules.combat.FriendProtect	celestial.core.Module	-	2	Friend Protect | Отменяет урон по друзьям
+celestial.modules.combat.HitBoxes	celestial.core.Module	-	4	Hitboxes | Увеличивает хитбокс у энтити | Размер | Выбор целей
+celestial.modules.combat.HitSounds	celestial.core.Module	-	9	Hit Sounds | Воспроизводит звуки при ударе | Выбор звука | UwU | Бонк | Стоны
+celestial.modules.combat.KeepSprint	celestial.core.Module	-	5	Keep Sprint | Не дает сбросить спринт при\nударе | Режим | Vanilla | SpookyTime
+celestial.modules.combat.Popka	celestial.core.Module	-	3	Popka | :D | /warp huhu
+celestial.modules.combat.SuperBow	celestial.core.Module	-	3	Super Bow | Увеличивает урон с лука | Сила выстрела
+celestial.modules.combat.TapeMouse	celestial.core.Module	-	6	Tape Mouse | Автоматически нажимает левую\nили правую кнопку мыши | Режим | ЛКМ | ПКМ | Задержка в секундах
+celestial.modules.combat.TriggerBot	celestial.core.Module	-	18	Trigger Bot | Автоматически бьет существо\nесли оно на прицеле | Обход спринта | Funtime | Legit | change_mode
+celestial.modules.combat.Velocity	celestial.core.Module	-	8	Velocity | Редактирует ваше откидывание | Режим | Vanilla | Custom | Jump
+celestial.modules.misc.AntiAfk	celestial.core.Module	-	6	Anti AFK | Обходит сервера с проверкой на\nАФК | Режим | Funtime | Vanilla | change_mode
+celestial.modules.misc.AntiShuffler	celestial.core.Module	-	2	Anti Shuffler | Убирает переключение слотов\nантичитом
+celestial.modules.misc.AutoAccept	celestial.core.Module	-	2	Auto Accept | Автоматически принимает\nзапросы на что-либо
+celestial.modules.misc.AutoAuth	celestial.core.Module	-	11	Auto Auth | Автоматически регистрируется\nи авторизируется на сервере | Пароль | qwerty123 |   | /register
+celestial.modules.misc.AutoBuy	celestial.core.Module	-	10	Auto Buy | Утилитарный модуль для работы\nс аукционом | Процесс | Покупающий | Проверяющий | process
+celestial.modules.misc.AutoDuel	celestial.core.Module	-	6	Auto Duel | Автоматически находит дуэли | Сервер | Funtime | ReallyWorld | change_mode
+celestial.modules.misc.AutoFish	celestial.core.Module	-	2	Auto Fish | Автоматически ловит рыбу за вас
+celestial.modules.misc.BaseFinder	celestial.core.Module	-	14	Base Finder | Утилитарный модуль для поиска\nбаз | Сундуки | Шалкера | Бочки | Наковальни
+celestial.modules.misc.CasinoBot	celestial.core.Module	-	11	Casino | Test | , | /m %s %s | Минимальная ставка от %s$ | [$]
+celestial.modules.misc.ChatHelper	celestial.core.Module	-	9	Chat Helper | Утилитарный модуль для чата | Call | Invsee | Ah | Duel
+celestial.modules.misc.ClanUpgrader	celestial.core.Module	-	3	Clan Upgrader | Помогает в улучшении клана на\nFuntime | Нет факелов или редстоуна в хотбаре
+celestial.modules.misc.ClickFriend	celestial.core.Module	-	3	Click Friend | Добавляет или удаляет игрока из\nдрузей на клавишу | Клавиша
+celestial.modules.misc.ClickPearl	celestial.core.Module	-	7	Click Pearl | Бросает эндер-пёрл на клавишу | Режим | Vanilla | HolyWorld | Клавиша
+celestial.modules.misc.CreeperFarm	celestial.core.Module	-	17	Creeper Farm | Baritone для охоты на криперов | Автоматический прыжок | Атаковать одновременно\nнесколько существ | Отключаться при полном\nинвентаре | Автоматический перезаход\nна режим
+celestial.modules.misc.DeathCoords	celestial.core.Module	-	7	Death Coords | Отображает координаты вашей\nсмерти | X: %d Y: %d Z: %d | Ваши координаты смерти: %s |  (Нажмите, чтобы создать точку) | Точка смерти
+celestial.modules.misc.ElytraSwap	celestial.core.Module	-	12	Elytra Swap | Автоматически переключает слот\nс нагрудником на элитру | Клавиша свапа | Клавиша\nфейерверка | Получил урон | Приземлился
+celestial.modules.misc.EventParser	celestial.core.Module	-	14	Event Parser | Отслеживает появление событий\nи устанавливает путь к ним | Режим | Автоматический | Ручной | Автоматически удалять\nточку через время
+celestial.modules.misc.FarmBuilder	celestial.core.Module	-	8	Farm Builder | Помогает в постройке фермы\nкриперов | Режим | Люки | Полублоки | onChangeMode
+celestial.modules.misc.FtHelper	celestial.core.Module	-	57	FT Helper | Утилитарный модуль для Funtime | Улучшать команды | Улучшать информацию о\nпредметах на аукционе | Уведомлять когда на вас\nналожили плохие эффекты | Авто. перевыставление\nпредметов в хранилище
+celestial.modules.misc.GriefJoiner	celestial.core.Module	-	4	Grief Joiner | Помогает зайти на гриф сервера\nReallyWorld | Режим | Не удалось определить сервер
+celestial.modules.misc.HwHelper	celestial.core.Module	-	2	HW Helper | Утилитарный модуль для\nHolyWorld
+celestial.modules.misc.ItemScroller	celestial.core.Module	-	3	Item Scroller | Позволяет быстро забирать или\nперекладывать предметы | Задержка
+celestial.modules.misc.LeaveTracker	celestial.core.Module	-	4	Leave Tracker | Отслеживает позицию телепорта\nигроков | Нажмите чтобы скопировать координаты | Координаты скопированы в буфер обмена
+celestial.modules.misc.MinecraftOptimizer	celestial.core.Module	-	6	Minecraft Optimizer | Оптимизирует майнкрафт | Баннеры | Рамки | Убирать | Optimizer
+celestial.modules.misc.NoServerRots	celestial.core.Module	-	3	No Server Rots | Убирает ротацию со стороны\nсервера | BotFilter (https://vk.cc/
+celestial.modules.misc.PotionTracker	celestial.core.Module	-	6	Potion Tracker | Отслеживает накладываемые\nзелья на игроков | \n | Вы получили  |  получил  | \n • Успешность: 
+celestial.modules.misc.RwHelper	celestial.core.Module	-	15	RW Helper | Утилитарный модуль для\nReallyWorld | Флай на драгоне | Закрытие меню | Не ставить шары | Авто. полёт
+celestial.modules.misc.SrpSpoofer	celestial.core.Module	-	3	SRP Spoofer | Убирает ресурспак на серверах\nгде это запрещено | Ресурспак успешно подменён
+celestial.modules.misc.TestFunc	celestial.core.Module	-	13	Test Func | Test :) | %.1f | Average yaw speed: %.2f | Max yaw speed: %.2f | Min yaw speed: %.2f | Average pitch speed: %.2f
+celestial.modules.misc.TotemTracker	celestial.core.Module	-	5	Totem Tracker | Отслеживает снос тотемов | Вы потеряли  |  потерял  | , зачарован: 
+celestial.modules.misc.TpsSync	celestial.core.Module	-	2	Tps Sync | Синхронизирует модули с\nтикрейтом сервера
+celestial.modules.misc.UseTracker	celestial.core.Module	-	9	Use Tracker | Отслеживает использование\nпредметов |  использовал  | \n |  выпил  | (
+celestial.modules.misc.XRay	celestial.core.Module	-	8	X-Ray | WallHack на блоки для серверов с\nсильным античитом | Режим | Default | Ancient | Радиус сканирования
+celestial.modules.movement.AutoSprint	celestial.core.Module	-	13	Auto Sprint | Автоматически включает спринт | Голод | Слепоту | Приседание | Ползание
+celestial.modules.movement.BlocksLift	celestial.core.Module	-	6	Blocks Lift | Позволяет подниматься в блоках | Режим | Packet | Glide | Matrix
+celestial.modules.movement.Flight	celestial.core.Module	-	8	Flight | Позволяет летать без креатив\nрежима | Режим | Vanilla | Levitation Boost | Jump
+celestial.modules.movement.NoSlow	celestial.core.Module	-	8	No Slow | Убирает замедление при\nиспользовании предмета | Режим | Funtime | SpookyTime | ReallyWorld
+celestial.modules.movement.Speed	celestial.core.Module	-	8	Speed | Увеличивает скорость игрока | Режим | Vanilla | Collision | Matrix
+celestial.modules.movement.Spider	celestial.core.Module	-	7	Spider | Позволяет взбираться по стенам | Режим | Grim | Matrix | Funtime
+celestial.modules.movement.Strafe	celestial.core.Module	-	2	Strafe | Позволяет не замедляться при\nдвижении в стороны
+celestial.modules.movement.SuperFirework	celestial.core.Module	-	4	Super Firework | Увеличивает скорость при\nиспользовании фейерверка | Скорость по XZ | Скорость по Y
+celestial.modules.movement.Timer	celestial.core.Module	-	6	Timer | Ускоряет время игры | Скорость | Умный режим | Скорость убывания | Добавлять в движении
+celestial.modules.movement.WaterSpeed	celestial.core.Module	-	6	Water Speed | Увеличивает скорость в воде | Режим | Funtime | Vulcan | change_mode
+celestial.modules.player.AutoExp	celestial.core.Module	-	4	Auto Exp | Автоматически кидает пузырьки\nс опытом под ноги | Кидать на | Задержка
+celestial.modules.player.AutoLeave	celestial.core.Module	-	32	Auto Leave | Избегает определенных условий | Мало ХП | Количество ХП | Рядом игрок | Дистанция до игрока
+celestial.modules.player.AutoReconnect	celestial.core.Module	-	2	Auto Reconnect | Автоматически перезаходит на\nпоследний игровой режим
+celestial.modules.player.AutoRespawn	celestial.core.Module	-	3	Auto Respawn | Автоматически респавнит вас\nпосле смерти | Сообщение после респавна
+celestial.modules.player.AutoTool	celestial.core.Module	-	2	Auto Tool | Автоматически берет лучший\nинструмент для ломания блока
+celestial.modules.player.AutoUse	celestial.core.Module	-	2	Auto Use | Автоматически использует\nпредметы в нужный момент
+celestial.modules.player.Blink	celestial.core.Module	-	8	Blink | Замедляет пакеты отправляемые\nна сервер | Режим замедления | Normal | Delay | Длительность
+celestial.modules.player.ChestStealer	celestial.core.Module	-	2	Chest Stealer | Автоматически забирает ресурсы\nиз сундука
+celestial.modules.player.FastBreak	celestial.core.Module	-	5	Fast Break | Позволяет ломать блоки быстрее | Сила | Задержка | Обход Grim
+celestial.modules.player.FreeCamera	celestial.core.Module	-	4	Free Camera | Позволяет летать в режиме\nнаблюдателя | Скорость | Выключать при дамаге
+celestial.modules.player.GhostHand	celestial.core.Module	-	2	Ghost Hand | Позволяет взаимодействовать с\nконтейнерами сквозь стены
+celestial.modules.player.GuiMove	celestial.core.Module	-	8	Gui Move | Позволяет ходить в открытых\nконтейнерах | Режим | Advanced | Funtime | Vanilla
+celestial.modules.player.ItemsDelay	celestial.core.Module	-	19	Items Delay | Ставит задержку на предмет после\nего использования | Включено | Задержка в секундах | Компенсировать задержку | Только в ПВП
+celestial.modules.player.NoClip	celestial.core.Module	-	2	No Clip | Позволяет проходить сквозь\nблоки
+celestial.modules.player.NoDelay	celestial.core.Module	-	7	No Delay | Убирает задержку на что-либо | Прыжок | Задержка для прыжка | ПКМ | Задержка для ПКМ
+celestial.modules.player.NoInteract	celestial.core.Module	-	20	No Interact | Не дает нажимать ПКМ по\nвыбранным объектам | Только в ПВП | Выбор | Все объекты | Игроки
+celestial.modules.player.NoPush	celestial.core.Module	-	9	No Push | Игнорирует отталкивание от\nчего-либо | Блоки | Сущности | Удочки | Воду
+celestial.modules.player.Nuker	celestial.core.Module	-	7	Nuker | Автоматически ломает блоки\nвокруг вас | Смотреть на блоки | Радиус по XZ | Радиус по Y | Задержка
+celestial.modules.player.ProjectileHelper	celestial.core.Module	-	19	Projectile Helper | Утилитарный модуль для снарядов\nи их оружия | Эндер пёрлы | Стрелы | Трезубцы | Зелья
+celestial.modules.player.StreamerMode	celestial.core.Module	-	35	Streamer Mode | Скрывает некоторые элементы\nигры | Скрывать свой | Скрывать друзей | Скрывать информацию | Скрывать анархию/гриф
+celestial.modules.render.ArrayListHud	celestial.core.Module	-	13	Array List | Отображает список включенных\nмодулей | Combat | Movement | Render | Player
+celestial.modules.render.BlockEsp	celestial.core.Module	-	17	Block ESP | WallHack на блоки | Спавнера | Шалкеры | Сундуки | Бочки
+celestial.modules.render.ChinaHat	celestial.core.Module	-	2	China Hat | Китайская шляпка над головой
+celestial.modules.render.Crosshair	celestial.core.Module	-	9	Crosshair | Позволяет кастомизировать ваш\nприцел | Цвет прицела | Подсветка энтити | Цвет подсветки | Учитывать кулдаун
+celestial.modules.render.Esp2D	celestial.core.Module	-	16	2D ESP | WallHack на сущностей | Бокс | Здоровье | Предмет | Неймтег
+celestial.modules.render.Hud	celestial.core.Module	-	40	montserrat | Включено | hud_arr_toggle | Свечение | hud_arr_glow | Маленькие буквы
+celestial.modules.render.ItemPhysics	celestial.core.Module	-	3	Item Physics | Реалистичная физика предметов | Скорость вращения
+celestial.modules.render.ItemsOverlay	celestial.core.Module	-	2	Items Overlay | Отображает полезные данные о\nпредметах в инвентаре
+celestial.modules.render.JumpCircles	celestial.core.Module	-	5	Jump Circles | Добавляет анимацию прыжка под\nвами | Радиус | Радиус свечения | Скорость
+celestial.modules.render.NoRender	celestial.core.Module	-	10	No Render | Убирает некоторые элементы\nигры | Эффект тотема | Игроков | Заголовки | Босс бар
+celestial.modules.render.Notifications	celestial.core.Module	-	33	Notifications | Откладка о каких либо действиях | Включено | Вас | Друзей | Уведомлять об окончании\nважных эффектов
+celestial.modules.render.Pointers	celestial.core.Module	-	22	Pointers | Рисует стрелки к сущностям | Режим | Клиентский | Индикатор | Цвет друзей
+celestial.modules.render.ShulkerPreview	celestial.core.Module	-	6	Shulker Preview | Отображает содержимое шалкера\nпри наведении на него | Открыть меню | celestial/images/shulker_preview/container_with_title.png | celestial/images/shulker_preview/container.png | Failed to open Shulker Preview screen: 
+celestial.modules.render.StructureTimer	celestial.core.Module	-	3	Structure Timer | Отображает время действия\nтрапок и пластов | , исчезнет через  сек.
+celestial.modules.render.SwingAnimations	celestial.core.Module	-	16	Swing Animations | Изменяет положение предметов\nв руках | Режим | Type 1 | Type 2 | Default
+celestial.modules.render.TimeChanger	celestial.core.Module	-	6	Time Changer | Изменяет время суток | Режим | Закат | День | Ночь
+celestial.modules.render.Trails	celestial.core.Module	-	2	Trails | Оставляет след за вами
+celestial.rrAA	celestial.Om_1	6A2C881826F5866E	0	
+celestial.rrAB	celestial.Om_1	25DB9948E58F063B	0	
+celestial.rrAC	celestial.Om_1	0C295418128E8DCB	0	
+celestial.rrAD	java.lang.Object	8BDC6855994BE2DF	0	
+celestial.rrAE	celestial.Om_1	BB5B378917AEC364	0	
+celestial.rrAF	java.lang.Object	895DE369515FE763	0	
+celestial.rrAG	java.lang.Object	82EDD2DC2F8F4E75	0	
+celestial.rrAH	java.lang.Object	A31FC736015F9AAE	0	
+celestial.rrAI	java.lang.Object	8C0E37B667A1FFF1	0	
+celestial.rrAJ	java.lang.Object	987CDC88B83961CC	0	
+celestial.rrAK	celestial.Om_1	411584F7967C3A5E	0	
+celestial.rrAL	java.lang.Object	DB5A79D3024D2846	0	
+celestial.rrAM	java.lang.Object	40FD8C6978F3F427	0	
+celestial.rrAN	java.lang.Object	5C42C26DF01E45EA	0	
+celestial.rrAO	celestial.Om_1	20FB9277B0F6CA43	0	
+celestial.rrAP	celestial.rrLi_1	98B49F773DA5608D	0	
+celestial.rrAQ	java.lang.Object	BBBB20B08E26C565	0	
+celestial.rrAR	celestial.Om_1	873CEF87E3E6D3BD	0	
+celestial.rrAS	celestial.Om_1	08A8E95458AC03EE	0	
+celestial.rrAT	java.lang.Object	B9082747A1F000FC	0	
+celestial.rrAU	java.lang.Object	A9E7B7405687F6A5	0	
+celestial.rrAV	java.lang.Object	FC686BD9CCB8BBA2	0	
+celestial.rrAW	celestial.Om_1	332BEC402D5C7187	0	
+celestial.rrAX	java.lang.Object	07A2AE7132D20062	0	
+celestial.rrAY	celestial.Om_1	F58E8D3C4CC61F75	0	
+celestial.rrAZ	java.lang.Object	ADA4168FD69A353B	0	
+celestial.rrA_2	celestial.rPm_1	-	0	
+celestial.rrAa_1	celestial.Om_1	61C46F0D44745534	0	
+celestial.rrAb_1	celestial.Om_1	BCBEA21942628449	0	
+celestial.rrAc_1	celestial.Om_1	DE8DB1B69A668279	0	
+celestial.rrAd_1	java.lang.Enum	5A7C6A0DB3A6FAD1	4	LIQUID | ENTITY | BLOCKS | BUBBLE_COLUMN
+celestial.rrAe_1	celestial.Om_1	846F68C450F6A42F	0	
+celestial.rrAf_1	java.lang.Object	6607616704100300	0	
+celestial.rrAg_1	java.lang.Object	6DF637AE067139C8	0	
+celestial.rrAh_1	celestial.Om_1	7C7BEE2C8A05375B	0	
+celestial.rrAi_1	celestial.Om_1	6EBF38910C123F68	0	
+celestial.rrAj_1	java.lang.Object	4E9581ADA2A38F4C	0	
+celestial.rrAk_1	celestial.Om_1	F4CF4F46E342CDAA	0	
+celestial.rrAl_1	celestial.Om_1	24360D386A6B2FCC	1	Был отключен из-за флага!
+celestial.rrAm_1	java.lang.Object	FFADCC442CDABBB6	0	
+celestial.rrAn_1	java.lang.Object	334E92B4DA556310	0	
+celestial.rrAo_1	celestial.Om_1	BEFBDC0AC31FC608	0	
+celestial.rrAp_1	celestial.Om_1	C9F77C76F4315947	0	
+celestial.rrAq_1	java.lang.Object	34EAB8365144F09B	0	
+celestial.rrAr_1	celestial.rrLi_1	7AB5307D5052E43A	0	
+celestial.rrAs_1	java.lang.Object	66DDE68C61D5316C	0	
+celestial.rrAt_1	celestial.Om_1	371DBC4C284CCD11	0	
+celestial.rrAu_1	celestial.Om_1	F17F0536DF52ABE3	0	
+celestial.rrAv_1	celestial.Om_1	F83FBADF5112CE09	0	
+celestial.rrAw_1	java.lang.Enum	A8540AEFD7DEBB41	2	START | STOP
+celestial.rrAx_1	celestial.Om_1	8714FE2B27B763B4	0	
+celestial.rrAy_1	java.lang.Object	C245DA87200F81A3	0	
+celestial.rrAz_1	java.lang.Object	BCD2DA885225DBAD	0	
+celestial.rrBA	java.lang.Object	-	0	
+celestial.rrBB	java.lang.Enum	-	1	INSTANCE
+celestial.rrBC	java.lang.Object	-	2	Method celestial/rrBC.class(I)I is abstract | Method celestial/rrBC.break(I)I is abstract
+celestial.rrBD	celestial.rrSu_1	-	0	
+celestial.rrBE	java.lang.Enum	-	1	INSTANCE
+celestial.rrBF	celestial.rrBv_1	-	0	
+celestial.rrBG	java.lang.Object	-	0	
+celestial.rrBH	java.lang.Object	-	0	
+celestial.rrBI	java.lang.Object	-	0	
+celestial.rrBJ	java.lang.Object	-	3	Unknown biome id emitted by layers:  | Unknown biome id:  | Unknown biome id: 
+celestial.rrBK	celestial.rrSL	-	0	
+celestial.rrBL	java.lang.Object	-	0	
+celestial.rrBM	java.lang.Enum	-	1	INSTANCE
+celestial.rrBN	java.lang.Enum	-	1	INSTANCE
+celestial.rrBO	java.lang.Enum	-	1	INSTANCE
+celestial.rrBP	java.lang.Enum	-	1	INSTANCE
+celestial.rrBQ	java.lang.Enum	-	1	INSTANCE
+celestial.rrBR	java.lang.Object	-	1	chance
+celestial.rrBS	java.lang.Object	-	0	
+celestial.rrBT	java.lang.Object	-	0	
+celestial.rrBU	celestial.rrSL	-	0	
+celestial.rrBV	celestial.rrSu_1	-	0	
+celestial.rrBW	java.lang.Enum	-	1	INSTANCE
+celestial.rrBX	java.lang.Enum	-	1	INSTANCE
+celestial.rrBY	celestial.rrSL	-	0	
+celestial.rrBZ	java.lang.Enum	-	1	INSTANCE
+celestial.rrB_2	celestial.rrr_3	-	0	
+celestial.rrBa_1	celestial.rrSL	-	0	
+celestial.rrBb_1	java.lang.Enum	-	1	INSTANCE
+celestial.rrBc_1	java.lang.Enum	-	1	INSTANCE
+celestial.rrBd_1	java.lang.Enum	-	16	NONE | TAIGA | EXTREME_HILLS | JUNGLE | MESA | BADLANDS_PLATEAU
+celestial.rrBe_1	celestial.rrSu_1	-	0	
+celestial.rrBf_1	java.lang.Object	-	0	
+celestial.rrBg_1	java.lang.Object	-	2	step | probability
+celestial.rrBh_1	java.lang.Enum	-	2	old! {} | INSTANCE
+celestial.rrBi_1	celestial.rrSO	-	0	
+celestial.rrBj_1	java.lang.Object	-	3	count | extra_chance | extra_count
+celestial.rrBk_1	java.lang.Enum	-	1	INSTANCE
+celestial.rrBl_1	java.lang.Object	-	0	
+celestial.rrBm_1	java.lang.Enum	-	1	INSTANCE
+celestial.rrBn_1	java.lang.Object	-	2	Method celestial/rrBn_1.class(I)I is abstract | Method celestial/rrBn_1.break(I)I is abstract
+celestial.rrBo_1	java.lang.Object	-	2	[%s %s] | type
+celestial.rrBp_1	java.lang.Object	-	0	
+celestial.rrBq_1	java.lang.Object	-	0	
+celestial.rrBr_1	java.lang.Enum	-	1	INSTANCE
+celestial.rrBs_1	java.lang.Enum	-	1	INSTANCE
+celestial.rrBt_1	java.lang.Object	-	0	
+celestial.rrBu_1	java.lang.Enum	-	1	INSTANCE
+celestial.rrBv_1	java.lang.Enum	-	2	NORMAL | FUZZY
+celestial.rrBw_1	java.lang.Object	-	0	
+celestial.rrBx_1	java.lang.Object	-	0	
+celestial.rrBy_1	java.lang.Object	-	0	
+celestial.rrBz_1	java.lang.Enum	-	1	INSTANCE
+celestial.rrCA	java.lang.Object	-	0	
+celestial.rrCB	java.lang.Object	E5539FF82ADF68A7	0	
+celestial.rrCC	java.lang.Object	6A049D901758ED93	0	
+celestial.rrCD	celestial.rrTF	4D6ACC34C86411ED	0	
+celestial.rrCE	celestial.rrTy_1	FA151CFCFB30A3F1	0	
+celestial.rrCH	java.lang.Object	-	0	
+celestial.rrCI	celestial.rrTF	1389A940FD99A1CF	2	Сила | Стрейф
+celestial.rrCJ	java.lang.Object	9ED17F8703B0A131	0	
+celestial.rrCK	celestial.rrTF	831BA719C21845BA	0	
+celestial.rrCL	celestial.rrCv_1	A34C4905D4EFC283	2	Активация | Золотое яблоко
+celestial.rrCM	java.lang.Object	A0EFCB137EC6A89D	0	
+celestial.rrCN	java.lang.Object	-	0	
+celestial.rrCO	java.lang.Object	-	0	
+celestial.rrCP	celestial.rrnK_2	C397C6BA4F3B44FB	0	
+celestial.rrCQ	celestial.rrCv_1	DFA46B21EF972AA7	2	Активация | Хорус
+celestial.rrCS	celestial.Pv_1	EB30B9B8104A5E74	0	
+celestial.rrCW	celestial.rrCk_1	65B3C7675F749029	0	
+celestial.rrCX	java.lang.Object	ABF93FC19A5A4E33	0	
+celestial.rrCZ	java.lang.Object	-	0	
+celestial.rrC_2	celestial.rPm_1	-	0	
+celestial.rrCa_1	celestial.rrTF	536DDD0BAD319446	0	
+celestial.rrCb_1	java.lang.Object	D1152CEC98B48D7C	0	
+celestial.rrCc_1	celestial.rrCv_1	E066264639EFAF08	4	Активация | Только крушителя | Арбалет | don-item
+celestial.rrCd_1	java.lang.Object	A5F32403C0C376AC	1	AttributeModifiers
+celestial.rrCe_1	celestial.rrTF	FF088810B8CB95F7	0	
+celestial.rrCf_1	celestial.rrTF	51EFA8C7D7323182	0	
+celestial.rrCh_1	java.lang.Object	-	0	
+celestial.rrCi_1	celestial.rrTF	BC25C4FBC322383E	0	
+celestial.rrCk_1	celestial.rrTF	A8A81C50347D11A1	0	
+celestial.rrCl_1	celestial.rrCv_1	9BBA313CDD7E5643	4	Активация | Только крушителя | Трезубец | custom-enchantments
+celestial.rrCm_1	celestial.rrCv_1	62B9B23CDAB6D47C	2	Активация | Зачар. золотое яблоко
+celestial.rrCn_1	celestial.rrCv_1	D2BE2BC9139C1A27	2	Активация | Зелье исцеления
+celestial.rrCo_1	celestial.rrTF	FC4659CC68169FA8	0	
+celestial.rrCp_1	java.lang.Object	B8D719C74E2F16D6	0	
+celestial.rrCq_1	java.lang.Object	27BBDF797278A116	0	
+celestial.rrCr_1	celestial.rrnK_2	35A853D1F637A158	0	
+celestial.rrCs_1	celestial.rrnK_2	070D9D39F4208F76	1	.*(snow|banner|sign|step|frame|conduit|bamboo|anvil|chipped_anvil|damaged_anvil|nether_brick_wall|grindstone|stonecutter|lantern|soul_lantern|campfire|soul_campfire|daylight_detector|lectern|brewing_stand|cauldron|table|slab|stair|chest|ladder|vine|waterlily|wall|chain|carpet|pane|fence|fence_gate|gate|rod|bed|skull|pot|hopper|door|bars|piston|lily|plate|farm|path).*
+celestial.rrCt_1	celestial.rrTF	9C4D569674B65C64	2	Горизонтально | Вертикально
+celestial.rrCu_1	java.lang.Object	-	0	
+celestial.rrCv_1	celestial.rrTF	-	0	
+celestial.rrCw_1	celestial.rrTF	A84CA1F340B446D9	0	
+celestial.rrCx_1	java.lang.Object	05694F794B5A54CD	0	
+celestial.rrCy_1	java.lang.Object	71E431BE176BAE69	0	
+celestial.rrCz_1	celestial.rrCk_1	396CDB77F0E1F0F7	0	
+celestial.rrD_2	celestial.rPm_1	-	0	
+celestial.rrEA	celestial.rod_3	-	0	
+celestial.rrEB	java.lang.Enum	-	4	ONGOING | VICTORY | LOSS | STOPPED
+celestial.rrEC	celestial.rrEn_1	-	0	
+celestial.rrED	java.lang.Object	-	11	Scanning folders... | Total conversion count is {} | region | Unable to create level.dat_mcr backup | level.dat_mcr | .mcr
+celestial.rrEE	java.lang.Object	-	0	
+celestial.rrEF	java.lang.Object	-	1	Ticket[  ()] at 
+celestial.rrEG	java.lang.Object	-	0	
+celestial.rrEH	java.lang.Object	-	0	
+celestial.rrEI	java.lang.Object	-	0	
+celestial.rrEJ	java.lang.Enum	-	4	INACCESSIBLE | BORDER | TICKING | ENTITY_TICKING
+celestial.rrEK	java.lang.Object	-	0	
+celestial.rrEL	java.lang.Object	-	2	player ticket throttler | no_ticket
+celestial.rrEM	java.lang.Object	-	0	
+celestial.rrEN	celestial.roX_2	-	4	data | No chunk holder after ticket has been added | ServerChunkCache:  | Chunk not there when requested: 
+celestial.rrEO	java.lang.Object	-	1	UNLOADED
+celestial.rrEP	java.lang.Object	-	0	
+celestial.rrEQ	celestial.rRG	-	0	
+celestial.rrER	java.lang.Object	-	0	
+celestial.rrES	java.lang.Enum	-	5	VINDICATOR | EVOKER | PILLAGER | WITCH | RAVAGER
+celestial.rrET	java.lang.Object	-	0	
+celestial.rrEU	java.lang.Object	-	1	command_storage_
+celestial.rrEV	java.lang.Object	-	0	
+celestial.rrEW	java.lang.Object	-	0	
+celestial.rrEX	java.lang.Object	-	0	
+celestial.rrEY	java.lang.Object	-	0	
+celestial.rrEZ	celestial.rrse_3	-	8	Ran authomatically on a different thread! | lightChunk   | retainData  | queueData  | enableLight   | updateSectionStatus  
+celestial.rrE_2	java.lang.Object	-	0	
+celestial.rrEa_1	java.lang.Object	-	1	Derived
+celestial.rrEb_1	java.lang.Object	-	1	Unloaded ticket level 
+celestial.rrEc_1	celestial.rTQ	-	1	Chunk source main thread executor for 
+celestial.rrEd_1	java.lang.Object	-	1	Unloaded 
+celestial.rrEe_1	celestial.rrGc_1	-	1	contents
+celestial.rrEf_1	java.lang.Object	-	0	
+celestial.rrEg_1	java.lang.Object	-	0	
+celestial.rrEh_1	java.lang.Object	-	0	
+celestial.rrEi_1	java.lang.Object	-	4	.dat | data | Error loading saved data: {} | DataVersion
+celestial.rrEj_1	java.lang.Object	-	2	Trying to spawn a non-mob:  | Failed to create mob
+celestial.rrEk_1	java.lang.Object	-	1	Unloaded  
+celestial.rrEl_1	java.lang.Object	-	8	start | dragon | player | forced | light | portal
+celestial.rrEm_1	celestial.rYB	-	35	Entity {} left loaded chunk area | menu.savingLevel | menu.savingChunks | Force-added player with duplicate UUID {} | Tried to add entity {} but it was marked as removed already | Trying to add entity with duplicated UUID {}. Existing {}#{}, new: {}#{}
+celestial.rrEn_1	celestial.rod_3	-	0	
+celestial.rrEo_1	java.lang.Object	-	0	
+celestial.rrEp_1	java.lang.Object	-	0	
+celestial.rrEq_1	java.lang.Object	-	0	
+celestial.rrEr_1	java.lang.Object	-	23	Id | Started | Active | TicksActive | BadOmenLevel | GroupsSpawned
+celestial.rrEs_1	celestial.rrGc_1	-	4	NextAvailableID | Tick | Raids | raids
+celestial.rrEt_1	java.lang.Object	-	0	
+celestial.rrEu_1	java.lang.Object	-	9	TickNextTick list out of synch | Exception while ticking | Block being ticked | i | x | y
+celestial.rrEv_1	java.lang.Enum	-	2	PRE_UPDATE | POST_UPDATE
+celestial.rrEw_1	java.lang.Object	-	0	
+celestial.rrEx_1	celestial.roj_3	-	40	region | worldgen | main | light | poi | null
+celestial.rrEy_1	java.lang.Object	-	12	id | Invalid entity id '{}' at spawner {}:[{},{},{}] | Pos | Delay | SpawnPotentials | SpawnData
+celestial.rrEz_1	celestial.rrEL	-	0	
+celestial.rrFA	java.lang.Object	E54BF6D8B54F0B44	1	неверный индекс слота: 
+celestial.rrFB	celestial.rrFr_1	FD15C9F8BEE887FC	0	
+celestial.rrFC	java.lang.Object	21A3AAE53C549FF3	0	
+celestial.rrFD	java.lang.Enum	637C78716837173E	2	CONNECTING | DISCONNECTING
+celestial.rrFE	java.lang.Object	-	0	
+celestial.rrFG	java.lang.Object	5E330BA79A7AAE77	0	
+celestial.rrFH	java.lang.Object	ECBD99141BB035E8	0	
+celestial.rrFI	java.lang.Enum	2EF25F76ACFD0388	2	START | END
+celestial.rrFJ	celestial.rrvR_1	035A688A7D9684B4	1	Pickup Viewer
+celestial.rrFK	java.lang.Object	7AAAF91FCF1EF35E	0	
+celestial.rrFL	java.lang.Object	5C635938C4CC2EE9	0	
+celestial.rrFM	celestial.Pv_1	B76B06C5FB677039	0	
+celestial.rrFN	java.lang.Object	82475B4FF1569194	0	
+celestial.rrFO	celestial.rrFl_1	9205B7747EF0DCD7	2	don-item | gift
+celestial.rrFP	celestial.rrFr_1	2286DF03424B31EB	0	
+celestial.rrFQ	java.lang.Object	84E4DFF2503589DF	0	
+celestial.rrFR	celestial.Om_1	193A55B12479B416	0	
+celestial.rrFS	celestial.rrvR_1	772E80A20E270D30	1	Keybinds
+celestial.rrFT	java.lang.Object	CD64FC06CF85EE1E	0	
+celestial.rrFU	java.lang.Object	DD5A32BD6628D0CF	0	
+celestial.rrFV	java.lang.Object	29B42BFBBE96C27C	0	
+celestial.rrFW	java.util.ArrayList	-	0	
+celestial.rrFX	java.lang.Object	2E7D3C3276209DA4	0	
+celestial.rrFY	celestial.Om_1	BFF9349CF05DBF70	0	
+celestial.rrFZ	celestial.rrFl_1	F3E29711AFCC7897	4	Preview Staff | #ffd700 | #ffddaf | Status
+celestial.rrF_2	celestial.rPm_1	-	0	
+celestial.rrFa_1	java.lang.Enum	88251ACEB8C648B5	2	REFRESH | DISABLE_PURCHASE
+celestial.rrFb_1	java.lang.Object	941F5BDA28671C77	0	
+celestial.rrFc_1	java.lang.Object	3B0752652EFDD13A	0	
+celestial.rrFd_1	celestial.rrvR_1	B0A7C074A5FBA7F5	1	Potions
+celestial.rrFe_1	java.lang.Object	27DE70BB2475AD99	0	
+celestial.rrFf_1	java.lang.Object	5B90B71A6BF13B12	0	
+celestial.rrFg_1	java.lang.Object	1A827D2FA5C8980A	0	
+celestial.rrFh_1	java.lang.Object	-	0	
+celestial.rrFi_1	java.lang.Object	1153969C85A1BA8D	0	
+celestial.rrFj_1	celestial.Om_1	D1C34067F0DA84BB	0	
+celestial.rrFk_1	celestial.rrFl_1	28B9453A8DDC0840	3	Preview Potion | 999 | **:**
+celestial.rrFl_1	java.lang.Object	7A5982ACAA294F3A	0	
+celestial.rrFm_1	celestial.rrFl_1	6B1F39A289D8B13A	0	
+celestial.rrFo_1	java.lang.Object	0490F9D247E90ABD	0	
+celestial.rrFp_1	java.lang.Object	94427FB5AA6D09FB	0	
+celestial.rrFq_1	java.lang.Object	2D4977B3C43DFA4C	0	
+celestial.rrFr_1	java.lang.Object	3D4CE4E30BA14591	0	
+celestial.rrFs_1	celestial.rrFl_1	5693236F0CF80EB3	2	Preview Bind | [Key]
+celestial.rrFt_1	celestial.Om_1	EA9D03B2C3139534	0	
+celestial.rrFu_1	celestial.rrvR_1	C36C5C7AA2FB27CC	1	Schedules
+celestial.rrFv_1	java.lang.Object	A656A569E2281FAE	0	
+celestial.rrFw_1	java.lang.Object	2358CC218BD90F7A	0	
+celestial.rrFx_1	celestial.Pv_1	92AC10E74EC197A8	0	
+celestial.rrFy_1	java.lang.Object	5392AE53AD8BFAB8	0	
+celestial.rrFz_1	java.lang.Object	-	0	
+celestial.rrGA	java.lang.Object	-	0	
+celestial.rrGB	java.lang.Object	-	22	Level name | Level game mode | Level weather | Rain time: %d (now: %b), thunder time: %d (now: %b) | Game mode: %s (ID %d). Hardcore: %b. Cheats: %b | Method celestial/rrGB.byte(I)V is abstract
+celestial.rrGC	java.lang.Object	-	0	
+celestial.rrGD	java.lang.Enum	-	5	MODELS | TEXTURES | SOUNDS | LANGUAGES | SHADERS
+celestial.rrGE	java.lang.Object	-	3	Pos | Color | Name
+celestial.rrGF	java.lang.Object	-	0	
+celestial.rrGG	java.lang.Object	-	0	
+celestial.rrGH	java.lang.Object	-	0	
+celestial.rrGI	java.lang.Object	-	3	Method celestial/rrGI.break()Lcelestial/rqO_2; is abstract | Method celestial/rrGI.class(Ljava/lang/Object;)Z is abstract | Method celestial/rrGI.class()Ljava/util/List; is abstract
+celestial.rrGJ	celestial.rrGc_1	-	2	idcounts | map
+celestial.rrGK	java.lang.Object	-	0	
+celestial.rrGL	java.lang.Object	-	0	
+celestial.rrGM	java.lang.Object	-	0	
+celestial.rrGN	java.lang.Object	-	6	version | LastPlayed | Version | Name | Id | Snapshot
+celestial.rrGO	java.lang.Object	-	0	
+celestial.rrGP	java.lang.Object	-	8	Known server brands | Level was modded | Level storage version | McRegion | Anvil | Unknown?
+celestial.rrGQ	java.lang.Object	-	41	Time | DragonFight | WasModded | SpawnX | SpawnY | SpawnZ
+celestial.rrGR	java.lang.Object	-	0	
+celestial.rrGS	java.lang.Object	-	13	Method celestial/rrGS.byte()I is abstract | Method celestial/rrGS.class(Z)V is abstract | Method celestial/rrGS.class()I is abstract | Method celestial/rrGS.break()I is abstract | Method celestial/rrGS.throws()J is abstract | Method celestial/rrGS.finally()Lcelestial/rRu_1; is abstract
+celestial.rrGT	java.lang.Object	-	0	
+celestial.rrGU	java.lang.Object	-	29	block/grass_block_top | block/grass_block_side | block/grass_path_top | block/grass_path_side | block/mycelium_top | block/podzol_top
+celestial.rrGV	java.lang.Object	-	0	
+celestial.rrGW	java.nio.file.SimpleFileVisitor	-	1	Deleting {}
+celestial.rrGX	java.lang.Object	-	3	Pos | Rotation | EntityId
+celestial.rrGY	java.lang.Enum	-	1	INSTANCE
+celestial.rrGZ	java.lang.Object	-	0	
+celestial.rrG_2	celestial.rPm_1	-	0	
+celestial.rrGa_1	java.lang.Enum	-	18	DOWN | UP | NORTH | SOUTH | WEST | EAST
+celestial.rrGb_1	celestial.rrGc_1	-	20	dimension | xCenter | zCenter | scale | trackingPosition | unlimitedTracking
+celestial.rrGc_1	java.lang.Object	-	3	data | DataVersion | Could not save data {}
+celestial.rrGd_1	java.lang.Object	-	26	../backups | WorldGenSettings | WorldGenSettings:  | selectWorld.load_folder_access | Failed to read {} lock | level.dat
+celestial.rrGe_1	java.lang.Object	-	0	
+celestial.rrGf_1	java.lang.Object	-	0	
+celestial.rrGg_1	java.lang.Object	-	0	
+celestial.rrGh_1	java.lang.Enum	-	27	PLAYER | FRAME | RED_MARKER | BLUE_MARKER | TARGET_X | TARGET_POINT
+celestial.rrGi_1	celestial.rfH_2	-	0	
+celestial.rrGj_1	java.lang.Object	-	0	
+celestial.rrGk_1	java.lang.Object	-	13	Lock is no longer valid | Data | level | .dat | level.dat_old | level.dat
+celestial.rrGl_1	java.lang.Object	-	0	
+celestial.rrGm_1	java.lang.Object	-	9	selectWorld.versionUnknown | selectWorld.locked | selectWorld.conversion | gameMode.hardcore | gameMode. | , 
+celestial.rrGn_1	java.lang.Object	-	0	
+celestial.rrGo_1	java.lang.Object	-	0	
+celestial.rrGp_1	java.lang.Object	-	0	
+celestial.rrGq_1	java.lang.Object	-	0	
+celestial.rrGr_1	java.lang.Object	-	9	advancements | stats | playerdata | players | level.dat | generated
+celestial.rrGs_1	java.lang.Object	-	3	Level spawn location | Level time | %d game time, %d day time
+celestial.rrGt_1	java.lang.Object	-	0	
+celestial.rrGu_1	java.lang.Object	-	0	
+celestial.rrGv_1	java.lang.Object	-	0	
+celestial.rrGw_1	java.lang.Object	-	0	
+celestial.rrGx_1	java.lang.Object	-	6	.dat | .dat | .dat_old | Failed to save player data for {} | Failed to load player data for {} | DataVersion
+celestial.rrGy_1	java.lang.Object	-	0	
+celestial.rrGz_1	java.nio.file.SimpleFileVisitor	-	1	session.lock
+celestial.rrHB	celestial.rrli_3	5A185F46122498E5	0	
+celestial.rrHC	java.lang.Object	F09200FD314B5E3F	3	Call | /call  | chathelper.fastaction.call
+celestial.rrHD	java.lang.Object	DCC2D28EEC12D427	0	
+celestial.rrHE	java.lang.Enum	D9A8BAA4BC5A6668	2	Block not found | INSTANCE
+celestial.rrHH	java.lang.Object	-	0	
+celestial.rrHJ	java.lang.Object	41938ABBAB7949CE	0	
+celestial.rrHL	java.lang.Object	739AA273CD01BDB2	6	/pay %s %s | /m %s %s | Извините, баланса недостаточно. Ставка возвращена. | Ваша ставка вернулась, множитель x | Поздравляю, твои выигрыш $, множитель x, напишите отзыв о нас :) | К сожалению, вы проиграли $, множитель x, может в следующий раз повезет
+celestial.rrHM	java.lang.Enum	6CA130AA83683280	3	FORWARD | UP | DOWN
+celestial.rrHO	java.lang.Object	64B4CDC0AC5FB8CB	0	
+celestial.rrHP	java.lang.Enum	C2B1FB39CF894B4D	3	NOT_INVENTORY | STANDING | OK
+celestial.rrHS	celestial.rrli_3	-	0	
+celestial.rrHU	java.util.ArrayList	-	0	
+celestial.rrHW	java.lang.Object	2431868B549DEDDE	0	
+celestial.rrHX	java.lang.Enum	AFC3521620694D19	3	BLOCK_PRIORITY | BLOCK_HARDNESS | DISTANCE
+celestial.rrH_2	celestial.rPm_1	-	0	
+celestial.rrHa_1	java.lang.Object	F39F7441218A30E5	0	
+celestial.rrHb_1	java.lang.Object	1469C5E89900E212	0	
+celestial.rrHc_1	java.lang.Object	F3EAC216A8F4FE0B	1	AutoAuthModule.AccountData(login=, server=, password=)
+celestial.rrHd_1	java.lang.Object	FEDC7F9CD3F923F0	10	Ошибка при добавлении  | Блок  не найден или является воздухом |  добавлен в список |  уже есть в списке | Nuker | Block not found
+celestial.rrHh_1	java.util.HashMap	C4E4B3BF7CA7F625	0	
+celestial.rrHj_1	java.lang.Object	3E829BF04D41157B	0	
+celestial.rrHl_1	java.lang.Object	71790A497F4ECC36	3	Duel | /duel  | chathelper.fastaction.duel
+celestial.rrHn_1	java.lang.Object	F10FE68BBD755C15	2	chathelper.fastaction.ahsearch | /ah 
+celestial.rrHr_1	celestial.rrli_3	42D50ECE61DD9906	0	
+celestial.rrHt_1	java.lang.Object	7B9D64D72139CF7A	0	
+celestial.rrHv_1	java.lang.Object	-	0	
+celestial.rrHx_1	java.lang.Object	-	0	
+celestial.rrHy_1	java.lang.Object	3797CA7701DC1B10	3	Invsee | /invsee  | chathelper.fastaction.invsee
+celestial.rrHz_1	java.lang.Object	BAED391FCE5D08B6	0	
+celestial.rrIA	java.lang.Enum	CC631F24666377DE	18	PLAYERS | Игроки | NAKED_PLAYERS | Голые игроки | FRIENDS | Друзья
+celestial.rrIB	celestial.rrwU_2	05E1BB26C8E58765	3	blockesp | name | color
+celestial.rrID	java.lang.Object	35AA545031FD04FE	0	
+celestial.rrIE	celestial.rrwU_2	5C2242523F9915C9	4	macro | name | content | key
+celestial.rrIF	celestial.core.Setting	DA17DA6056F724D4	0	
+celestial.rrIG	celestial.rrwU_2	4EF66042ABE27E7C	2	staff | name
+celestial.rrIH	java.lang.Enum	4E305D5EC16DE74C	1	INSTANCE
+celestial.rrII	celestial.rrIp_1	0E328E201B396017	1	moan_4
+celestial.rrIJ	java.lang.Object	73CBAB74956237D2	4	configs | .celka | autocfg | .celka
+celestial.rrIK	java.lang.Enum	D412FFC3ED5C39AB	1	INSTANCE
+celestial.rrIM	celestial.rrwU_2	F7DE40175AD0EC72	4	viaversion | version | viaVersion | ViaVersionConfig: Loaded ViaVersion version 
+celestial.rrIN	java.lang.Enum	98C4D0F3C335A003	2	LIST | BOX
+celestial.rrIO	celestial.rrwU_2	5D2FCB72018205B7	6	waypoint | name | x | y | z | serverIP
+celestial.rrIP	celestial.rrwU_2	00750B2E0045DD3B	9	autobuy | custom_name | enabled | max_price | can_be_parsed | check_durability
+celestial.rrIQ	celestial.core.Setting	FF106DE0892C315A	0	
+celestial.rrIR	celestial.rrIV	84EA791FE67EB039	2	module_enable | module.enable
+celestial.rrIS	celestial.rrwU_2	97136EC51C469962	4	duel_blacklist | name | note | names
+celestial.rrIT	celestial.rrIp_1	69E0431054306964	1	marker
+celestial.rrIU	java.lang.Object	1466E09EF5D2BC0A	0	
+celestial.rrIV	celestial.rrIl_1	4378D270DEB8986D	1	celestial/sounds/module/.ogg
+celestial.rrIX	java.lang.Object	802985BC45FBDD53	5	.celka | dd.MM.yyyy | configs | author | created
+celestial.rrIY	celestial.rrIl_1	999FACA7774F6D3E	2	notification | celestial/sounds/notifications/.ogg
+celestial.rrI_2	celestial.rPm_1	-	0	
+celestial.rrIa_1	java.lang.Object	76CC8D499CB94E91	0	
+celestial.rrIb_1	celestial.rrwU_2	59CC7A9F28D6528C	3	staff_prefixes | prefix | prefixes
+celestial.rrIc_1	celestial.core.Setting	9FACA1C7ED7BA8E7	0	
+celestial.rrId_1	java.lang.Object	A318494B3E9AF6FF	8	popupsettings | popups | Anchor | OffsetX | OffsetY | PositionX
+celestial.rrIe_1	java.lang.Object	-	0	
+celestial.rrIf_1	celestial.rrIp_1	3B6E098BE018118A	1	moan_2
+celestial.rrIg_1	celestial.rrIV	9BABA8160D8CAD89	2	module_disable | module.disable
+celestial.rrIh_1	celestial.rrwU_2	DEE7BD616D935F58	3	xray | name | color
+celestial.rrIi_1	java.lang.Object	566F86FE2A6D7990	0	
+celestial.rrIj_1	celestial.rrIp_1	ACC1F60CCA27AE4D	1	moan_3
+celestial.rrIk_1	celestial.core.Setting	6D02C1F38F199E2F	0	
+celestial.rrIl_1	celestial.Nq_1	-	0	
+celestial.rrIm_1	celestial.core.Setting	60F67FDA7A30722B	0	
+celestial.rrIn_1	java.lang.Object	-	11	#version 120\n\nuniform sampler2D inTexture, textureToCheck;\nuniform vec2 halfpixel, offset, iResolution;\nuniform int check;\n\nvoid main() {\n    vec2 uv = vec2(gl_FragCoord.xy / iResolution);\n\n    vec4 sum = texture2D(inTexture, uv + vec2(-halfpixel.x * 2.0, 0.0) * offset);\n    sum.rgb *= sum.a;\n    vec4 smpl1 =  texture2D(inTexture, uv + vec2(-halfpixel.x, halfpixel.y) * offset);\n    smpl1.rgb *= smpl1.a;\n    sum += smpl1 * 2.0;\n    vec4 smp2 = texture2D(inTexture, uv + vec2(0.0, halfpixel.y * 2.0) * offset);\n    smp2.rgb *= smp2.a;\n    sum += smp2;\n    vec4 smp3 = texture2D(inTexture, uv + vec2(halfpixel.x, halfpixel.y) * offset);\n    smp3.rgb *= smp3.a;\n    sum += smp3 * 2.0;\n    vec4 smp4 = texture2D(inTexture, uv + vec2(halfpixel.x * 2.0, 0.0) * offset);\n    smp4.rgb *= smp4.a;\n    sum += smp4;\n    vec4 smp5 = texture2D(inTexture, uv + vec2(halfpixel.x, -halfpixel.y) * offset);\n    smp5.rgb *= smp5.a;\n    sum += smp5 * 2.0;\n    vec4 smp6 = texture2D(inTexture, uv + vec2(0.0, -halfpixel.y * 2.0) * offset);\n    smp6.rgb *= smp6.a;\n    sum += smp6;\n    vec4 smp7 = texture2D(inTexture, uv + vec2(-halfpixel.x, -halfpixel.y) * offset);\n    smp7.rgb *= smp7.a;\n    sum += smp7 * 2.;\n    vec4 result = sum / 12.;\n    gl_FragColor = vec4(result.rgb / result.a, mix(result.a, result.a * (1. - texture2D(textureToCheck, gl_TexCoord[0].st).a),check));\n}\n | #version 120\n\nuniform float width;\nuniform float height;\nuniform vec4 color1, color2, color3, color4;\nuniform float radius;\n\nfloat roundSDF(vec2 p, vec2 b, float r) {\n    return length(max(abs(p) - b , 0.)) - r;\n}\n\nvec3 createGradient(vec2 coords, vec3 color1, vec3 color2, vec3 color3, vec3 color4){\n    vec3 color = mix(mix(color1.rgb, color2.rgb, coords.y), mix(color3.rgb, color4.rgb, coords.y), coords.x);\n    return color;\n}\n\nvoid main() {\n    vec2 rectSize = vec2(width, height);\n    vec2 st = gl_TexCoord[0].st;\n    vec2 halfSize = rectSize * .5;\n    float smoothedAlpha = (1. - smoothstep(0., 1., roundSDF(halfSize - (gl_TexCoord[0].st * rectSize), halfSize - radius - 1., radius))) * color1.a;\n    gl_FragColor = vec4(createGradient(st, color1.rgb, color2.rgb, color3.rgb, color4.rgb), smoothedAlpha);\n} | #version 120\nuniform sampler2D font;\nuniform vec4 inColor;\nuniform float width;\nuniform float maxWidth;\nuniform float smoothness;\nuniform float startCutoff;\n\nvoid main() {\n    float t = clamp((gl_FragCoord.x - maxWidth) / width, 0.0, 1.0);\n    float f = clamp(smoothstep(startCutoff, 1.0, 1.0 - smoothness * t), 0.0, 1.0);\n    vec2 pos = gl_TexCoord[0].xy;\n    vec4 color = texture2D(font, pos);\n\n    if (color.a > 0.0) {\n        color.a = color.a * f;\n    }\n\n    gl_FragColor = color * inColor;\n}\n | #version 120\n\nuniform float width;\nuniform float height;\nuniform float radius;\nuniform float thickness;\nuniform vec2 smoothness;\nuniform vec4 color;\nuniform vec4 color2;\nuniform vec4 color3;\nuniform vec4 color4;\n\nfloat dstfn(vec2 p, vec2 b, float r) {\n    return length(max(abs(p),b) - b) - r;\n}\n\nvoid main() {\n    vec2 size = vec2(width, height);\n    vec2 tex = gl_TexCoord[0].st;\n    vec2 pixel = tex * size;\n    vec2 centre = 0.5 * size;\n    float d = dstfn(centre - pixel, centre - radius - thickness, radius);\n    float sa = smoothstep(smoothness.x, smoothness.y, abs(d) / thickness);\n    vec4 c = mix(vec4(color.rgb, 1), vec4(color.rgb, 0), sa);\n    vec4 endColor = mix(mix(color, color2, tex.y), mix(color3,color4, tex.y), tex.x);\n    gl_FragColor = vec4(endColor.rgb, color.a * c.a);\n}\n | #version 120\n\nuniform vec2 location, rectSize;\nuniform vec4 color;\nuniform float radius;\n\nfloat roundSDF(vec2 p, vec2 b, float r) {\n    return length(max(abs(p) - b, 0.0)) - r;\n}\n\n\nvoid main() {\n    vec2 rectHalf = rectSize * .5;\n    // Smooth the result (free antialiasing).\n    float smoothedAlpha =  (1.0-smoothstep(0.0, 2.0, roundSDF(rectHalf - (gl_TexCoord[0].st * rectSize), rectHalf - radius - 1., radius))) * color.a;\n    gl_FragColor = vec4(color.rgb, smoothedAlpha);// mix(quadColor, shadowColor, 0.0);\n\n} | #version 120\n\nuniform sampler2D texture;\nuniform float width;\nuniform float height;\nuniform float radius;\nuniform float hurtStrength;\nuniform float alpha;\nuniform vec3 hurtColor;\n\nfloat dstfn(vec2 p, vec2 b, float r) {\n    return length(max(abs(p) - b, 0.)) - r;\n}\n\nvoid main() {\n    vec2 tex = gl_TexCoord[0].st;\n    vec2 clippedTexCoord = vec2(\n           mix(8.0 / 64.0, 16.0 / 64.0, tex.x),\n           mix(8.0 / 64.0, 16.0 / 64.0, tex.y)\n    );\n    vec4 smpl = texture2D(texture, clippedTexCoord);\n    vec2 size = vec2(width, height);\n    vec2 pixel = tex * size;\n    vec2 centre = .5 * size;\n    float sa = smoothstep(0., 1, dstfn(centre - pixel, centre - radius - 1, radius));\n    vec4 c = mix(vec4(smpl.rgb, 1), vec4(smpl.rgb, 0), sa);\n    gl_FragColor = vec4(mix(smpl.rgb, hurtColor, hurtStrength), c.a * alpha);\n}\n
+celestial.rrIo_1	java.lang.Object	105F515F0EDA313B	0	
+celestial.rrIp_1	celestial.rrIl_1	43A1FC1B9F44CC2A	2	hitsound | celestial/sounds/hitsounds/.ogg
+celestial.rrIq_1	celestial.rrIp_1	32F99B5916DE152F	1	bonk
+celestial.rrIr_1	celestial.rrwU_2	7F84788B30BF3CD1	5	autoauth | username | server | password | account
+celestial.rrIs_1	celestial.rrwU_2	D3A761DB9083BBB1	2	friend | name
+celestial.rrIt_1	celestial.rrIp_1	8922AF8012916129	1	uwu
+celestial.rrIu_1	java.lang.Enum	AED28DAE5ABC6DF8	2	LIST | BOX
+celestial.rrIv_1	celestial.core.Setting	49214BDC65BE5E32	0	
+celestial.rrIw_1	celestial.rrIp_1	0ABF800A11FD79CF	1	moan_1
+celestial.rrIx_1	java.lang.Object	86FFF0CC09A63388	6	modulesettings | modules | Theme | enabled | key | flag
+celestial.rrIy_1	java.lang.Object	-	0	
+celestial.rrIz_1	celestial.core.Setting	C2DD23D644CAF67F	0	
+celestial.rrJA	java.lang.Object	-	13	http://s.optifine.net | http://optifine.net | HTTP response:  | Input stream closed:  | POST | Content-Type
+celestial.rrJB	celestial.rrJM	-	2	of.options.detailsTitle | gui.done
+celestial.rrJC	java.lang.Object	-	0	
+celestial.rrJD	java.lang.Object	-	1	(Reflector) Field not present: .
+celestial.rrJE	celestial.rrJM	-	2	of.options.qualityTitle | gui.done
+celestial.rrJF	java.lang.Object	-	5	GET | HEAD | POST | HTTP/1.0 | HTTP/1.1
+celestial.rrJG	celestial.rrXi_1	-	0	
+celestial.rrJH	java.lang.Object	-	0	
+celestial.rrJI	java.lang.Object	-	0	
+celestial.rrJJ	java.lang.Object	-	0	
+celestial.rrJK	java.lang.Object	-	0	
+celestial.rrJL	java.lang.Object	-	0	
+celestial.rrJM	celestial.vm_3	-	0	
+celestial.rrJN	java.lang.Object	-	22	User-Agent | Host | Accept | Location | Keep-Alive | Connection
+celestial.rrJO	java.lang.Object	-	0	
+celestial.rrJP	celestial.rrJM	-	2	of.options.detailsTitle | gui.done
+celestial.rrJQ	java.lang.Object	-	0	
+celestial.rrJR	java.lang.Object	-	1	textures/block/red_wool.png
+celestial.rrJS	celestial.rrJM	-	4	of.options.otherTitle | of.options.other.reset | gui.done | of.message.other.reset
+celestial.rrJT	java.lang.Object	-	5	Model: , ao: , gui3d: , builtIn: , particle:  |    | General | Quad: , type: , face: , tint: , sprite:  | Length: , step: 
+celestial.rrJU	java.lang.Object	-	1	(Reflector) Field not present: .(type: , index: )
+celestial.rrJV	java.lang.Object	-	0	
+celestial.rrJW	java.lang.Thread	-	0	
+celestial.rrJX	java.lang.Object	-	2	 ... | !
+celestial.rrJY	java.lang.Object	-	53	type | textureSize | usePlayerTexture | models | id | baseId
+celestial.rrJZ	java.lang.Object	-	0	
+celestial.rrJ_2	celestial.rPm_1	-	6	Explosion | Colors | Type | Fireworks | Flight | Explosions
+celestial.rrJa_1	java.lang.Object	-	0	
+celestial.rrJb_1	celestial.rrJM	-	14	of.options.capeOF.title | of.options.capeOF.openEditor | of.options.capeOF.reloadCape | of.options.capeOF.copyEditorLink | gui.done | -
+celestial.rrJc_1	java.lang.Object	-	2	Response | Exception
+celestial.rrJd_1	java.lang.Object	-	1	.tooltip.
+celestial.rrJe_1	java.lang.Object	-	2	(Reflector) Field not found:  | (Reflector) More than one match found for field: 
+celestial.rrJf_1	celestial.Ax_1	-	0	
+celestial.rrJg_1	java.lang.Object	-	13	items | type | active | JSON object is null, player:  | Item type is null, player:  | model
+celestial.rrJh_1	celestial.cu_3	-	0	
+celestial.rrJi_1	java.lang.Object	-	0	
+celestial.rrJj_1	celestial.In_1	-	0	
+celestial.rrJk_1	celestial.rrJd_1	-	6	of.general.id | of.general.from | of.general.ambiguous | // | \.  | .
+celestial.rrJl_1	celestial.wK_2	-	0	
+celestial.rrJm_1	java.lang.Thread	-	9	Content-Length | HttpPipelineReceiver |   | Invalid status line:  | Transfer-Encoding | chunked
+celestial.rrJn_1	java.lang.Object	-	0	
+celestial.rrJo_1	java.lang.Object	-	0	
+celestial.rrJp_1	java.lang.Object	-	0	
+celestial.rrJq_1	java.lang.Object	-	0	
+celestial.rrJr_1	celestial.FP	-	2	/reloadShaders | /reloadChunks
+celestial.rrJs_1	celestial.rrJM	-	2	of.options.performanceTitle | gui.done
+celestial.rrJt_1	java.lang.Object	-	0	
+celestial.rrJu_1	java.lang.Object	-	17	\n | Already connected | Timeout  | Location | Response out of order:  | //
+celestial.rrJv_1	java.lang.Thread	-	3	\r\n | HttpPipelineSender | ASCII
+celestial.rrJw_1	java.lang.Object	-	0	
+celestial.rrJx_1	java.lang.Object	-	1	of.options.shaders.DOWNLOAD
+celestial.rrJy_1	java.lang.Object	-	0	
+celestial.rrJz_1	java.lang.Thread	-	0	
+celestial.rrK_2	celestial.rPm_1	-	0	
+celestial.rrLA	java.lang.Object	563B53DB67B0D277	0	
+celestial.rrLB	java.lang.Object	6EA444A92FA3E189	0	
+celestial.rrLC	java.lang.Object	BB2E6A23009E5D0D	0	
+celestial.rrLD	java.lang.Object	B4459900D03C551F	0	
+celestial.rrLE	celestial.Om_1	82ED300D5CD33354	0	
+celestial.rrLF	java.lang.Object	4474E57A993E447F	0	
+celestial.rrLG	java.lang.Object	96E2C2424DC7994A	0	
+celestial.rrLH	celestial.Om_1	033453A2AFEE6E3A	0	
+celestial.rrLI	java.lang.Object	4D64E47A7FA1E660	0	
+celestial.rrLJ	celestial.Om_1	6BD4778434459C15	0	
+celestial.rrLK	java.lang.Object	C080DCCA0973B404	0	
+celestial.rrLL	java.lang.Object	C885A6C702FA161A	0	
+celestial.rrLM	java.lang.Object	6FE2DDA8310F047F	0	
+celestial.rrLN	java.lang.Object	2F6E49D09F31C2B1	0	
+celestial.rrLO	java.lang.Object	340F215202803157	0	
+celestial.rrLP	java.lang.Object	-	0	
+celestial.rrLQ	java.lang.Object	2D9CC046A07E0775	0	
+celestial.rrLR	celestial.Om_1	BF0E7CC89FC511F7	0	
+celestial.rrLS	java.lang.Enum	99671D12D4DCD619	2	MOUSE | KEYBOARD
+celestial.rrLT	java.lang.Object	116F93F2852B11E6	0	
+celestial.rrLU	java.lang.Object	5DD8A4FF241D7C98	0	
+celestial.rrLV	java.lang.Object	C35157200755D172	0	
+celestial.rrLW	java.lang.Object	72AA05E9A1FDA119	0	
+celestial.rrLX	java.lang.Object	04F194F203D4722F	0	
+celestial.rrLY	java.lang.Object	483939D915911BD4	0	
+celestial.rrLZ	celestial.Om_1	CCA5396EE678EFE8	0	
+celestial.rrL_2	celestial.rPm_1	-	0	
+celestial.rrLa_1	java.lang.Object	26D141D175D646EB	0	
+celestial.rrLb_1	celestial.Om_1	18CFF4F42B3CFA0D	0	
+celestial.rrLc_1	celestial.Om_1	E555DDE2CB6BF86D	0	
+celestial.rrLd_1	java.lang.Object	A09EA72A5595EB62	0	
+celestial.rrLe_1	celestial.Om_1	E8988E1F4AAC82C0	0	
+celestial.rrLf_1	java.lang.Object	7C84E2B9BE20343C	0	
+celestial.rrLg_1	java.lang.Enum	EC9FD32B3F01074A	2	INVENTORY | DIGGING
+celestial.rrLh_1	celestial.Om_1	680FF07AD095AC6B	0	
+celestial.rrLi_1	java.lang.Object	F583B47D2A2D80E1	0	
+celestial.rrLj_1	java.lang.Object	D753AAF4986518AB	0	
+celestial.rrLk_1	java.lang.Object	E8F833F3C7976422	0	
+celestial.rrLl_1	java.lang.Object	0CEFD93552EBA940	0	
+celestial.rrLm_1	celestial.Om_1	BFF257117A2E0A62	0	
+celestial.rrLn_1	celestial.Om_1	C434F9FE66B1277C	0	
+celestial.rrLo_1	java.lang.Object	024FC465EED3DFCB	0	
+celestial.rrLp_1	celestial.Om_1	EF89B49EEA07C233	0	
+celestial.rrLq_1	java.lang.Enum	446E704A2EB1F95C	3	CLICK_BLOCK | DAMAGE | BROKEN
+celestial.rrLr_1	java.lang.Object	3D6B33F31BFCDBA9	0	
+celestial.rrLs_1	celestial.Om_1	2DE617DC08113574	0	
+celestial.rrLt_1	java.lang.Object	DF4AB6F4E46CC86C	0	
+celestial.rrLu_1	celestial.Om_1	88469CC60AEB9C93	0	
+celestial.rrLv_1	java.lang.Object	A3C636A85ED691BF	0	
+celestial.rrLw_1	celestial.Om_1	E1889E568856FE69	0	
+celestial.rrLx_1	java.lang.Object	78E9DD87706600F2	0	
+celestial.rrLy_1	java.lang.Enum	FBE93105FDF862E8	2	PRE | POST
+celestial.rrLz_1	java.lang.Object	2D4BEEC194D1C392	0	
+celestial.rrMA	celestial.VN	-	0	
+celestial.rrMB	java.lang.Object	-	1	Mipmaps not possible (power of 2 dimensions needed), texture: , dim: x
+celestial.rrMC	java.lang.Object	-	0	
+celestial.rrMD	java.lang.Object	-	3	Model renderer not found, model: , name:  | ? | Model adapter already registered for id: , type: 
+celestial.rrME	java.lang.Object	-	26	.png | .properties | textures/entity/ | textures/painting/ | textures/ | optifine/random/
+celestial.rrMF	java.lang.Object	-	0	
+celestial.rrMG	java.lang.Object	-	0	
+celestial.rrMH	java.lang.Object	-	17	pattern: | ipattern: | regex: | iregex: | # | .
+celestial.rrMI	celestial.In_1	-	3	Field not found: TileEntityBedRenderer.head | Field not found: TileEntityBedRenderer.footModel | Field not found: TileEntityBedRenderer.legModels
+celestial.rrMJ	java.lang.Object	-	7	Invalid animated texture length: , frameWidth: , frameHeight:  | tile.0 | tile. | duration | duration. | interpolate
+celestial.rrMK	java.lang.Object	-	0	
+celestial.rrML	java.lang.Object	-	0	
+celestial.rrMM	java.lang.Object	-	29	weights. | biomes. | heights. | health. | % | name
+celestial.rrMN	java.lang.Object	-	0	
+celestial.rrMO	java.lang.Object	-	0	
+celestial.rrMP	java.lang.Object	-	4	[OptiFine]  | log.detail | false | true
+celestial.rrMQ	java.lang.Object	-	0	
+celestial.rrMR	celestial.In_1	-	0	
+celestial.rrMS	java.lang.Object	-	6	4 | 2 | F | 4F | 2F | NaturalTextures: Unknown type: 
+celestial.rrMT	celestial.VF	-	0	
+celestial.rrMU	java.lang.Object	-	0	
+celestial.rrMV	celestial.In_1	-	1	Field not found: TileEntityChestRenderer.modelRenderers
+celestial.rrMW	java.lang.Object	-	1	Error parsing: 
+celestial.rrMX	java.lang.Object	-	13	acacia | birch | dark_oak | jungle | oak | spruce
+celestial.rrMY	java.lang.Object	-	41	entity | texture | shadowSize | type | textureSize | usePlayerTexture
+celestial.rrMZ	java.lang.Object	-	0	
+celestial.rrM_2	celestial.rPm_1	-	0	
+celestial.rrMa_1	java.lang.Object	-	0	
+celestial.rrMb_1	java.lang.Object	-	5	RandomEntities | textures. | skins. | No skins specified:  | Texture not found: 
+celestial.rrMc_1	java.lang.Object	-	0	
+celestial.rrMd_1	java.lang.Object	-	18	optifine/anim/ | .properties | Texture animation:  | Skipped: , target texture not loaded from same resource pack | File not found:  | from
+celestial.rrMe_1	celestial.In_1	-	1	Field not found: RenderEnderCrystal.modelEnderCrystal
+celestial.rrMf_1	celestial.In_1	-	1	Field not found: TileEntityBellRenderer.modelRenderer
+celestial.rrMg_1	celestial.In_1	-	1	Field not found: TileEntityConduitRenderer.modelRenderers
+celestial.rrMh_1	java.lang.Object	-	0	
+celestial.rrMi_1	java.lang.Object	-	0	
+celestial.rrMj_1	celestial.In_1	-	1	Field not found: TileEntityChestRenderer.modelRenderers
+celestial.rrMk_1	java.lang.Object	-	0	
+celestial.rrMl_1	java.lang.Object	-	0	
+celestial.rrMm_1	java.lang.Object	-	0	
+celestial.rrMn_1	java.lang.Object	-	0	
+celestial.rrMo_1	java.lang.Object	-	11	Entity render map not found, custom entity models are DISABLED. | Tile entity render map not found, custom entity models are DISABLED. | CustomEntityModel:  | Unknown renderer type:  | Field not found: TileEntitySkullRenderer.MODELS | optifine/cem/
+celestial.rrMp_1	java.lang.Object	-	1	min: , max: 
+celestial.rrMq_1	java.lang.Object	-	3	[ | ,  | ]
+celestial.rrMr_1	java.lang.Object	-	0	
+celestial.rrMs_1	java.lang.Object	-	13	optifine/natural.properties | NaturalTextures: configuration "" not found | \n\r | Natural Textures: Parsing default configuration "" | Natural Textures: Valid only for textures from default resource pack | Natural Textures: Parsing configuration ""
+celestial.rrMt_1	java.lang.Enum	-	3	CLEAR | RAIN | THUNDER
+celestial.rrMu_1	java.lang.Object	-	10	options.chunks | of.general.max | options.biomeBlendRadius. | options.off | of.options.mipmap.nearest | of.options.mipmap.linear
+celestial.rrMv_1	java.lang.Object	-	0	
+celestial.rrMw_1	celestial.In_1	-	1	Field not found: TileEntityBannerRenderer.modelRenderers
+celestial.rrMx_1	java.lang.Object	-	0	
+celestial.rrMy_1	java.lang.Object	-	0	
+celestial.rrMz_1	java.lang.Object	-	40	  | : | minecraft | = | Block not found for name:  | Invalid block property: 
+celestial.rrNA	java.lang.Object	-	0	
+celestial.rrNB	celestial.rrQK	864B1D053A093F98	0	
+celestial.rrNC	java.lang.Object	-	0	
+celestial.rrND	java.lang.Object	64114881FE55560B	0	
+celestial.rrNE	java.lang.Enum	85F3E744302F7178	2	FORWARD | BACKWARD
+celestial.rrNF	java.lang.Object	5A01D7981AFEB989	0	
+celestial.rrNG	java.lang.Object	-	0	
+celestial.rrNH	java.lang.Object	13E5D4AB6DCBCF0B	0	
+celestial.rrNI	java.lang.Object	-	0	
+celestial.rrNJ	java.lang.Object	-	0	
+celestial.rrNK	java.lang.Object	1FE751CB8FC9311F	0	
+celestial.rrNL	java.lang.Enum	CAA89F27BBA4C6C7	3	WAITING | SUCCESSFULLY_PURCHASED | ALREADY_PURCHASED
+celestial.rrNM	java.lang.Object	FFC23D28EBF16885	0	
+celestial.rrNN	celestial.LF	9A1C93C3E13EABFA	3	autobuy.autoParsePrices | §aON | §cOFF
+celestial.rrNO	celestial.Pv_1	9423A4F135EA8F8A	2	Нельзя включить покупку, пока активен парсер | Нельзя включить парсер, пока активна покупка
+celestial.rrNP	celestial.rrQK	BC8C8D16A3F2FDC9	0	
+celestial.rrNQ	celestial.LF	5B1D99F4F6915B91	3	autobuy.antiDelay | §aON | §cOFF
+celestial.rrNR	java.lang.Object	2D4C4E32493827C2	0	
+celestial.rrNS	celestial.rrQK	7D5E4E6F77B0E89E	0	
+celestial.rrNT	java.lang.Object	33A577BD86DB2929	0	
+celestial.rrNU	java.lang.Object	0EA4355414EB32DB	0	
+celestial.rrNV	java.lang.Object	-	0	
+celestial.rrNW	celestial.rrNO	96A59ABDFEEDE75D	45	  | Auto Parser | Нету предметов для парсинга | ru_ru | Auto Parser: Был замечен фейк " | " за 
+celestial.rrNX	java.lang.Enum	83D59DCC09523C9A	30	WEAPON | Оружие | ARMOR | Броня | ELYTRA | Элитры
+celestial.rrNY	java.lang.Object	0D977AFA1A55E740	0	
+celestial.rrNZ	java.lang.Object	E24267F16C943DAE	0	
+celestial.rrN_2	celestial.rPm_1	-	0	
+celestial.rrNa_1	java.lang.Enum	0AB98EA73CF78585	9	display | Lore | Ценa | Цена | $ | за штуку
+celestial.rrNb_1	java.lang.Object	466839C318AF209C	0	
+celestial.rrNc_1	java.lang.Object	AF39024338009C14	0	
+celestial.rrNd_1	celestial.rrwI_2	D6C67CF3CFC597A9	9	Работать с Auto Parser | auto_parser | Проверять прочность | durability | Мин. прочность в процентах | min_durability
+celestial.rrNe_1	java.lang.Object	102B0F3EB5B59F6E	0	
+celestial.rrNf_1	java.lang.Object	BD7564EC21999C3E	5	Список предметов сохранён | Не удалось сохранить список предметов | Auto Buy | Список предметов обновлён | Не удалось обновить список предметов
+celestial.rrNg_1	java.lang.Object	C44AF79910ED3DBE	0	
+celestial.rrNh_1	java.lang.Enum	5777AC8854D5AAFF	186	Мотыга Озеленитель | Книга на магнит | Книга на подводную ходьбу 5 | Процессор | Опыт | Пузырек опыта
+celestial.rrNi_1	java.lang.Object	-	0	
+celestial.rrNj_1	java.lang.Object	-	0	
+celestial.rrNk_1	java.lang.Object	80DF006AFB096CB3	0	
+celestial.rrNl_1	java.lang.Object	CD91D6A066F4CD9D	0	
+celestial.rrNm_1	java.lang.Object	A964C9761EF67373	0	
+celestial.rrNn_1	java.lang.Object	A08E9A8CAAD33F18	1	Auto Buy: Успешно купил %s %s за %s$! Остаток на балансе: %s$
+celestial.rrNo_1	java.lang.Object	AB7910B6E2CF7DE0	0	
+celestial.rrNp_1	java.lang.Object	888E01C00CD1C8A2	0	
+celestial.rrNq_1	java.lang.Object	3A025896CA81CB1A	0	
+celestial.rrNr_1	celestial.rrQK	37219D84367595B0	0	
+celestial.rrNt_1	celestial.rrNw_1	D8E8B70CEE7525CD	0	
+celestial.rrNu_1	java.lang.Enum	C26B163311C660F1	2	RECONNECTING | OPEN_AUCTION
+celestial.rrNv_1	java.lang.Object	BF9C7343165956A6	0	
+celestial.rrNw_1	java.lang.Object	221F8C802857D462	2	ItemMetaData{, itemStack=, seller='', price=} | null
+celestial.rrNx_1	java.lang.Object	-	0	
+celestial.rrNy_1	java.lang.Object	2A3FDEF8E2BA2B2D	0	
+celestial.rrNz_1	celestial.LF	111C2504B1A68D1D	3	autobuy.autoBuy | §aON | §cOFF
+celestial.rrOA	celestial.rrOG	-	1	enderman
+celestial.rrOB	celestial.rrMi_1	-	7	bat | head | body | right_wing | left_wing | outer_right_wing
+celestial.rrOC	celestial.rrOY	-	2	evoker | evocation_illager
+celestial.rrOD	celestial.rrMi_1	-	3	lead_knot | knot | Field not found: RenderLeashKnot.leashKnotModel
+celestial.rrOE	celestial.rrMi_1	-	3	bell | body | Not a bell model: 
+celestial.rrOF	celestial.rrMi_1	-	5	ender_chest | lid | base | knob | Not a chest model: 
+celestial.rrOG	celestial.rrMi_1	-	7	head | headwear | body | left_arm | right_arm | left_leg
+celestial.rrOH	celestial.rrMi_1	-	8	fox | head | body | leg1 | leg2 | leg3
+celestial.rrOI	celestial.rrMi_1	-	3	head_skeleton | head | Field not found: TileEntitySkullRenderer.MODELS
+celestial.rrOJ	celestial.rrht_3	-	1	cave_spider
+celestial.rrOK	celestial.rrMi_1	-	7	iron_golem | head | body | right_arm | left_arm | left_leg
+celestial.rrOL	celestial.rrMi_1	-	6	end_crystal | cube | glass | base | Not an instance of RenderEnderCrystal:  | Not a EnderCrystalModel model: 
+celestial.rrOM	celestial.rrMi_1	-	10	boat | bottom | back | front | right | left
+celestial.rrON	celestial.rrMi_1	-	8	creeper | head | armor | body | leg1 | leg2
+celestial.rrOO	celestial.rrMi_1	-	10	enchanting_book | book | cover_right | cover_left | pages_right | pages_left
+celestial.rrOP	celestial.rrMi_1	-	5	banner | slate | stand | top | Not a banner model: 
+celestial.rrOQ	celestial.rrhu_3	-	1	cow
+celestial.rrOR	celestial.rrOG	-	1	husk
+celestial.rrOS	celestial.rrMi_1	-	8	bed | head | foot | leg1 | leg2 | leg3
+celestial.rrOT	celestial.rrMi_1	-	3	head_creeper | head | Field not found: TileEntitySkullRenderer.MODELS
+celestial.rrOU	celestial.rrMi_1	-	9	llama | head | body | leg1 | leg2 | leg3
+celestial.rrOV	celestial.rrMi_1	-	10	hoglin | head | right_ear | left_ear | body | front_right_leg
+celestial.rrOW	celestial.rrMi_1	-	8	cod | body | fin_back | head | nose | fin_right
+celestial.rrOX	celestial.rrhO_2	-	1	cat
+celestial.rrOY	celestial.rrMi_1	-	9	head | hat | body | arms | right_leg | left_leg
+celestial.rrOZ	celestial.rrXE	-	1	drowned
+celestial.rrO_2	celestial.rPm_1	-	0	
+celestial.rrOa_1	celestial.rrMi_1	-	3	llama_spit | body | Field not found: RenderLlamaSpit.model
+celestial.rrOb_1	celestial.rrMi_1	-	15	blaze | head | stick | stick1 | stick2 | stick3
+celestial.rrOc_1	celestial.rrMi_1	-	8	dolphin | body | back_fin | left_fin | right_fin | tail
+celestial.rrOd_1	celestial.rrMi_1	-	8	chest_large | lid_left | base_left | knob_left | lid_right | base_right
+celestial.rrOe_1	celestial.rrOU	-	3	llama_decor | Not a RenderLlama:  | Field not found: LayerLlamaDecor.model
+celestial.rrOf_1	celestial.rrMi_1	-	3	head_wither_skeleton | head | Field not found: TileEntitySkullRenderer.MODELS
+celestial.rrOg_1	celestial.rrMi_1	-	24	horse | neck | body | back_left_leg | back_right_leg | front_left_leg
+celestial.rrOh_1	celestial.rrMi_1	-	9	lectern_book | cover_right | cover_left | pages_right | pages_left | flipping_page_right
+celestial.rrOi_1	celestial.rrMi_1	-	11	magma_cube | core | segment | segment1 | segment2 | segment3
+celestial.rrOj_1	celestial.rrMi_1	-	3	head_zombie | head | Field not found: TileEntitySkullRenderer.MODELS
+celestial.rrOk_1	celestial.rrMi_1	-	9	chicken | head | body | right_leg | left_leg | right_wing
+celestial.rrOl_1	celestial.rrMi_1	-	6	evoker_fangs | evocation_fangs | base | upper_jaw | lower_jaw | Field not found: RenderEvokerFangs.model
+celestial.rrOm_1	celestial.rrMi_1	-	22	dragon | head | spine | jaw | body | left_wing
+celestial.rrOn_1	celestial.rrMi_1	-	6	endermite | body | body1 | body2 | body3 | body4
+celestial.rrOo_1	celestial.rrOY	-	2	illusioner | illusion_illager
+celestial.rrOp_1	celestial.rrXE	-	1	giant
+celestial.rrOq_1	celestial.rrMi_1	-	20	guardian | body | eye | spine | tail | spine1
+celestial.rrOr_1	celestial.rrOG	-	5	armor_stand | right | left | waist | base
+celestial.rrOs_1	celestial.rrMi_1	-	11	bee | body | torso | right_wing | left_wing | front_legs
+celestial.rrOt_1	celestial.rrMi_1	-	4	head_dragon | head | jaw | Field not found: TileEntitySkullRenderer.MODELS
+celestial.rrOu_1	celestial.rrOg_1	-	3	donkey | left_chest | right_chest
+celestial.rrOv_1	celestial.rrOq_1	-	1	elder_guardian
+celestial.rrOw_1	celestial.rrMi_1	-	3	head_player | head | Field not found: TileEntitySkullRenderer.MODELS
+celestial.rrOx_1	celestial.rrMi_1	-	5	chest | lid | base | knob | Not a chest model: 
+celestial.rrOy_1	celestial.rrMi_1	-	12	ghast | body | tentacle | tentacle1 | tentacle2 | tentacle3
+celestial.rrOz_1	celestial.rrMi_1	-	6	conduit | eye | wind | base | cage | Not a conduit model: 
+celestial.rrPA	java.lang.Object	-	0	
+celestial.rrPB	celestial.rrPL	-	0	
+celestial.rrPC	celestial.rrPL	-	1	tag
+celestial.rrPD	celestial.rrPR	-	1	crown_height
+celestial.rrPE	celestial.rrPA	-	0	
+celestial.rrPF	celestial.rrPA	-	1	rules
+celestial.rrPG	celestial.rrPA	-	1	blocks
+celestial.rrPH	java.lang.Object	-	0	
+celestial.rrPI	celestial.rrPR	-	0	
+celestial.rrPJ	java.lang.Object	-	6	always_true | block_match | blockstate_match | tag_match | random_block_match | random_blockstate_match
+celestial.rrPK	celestial.rrPR	-	1	height
+celestial.rrPL	java.lang.Object	-	1	predicate_type
+celestial.rrPM	celestial.rrPA	-	1	mossiness
+celestial.rrPN	java.lang.Object	-	1	No palettes
+celestial.rrPO	celestial.rrPL	-	1	block_state
+celestial.rrPP	java.lang.Object	-	0	
+celestial.rrPQ	celestial.rrPA	-	0	
+celestial.rrPR	java.lang.Object	-	2	radius | offset
+celestial.rrPS	celestial.rrPc_1	-	0	
+celestial.rrPT	java.lang.Object	-	0	
+celestial.rrPU	celestial.rrPR	-	1	height
+celestial.rrPV	celestial.rrPR	-	0	
+celestial.rrPW	celestial.rrPA	-	0	
+celestial.rrPX	java.lang.Object	-	3	always_true | linear_pos | axis_aligned_linear_pos
+celestial.rrPY	java.lang.Object	-	0	
+celestial.rrPZ	celestial.rrPL	-	2	block_state | probability
+celestial.rrP_2	java.lang.Object	-	14	dummy | nearest_items | nearest_living_entities | nearest_players | nearest_bed | hurt_by
+celestial.rrPa_1	java.lang.Object	-	0	
+celestial.rrPb_1	celestial.rrPL	-	1	block
+celestial.rrPc_1	java.lang.Object	-	1	predicate_type
+celestial.rrPd_1	celestial.rrPA	-	1	integrity
+celestial.rrPe_1	celestial.rrPR	-	1	trunk_height
+celestial.rrPf_1	celestial.rrPR	-	1	height
+celestial.rrPg_1	celestial.rrPf_1	-	0	
+celestial.rrPh_1	celestial.rrPA	-	2	heightmap | offset
+celestial.rrPi_1	java.lang.Enum	-	1	INSTANCE
+celestial.rrPj_1	celestial.rrPf_1	-	0	
+celestial.rrPk_1	celestial.rrPA	-	1	final_state
+celestial.rrPl_1	java.lang.Object	-	17	? | x | y | z | LootTableSeed | Pos
+celestial.rrPm_1	celestial.rrPL	-	2	block | probability
+celestial.rrPn_1	java.lang.Object	-	1	ProcessorList[]
+celestial.rrPo_1	java.lang.Object	-	9	blob_foliage_placer | spruce_foliage_placer | pine_foliage_placer | acacia_foliage_placer | bush_foliage_placer | fancy_foliage_placer
+celestial.rrPp_1	java.lang.Object	-	1	<StructureBlockInfo | %s | %s | %s>
+celestial.rrPq_1	java.lang.Object	-	0	
+celestial.rrPr_1	celestial.rrrH	-	0	
+celestial.rrPs_1	celestial.rrPc_1	-	6	Invalid range: [,] | min_chance | max_chance | min_dist | max_dist | axis
+celestial.rrPt_1	java.lang.Object	-	9	structures/.nbt | Couldn't load structure {}: {} | .nbt | Couldn't load structure from {} | DataVersion | Failed to create parent directory: {}
+celestial.rrPu_1	java.lang.Object	-	30	empty | zombie_plains | zombie_savanna | zombie_snowy | zombie_taiga | zombie_desert
+celestial.rrPv_1	java.lang.Object	-	5	input_predicate | location_predicate | position_predicate | output_state | output_nbt
+celestial.rrPw_1	java.lang.Object	-	0	
+celestial.rrPx_1	java.lang.Object	-	11	block_ignore | block_rot | gravity | jigsaw_replacement | rule | nop
+celestial.rrPy_1	java.lang.Object	-	0	
+celestial.rrPz_1	celestial.rrPc_1	-	5	Invalid range: [,] | min_chance | max_chance | min_dist | max_dist
+celestial.rrQA	celestial.LV	E4177C02F6284954	0	
+celestial.rrQB	java.nio.file.spi.FileSystemProvider	51DA402FDAFC07EB	7	jar | !/ | .zip | .jar | Not supported. | URI scheme is not ''
+celestial.rrQC	celestial.vm_3	8A3AA3A700F2762F	11	account.switcher.title | , | [ "] | account.switcher.randomaccount | account.switcher.deleteallrandom | account.switcher.findaccount
+celestial.rrQD	celestial.rrQK	BFF11E38DBB46679	0	
+celestial.rrQE	java.lang.Object	675B7B00EA64621E	0	
+celestial.rrQF	java.lang.Object	-	0	
+celestial.rrQG	java.lang.Object	FD14BA23515519D9	0	
+celestial.rrQH	celestial.vm_3	E3E7D915A00686FC	0	
+celestial.rrQI	java.lang.Object	0EFB658D18BD18EE	2	This is a utility class and cannot be instantiated | celestial/images/account/widgets.png
+celestial.rrQJ	java.lang.Object	2731F15C13D87169	5	Celestial | 1.16.5 | 1.1 | 25/05/2026 | CELESTIAL
+celestial.rrQK	java.lang.Enum	17D72A09371474E0	9	OUT_QUAD | OUT_CIRC | OUT_BACK | LINEAR | OUT_BOUNCE | OUT_ELASTIC
+celestial.rrQL	java.lang.Object	265D502FE063EA6E	1	celestial/
+celestial.rrQM	java.lang.Object	FA92358E9DCD9CF0	0	
+celestial.rrQN	java.lang.Enum	880E6F39DDABB6B0	1	INSTANCE
+celestial.rrQO	java.lang.Object	EFE04E04F008C6A8	18	.^$+{[]|() | \*?[{ | ^ | No character to escape | [[^/]&&[ | \^
+celestial.rrQP	celestial.rrzY_2	1EA3C09495F8DF4E	0	
+celestial.rrQQ	java.lang.Object	7AE653F8D8760FE6	1	Successfully logged in offline-mode!
+celestial.rrQR	java.lang.Enum	0E2AD66D64979D05	4	VALID | INVALID | OFFLINE | UNKNOWN
+celestial.rrQS	java.lang.Object	9BC34F72C3FC0A85	37	%n | [Local File Header]%n |     Signature   :   %#010x%n |     Wrong signature! |     Version     :       %#6x    [%d.%d]%n |     Flag        :       %#6x%n
+celestial.rrQT	java.lang.Object	81482AA9005F6979	3	Must be 64 pixels wide | Must be 64 pixels high | servers//icon
+celestial.rrQU	celestial.rrQK	1D1EFC6E5112C604	0	
+celestial.rrQV	java.lang.Object	992310F9DDA96362	7	https://sessionserver.mojang.com/session/minecraft/profile/ | OfflinePlayer: | This is a utility class and cannot be instantiated | name | Logging into Minecraft with Mojang (or legacy) credentials... | Successfully logged into Minecraft via Mojang (or legacy)! ({})
+celestial.rrQW	java.lang.Object	47D4B1FD331F5024	4	Successfully logged in via Microsoft! | Token | uhs | gui.authme.microsoft.browser
+celestial.rrQX	java.lang.Enum	7ED00BD2C86EAEDA	4	autocfg | INSTANCE | start.celka | C:\Celestial\Beta 1.16.5\start.celka
+celestial.rrQY	celestial.Lu_1	5CEC048023BE84EE	0	
+celestial.rrQZ	java.lang.Object	4FFBBDAD78078A2A	0	
+celestial.rrQ_2	celestial.rPm_1	-	0	
+celestial.rrQa_1	celestial.rrQK	-	0	
+celestial.rrQb_1	celestial.rrzq_3	BF10B15B5CB0740C	2	owner | posix
+celestial.rrQc_1	java.lang.Object	EA987FBF1059B688	0	
+celestial.rrQd_1	java.lang.Enum	69BCA87CBD1385BD	8	OFFLINE | Offline | RANDOM_OFFLINE | Random Offline | MOJANG | Mojang
+celestial.rrQe_1	celestial.rrQK	60AFE730897CDA9D	0	
+celestial.rrQf_1	java.lang.Object	1F98BED77E3D10E9	75	Bearer  | This is a utility class and cannot be instantiated | Fetching Minecraft profile... | https://api.minecraftservices.com/minecraft/profile | Authorization | [{}] {} (timeout={}s)
+celestial.rrQg_1	java.lang.Object	3915D0BC298096BD	9	OfflinePlayer: | Minecraft session for {} (uuid={}) has been applied | invalidtoken | Verifying Minecraft session... | The Minecraft session is valid | The Minecraft session is invalid!
+celestial.rrQh_1	java.lang.Object	5CB48F5F22E64DF0	0	
+celestial.rrQi_1	celestial.rrQK	147FEF71DA505CDD	0	
+celestial.rrQj_1	java.lang.Enum	021720FC354AE16A	9	DEFAULT | SELECT_ACCOUNT | select_account | LOGIN | login | NONE
+celestial.rrQk_1	java.lang.Enum	F2BD8C2CC460137A	4	Вы успешно авторизовались в аккаунт '' | Ошибка авторизации в аккаунт | Accounts | INSTANCE
+celestial.rrQl_1	celestial.vm_3	396DB0239250D28A	6	gui.authme.method.title | gui.authme.method.greeting | gui.authme.method.button.microsoft | gui.authme.method.button.mojang | gui.authme.method.button.offline | gui.back
+celestial.rrQm_1	java.lang.Object	E5A8B6001A6A5720	7	e16699bb-2aa8-46da-b5e3-45cbcce29091 | https://login.live.com/oauth20_authorize.srf | https://login.live.com/oauth20_token.srf | https://user.auth.xboxlive.com/user/authenticate | https://xsts.auth.xboxlive.com/xsts/authorize | https://api.minecraftservices.com/authentication/login_with_xbox
+celestial.rrQn_1	celestial.Lg_1	20DF095E1A0B5869	3	minecraft | slim | textures/gui/server_selection.png
+celestial.rrQo_1	java.lang.Object	4B666EABC8921039	0	
+celestial.rrQp_1	celestial.rrQH	0F2109700482D252	9	gui.authme.mojang.title | gui.authme.mojang.field.username | gui.authme.mojang.field.password | gui.authme.mojang.button.login | gui.cancel | gui.authme.mojang.status.loggingIn
+celestial.rrQq_1	celestial.rrQH	A61768FA748DEE7E	5	gui.authme.offline.title | gui.authme.offline.field.username | gui.authme.offline.button.login | gui.cancel | Successfully logged in offline-mode!
+celestial.rrQr_1	celestial.rrzi_3	DC5F5A86EBA58BB2	0	
+celestial.rrQs_1	java.lang.Object	E466FACE183FA5F6	11	Attributes of type  not supported | '' not allowed | view <> is not supported | jar | other | path
+celestial.rrQt_1	java.lang.Object	-	0	
+celestial.rrQu_1	java.lang.Object	A850DA18E1F29CC8	0	
+celestial.rrQv_1	java.lang.Object	2C7D2BE0ADA52D90	0	
+celestial.rrQw_1	java.lang.Object	B68C740F2CB3B529	11	Аккаунты с типом '' не найдены | '' не найден в списке аккаунтов | Все аккаунты с типом '' удалены |  добавлен в список аккаунтов |  уже есть в списке аккаунтов | Accounts
+celestial.rrQx_1	java.lang.Object	-	0	
+celestial.rrQy_1	celestial.rrQH	AC56B452CE507376	15	gui.authme.mojang.title | gui.cancel | gui.authme.microsoft.status.checkBrowser | gui.authme.error.timeout | gui.authme.error.generic | gui.back
+celestial.rrQz_1	java.lang.Object	182E664CD75B5FB0	1	Successfully logged in via Mojang (or legacy)!
+celestial.rrR_2	celestial.rPm_1	-	0	
+celestial.rrSA	celestial.rrSu_1	-	0	
+celestial.rrSB	java.lang.Object	-	2	baseline | spread
+celestial.rrSC	celestial.rrSF	-	0	
+celestial.rrSD	celestial.rrsE_2	-	0	
+celestial.rrSE	celestial.rrSL	-	0	
+celestial.rrSF	celestial.rrSO	-	0	
+celestial.rrSG	celestial.rrSL	-	0	
+celestial.rrSH	java.lang.Object	-	3	noise_to_count_ratio | noise_factor | noise_offset
+celestial.rrSI	java.lang.Object	-	4	Spacing has to be smaller than separation | spacing | separation | salt
+celestial.rrSJ	celestial.rrSF	-	0	
+celestial.rrSK	celestial.rrSV	-	0	
+celestial.rrSL	celestial.rrSu_1	-	0	
+celestial.rrSM	celestial.rrSL	-	0	
+celestial.rrSN	java.lang.Object	-	3	noise_level | below_noise | above_noise
+celestial.rrSO	celestial.rrSu_1	-	0	
+celestial.rrSP	java.lang.Object	-	2	outer | inner
+celestial.rrSQ	java.lang.Object	-	0	
+celestial.rrSR	java.lang.Object	-	0	
+celestial.rrSS	celestial.rrSL	-	0	
+celestial.rrST	java.lang.Object	-	12	height | sampling | top_slide | bottom_slide | size_horizontal | size_vertical
+celestial.rrSU	celestial.rrsE_2	-	0	
+celestial.rrSV	celestial.rrsE_2	-	0	
+celestial.rrSW	celestial.rrSu_1	-	0	
+celestial.rrSX	celestial.rrSO	-	0	
+celestial.rrSY	java.lang.Object	-	23	badlands | basalt_deltas | crimson_forest | desert | end | eroded_badlands
+celestial.rrSZ	celestial.rrSL	-	0	
+celestial.rrS_2	celestial.rrr_3	-	0	
+celestial.rrSa_1	java.lang.Object	-	0	
+celestial.rrSb_1	celestial.rrSL	-	0	
+celestial.rrSc_1	celestial.rrSL	-	0	
+celestial.rrSd_1	celestial.rrSL	-	0	
+celestial.rrSe_1	celestial.rrsE_2	-	0	
+celestial.rrSf_1	java.lang.Object	-	3	distance | spread | count
+celestial.rrSg_1	celestial.rrsM_2	-	0	
+celestial.rrSh_1	celestial.rrSF	-	0	
+celestial.rrSi_1	celestial.rrsE_2	-	0	
+celestial.rrSj_1	java.lang.Object	-	0	
+celestial.rrSk_1	celestial.rrSu_1	-	0	
+celestial.rrSl_1	java.lang.Object	-	3	bottom_offset | top_offset | maximum
+celestial.rrSm_1	celestial.rrSL	-	0	
+celestial.rrSn_1	celestial.rrSL	-	0	
+celestial.rrSo_1	celestial.rrsE_2	-	0	
+celestial.rrSp_1	java.lang.Object	-	16	Overworld settings missing | North Carolina | generator-settings | level-seed | generate-structures | level-type
+celestial.rrSq_1	java.lang.Object	-	3	stronghold | structures | Structure feature without default settings: 
+celestial.rrSr_1	celestial.rrSu_1	-	0	
+celestial.rrSs_1	celestial.rrSu_1	-	0	
+celestial.rrSt_1	java.lang.Object	-	4	xz_scale | y_scale | xz_factor | y_factor
+celestial.rrSu_1	java.lang.Object	-	30	config | nope | chance | count | count_noise | count_noise_biased
+celestial.rrSv_1	celestial.rrSL	-	0	
+celestial.rrSw_1	java.lang.Object	-	3	target | size | offset
+celestial.rrSx_1	java.lang.Object	-	0	
+celestial.rrSy_1	java.lang.Object	-	0	
+celestial.rrSz_1	celestial.rrSu_1	-	0	
+celestial.rrTA	java.lang.Object	-	0	
+celestial.rrTB	java.lang.Object	657FD0729C0EAA22	0	
+celestial.rrTC	java.lang.Object	D65E2909CE178FA6	0	
+celestial.rrTD	io.netty.channel.SimpleChannelInboundHandler	BE7E51E3B4E1FB98	0	
+celestial.rrTE	java.lang.Object	7BFCB4CDB5E42377	0	
+celestial.rrTF	java.lang.Object	1CEF258D8D4D4587	0	
+celestial.rrTG	java.lang.Object	62B0A77A08A7AB2F	2	Неизвестно | Europe/Moscow
+celestial.rrTH	java.lang.Object	-	0	
+celestial.rrTI	java.lang.Enum	B7C6E92ADABFECB4	2	DEFAULT | FORCE
+celestial.rrTJ	celestial.rrTB	DB64A0AEF2BEBF19	1	Скрудж
+celestial.rrTK	io.netty.channel.ChannelInitializer	291889D83287E602	1	ws://:/websocket
+celestial.rrTL	java.lang.Object	4C8974DE58E36F48	6	включен | отключен | None | разбинжен | Modules | забинжен на ''
+celestial.rrTM	java.lang.Object	ACF2B4131525E30B	4	MONDAY | WEDNESDAY | FRIDAY | SUNDAY
+celestial.rrTN	celestial.rJr_1	D46E8BDF973FE64E	0	
+celestial.rrTO	celestial.rrTB	0C980F5E1DCFFD3F	1	Аир дроп
+celestial.rrTP	java.lang.Record	-	1	items;x;y;colors;scale;entityId;title;models
+celestial.rrTQ	java.util.HashMap	C3B7D136A1C7D101	0	
+celestial.rrTR	java.lang.Object	-	0	
+celestial.rrTS	java.lang.Enum	02941E22183C2D5F	4	REALLY_WORLD | ReallyWorld | FUNTIME | Funtime
+celestial.rrTT	celestial.Pv_1	9721A56D951335D6	0	
+celestial.rrTU	java.lang.Object	2D4D599AA460E9ED	3	Отключение:  | Новое подключение:  | Cannot send packet without channel.
+celestial.rrTV	java.lang.Object	-	0	
+celestial.rrTW	celestial.Fu_1	F5486BD4CC528104	2	ShulkerColors must be an array of three float values representing RGB colors. | celestial/images/shulker_preview/container_with_title.png
+celestial.rrTX	celestial.rrTB	008606336AAC01EE	1	Состязание
+celestial.rrTY	java.lang.Object	4748E6784847391E	0	
+celestial.rrTZ	java.lang.Object	-	0	
+celestial.rrT_2	celestial.rPm_1	-	0	
+celestial.rrTa_1	io.netty.channel.SimpleChannelInboundHandler	0A4C6089EE41D5BB	0	
+celestial.rrTb_1	java.lang.Object	-	0	
+celestial.rrTc_1	celestial.rJY	1294A434EA7E0B86	0	
+celestial.rrTd_1	celestial.rrTB	F11575BEB3D912EB	1	Талисман
+celestial.rrTe_1	io.netty.channel.ChannelInitializer	9B35791452F6AD9F	1	/websocket
+celestial.rrTf_1	java.lang.Object	-	0	
+celestial.rrTg_1	java.lang.Object	-	0	
+celestial.rrTh_1	celestial.rrTB	41CE0E6250A6540D	1	Битва с боссом
+celestial.rrTi_1	java.lang.Object	-	0	
+celestial.rrTj_1	java.lang.Object	-	0	
+celestial.rrTk_1	celestial.rrTB	6A77C595A20888F4	1	Тайный торговец
+celestial.rrTl_1	celestial.rrTC	C0DC4399576ED924	0	
+celestial.rrTm_1	java.lang.Enum	71022C728A3C7864	1	INSTANCE
+celestial.rrTn_1	java.lang.Object	24B4C06058199820	0	
+celestial.rrTo_1	java.lang.Object	81D273754E3BFF47	1	Cannot send packet to all from client.
+celestial.rrTp_1	java.lang.Enum	A43D21E222FF8BAD	4	SILENT | STRICT | TARGET | NONE
+celestial.rrTq_1	java.lang.Object	8868CCADC5775B05	0	
+celestial.rrTr_1	java.lang.Object	E5921D3565C8ACFA	0	
+celestial.rrTs_1	java.lang.Enum	0C5E19414509F91B	1	INSTANCE
+celestial.rrTt_1	java.lang.Object	4ED2D7E1A46AF508	0	
+celestial.rrTu_1	java.lang.Object	-	0	
+celestial.rrTv_1	java.lang.Object	-	0	
+celestial.rrTw_1	java.lang.Object	BE584F33A42A6D8C	0	
+celestial.rrTx_1	celestial.rrTB	978090751750D959	1	Осада корабля
+celestial.rrTy_1	celestial.rrTC	C205874EC6264F9E	0	
+celestial.rrU_2	celestial.rPm_1	-	0	
+celestial.rrV_2	celestial.rPm_1	-	0	
+celestial.rrVr	java.lang.Object	-	2	decompress | compress
+celestial.rrWA	java.lang.Object	-	0	
+celestial.rrWB	it.unimi.dsi.fastutil.objects.Object2ByteLinkedOpenHashMap	-	0	
+celestial.rrWC	java.lang.Object	-	0	
+celestial.rrWD	java.lang.Object	-	0	
+celestial.rrWE	java.lang.Object	-	0	
+celestial.rrWF	java.lang.Object	-	0	
+celestial.rrWG	java.lang.Object	-	0	
+celestial.rrWH	java.lang.Object	-	1	position: , limit: , capacity: 
+celestial.rrWI	java.lang.Object	-	2	Method celestial/rrWI.hasNext()Z is abstract | Method celestial/rrWI.next()Ljava/lang/Object; is abstract
+celestial.rrWJ	java.lang.Object	-	0	
+celestial.rrWK	java.lang.Object	-	1	lockCount: 
+celestial.rrWL	java.lang.Object	-	0	
+celestial.rrWM	java.lang.Object	-	0	
+celestial.rrWN	java.lang.Object	-	0	
+celestial.rrWO	java.lang.Object	-	0	
+celestial.rrWP	java.lang.Object	-	0	
+celestial.rrWQ	java.lang.Object	-	2	Both left and right are not present | Both left and right are present
+celestial.rrWR	java.lang.Object	-	3	Sublist is not linked, from: , to:  | Node has different parent, node: , parent: , this:  | , 
+celestial.rrWS	java.lang.Object	-	0	
+celestial.rrWT	java.lang.Object	-	0	
+celestial.rrWU	java.lang.Object	-	0	
+celestial.rrWV	java.lang.Object	-	4	Line is null | Line contains LF | Line contains CR | \n
+celestial.rrWW	java.lang.Object	-	0	
+celestial.rrWX	java.lang.Object	-	0	
+celestial.rrWY	java.lang.Object	-	0	
+celestial.rrWZ	java.lang.Object	-	0	
+celestial.rrW_2	celestial.rPm_1	-	0	
+celestial.rrWa_1	java.lang.Object	-	0	
+celestial.rrWb_1	java.lang.Object	-	0	
+celestial.rrWc_1	java.lang.Object	-	0	
+celestial.rrWd_1	java.lang.Object	-	0	
+celestial.rrWe_1	java.lang.Object	-	10	direct | (Reflector) :  | sun.misc.SharedSecrets | getJavaNioAccess | getDirectBufferPool | getMemoryUsed
+celestial.rrWf_1	java.lang.Object	-	1	Wrong array length: , should be: , array: 
+celestial.rrWg_1	java.lang.Object	-	0	
+celestial.rrWh_1	java.lang.Object	-	0	
+celestial.rrWi_1	java.lang.Object	-	0	
+celestial.rrWj_1	java.lang.Object	-	0	
+celestial.rrWk_1	java.lang.Object	-	3	%.2f | \n | , 
+celestial.rrWl_1	java.lang.Object	-	0	
+celestial.rrWm_1	java.lang.Object	-	0	
+celestial.rrWn_1	java.lang.Object	-	0	
+celestial.rrWo_1	java.lang.Object	-	0	
+celestial.rrWp_1	java.lang.Object	-	0	
+celestial.rrWq_1	java.lang.Object	-	0	
+celestial.rrWr_1	java.lang.Object	-	0	
+celestial.rrWs_1	java.lang.Object	-	13	quad | Invalid draw mode:  | triangle | \n | ( |  
+celestial.rrWt_1	java.lang.Object	-	0	
+celestial.rrWu_1	java.lang.Object	-	3	Duplicate entity type: , id1: , id2:  | Duplicate entity location: , id1: , id2:  | Duplicate entity name: , id1: , id2: 
+celestial.rrWv_1	java.lang.Object	-	11	.png | .properties | Loading  | width. | Invalid value for :  | true
+celestial.rrWw_1	java.lang.Object	-	1	Iterator still used, oldList: , newList: 
+celestial.rrWx_1	java.lang.Object	-	0	
+celestial.rrWy_1	java.lang.Object	-	0	
+celestial.rrWz_1	java.lang.Object	-	0	
+celestial.rrXA	java.lang.Object	-	16	Not a float expression:  | Not a boolean expression:  | Missing expression | Invalid operator:  | Invalid infix expression, expressions: , operators:  | Error merging operators, expressions: , operators: 
+celestial.rrXB	celestial.rrMi_1	-	3	wither_skull | head | Field not found: RenderWitherSkull_model
+celestial.rrXC	java.lang.Enum	-	3	FLOAT | FLOAT_ARRAY | BOOL
+celestial.rrXD	java.lang.Object	-	1	Invalid character: '', in: 
+celestial.rrXE	celestial.rrOG	-	1	zombie
+celestial.rrXF	java.lang.Object	-	1	cached()
+celestial.rrXG	celestial.rrOg_1	-	1	zombie_horse
+celestial.rrXH	java.lang.Object	-	0	
+celestial.rrXI	java.lang.Object	-	0	
+celestial.rrXJ	java.lang.Object	-	4	: | this | part | .
+celestial.rrXK	java.lang.Object	-	0	
+celestial.rrXL	java.lang.Object	-	1	cached()
+celestial.rrXM	celestial.rrhd_3	-	1	zombified_piglin
+celestial.rrXN	java.lang.Object	-	0	
+celestial.rrXO	java.lang.Object	-	0	
+celestial.rrXP	celestial.rrOG	-	1	wither_skeleton
+celestial.rrXQ	java.lang.Enum	-	28	IS_ALIVE | is_alive | IS_BURNING | is_burning | IS_CHILD | is_child
+celestial.rrXR	java.lang.Object	-	0	
+celestial.rrXS	celestial.rrMi_1	-	9	wolf | head | body | leg1 | leg2 | leg3
+celestial.rrXT	java.lang.Object	-	0	
+celestial.rrXU	java.lang.Enum	-	15	IDENTIFIER | ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz | ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_:. | NUMBER | 0123456789 | 0123456789.
+celestial.rrXV	java.lang.Object	-	0	
+celestial.rrXW	java.lang.Object	-	0	
+celestial.rrXX	java.lang.Object	-	0	
+celestial.rrXY	java.lang.Object	-	0	
+celestial.rrXZ	java.lang.Object	-	0	
+celestial.rrX_2	celestial.rPm_1	-	0	
+celestial.rrXa_1	celestial.rrJM	-	4	of.options.animationsTitle | of.options.animation.allOn | of.options.animation.allOff | gui.done
+celestial.rrXb_1	celestial.rrOG	-	1	zombie_villager
+celestial.rrXc_1	java.lang.Enum	-	34	LIMB_SWING | limb_swing | LIMB_SWING_SPEED | limb_speed | AGE | age
+celestial.rrXd_1	java.lang.Object	-	0	
+celestial.rrXe_1	java.lang.Object	-	2	ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz | 0123456789
+celestial.rrXf_1	java.lang.Object	-	0	
+celestial.rrXg_1	java.lang.Object	-	0	
+celestial.rrXh_1	java.lang.Object	-	0	
+celestial.rrXi_1	celestial.LF	-	0	
+celestial.rrXj_1	java.lang.Object	-	0	
+celestial.rrXk_1	java.lang.Enum	-	20	GetFloat not supported for:  | SetFloat not supported for:  | POS_X | tx | POS_Y | ty
+celestial.rrXl_1	java.lang.Object	-	0	
+celestial.rrXm_1	java.lang.Object	-	0	
+celestial.rrXn_1	java.lang.Object	-	0	
+celestial.rrXo_1	java.lang.Exception	-	0	
+celestial.rrXp_1	java.lang.Object	-	0	
+celestial.rrXq_1	java.lang.Enum	-	103	Unknown function type:  | PLUS | + | MINUS | - | MUL
+celestial.rrXr_1	celestial.rrMi_1	-	9	wither | body | head | body1 | body2 | body3
+celestial.rrXs_1	celestial.rrOV	-	1	zoglin
+celestial.rrXt_1	java.lang.Object	-	0	
+celestial.rrXu_1	java.lang.Object	-	0	
+celestial.rrXv_1	java.lang.Object	-	0	
+celestial.rrXw_1	java.lang.Object	-	0	
+celestial.rrXx_1	java.lang.Object	-	0	
+celestial.rrXy_1	java.lang.Object	-	0	
+celestial.rrXz_1	java.lang.Object	-	2	Model variable not found:  | Error parsing expression: 
+celestial.rrY_2	celestial.rPm_1	-	0	
+celestial.rrZA	java.lang.Object	-	0	
+celestial.rrZB	java.lang.Object	D3C406E0DBE58860	0	
+celestial.rrZC	celestial.rruy_1	49D8784030F78229	0	
+celestial.rrZD	java.lang.Object	1F8C815F997ACD0E	0	
+celestial.rrZF	java.lang.Object	-	0	
+celestial.rrZH	java.lang.Object	975EF8D2A596EB3F	0	
+celestial.rrZI	celestial.rrZN	18D5E63EB9031601	1	[- ]
+celestial.rrZK	celestial.rrZN	2DF468FEB60A688A	0	
+celestial.rrZL	java.lang.Object	-	16	celestial/images/atom16.png | celestial/images/atom24.png | celestial/images/atom32.png | celestial/images/atom64.png | celestial/images/logout.png | celestial/images/gearvisual.png
+celestial.rrZM	java.lang.Object	95B6F684449BE711	0	
+celestial.rrZN	java.lang.Object	936AEFB630932C77	0	
+celestial.rrZO	celestial.rrZb_1	1ED30012DEB61CAA	7	inColor | width | maxWidth | smoothness | startCutoff | 0123456789abcdefklmnor
+celestial.rrZP	java.lang.Enum	3A699B809FCA1BB1	28	UID »  | 999325989563801640 | Build » 1.1 (1.16.5) | https://i.imgur.com/5OALbHi.png | t.me/CelestialMinecraft | Купить
+celestial.rrZQ	java.lang.Object	21AED1C9EB244DFE	10	'' не найден друзьях |  добавлен в друзья |  уже есть в друзьях | Friends |  удалён из друзей |  не найден в друзьях
+celestial.rrZS	java.lang.Object	-	1	.celka
+celestial.rrZT	java.lang.Object	-	0	
+celestial.rrZU	java.lang.Object	6B270FD2EBA8B61C	6	Конфиг   | добавлен | удалён | загружен | сохранён | Configs
+celestial.rrZV	java.lang.Object	6DF92EC20003E24F	0	
+celestial.rrZW	java.lang.Enum	17EFDFFCB0D6AA0F	1	INSTANCE
+celestial.rrZX	java.lang.Object	6FF3291D73A0DD2B	0	
+celestial.rrZY	celestial.core.GuiComponent	D9212FF15A5B7193	5	[0-9]+ | Цена за штуку: | Auto Buy | Цена предмета успешна изменена | Слишком большая цена
+celestial.rrZZ	java.lang.Object	187729E863A345E4	0	
+celestial.rrZ_2	celestial.rPW	-	0	
+celestial.rrZa_1	celestial.core.GuiComponent	6382AE52C5CD0B82	7	Создан: | Автор: | Configs | Имя конфига успешно изменено | Имя конфига не может быть пустым | Такой конфиг уже существует
+celestial.rrZb_1	java.lang.Object	0484B3C4426F7A78	1	celestial/fonts/.ttf
+celestial.rrZd_1	java.lang.Object	AB232BDD1E1C88D4	0	
+celestial.rrZf_1	celestial.rrZN	54267BD81446589A	0	
+celestial.rrZg_1	celestial.core.GuiComponent	FA790B3CC5F20CFE	14	 сек. назад |  мин. назад |  ч. назад |  дн. назад | Не удалось купить | В ожидании
+celestial.rrZh_1	java.lang.Object	9808B70DEAA4ED45	0	
+celestial.rrZi_1	celestial.core.GuiComponent	ECA3CD112AF912F4	0	
+celestial.rrZj_1	celestial.rrZN	F0F6B3D940E8C99A	8	Всего покупок | Не удалось купить | Самый частый | Между покупками | Потрачено | §7
+celestial.rrZk_1	java.lang.Object	192693380BEC55E3	0	
+celestial.rrZl_1	celestial.rrZN	A0E9842EB1B37C94	0	
+celestial.rrZm_1	java.lang.Object	5CCBFA13882BD885	0	
+celestial.rrZn_1	celestial.rruH	6888339C4D6DAEFE	0	
+celestial.rrZo_1	java.lang.Object	1BA51494BF5C076F	2	Слишком маленькая цена | Слишком большая цена
+celestial.rrZp_1	java.lang.Object	-	0	
+celestial.rrZq_1	java.lang.Object	-	0	
+celestial.rrZr_1	java.lang.Object	F61E559C64B0B85E	1	UserData(username=, id=, discordUser=, avatarURL=)
+celestial.rrZs_1	java.lang.Object	-	0	
+celestial.rrZt_1	celestial.rrZN	0424E1770F7863A1	9	RENDER | COMBAT | MOVEMENT | PLAYER | UTIL | CONFIGS
+celestial.rrZv_1	java.lang.Object	-	0	
+celestial.rrZw_1	celestial.rrZN	67C29FCC5DC37FB3	2	Create | NewConfig
+celestial.rrZx_1	java.lang.Object	E01BEF9F894614E7	0	
+celestial.rrZy_1	celestial.rrZN	B1CCEBDE2A64FC46	2	Поиск | [a-zA-Zа-яА-Я0-9 -]+
+celestial.rrZz_1	java.lang.Object	-	0	
+celestial.rr_3	java.lang.Object	-	0	
+celestial.rra_3	java.lang.Enum	-	2	ORDERED | SHUFFLED
+celestial.rrbA_2	java.lang.Object	-	0	
+celestial.rrbB_2	java.lang.Object	-	0	
+celestial.rrbC_2	java.lang.Enum	-	6	HORSE | DONKEY | MULE | LLAMA | DISPENSER | DROPPER
+celestial.rrbD_2	java.lang.Object	-	0	
+celestial.rrbE_2	java.lang.Object	-	0	
+celestial.rrbF_2	java.lang.Object	-	0	
+celestial.rrbG_2	java.lang.Object	-	0	
+celestial.rrbH_2	java.lang.Object	-	89	inventory | type | items | matchItems | model | texture
+celestial.rrbI_2	java.lang.Object	-	10	CustomPanorama | /panorama_.png | weight | blur1 | blur2 | blur3
+celestial.rrbJ_2	java.lang.Object	-	0	
+celestial.rrbK_2	java.lang.Object	-	1	Suppressed  OpenGL errors: 
+celestial.rrbL_2	java.lang.Object	-	42	CustomGuis | container | texture | textures/gui/ | name | biomes
+celestial.rrbM_2	java.lang.Object	-	117	<skip>.png | <default>.png | ConnectedTextures | matchBlocks | metadata | matchTiles
+celestial.rrbN_2	java.lang.Object	-	158	vanilla | optifine/color.properties | palette.format | optifine/colormap/ | water.png | watercolorx.png
+celestial.rrbO_2	java.lang.Object	-	42	Unknown side:  | optifine/ctm/ | .properties | ConnectedTextures:  | ConnectedTextures file not found:  | Multipass connected textures: 
+celestial.rrbP_2	com.google.common.collect.AbstractIterator	-	0	
+celestial.rrbQ_2	java.lang.Object	-	24	vanilla | grid | fixed | format | blocks | source
+celestial.rrbR_2	java.lang.Object	-	0	
+celestial.rrbS_2	celestial.roJ_2	-	0	
+celestial.rrbT_2	java.lang.Object	-	8	scaleMode | scale | center | fixed | full | stretch
+celestial.rrbU_2	java.lang.Object	-	4	,  |  ->  ... | ItemOverrideCache:  | properties: , modelIndexes: 
+celestial.rrbV_2	java.lang.Object	-	1	Entity: , offsetY: 
+celestial.rrbW_2	java.lang.Object	-	10	optifine/block.properties | CustomBlockLayers | shaders/block.properties | CustomBlockLayers:  | solid | cutout
+celestial.rrbX_2	java.lang.Object	-	0	
+celestial.rrbY_2	java.lang.Object	-	6	.png | optifine/emissive.properties | Loading  | suffix.emissive | .png | EmissiveTextures: 
+celestial.rrbZ_2	java.lang.Object	-	0	
+celestial.rrb_3	celestial.rPm_1	-	0	
+celestial.rrba_3	java.lang.Object	-	11	optifine/lang/ | en_us | .lang | %$1s | optifine/lang/.lang | options.on
+celestial.rrbb_3	java.lang.Object	-	64	OptiFine | 1.16.5 | HD_U | G8 | OptiFine_1.16.5_HD_U_G8 | DL: 
+celestial.rrbc_3	java.lang.Object	-	0	
+celestial.rrbd_3	java.lang.Object	-	22	.fml.client.SplashProgress | http://optifine.net/crashReport | ASCII | OF-Version | OF-Summary | OptiFineVersion: \n
+celestial.rrbe_3	java.lang.Object	-	1	location: , values: []
+celestial.rrbf_3	java.lang.Object	-	6	optifine/sky/world | /sky.properties | CustomSky properties:  | .png | .png | CustomSky: Texture not found: 
+celestial.rrbg_3	java.lang.Object	-	11	DynamicLights entities:  | DynamicLights: Parsing  | DynamicLights | entities | items | DynamicLights: Error reading 
+celestial.rrbh_3	java.lang.Object	-	0	
+celestial.rrbi_3	java.lang.Object	-	2	Invalid lightmap width:  | CustomColors: 
+celestial.rrbj_3	java.lang.Object	-	34	clear | rain | thunder | CustomSky | source | startFadeIn
+celestial.rrbk_3	java.lang.Object	-	0	
+celestial.rrbl_3	java.lang.Object	-	8	minecraft | textures/gui/ | optifine/gui/container/ | .properties | CustomGuis:  | CustomGuis file not found: 
+celestial.rrbm_3	java.lang.Object	-	0	
+celestial.rrbn_3	java.lang.Enum	-	14	ANVIL | BEACON | BREWING_STAND | CHEST | CRAFTING | DISPENSER
+celestial.rrbo_3	java.lang.Object	-	0	
+celestial.rrbp_3	java.lang.Object	-	0	
+celestial.rrbq_3	java.lang.Object	-	0	
+celestial.rrbr_3	java.lang.Object	-	0	
+celestial.rrbs_3	java.lang.Object	-	0	
+celestial.rrbt_3	java.lang.Object	-	6	optifine/gui/loading/background | .png | Invalid dimension ID: , path:  | optifine/gui/loading/loading.properties | CustomLoadingScreens | CustomLoadingScreen: 
+celestial.rrbu_3	java.lang.Object	-	0	
+celestial.rrbv_3	java.lang.Object	-	0	
+celestial.rrbw_3	java.lang.Object	-	7	textures/gui/title/background | optifine/gui/background | /panorama_0.png | optifine/gui | CustomPanorama:  | /background.properties
+celestial.rrbx_3	java.lang.Enum	-	8	UP | UP_RIGHT | RIGHT | DOWN_RIGHT | DOWN | DOWN_LEFT
+celestial.rrby_3	java.lang.Object	-	78	texture.potion_overlay | texture.potion_bottle_splash | texture.potion_bottle_drinkable | item/potion_overlay | item/potion_bottle_splash | item/potion_bottle_drinkable
+celestial.rrbz_3	java.lang.Object	-	0	
+celestial.rrcA_2	java.lang.Object	FA05910145283CE7	0	
+celestial.rrcB_2	java.lang.Enum	C0554C8BA16957DD	5	autobuy.refreshType. | DEFAULT | default | SMART | smart
+celestial.rrcC_2	java.lang.Object	64D9A6604F42E089	0	
+celestial.rrcD_2	java.lang.Object	-	0	
+celestial.rrcE_2	java.lang.Object	-	0	
+celestial.rrcF_2	java.lang.Object	F122E47B7229951C	0	
+celestial.rrcG_2	celestial.rrfI_2	C4073C611DA0555E	0	
+celestial.rrcH_2	java.lang.Object	B92E0FC9D632C094	0	
+celestial.rrcI_2	java.lang.Object	-	0	
+celestial.rrcJ_2	celestial.rrfI_2	3D1EA2D5A8207515	0	
+celestial.rrcK_2	celestial.rrfI_2	C049B699C3A3A837	0	
+celestial.rrcL_2	celestial.rrfI_2	DDA82DBF2D30ABA9	0	
+celestial.rrcM_2	celestial.rrfI_2	75048D94D26BA786	0	
+celestial.rrcN_2	java.lang.Object	F3A4CC2975869E59	1	custom-enchantments
+celestial.rrcO_2	java.lang.Object	549FBA7DC618E77C	0	
+celestial.rrcP_2	java.lang.Object	82A5454416FACCB6	1	Shulker
+celestial.rrcQ_2	celestial.rrfI_2	C3AF844F8EFEF48A	0	
+celestial.rrcR_2	java.lang.Object	-	0	
+celestial.rrcS_2	java.lang.Object	7987C0207C37C3C5	0	
+celestial.rrcT_2	java.lang.Object	-	0	
+celestial.rrcU_2	celestial.rrfI_2	C02C08F1401D9543	2	[★] Серебро | isSilver
+celestial.rrcV_2	celestial.rrfI_2	40E202F1354C02C7	0	
+celestial.rrcW_2	celestial.rrfI_2	9475FFF9514A7A0C	0	
+celestial.rrcX_2	java.lang.Object	83D9FF040DD8C3EC	0	
+celestial.rrcY_2	celestial.rrfI_2	54EA552690288A49	0	
+celestial.rrcZ_2	java.lang.Object	-	0	
+celestial.rrc_3	celestial.rPm_1	-	0	
+celestial.rrca_3	java.lang.Enum	E80E9ED34D328B88	3	VANILLA | BASIC_SIMULATION | BASIC_SIMULATION_3D
+celestial.rrcb_3	java.lang.Object	BA6913FCC770C088	0	
+celestial.rrcc_3	celestial.rrfI_2	0F9B3ADFA97CAE75	0	
+celestial.rrcd_3	celestial.rrfI_2	A9A4F65C5C56344D	0	
+celestial.rrce_3	java.lang.Object	-	0	
+celestial.rrcf_3	celestial.rrfI_2	6E27394DFAE2884A	0	
+celestial.rrcg_3	java.lang.Enum	F6BDFDF8C46CF593	3	OK | PRICE_TOO_HIGH | NOT_ENOUGH_MONEY
+celestial.rrch_3	celestial.rrfI_2	B775AAF6A867C90E	0	
+celestial.rrci_3	java.lang.Object	-	0	
+celestial.rrcj_3	java.lang.Object	-	0	
+celestial.rrck_3	java.lang.Object	D95BAB5B26F0F0E4	0	
+celestial.rrcl_3	celestial.rrfI_2	39BABE2FFEBDBB23	0	
+celestial.rrcm_3	celestial.rrfI_2	7B98EDCCE735050D	0	
+celestial.rrcn_3	java.lang.Object	17A24EC3CF65B451	0	
+celestial.rrco_3	java.lang.Object	-	0	
+celestial.rrcp_3	java.lang.Object	-	0	
+celestial.rrcq_3	celestial.rrfI_2	1ADB7CA92BC7DBFA	0	
+celestial.rrcr_3	java.lang.Object	-	0	
+celestial.rrcs_3	celestial.rrfI_2	59A60486F979AC8D	0	
+celestial.rrct_3	java.lang.Object	1480E972CA6A4B5E	2	display | Lore
+celestial.rrcu_3	java.lang.Object	F093AEB2F619BA66	1	StoredEnchantments
+celestial.rrcv_3	celestial.rrfI_2	D8F23FE9FA28C6FF	1	★
+celestial.rrcw_3	celestial.rrfI_2	6942E25EB1065A1A	0	
+celestial.rrcx_3	java.lang.Object	F487A0670ECD3DBE	0	
+celestial.rrcy_3	java.lang.Object	0ABF45E6BEE3C881	0	
+celestial.rrcz_3	java.lang.Object	-	0	
+celestial.rrdA	java.lang.Object	-	6	Error : MultiTexID.base mismatch: , texid:  | Allocate texture map normal: x, mipmaps:  | Allocate texture map specular: x, mipmaps:  | .png | n | s
+celestial.rrdB	java.lang.Object	-	1	Not supported
+celestial.rrdC	java.lang.Object	-	0	
+celestial.rrdD	java.lang.Object	-	7	§a | §c | §9 | // | option..comment | option.
+celestial.rrdE	java.lang.Object	-	0	
+celestial.rrdF	java.lang.Object	-	8	ColorTexturesFlip | FBS  depth | FBS  colorA | FBS  colorB | [Shaders] Error creating framebuffer: , status:  | Framebuffer created: 
+celestial.rrdG	java.lang.Object	-	3	none | unknown | name: , id: , ref: , real: 
+celestial.rrdH	java.lang.Object	-	1	LAB_PBR
+celestial.rrdI	celestial.rrdw_1	-	9	none | off | default | fast | fancy | Default
+celestial.rrdJ	java.lang.Object	-	2	[Shaders]  | [Shaders] 
+celestial.rrdK	java.lang.Object	-	0	
+celestial.rrdL	java.lang.Object	-	22	pre shadow | shadow bind sfb | shadow camera | shadow drawbuffers | shadow readbuffer | shadow fb
+celestial.rrdM	java.lang.Enum	-	13	NONE | SHADOW | shadow | SHADOWCOMP | shadowcomp | PREPARE
+celestial.rrdN	java.lang.Object	-	1	OFF
+celestial.rrdO	java.lang.Object	-	0	
+celestial.rrdP	java.lang.Object	-	9	[Shaders] Delayed loading of item mappings after resources are loaded | /shaders/item.properties | [Shaders] Parsing item mappings:  | Shaders | item. | [Shaders] Invalid item ID: 
+celestial.rrdQ	java.lang.Object	-	1	/
+celestial.rrdR	java.lang.Enum	-	11	UNIFORM | ATTRIBUTE | CONST_INT | CONST_IVEC3 | CONST_FLOAT | CONST_VEC2
+celestial.rrdS	java.lang.Object	-	1	Not implemented
+celestial.rrdT	java.lang.Object	-	4	ASCII | .pre | \n | #
+celestial.rrdU	celestial.rrdD	-	10	<profile> | <custom> | of.shaders.profile | of.general.custom | profile. | §c
+celestial.rrdV	java.lang.Object	-	0	
+celestial.rrdW	java.lang.Object	-	6	SHADERS_MIDOFFSET_3B | PADDING_1B | SHADERS_MIDTEXCOORD_2F | SHADERS_TANGENT_4S | SHADERS_MC_ENTITY_4S | SHADERS_VELOCITY_3F
+celestial.rrdX	java.lang.Enum	-	24	NONE | SKY | SUNSET | CUSTOM_SKY | SUN | MOON
+celestial.rrdY	java.lang.Object	-	1	#define  
+celestial.rrdZ	java.lang.Object	-	546	OFF | (internal) | shaderpacks | optionsshaders.txt | /shaders/shaders.properties | single
+celestial.rrd_3	celestial.rPm_1	-	0	
+celestial.rrda_1	celestial.rrdD	-	0	
+celestial.rrdb_1	java.lang.Object	-	2	Program stack overflow:  | Program stack empty
+celestial.rrdc_1	java.lang.Object	-	4	/ | .. | shaders/ | ([^/]+/)shaders/
+celestial.rrdd_1	java.lang.Object	-	0	
+celestial.rrde_1	java.lang.Object	-	0	
+celestial.rrdf_1	celestial.rrdw_1	-	6	default | true | false | Default | ON | OFF
+celestial.rrdg_1	java.lang.Object	-	12	Invalid integer: , line:  | Invalid float: , line:  | ivec3 |  () | ,  | vec2
+celestial.rrdh_1	java.lang.Object	-	0	
+celestial.rrdi_1	celestial.rrdD	-	2	screen. | screen..comment
+celestial.rrdj_1	java.lang.Object	-	0	
+celestial.rrdk_1	java.lang.Object	-	0	
+celestial.rrdl_1	celestial.ff_3	-	4	Shader texture not found:  | .mcmeta | texture | Error reading metadata: 
+celestial.rrdm_1	java.lang.Object	-	0	
+celestial.rrdn_1	java.lang.Enum	-	4	NORMAL | _n | SPECULAR | _s
+celestial.rrdo_1	java.lang.Object	-	53	MC_VERSION | MC_GL_VERSION | MC_GLSL_VERSION | MC_OS_WINDOWS | MC_OS_MAC | MC_OS_LINUX
+celestial.rrdp_1	java.lang.Object	-	0	
+celestial.rrdq_1	java.lang.Object	-	2	defined_ | Unknown macro value: 
+celestial.rrdr_1	java.lang.Object	-	5	optifine/texture.properties | format | / | lab-pbr | Unknown texture format: 
+celestial.rrds_1	java.lang.Object	-	1	Not implemented
+celestial.rrdt_1	java.lang.Object	-	20	define | undef | ifdef | ifndef | if | else
+celestial.rrdu_1	java.lang.Object	-	74	texture | lightmap | normals | specular | shadow | watershadow
+celestial.rrdv_1	java.lang.Object	-	0	
+celestial.rrdw_1	java.lang.Object	-	2	Property and user values have different lengths:  !=  | Invalid default value: 
+celestial.rrdx_1	java.lang.Object	-	0	
+celestial.rrdy_1	java.lang.Enum	-	60	ANTIALIASING | of.options.shaders.ANTIALIASING | antialiasingLevel | 0 | NORMAL_MAP | of.options.shaders.NORMAL_MAP
+celestial.rrdz_1	java.lang.Object	-	1	(internal)
+celestial.rre_3	celestial.rPm_1	-	0	
+celestial.rrfA_2	java.lang.Object	ABA0370D37C5C9F1	0	
+celestial.rrfB_2	java.lang.Enum	5D449596E549A653	3	DEFAULT | DEFAULT_MOREPACKETS | TO_PLAYER
+celestial.rrfC_2	java.lang.Object	14183229A55434C1	0	
+celestial.rrfD_2	java.lang.Object	C558518A8924917B	23	width | height | radius | color1 | color2 | color3
+celestial.rrfE_2	java.lang.Enum	4252434463192DBC	7	SPOOKY_TIME | AGONIZING_ARROW | ZEUS_ARROW | BLOODY_ARROW | ICING_ARROW | LIGHT_ARROW
+celestial.rrfF_2	java.lang.Object	6A569360C8634A07	2	SHA-1 | AES
+celestial.rrfG_2	java.lang.Object	6E1301913DD79567	4	id | loots:summon:mystic/loot3 | loots:summon:mystic/loot2 | loots:summon:mystic/loot1
+celestial.rrfH_2	java.lang.Object	BFE6ABA1C42B21D7	0	
+celestial.rrfI_2	java.lang.Object	-	0	
+celestial.rrfJ_2	java.lang.Object	159708D6DDB0E95E	2	display | Lore
+celestial.rrfL_2	java.lang.Object	D64D21C1F19313EA	1	\n
+celestial.rrfM_2	java.lang.Enum	88E20C5AAC8F7146	8	CHAOS | SATIRE | BEAST | ARES | HYDRA | ICARUS
+celestial.rrfN_2	java.lang.Object	FDCE72370AA41E9C	0	
+celestial.rrfO_2	java.lang.Enum	DDD2615C4B9D499B	14	FIRECRACKER | HOLY_WATER | RAGE | PALLADIN | ASSASSIN | RADIATION
+celestial.rrfP_2	java.lang.Object	F592872D3234DBCE	0	
+celestial.rrfQ_2	java.lang.Object	A54C32577B34586C	1	minX must be less than or equal to maxX
+celestial.rrfR_2	java.lang.Object	5C06BE517FAB1FAB	0	
+celestial.rrfS_2	java.lang.Object	F79C1D2FE74A570B	0	
+celestial.rrfT_2	java.lang.Object	6F33BE46137341A7	6	hh:mm a | http://ip-api.com/json/ | GET | User-Agent | Mozilla/5.0 | dd.MM.yyyy HH:mm:ss
+celestial.rrfU_2	java.lang.Object	D7CE852E47D94A8C	0	
+celestial.rrfV_2	java.lang.Object	1FBC989FB8793CCA	0	
+celestial.rrfW_2	java.util.ArrayList	0F39483EF6C708DD	0	
+celestial.rrfX_2	java.lang.Enum	AC5D5373B30AD0E4	2	DESTROYER | DEFAULT
+celestial.rrfY_2	java.lang.Object	587E598F617323FF	0	
+celestial.rrfZ_2	java.lang.Object	576ED01D9A18DA71	2	cancel | Вас попытались крашнуть, но AntiCrash предотвратил это
+celestial.rrf_3	celestial.rrD_2	-	0	
+celestial.rrfa_3	java.lang.Object	41C3955E805B4FB8	0	
+celestial.rrfb_3	java.lang.Enum	6CD961D7A4E63236	6	LEGENDARY | Легендарный | RICH | Богатый | COMMON | Обычный
+celestial.rrfc_3	java.lang.Object	-	0	
+celestial.rrfd_3	java.lang.Enum	AB1CDD4EA3B7ED39	15	OTHER | TALISMAN | SPHERE | SWORD | PICKAXE | ELYTRA
+celestial.rrff_3	java.lang.Object	F640D61EAAF2B4F2	0	
+celestial.rrfg_3	java.lang.Object	3CBC911F1EE73058	0	
+celestial.rrfh_3	java.lang.Enum	BBFF686DD485EFA7	8	PUNISHER | DESTROYER | DISCORD | TYRANT | RAGE | WHIRLWIND
+celestial.rrfi_3	java.lang.Object	EF7F2443B964C90A	0	
+celestial.rrfj_3	java.lang.Object	7741AB0D4EB23AD9	0	
+celestial.rrfk_3	celestial.vm_3	6035E9F9D7267C2E	3	  | Вы не можете выдать предмет не в одиночной игре | Items Menu
+celestial.rrfo_3	java.lang.Object	0DA70D2337C2E757	1	menu.savingLevel
+celestial.rrfp_3	java.lang.Object	1686AEAE7D448E8E	4	world_spawn | localhost | Via Version | Пожалуйста, используйте версию 1.16 для подключения к этому серверу
+celestial.rrfq_3	java.lang.Enum	E265781AF55D4C03	22	REALLY_WORLD | reallyworld | playrw | ARES_MINE | aresmine | FUNTIME
+celestial.rrfr_3	java.lang.Object	026511B442B6CDC8	0	
+celestial.rrfs_3	java.lang.Enum	49DAAAF9B7FD1DDD	7	ONE_X_ONE | 1x1 | THREE_X_THREE | 3x3 | FIVE_X_FIVE | 5x5
+celestial.rrft_3	java.lang.Object	-	0	
+celestial.rrfu_3	java.lang.Object	2F6A96B6C6206DCB	8	 до использования  | Подождите  | %.1fс | ( | ) |  » 
+celestial.rrfv_3	java.lang.Object	5883369DB2F5968F	3	раз | раза | PVP Safe: Напишите "" еще   для подтверждения
+celestial.rrfw_3	java.lang.Object	850E1930ACEC7800	0	
+celestial.rrfx_3	java.lang.Enum	660785620BF142CF	134	OTHER | TALISMAN | SPHERE | ARMOR | SWORD | PICKAXE
+celestial.rrfy_3	java.lang.Object	8D460E6A4AFA7021	1	null
+celestial.rrfz_3	java.lang.Object	FC2F9D03208F0CE0	0	
+celestial.rrg_3	celestial.rPm_1	-	0	
+celestial.rrhA_2	celestial.rrMi_1	-	4	shulker | base | lid | head
+celestial.rrhB_2	celestial.rrhr_3	-	1	command_block_minecart
+celestial.rrhC_2	celestial.rrMi_1	-	3	shulker_bullet | bullet | Field not found: RenderShulkerBullet.model
+celestial.rrhD_2	celestial.rrOG	-	3	vex | left_wing | right_wing
+celestial.rrhE_2	celestial.rrhr_3	-	1	spawner_minecart
+celestial.rrhF_2	celestial.rrhu_3	-	1	sheep
+celestial.rrhG_2	celestial.rrhr_3	-	2	tnt_minecart | Field not found: RenderMinecart.modelMinecart
+celestial.rrhH_2	celestial.rrMi_1	-	13	silverfish | body | wing | body1 | body2 | body3
+celestial.rrhI_2	celestial.rrOG	-	1	stray
+celestial.rrhJ_2	celestial.rrMi_1	-	9	phantom | head | body | left_wing | left_wing_tip | right_wing
+celestial.rrhK_2	celestial.rrhu_3	-	2	turtle | body2
+celestial.rrhL_2	celestial.rrhu_3	-	2	sheep_wool | Not a RenderSheep: 
+celestial.rrhM_2	celestial.rrOg_1	-	3	mule | left_chest | right_chest
+celestial.rrhN_2	celestial.rrMi_1	-	14	puffer_fish_medium | body | fin_right | fin_left | spikes_front_top | spikes_back_top
+celestial.rrhO_2	celestial.rrMi_1	-	9	ocelot | back_left_leg | back_right_leg | front_left_leg | front_right_leg | tail
+celestial.rrhP_2	celestial.rrhr_3	-	1	chest_minecart
+celestial.rrhQ_2	celestial.rrMi_1	-	16	puffer_fish_big | body | fin_right | fin_left | spikes_front_top | spikes_middle_top
+celestial.rrhR_2	celestial.rrMi_1	-	3	trident | body | Field not found: RenderTrident.modelTrident
+celestial.rrhS_2	celestial.rrhr_3	-	1	furnace_minecart
+celestial.rrhT_2	celestial.rrMi_1	-	6	snow_golem | body | body_bottom | head | right_hand | left_hand
+celestial.rrhU_2	celestial.rrMi_1	-	10	villager | head | headwear | headwear2 | body | bodywear
+celestial.rrhV_2	celestial.rrMi_1	-	5	trapped_chest | lid | base | knob | Not a chest model: 
+celestial.rrhW_2	celestial.rrOY	-	1	pillager
+celestial.rrhX_2	celestial.rrMi_1	-	8	parrot | body | tail | left_wing | right_wing | head
+celestial.rrhY_2	celestial.rrMi_1	-	8	tropical_fish_a | body | tail | fin_right | fin_left | fin_top
+celestial.rrhZ_2	celestial.rrMi_1	-	9	ravager | head | jaw | body | leg1 | leg2
+celestial.rrh_3	celestial.rPm_1	-	0	
+celestial.rrha_3	celestial.rrhU_2	-	1	wandering_trader
+celestial.rrhb_3	celestial.rrhu_3	-	1	mooshroom
+celestial.rrhc_3	celestial.rrMi_1	-	9	puffer_fish_small | body | eye_right | eye_left | fin_right | fin_left
+celestial.rrhd_3	celestial.rrOG	-	3	piglin | left_ear | right_ear
+celestial.rrhe_3	celestial.rrOY	-	2	vindicator | vindication_illager
+celestial.rrhf_3	celestial.rrMi_1	-	10	strider | right_leg | left_leg | body | hair_right_bottom | hair_right_middle
+celestial.rrhg_3	celestial.rrMi_1	-	8	trapped_chest_large | lid_left | base_left | knob_left | lid_right | base_right
+celestial.rrhh_3	celestial.rrhu_3	-	1	panda
+celestial.rrhi_3	celestial.rrhU_2	-	2	witch | mole
+celestial.rrhj_3	celestial.rrOU	-	1	trader_llama
+celestial.rrhk_3	celestial.rrhd_3	-	1	piglin_brute
+celestial.rrhl_3	celestial.rrMi_1	-	4	sign | board | stick | Field not found: TileEntitySignRenderer.model
+celestial.rrhm_3	celestial.rrMi_1	-	13	rabbit | left_foot | right_foot | left_thigh | right_thigh | body
+celestial.rrhn_3	celestial.rrMi_1	-	5	shulker_box | base | lid | head | Field not found: TileEntityShulkerBoxRenderer.model
+celestial.rrho_3	celestial.rrMi_1	-	9	tropical_fish_b | body | tail | fin_right | fin_left | fin_top
+celestial.rrhp_3	celestial.rrOg_1	-	1	skeleton_horse
+celestial.rrhq_3	celestial.rrMi_1	-	5	slime | body | left_eye | right_eye | mouth
+celestial.rrhr_3	celestial.rrMi_1	-	8	minecart | bottom | back | front | right | left
+celestial.rrhs_3	celestial.rrhr_3	-	1	hopper_minecart
+celestial.rrht_3	celestial.rrMi_1	-	12	spider | head | neck | body | leg1 | leg2
+celestial.rrhu_3	celestial.rrMi_1	-	6	head | body | leg1 | leg2 | leg3 | leg4
+celestial.rrhv_3	celestial.rrMi_1	-	9	salmon | body_front | body_back | head | fin_back_1 | fin_back_2
+celestial.rrhw_3	celestial.rrMi_1	-	11	squid | body | tentacle | tentacle1 | tentacle2 | tentacle3
+celestial.rrhx_3	celestial.rrhu_3	-	1	pig
+celestial.rrhy_3	celestial.rrOG	-	1	skeleton
+celestial.rrhz_3	celestial.rrhu_3	-	1	polar_bear
+celestial.rri_3	java.lang.Enum	-	2	RUN_ONE | TRY_ALL
+celestial.rrjA_2	java.lang.Object	3587C9F7DA5FA17D	5	viaversion | com.viaversion.viabackwards.api.ViaBackwardsPlatform | ViaVersion | ViaBackwards | ${vialoadingbase_version}
+celestial.rrjB_2	java.lang.Object	1DC537D1C676F130	0	
+celestial.rrjC_2	java.lang.Object	AB84B0CC478EDE60	1	ViaVersion
+celestial.rrjD_2	java.lang.Object	F71916733F150D40	0	
+celestial.rrjE_2	java.lang.Object	180F448C3F9FDDEA	17	(?:Аукцион|Аукционы)\s+\[(\d+)/(\d+)] | (?:Поиск|П):\s*(.+?)\s+\[(\d+)/(\d+)] | (?:Аукцион|Аукционы):\s*(\S+)\s+\[(\d+)/(\d+)] | \[⌘] Слишком много людей пишут эту команду! Попробуйте через (\d+) сек\. | хранилище | подозрительная цена
+celestial.rrjF_2	java.lang.Object	03BDDF5584A8F0B1	0	
+celestial.rrjG_2	java.lang.Object	9D4EDB02812BB4B1	0	
+celestial.rrjH_2	celestial.LZ	730CF1DFBC03A3AA	0	
+celestial.rrjI_2	java.lang.Object	3C06DB1EB3171F72	4	viaversion.yml | 4.7.0 | ViaVersion | ${vialoadingbase_version}
+celestial.rrjJ_2	java.lang.Object	E91E57A3A095CFDA	0	
+celestial.rrjK_2	java.lang.Object	07929EAD903B8CA8	0	
+celestial.rrjL_2	java.lang.Object	-	0	
+celestial.rrjM_2	java.lang.Object	9B2DE66FAEC3C6AC	1	\[✠] Вторжение в регион игрока (.+)
+celestial.rrjN_2	java.lang.Object	4202A0B1B768F839	0	
+celestial.rrjO_2	java.lang.Object	2B368A924131A1F6	13	don-item | isSphere | desorientation | fierytornado | sheerdust | freezeball
+celestial.rrjP_2	java.lang.Object	5400ED0CD4F31EF2	4	entity_cutout | entity_solid | entity_cutout_no_cull | entity_cutout_no_cull_z_offset
+celestial.rrjQ_2	java.lang.Object	32C71982E2DC5BB9	4	шар | пасхальное яйцо | голова | дед-мороз
+celestial.rrjR_2	java.lang.Object	-	0	
+celestial.rrjS_2	java.lang.Object	6E247395FD194A99	13	don-item | tslevel | ⚒ Авто-Шахта ⚒ | spooky-item | custom-enchantments | type
+celestial.rrjT_2	io.netty.handler.codec.MessageToMessageDecoder	2CC15488DB3D992A	4	decompress | via-decoder | via-encoder | compress
+celestial.rrjU_2	java.lang.Enum	8F452B9DF7EE380F	3	INSTANCE | celestial/images/waypoint.png | minecraft
+celestial.rrjV_2	com.viaversion.viaversion.configuration.AbstractViaConfig	83C25A2ABB0CE81C	15	anti-xray-patch | bungee-ping-interval | bungee-ping-save | bungee-servers | quick-move-action-fix | nms-player-ticking
+celestial.rrjW_2	java.lang.Object	2088AFD766CEC93E	6	SnowBall | STUN_STAR | ExplosiveStuff | EXPLOSIVE_TRAP | ALTERNATIVE_TRAP | backpack-inventory
+celestial.rrjX_2	java.lang.Object	C6B3D40AF2EB0DE1	0	
+celestial.rrjY_2	com.viaversion.viaversion.protocol.version.BaseVersionProvider	-	0	
+celestial.rrjZ_2	java.lang.Object	3C8A9A15272435F6	2	[F]  | [BOT] 
+celestial.rrj_3	celestial.rPm_1	-	0	
+celestial.rrja_3	java.lang.Object	-	0	
+celestial.rrjb_3	java.lang.Object	4E54B88C8B0F5C3B	17	\[✠] Регион успешно создан! #(\d+) | \[\$] Ваш баланс:\s+\$([\d,]+) | \[⚔] Баланс клана:\s+(.*) | \[\$] Вы подобрали \$(\d+)[.\d]+ с моба(?:\s?\(Буст \+(\d+)[.\d]+\$\))? | \[✔] Успешная авто-продажа (.+) \d+ шт. за ([\d,]+)\$ | /ah\s+(sell|dsell)\s+(.*)
+celestial.rrjc_3	java.lang.Object	97B5CD55BF86CBF0	0	
+celestial.rrjd_3	java.lang.Object	820A5D325C1659F5	1	spooky-item
+celestial.rrje_3	java.lang.Enum	50BC04334A3F24C5	1	INSTANCE
+celestial.rrjf_3	com.viaversion.viaversion.protocols.v1_8to1_9.provider.MovementTransmitterProvider	-	0	
+celestial.rrjg_3	java.lang.Object	4839A4E7C43B609A	2	via-decoder | via-encoder
+celestial.rrjh_3	java.lang.Object	46A2CE9AA2282FEB	16	[★] Дезориентация | [★] Огненный смерч | [★] Явная пыль | [★] Снежок заморозка | [★] Пласт | [★] Новогодний пласт
+celestial.rrji_3	java.lang.Object	91F61C3B95DFA4E4	10	Вейпоинт  | Вейпоинт  перезаписан |  добавлен в список |  уже есть в списке | Waypoints |  удалён из списка
+celestial.rrjj_3	com.viaversion.viaversion.ViaAPIBase	-	0	
+celestial.rrjk_3	java.lang.Object	A5F413A7CCC384A9	10	kringeItems | type | SnowBall | ExplosiveStuff | pyrotechnic-item | name
+celestial.rrjl_3	java.lang.Object	32778EDE1548A45F	0	
+celestial.rrjm_3	java.lang.Object	17685A4F4B533D3D	4	backpack-inventory | BlockEntityTag | Items | item
+celestial.rrjn_3	java.lang.Object	6F67DC59B9D9AAE6	0	
+celestial.rrjo_3	java.util.logging.Logger	EC9252CFC3CB7979	1	logger
+celestial.rrjp_3	java.lang.Object	79EEF2F9EB097F39	3	Loaded Platform  | An error occurred while loading Platform : | Platform  is not present
+celestial.rrjq_3	io.netty.channel.ChannelInboundHandlerAdapter	80A8053EFB49FFD1	2	via-decoder | via-encoder
+celestial.rrjr_3	java.lang.Object	E383ADF09F2C512B	1	Failed to create texture
+celestial.rrjs_3	celestial.rrjx_3	6281CF0D2571A9CF	2	an | anarchy
+celestial.rrjt_3	io.netty.handler.codec.MessageToMessageEncoder	F480D7DD5DF7DE22	4	compress | via-encoder | via-decoder | decompress
+celestial.rrju_3	java.lang.Enum	4F6DEFE6F3C14919	3	CLOSEST | FURTHEST | NONE
+celestial.rrjv_3	java.lang.Object	EB6086847D877B50	0	
+celestial.rrjw_3	java.lang.Object	AFF0FDE2FE8B93BE	1	config.yml
+celestial.rrjx_3	java.lang.Object	2060367562C85C60	1	Server{names=, number=}
+celestial.rrjy_3	com.viaversion.viaversion.api.protocol.version.ProtocolVersion	8DBF7FE06F294D9D	0	
+celestial.rrjz_3	java.lang.Object	7B1385CCD41A35C8	5	 Ком снега (предмет) |  Взрывная штучка (предмет) | Взрывная трапка | Стан | Трапка
+celestial.rrkA	celestial.rrky_1	-	0	
+celestial.rrkB	celestial.rrdD	-	12	#define   // Shader option  | prefix. | suffix. | false | off | §a
+celestial.rrkC	celestial.rrky_1	-	0	
+celestial.rrkD	java.lang.Enum	-	12	RED | RG | RGB | BGR | RGBA | BGRA
+celestial.rrkE	java.lang.Object	-	0	
+celestial.rrkF	celestial.rrky_1	-	0	
+celestial.rrkG	java.lang.Object	-	27	shadow | watershadow | shadowtex | shadowcolor | shadowcolorimg | depthtex
+celestial.rrkH	celestial.rrky_1	-	0	
+celestial.rrkI	java.lang.Object	-	0	
+celestial.rrkJ	celestial.rrJM	-	7	<profile> | <empty> | * | of.options.shaderOptionsTitle | screen. | controls.reset
+celestial.rrkK	java.lang.Enum	-	37	R8 | RG8 | RGB8 | RGBA8 | R8_SNORM | RG8_SNORM
+celestial.rrkL	celestial.rrky_1	-	0	
+celestial.rrkM	celestial.rrXi_1	-	1	optifine/textures/icons.png
+celestial.rrkN	java.lang.Object	-	4	BIOME_ | CAT_ | PPT_ | Expression already defined: 
+celestial.rrkO	celestial.rrXi_1	-	0	
+celestial.rrkP	celestial.rrkr_1	-	3	const bool  = ; // Shader option  | /shaders/ | ^\s*const\s*bool\s*([A-Za-z0-9_]+)\s*=\s*(true|false)\s*;\s*(//.*)?$
+celestial.rrkQ	java.lang.Object	-	0	
+celestial.rrkR	java.lang.Object	-	0	
+celestial.rrkS	celestial.rrkB	-	5	const   = ; // Shader option  | [ | ] | /shaders/ | ^\s*const\s*(float|int)\s*([A-Za-z0-9_]+)\s*=\s*(-?[0-9\.]+f?F?)\s*;\s*(//.*)?$
+celestial.rrkT	java.lang.Object	-	0	
+celestial.rrkU	java.lang.Enum	-	20	BYTE | SHORT | INT | HALF_FLOAT | FLOAT | UNSIGNED_BYTE
+celestial.rrkV	celestial.rrkR	-	0	
+celestial.rrkW	celestial.rrJh_1	-	11	/shaders/shaders.properties | Shaders | version.1.16.5 | G8 | HD_U_ | of.message.shaders.nv1
+celestial.rrkX	celestial.rrXi_1	-	0	
+celestial.rrkY	java.lang.Object	-	0	
+celestial.rrkZ	java.lang.Object	-	0	
+celestial.rrk_3	celestial.rPm_1	-	0	
+celestial.rrka_1	java.lang.Object	-	1	Wrong component type
+celestial.rrkb_1	java.lang.Object	-	0	
+celestial.rrkc_1	java.lang.Enum	-	28	IS_ALIVE | is_alive | IS_BURNING | is_burning | IS_CHILD | is_child
+celestial.rrkd_1	java.lang.Object	-	0	
+celestial.rrke_1	java.lang.Enum	-	4	TEXTURE_1D | TEXTURE_2D | TEXTURE_3D | TEXTURE_RECTANGLE
+celestial.rrkf_1	java.lang.Object	-	1	BlenderSplit: , 
+celestial.rrkg_1	celestial.rrkR	-	0	
+celestial.rrkh_1	java.lang.Object	-	0	
+celestial.rrki_1	java.lang.Object	-	4	The given array is NULL | ,  | 0x | Can not make arrays with primitive elements (int, double), element class: 
+celestial.rrkj_1	java.lang.Object	-	0	
+celestial.rrkk_1	celestial.rrkX	-	0	
+celestial.rrkl_1	celestial.rrky_1	-	0	
+celestial.rrkm_1	java.lang.Enum	-	72	Invalid uniform type for enum: , uniform:  | Unknown uniform type:  | Invalid index2, parameter: , index:  | Invalid index1, parameter: , index:  | BIOME | biome
+celestial.rrkn_1	celestial.rrky_1	-	0	
+celestial.rrko_1	java.lang.Object	-	0	
+celestial.rrkp_1	celestial.rrky_1	-	0	
+celestial.rrkq_1	java.lang.Object	-	0	
+celestial.rrkr_1	celestial.rrdD	-	10	false | true | #define  // Shader option ON | //#define  // Shader option OFF | §a | §c
+celestial.rrks_1	java.lang.Object	-	129	/shaders | /shaders/world | Ambiguous shader option:  |  - in :  | shadowMapResolution | shadowMapFov
+celestial.rrkt_1	java.lang.Enum	-	10	Unknown uniform type:  | Value length is not 2, length:  | Value length is not 3, length:  | Value length is not 4, length:  | BOOL | INT
+celestial.rrku_1	java.lang.Object	-	0	
+celestial.rrkv_1	java.lang.Object	-	0	
+celestial.rrkw_1	java.lang.Object	-	0	
+celestial.rrkx_1	celestial.rrJM	-	37	of.options.shadersTitle | of.options.shaders.shadersFolder | gui.done | of.options.shaders.shaderOptions | Tex Min:  | Tex_n Mag: 
+celestial.rrky_1	java.lang.Object	-	0	
+celestial.rrkz_1	java.lang.Object	-	2	Error updating custom uniform:  | Custom uniform disabled: 
+celestial.rrlA_2	java.lang.Enum	966AED78AF3BC811	13	CHESTS | BARRELS | DOORS | HOPPERS | BUTTONS | DISPENSERS
+celestial.rrlB_2	celestial.rrTF	AFE933E495587E2F	6	Автоматический прыжок | Кружить вокруг цели | Предикт позиции | Сила предикта | Останавливать при\nиспользовании предмета | Только с оружием
+celestial.rrlE_2	celestial.rrTF	57906C4F2F482B90	1	Скорость
+celestial.rrlK_2	java.lang.Object	217F38258D0B8E1C	0	
+celestial.rrlM_2	celestial.rrTF	E7B0F46B4FF19E20	1	Не найдено блоков в хотбаре!
+celestial.rrlO_2	celestial.rrTF	66609691B43CA3AF	0	
+celestial.rrlQ_2	java.lang.Object	6EFA8C6BF09E8C0D	0	
+celestial.rrlS_2	celestial.rrTF	7573EF64B8B53AFD	0	
+celestial.rrlT_2	java.lang.Enum	81A8741449099A75	1	CLICK_IN_SCREEN
+celestial.rrlU_2	java.lang.Object	7547EF2E7DE47675	0	
+celestial.rrlV_2	celestial.rrlg_3	1E8318B4C78236FF	3	Включено | enabled | Зелье невидимости
+celestial.rrlX_2	java.lang.Object	FE89E73663C0E40B	0	
+celestial.rrlY_2	celestial.rrTF	8401641EDE08F5E1	1	Задержка
+celestial.rrl_3	celestial.rrH_2	-	0	
+celestial.rrlb_3	celestial.rrTF	7BFAFE3A5D6CEE42	1	Не найдено морской травы в инвентаре
+celestial.rrld_3	celestial.rrTF	F9BE7740BC0CD28E	0	
+celestial.rrle_3	celestial.rrTF	8BC6307A509387F0	0	
+celestial.rrlf_3	celestial.rrlg_3	4DD1824D262B2FA0	6	Включено | enabled | Еда | display | RepairCost | Enchantments
+celestial.rrlg_3	celestial.rrTF	C949AB63E28554EF	0	
+celestial.rrli_3	celestial.rrTF	ABF58501A866A20E	0	
+celestial.rrlj_3	java.lang.Object	C15F0E17D653C9AE	0	
+celestial.rrln_3	java.lang.Enum	B24073AA0ADCC944	4	PLAYERS | ARMOR_STANDS | Игроки | Армор стенды
+celestial.rrlo_3	celestial.rrTF	F87BA7DB11A23E6C	3	[❄] | Экспресс -  | Работает только на событии "Новогодний Экспресс"
+celestial.rrlp_3	celestial.rrTF	ED6DC092B83DE17F	5	/clan accept  | Включено | Только от друзей | Запрос в клан | приглашает вас в клан
+celestial.rrlq_3	celestial.rrTF	F8894D37AF7AFFFF	11	/duel team accept  | Включено | enabled | Только от друзей | Запрос в команду | поиск
+celestial.rrlr_3	celestial.rrTF	988E97349EDECDE0	1	Скорость
+celestial.rrls_3	celestial.rrTF	786E7E4C7E5A030B	0	
+celestial.rrlt_3	celestial.rrTF	B89A72761FED99D5	17	Вы находитесь в PvP режиме! | Включено | Только от друзей | Запрос на телепорт | \s+ | /tpaccept
+celestial.rrlw_3	java.lang.Enum	66A8F0F484240A76	2	WAITING_FOR_ACCEPT | ACCEPTED
+celestial.rrlx_3	celestial.rrTF	728884332C726278	0	
+celestial.rrmA_2	java.lang.Object	FCCA431B76006698	0	
+celestial.rrmB_2	java.lang.Object	A00EB2AA291B994A	4	Игрок '' не найден в чёрном списке | Не найдено заметки для игрока '' | Заметка для игрока '':  | ,
+celestial.rrmC_2	java.lang.Object	606EC9131569F4D7	0	
+celestial.rrmD_2	java.lang.Object	3AC4DFBC1C68FA40	0	
+celestial.rrmE_2	java.lang.Object	1EBBA4BE2F5DC293	0	
+celestial.rrmF_2	celestial.C_try	98D3AA30034E5DB5	15	staff | add | remove | delete | clear | list
+celestial.rrmG_2	java.lang.Object	6B1EEE0A5901AC76	0	
+celestial.rrmH_2	celestial.C_try	C7879E7F1ADA46D3	15	staffprefix | add | remove | delete | clear | list
+celestial.rrmI_2	celestial.C_try	70C1DE3867AFB4E9	12	vclip | up | down | bedrock | bd | Не удалось найти блок под вами!
+celestial.rrmJ_2	java.lang.Object	6432F9819F27C466	1	 
+celestial.rrmK_2	java.lang.Enum	7F29485865D79CEB	2	INSTANCE | Неизвестный блок: 
+celestial.rrmL_2	java.lang.Object	9D9B22C4F99F5870	3	, | Не указаны имена для добавления | "
+celestial.rrmM_2	java.lang.Object	31B2E5838DEFD6D5	0	
+celestial.rrmN_2	java.lang.Object	F50E8659578AE529	0	
+celestial.rrmO_2	celestial.C_try	F05A41E5B1230F2B	3	hclip | Команда для телепорта по XZ координате | > %s%s <значение>
+celestial.rrmP_2	java.lang.Object	F0864DACABA3F448	8	Нажмите чтобы удалить '' из чёрного списка | \nЗаметка:  | duel blacklist remove  | Всего в чёрном списке:  |  -  | Удалить
+celestial.rrmQ_2	java.lang.Enum	0409A4B91CDE3050	2	INSTANCE | Неизвестный блок: 
+celestial.rrmR_2	java.lang.Object	AA5A71BEFE3CE370	1	 
+celestial.rrmS_2	java.lang.Object	AAB9288DE6FF67DD	3	, | Не указаны имена для удаления | "
+celestial.rrmT_2	java.lang.Object	CE71309C8F384BAE	0	
+celestial.rrmU_2	java.lang.Object	E8A0075517667F6F	5	 -  | Удалить | \n | Нажмите чтобы удалить '' из списка блоков | xray remove 
+celestial.rrmV_2	java.lang.Object	C90E66B41ECB9B77	0	
+celestial.rrmW_2	celestial.C_try	7D0A82A1F470E7E6	13	nuker | add | remove | delete | clear | list
+celestial.rrmX_2	celestial.C_try	721188656CF86CCD	15	macro | macros | add | remove | delete | clear
+celestial.rrmY_2	celestial.C_try	3D498227F85DCEB9	15	xray | add | remove | delete | clear | list
+celestial.rrmZ_2	java.lang.Object	A96504256FBF02CE	0	
+celestial.rrm_3	celestial.rPm_1	-	0	
+celestial.rrma_3	java.lang.Object	F3CEA11BB455BF3A	0	
+celestial.rrmb_3	java.lang.Object	4B9F5A385FEC5B4F	6	 -  | Удалить | \n | Нажмите чтобы удалить '' из друзей | friend remove  | Всего друзей: 
+celestial.rrmc_3	java.lang.Object	7D5E21D827C0B207	5	 -  | Удалить | \n | Нажмите чтобы удалить '' из списка блоков | nuker remove 
+celestial.rrmd_3	java.lang.Object	6135C5E5D5CF2F30	8	\n | \nНазвание:  | \nКлавиша:  | \nКоманда:  | Макрос # | \nНажмите чтобы удалить
+celestial.rrme_3	java.lang.Object	FDC60F94A9F1C579	0	
+celestial.rrmf_3	celestial.C_try	39A8B7FEE02EDB89	18	way | waypoint | waypoints | gps | add | remove
+celestial.rrmg_3	java.lang.Object	B02C86DA294A17FF	6	Нажмите чтобы удалить '' из вейпоинтов |  | X:  Y:  Z:  | waypoint remove  |  -  | Удалить | \n
+celestial.rrmh_3	celestial.C_try	FBFC02A02E026BAC	3	cleaninv | Команда для очистки инвентаря | > %s%s
+celestial.rrmi_3	java.lang.Object	255566CC7E4351A9	2	SavedItemData(savedSlot=, savedItem=, savedStack=) | Damage
+celestial.rrmj_3	java.lang.Object	37BEDEBC4FE01345	1	Untitled
+celestial.rrmk_3	java.lang.Object	60F3C197127088A2	0	
+celestial.rrml_3	java.lang.Object	96D5310149C9978F	3	, | Не указаны имена для удаления | "
+celestial.rrmm_3	celestial.C_try	9B55B400EA3DF582	16	rct | reconnect | Эта команда не работает на этом сервере | Ошибка! Не подключайтесь так часто, либо укажите сервер в .rct | Не найден текущий режим | Вы не можете использовать эту команду в хабе
+celestial.rrmn_3	java.lang.Object	689C87300E6E0B8F	6	Всего персонала:  | Нажмите чтобы удалить '' из персонала | staff remove  |  -  | Удалить | \n
+celestial.rrmo_3	java.lang.Object	A34CEB2AF818CA0B	0	
+celestial.rrmp_3	java.lang.Object	CFF82EDAFF6834A4	0	
+celestial.rrmq_3	java.lang.Object	9FE26E9D98A87BA7	6	Нажмите чтобы удалить '' из списка префиксов | staffprefix remove  | Всего префиксов:  |  -  | Удалить | \n
+celestial.rrmr_3	java.lang.Object	4810EE9265B8C408	0	
+celestial.rrms_3	celestial.C_try	55F5BF2C2044DCA7	14	friend | friends | add | remove | delete | clear
+celestial.rrmt_3	java.lang.Object	FA743D2528C17901	3	, | Не указаны префиксы для удаления | "
+celestial.rrmu_3	java.lang.Object	6BDEFD8E35EED94C	0	
+celestial.rrmv_3	celestial.C_instanceof	AA41AAE650E1A912	7	report | rep |   | Укажите содержимое репорта | Команда для отправления репортов | > %s%s <содержимое>
+celestial.rrmw_3	celestial.C_try	FC9CBB568EA02286	7	tp | teleport | Данная команда банится на этом сервере | Игрок не найден | Команда для телепорта на указанные координаты | > %s%s <X Y Z> - телепортирует вас на указанные координаты
+celestial.rrmx_3	java.lang.Object	D9DEE876C6AF0995	0	
+celestial.rrmy_3	java.lang.Object	7F4E932FFB97A0AA	3	, | Не указаны префиксы для добавления | "
+celestial.rrmz_3	java.lang.Object	9E4C644BA351D631	0	
+celestial.rrnB_2	java.lang.Object	E37F52F3D363ED3F	0	
+celestial.rrnD_2	java.lang.Object	D14E27331A774E69	0	
+celestial.rrnE_2	java.lang.Object	199DD6205387E28E	0	
+celestial.rrnF_2	java.lang.Object	-	0	
+celestial.rrnG_2	java.lang.Object	9B68F8C7DFDB0D8E	0	
+celestial.rrnH_2	java.lang.Enum	7454FC76FB4DBC2D	6	STRENGTH | SPEED | FIRE_RESISTANCE | Силу | Скорость | Защиту от огня
+celestial.rrnJ_2	java.lang.Object	89C94F422EFFD40B	0	
+celestial.rrnK_2	celestial.rrTF	50A54D114D857EB6	0	
+celestial.rrnL_2	java.lang.Object	-	0	
+celestial.rrnM_2	celestial.Om_1	6220D533527F8CE3	0	
+celestial.rrnN_2	java.lang.Object	B01D2605B6D722AF	0	
+celestial.rrnO_2	java.lang.Object	978CC21FF2AC0681	0	
+celestial.rrnQ_2	java.lang.Object	14C625AAE52650F4	0	
+celestial.rrnR_2	celestial.rrTF	E33CEB21E117CBE1	0	
+celestial.rrnS_2	java.lang.Object	71C996F746B8C028	0	
+celestial.rrnU_2	java.lang.Record	C5E1A65917A479A6	4	attackAuraModule | Здоровье | Дистанция | Поле зрения
+celestial.rrnW_2	java.lang.Object	CDD4EFD603F52672	0	
+celestial.rrnX_2	java.lang.Enum	00172D29047B19EB	3	FALL | ARROW | ENDER_PEARL
+celestial.rrnY_2	celestial.rrTF	F20352B57EB3FB42	0	
+celestial.rrnZ_2	java.lang.Object	-	0	
+celestial.rrn_3	celestial.rPm_1	-	0	
+celestial.rrna_3	celestial.rrnK_2	E4A7712BAF2CA40A	0	
+celestial.rrnb_3	celestial.Om_1	2249E91428D18213	0	
+celestial.rrnd_3	java.lang.Object	5184C83AE7120F4C	0	
+celestial.rrne_3	java.lang.Object	5E4F4DCF25806683	0	
+celestial.rrnh_3	java.lang.Object	F0DFCF595D45E9C8	0	
+celestial.rrni_3	java.lang.Object	F8B9F44DDD56EF41	0	
+celestial.rrnk_3	java.lang.Object	14C4D640955B4011	0	
+celestial.rrnm_3	java.lang.Object	4BD35FA8F2485B8E	0	
+celestial.rrnn_3	java.lang.Object	566B0990B7BDE7D5	0	
+celestial.rrnr_3	java.lang.Object	15AF9E868CEB37ED	0	
+celestial.rrns_3	celestial.Om_1	FC610407C63C53AD	0	
+celestial.rrnu_3	java.lang.Object	B7D579DFC5B98700	0	
+celestial.rrnv_3	java.lang.Object	-	0	
+celestial.rrnx_3	java.lang.Object	252706F30F7BB026	0	
+celestial.rrnz_3	java.lang.Object	54A480DBFF8DD6EE	0	
+celestial.rro_3	celestial.rPm_1	-	0	
+celestial.rrpB_2	celestial.rrpu_3	4A2698314F70FE11	4	Активация | Зелье палладина | зелья палладина | [★] Зелье Палладина
+celestial.rrpC_2	java.lang.Enum	9D1196D43D4F45FF	1	JOINING
+celestial.rrpD_2	java.lang.Enum	082EED9CAA30E7C0	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpE_2	java.lang.Enum	2F5855EEE4C58699	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpF_2	celestial.rrTF	E337D25D5E8D9A5A	2	Пустое выражение | Ошибка при вычислении
+celestial.rrpG_2	celestial.rrpu_3	E9E5154D2268488B	4	Активация | Зелье гнева | зелья гнева | [★] Зелье Гнева
+celestial.rrpH_2	java.lang.Object	C428459E4BC3FB8B	0	
+celestial.rrpI_2	java.lang.Enum	E6D1F43B8D3BF433	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpJ_2	java.lang.Enum	4242BFD5F1BFDD28	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpK_2	java.lang.Object	039635244B332416	0	
+celestial.rrpL_2	celestial.rrTF	1A5D8860E7F8432F	2	  | [⟲ %d:%02d]
+celestial.rrpM_2	celestial.rrpu_3	2BD27E4B528D47D1	4	Активация | Снотворное | снотворного | [★] Снотворное
+celestial.rrpN_2	celestial.rrTF	6C39689F691C038B	7	 навсегда | забанен | навсегда |   | \[♨] (.+) забанен \[Подробнее] | Причина: (.+)
+celestial.rrpO_2	java.lang.Enum	960A0EAC876FB021	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpP_2	java.lang.Enum	54E9F17B828C8908	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpQ_2	java.lang.Object	726AD792D491260B	0	
+celestial.rrpR_2	java.lang.Object	AC020104F37CAE26	0	
+celestial.rrpS_2	java.lang.Enum	98D217ED4AD966DF	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpT_2	java.lang.Enum	C1E328607E98BC98	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpU_2	celestial.rrpi_3	981E4EF6AF9AE03F	3	Активация | Стан | стана
+celestial.rrpV_2	java.lang.Enum	F6A195194DCA6045	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpW_2	java.lang.Enum	DA2B5DA3464C7CBE	4	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN | NO_PLAYER_AROUND
+celestial.rrpX_2	java.lang.Object	9DA16B80629358A8	0	
+celestial.rrpY_2	java.lang.Enum	5B02FE7E073D012A	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpZ_2	java.lang.Object	58C5E3A13B5F8CA7	0	
+celestial.rrp_3	celestial.rPm_1	-	0	
+celestial.rrpa_3	java.lang.Enum	76D40775C7D54802	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpb_3	java.lang.Enum	A45D83750DEDD790	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpc_3	celestial.rrTF	95EB47D93CFB68CD	7	/ah search  | Открыть аукцион\nс предметом который\nна мышке либо в руке | ru_ru | ё | е | \[?(\d+[xх]\d+)]?|[^a-zA-Zа-яА-Я- ]+
+celestial.rrpd_3	java.lang.Enum	E071BD61C0F8CE64	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rrpe_3	java.lang.Object	EFFF65ADBD1B6A69	0	
+celestial.rrpf_3	celestial.rrpi_3	E7C003CDE48E20F4	3	Активация | Взрывная штучка | взрывной штучки
+celestial.rrpg_3	celestial.rrpi_3	B32A0B7900D19A5D	3	Активация | Взрывная трапка | взрывной трапки
+celestial.rrph_3	celestial.rrpu_3	6ACC1178B192982B	8	Активация | Пласт | пласта | [★] Пласт | [★] Новогодний пласт | stratum
+celestial.rrpi_3	celestial.rrTF	-	3	Method celestial/rrpi_3.byte()Lcelestial/rdn_3; is abstract | Method celestial/rrpi_3.throws()Lcelestial/rrIF; is abstract | Method celestial/rrpi_3.protected()Ljava/util/function/Predicate; is abstract
+celestial.rrpj_3	java.lang.Object	C3AB6B0A75C871FE	0	
+celestial.rrpk_3	celestial.rrpu_3	F9A50C0103C0657E	9	Рядом игрок | Активация | Явная пыль | Проверки | явной пыли | Нет игроков поблизости
+celestial.rrpl_3	celestial.rrTF	-	0	
+celestial.rrpm_3	celestial.rrTF	F894EEB9102311D4	5	Отображать информацию\nо шахте в виде боссбара | Произошло обновление шахты | \n • Уровень:  | \n • Осталось:  | %02d
+celestial.rrpn_3	celestial.rrpl_3	56202B335415B731	9	Вы успешно зашли на  гриф | mega | мега | выбор сервера | выбор мира грифа | Вы не находитесь в хабе
+celestial.rrpo_3	celestial.rrpi_3	A49DDD0CCDE483B7	3	Активация | Ком снега | кома снега
+celestial.rrpp_3	celestial.rrpi_3	CAE184B159C980DB	3	Активация | Трапка | трапки
+celestial.rrpq_3	java.lang.Object	EFB97EE5BA188447	0	
+celestial.rrpr_3	celestial.rrpu_3	9D0EF4A7E648196E	3	Активация | Зелье прыгучести | зелья прыгучести
+celestial.rrps_3	celestial.rrpu_3	696E06D95C1BC843	4	Активация | Зелье радиации | зелья радиации | [★] Зелье Радиации
+celestial.rrpt_3	celestial.rrpi_3	632E59388023B15C	4	Активация | Рюкзак | рюкзака | backpack-inventory
+celestial.rrpu_3	celestial.rrTF	-	3	Method celestial/rrpu_3.byte()Lcelestial/rdn_3; is abstract | Method celestial/rrpu_3.throws()Lcelestial/rrIF; is abstract | Method celestial/rrpu_3.protected()Ljava/util/function/Predicate; is abstract
+celestial.rrpv_3	java.lang.Enum	6DE29ABFC98A709F	6	LEGENDARY | Легендарная | MYTHIC | Мифическая | COMMON | Обычная
+celestial.rrpw_3	java.lang.Object	14AF73D2DE267701	0	
+celestial.rrpx_3	celestial.rrpu_3	2A1474CAA8FC9E1D	8	Активация | Трапка | трапки | [★] Трапка | [★] Новогодняя ловушка | trap
+celestial.rrpz_3	celestial.rrTF	B7D665939838E232	5	Выделять предметы на\nаукционе | Выделять если\nнедостаточно денег для\nпокупки | Цвет самого дешёвого\nпредмета | Цвет предмета который\nкупит автобай | Цвет самого дешёвого\nпредмета который купит\nавтобай
+celestial.rrqA_2	java.lang.Object	911D687E383DD2F9	0	
+celestial.rrqB_2	java.lang.Enum	912556400EE7346C	46	  | d. | - | OWNER | owner | создатель
+celestial.rrqD_2	java.lang.Object	9D86C83D23A9F177	0	
+celestial.rrqG_2	java.lang.Object	7A73D96E6BDBD9B3	0	
+celestial.rrqH_2	java.lang.Object	2BEA5EDE0105CB95	0	
+celestial.rrqJ_2	java.lang.Object	-	0	
+celestial.rrqK_2	java.lang.Enum	405BE71EE278EAF2	7	SPAWNER | SHULKER | CHEST | MINECART | DISPENSER | GIFT
+celestial.rrqL_2	java.lang.Object	834E6758DEF053A3	0	
+celestial.rrqM_2	java.lang.Enum	DC0AE1FA689EE0DA	1	INSTANCE
+celestial.rrqN_2	celestial.rrTF	D1ECB0059671341C	0	
+celestial.rrqO_2	java.lang.Object	-	0	
+celestial.rrqP_2	java.lang.Object	ECB39B616F652D7B	0	
+celestial.rrqQ_2	java.lang.Enum	10D45773B94A7113	2	Block not found | INSTANCE
+celestial.rrqR_2	java.lang.Object	BFDD1EBBD686A229	0	
+celestial.rrqS_2	java.lang.Enum	E7B4EEFE12DE0F14	18	ACTIVE | #00ff00 | #7fff7f | Активен | VANISH | #ff0000
+celestial.rrqT_2	java.lang.Object	2FE3BA537A6756EE	0	
+celestial.rrqU_2	java.lang.Object	E3D534AD7DDC5F7E	0	
+celestial.rrqW_2	java.lang.Object	09243D1A9D643A4D	0	
+celestial.rrqX_2	java.lang.Enum	76F0D915FA84DDE8	1	INSTANCE
+celestial.rrqY_2	java.lang.Enum	B8606EA4235C2D86	2	Block not found | INSTANCE
+celestial.rrqZ_2	celestial.rrqN_2	40E181133BA54F96	5	Был найден | Было найдено | Древний обломок | Древних обломка | Древних обломков
+celestial.rrq_3	celestial.rPm_1	-	0	
+celestial.rrqa_3	java.lang.Object	18829DF3C0130682	11	 добавлен в список |  уже есть в списке | Block ESP | Block not found |  удалён из списка |  не найден в списке
+celestial.rrqb_3	java.lang.Object	91984054004F823F	0	
+celestial.rrqc_3	java.lang.Object	9AB036CBF403E4E3	0	
+celestial.rrqd_3	java.lang.Object	-	0	
+celestial.rrqe_3	java.lang.Object	-	0	
+celestial.rrqh_3	java.lang.Object	4450DB597261E93B	12	 добавлен в список персонала |  уже есть в списке персонала | Unique Staff |  удалён из списка персонала |  не найден в списке персонала | Список персонала очищен
+celestial.rrqj_3	java.lang.Object	932740898BB4B33E	0	
+celestial.rrqk_3	celestial.rrqN_2	71614841D34ED3A7	4	Сканирование... | Готово! | Остановлен | Добавьте блоки через команду '.xray'
+celestial.rrqm_3	celestial.rrqk_3	75CBBF45F4CA2570	0	
+celestial.rrqr_3	java.lang.Object	-	0	
+celestial.rrqs_3	java.lang.Object	B2330784E2850BF5	0	
+celestial.rrqv_3	java.lang.Object	AA3D7F4023769509	20	X-Ray:  | Сканирование завершено, найдено:\n | Ошибка при добавлении  | Блок  не найден или является воздухом |  добавлен в список |  уже есть в списке
+celestial.rrqx_3	java.lang.Object	5F57BF9ABD4C0FC3	10	 добавлен в список префиксов |  уже есть в списке префиксов | Unique Prefix |  удалён из списка префиксов |  не найден в списке префиксов | Список префиксов очищен
+celestial.rrqz_3	java.lang.Object	DD7CEA02320B9A64	0	
+celestial.rrrA	java.lang.Object	-	1	Using invalid feature manager (source level: , region: 
+celestial.rrrB	java.lang.Object	-	0	
+celestial.rrrC	java.lang.Object	-	0	
+celestial.rrrD	java.lang.Object	-	0	
+celestial.rrrE	celestial.rrrQ	-	4	leftLow | leftHigh | rightLow | rightHigh
+celestial.rrrF	java.lang.Object	-	31	pillager_outpost | mineshaft | mineshaft_mesa | mansion | jungle_pyramid | desert_pyramid
+celestial.rrrG	celestial.rrrc_1	-	0	
+celestial.rrrH	java.lang.Object	-	7	id | ChunkX | ChunkZ | references | BB | Children
+celestial.rrrI	java.lang.Object	-	2	start_pool | size
+celestial.rrrJ	celestial.rrrQ	-	1	Type
+celestial.rrrK	java.lang.Object	-	21	wall_flat | wall_window | carpet_south_1 | carpet_south_2 | carpet_west_1 | carpet_west_2
+celestial.rrrL	celestial.rrGc_1	-	2	All | Remaining
+celestial.rrrM	java.lang.Object	-	0	
+celestial.rrrN	java.lang.Enum	-	4	OPENING | WOOD_DOOR | GRATES | IRON_DOOR
+celestial.rrrO	celestial.rrrQ	-	1	Mob
+celestial.rrrP	celestial.rrrM	-	0	
+celestial.rrrQ	celestial.rrrn_1	-	1	EntryDoor
+celestial.rrrR	java.lang.Object	-	0	
+celestial.rrrS	celestial.rrrQ	-	1	Chest
+celestial.rrrT	celestial.rrrH	-	0	
+celestial.rrrU	celestial.rrrD	-	9	1x1_b | 1x1_as | 1x2_c_stairs | 1x2_c | 1x2_d_stairs | 1x2_d
+celestial.rrrV	java.lang.Object	-	0	
+celestial.rrrW	celestial.rrrl_1	-	0	
+celestial.rrrX	celestial.rrrc_1	-	0	
+celestial.rrrY	celestial.rrrw_1	-	11	Template | Rot | Mi | woodland_mansion/ | Chest | ChestWest
+celestial.rrrZ	java.lang.Object	-	35	config | id | INVALID | Unknown feature id: {} | ChunkX | ChunkZ
+celestial.rrr_3	java.lang.Object	-	0	
+celestial.rrra_1	celestial.rrrU	-	0	
+celestial.rrrb_1	celestial.rrrQ	-	1	Tall
+celestial.rrrc_1	celestial.rrrQ	-	0	
+celestial.rrrd_1	celestial.rrrx_1	-	0	
+celestial.rrre_1	java.lang.Object	-	0	
+celestial.rrrf_1	celestial.ral_3	-	0	
+celestial.rrrg_1	celestial.rrrD	-	7	1x1_a | 1x1_as | 1x2_a | 1x2_b | 1x2_s | 2x2_a
+celestial.rrrh_1	celestial.rrrQ	-	0	
+celestial.rrri_1	celestial.rrrZ	-	0	
+celestial.rrrj_1	java.lang.Object	-	0	
+celestial.rrrk_1	celestial.rrrQ	-	0	
+celestial.rrrl_1	java.lang.Object	-	0	
+celestial.rrrm_1	celestial.rrrH	-	0	
+celestial.rrrn_1	java.lang.Object	-	4	GD | BB | O | id
+celestial.rrro_1	java.lang.Object	-	0	
+celestial.rrrp_1	celestial.riY_2	-	2	Witch | Cat
+celestial.rrrq_1	celestial.rrrZ	-	0	
+celestial.rrrr_1	celestial.rrrM	-	0	
+celestial.rrrs_1	celestial.rrrQ	-	1	Steps
+celestial.rrrt_1	java.lang.Object	-	107	village/taiga/town_centers | empty | village/taiga/town_centers/taiga_meeting_point_1 | village/taiga/town_centers/taiga_meeting_point_2 | village/taiga/zombie/town_centers/taiga_meeting_point_1 | village/taiga/zombie/town_centers/taiga_meeting_point_2
+celestial.rrru_1	celestial.rrrZ	-	0	
+celestial.rrrv_1	java.lang.Object	-	0	
+celestial.rrrw_1	celestial.rrrn_1	-	7	TPX | TPY | TPZ | mode | metadata | final_state
+celestial.rrrx_1	celestial.rrrQ	-	1	Source
+celestial.rrry_1	celestial.rrrH	-	0	
+celestial.rrrz_1	celestial.rrrQ	-	2	Left | Right
+celestial.rrsA_2	java.lang.Object	-	6	straight_trunk_placer | forking_trunk_placer | giant_trunk_placer | mega_jungle_trunk_placer | dark_oak_trunk_placer | fancy_trunk_placer
+celestial.rrsB_2	celestial.rrsE_2	-	0	
+celestial.rrsC_2	java.lang.Object	-	0	
+celestial.rrsD_2	java.lang.Object	-	0	
+celestial.rrsE_2	java.lang.Object	-	16	config | id_default | mountain | shattered_savanna | gravelly_mountain | giant_tree_taiga
+celestial.rrsF_2	celestial.rrsv_3	-	0	
+celestial.rrsG_2	java.lang.Object	-	3	top_material | under_material | underwater_material
+celestial.rrsH_2	celestial.rrsV_2	-	0	
+celestial.rrsI_2	it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet	-	0	
+celestial.rrsJ_2	celestial.rrsk_3	-	1	probability
+celestial.rrsK_2	celestial.rrsR_2	-	0	
+celestial.rrsL_2	celestial.rrsN_2	-	0	
+celestial.rrsM_2	celestial.rrsE_2	-	0	
+celestial.rrsN_2	java.lang.Object	-	3	base_height | height_rand_a | height_rand_b
+celestial.rrsO_2	celestial.rrSV	-	0	
+celestial.rrsP_2	celestial.rrsE_2	-	0	
+celestial.rrsQ_2	java.lang.Object	-	0	
+celestial.rrsR_2	celestial.rqz_3	-	0	
+celestial.rrsS_2	celestial.rrsE_2	-	0	
+celestial.rrsT_2	java.lang.Object	-	1	Method celestial/rrsT_2.class(Lcelestial/rjh_3;Z)V is abstract
+celestial.rrsU_2	celestial.rrsj_3	-	0	
+celestial.rrsV_2	celestial.rrsw_3	-	0	
+celestial.rrsW_2	java.lang.Object	-	5	trunk_vine | leave_vine | cocoa | beehive | alter_ground
+celestial.rrsX_2	celestial.rrsk_3	-	1	provider
+celestial.rrsY_2	java.lang.Object	-	0	
+celestial.rrsZ_2	celestial.rrsN_2	-	0	
+celestial.rrs_3	celestial.rrr_3	-	0	
+celestial.rrsa_3	java.lang.Object	-	0	
+celestial.rrsb_3	celestial.rrsE_2	-	0	
+celestial.rrsc_3	celestial.rrsN_2	-	0	
+celestial.rrsd_3	celestial.rrsk_3	-	0	
+celestial.rrse_3	java.lang.Object	-	1	n/a
+celestial.rrsf_3	it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap	-	0	
+celestial.rrsg_3	celestial.roH_2	-	0	
+celestial.rrsh_3	java.lang.Object	-	0	
+celestial.rrsi_3	java.lang.Object	-	0	
+celestial.rrsj_3	java.lang.Object	-	0	
+celestial.rrsk_3	java.lang.Object	-	0	
+celestial.rrsl_3	java.lang.Object	-	0	
+celestial.rrsm_3	java.lang.Object	-	0	
+celestial.rrsn_3	java.lang.Object	-	0	
+celestial.rrso_3	celestial.rrsV_2	-	1	*
+celestial.rrsp_3	celestial.rrsj_3	-	0	
+celestial.rrsq_3	java.lang.Object	-	0	
+celestial.rrsr_3	celestial.rrsE_2	-	0	
+celestial.rrss_3	celestial.rrsM_2	-	0	
+celestial.rrst_3	java.lang.Enum	-	1	INSTANCE
+celestial.rrsu_3	celestial.rrsN_2	-	0	
+celestial.rrsv_3	celestial.rrsN_2	-	0	
+celestial.rrsw_3	java.lang.Object	-	1	Level count must be < 254.
+celestial.rrsx_3	celestial.rrsk_3	-	1	probability
+celestial.rrsy_3	celestial.rrsR_2	-	0	
+celestial.rrsz_3	celestial.rrsk_3	-	0	
+celestial.rrtA_2	java.lang.Object	-	0	
+celestial.rrtB_2	java.lang.Object	6317109935847025	1	Unknown packet: 
+celestial.rrtC_2	celestial.rrtm_3	24C7F78667808F34	0	
+celestial.rrtD_2	java.lang.Object	DA626E66C5C2AFCF	0	
+celestial.rrtE_2	java.lang.Object	29816BF2B87DC2FD	0	
+celestial.rrtF_2	java.lang.Object	A607C23A21E95712	0	
+celestial.rrtG_2	java.lang.Object	F44E9BBECC54422F	0	
+celestial.rrtH_2	celestial.rrtm_3	2CBB2EDE7DACF54E	0	
+celestial.rrtI_2	java.lang.Object	18772C9D1687BEB5	0	
+celestial.rrtJ_2	celestial.rrtO_2	5BF26DEDA25A6624	1	celestial/images/notification/danger.png
+celestial.rrtK_2	java.lang.Enum	D6AECE7EC35EE18C	3	OLD | SIMPLE | MODERN
+celestial.rrtL_2	java.lang.Object	-	0	
+celestial.rrtM_2	java.lang.Object	2C9F376CA81CF4DC	0	
+celestial.rrtN_2	celestial.rrwI_2	F1DEF1523C7BD79D	0	
+celestial.rrtO_2	java.lang.Object	FA4955D072267E6F	0	
+celestial.rrtP_2	java.lang.Enum	C41A1958E3A9D1C2	2	CLIENT | SERVER
+celestial.rrtQ_2	celestial.rrtO_2	FB5E21C27047C9E5	1	celestial/images/notification/success.png
+celestial.rrtR_2	java.lang.Object	C3990D96FBA84D24	9	[a-zA-Zа-яА-Я]+ | [0-9]+ | [a-zA-Zа-яА-Я0-9]+ | [a-zA-Z0-9]+ | [a-zA-Zа-яА-Я0-9 ]+ | [\wа-яА-Я0-9-!@#$%^&~*<>,/";\[\]{}()_+` ]+
+celestial.rrtS_2	java.lang.Object	11D7381FDB9B6E13	0	
+celestial.rrtT_2	celestial.rrtm_3	28E5BD10B96CEB46	1	?
+celestial.rrtU_2	java.lang.Record	7CF24F44D9FFD723	1	isValid;errorMessage
+celestial.rrtV_2	celestial.rrtw_3	E82B441E201B5F1F	1	swap_modes
+celestial.rrtW_2	java.lang.Object	E807FCFE12AE894C	0	
+celestial.rrtX_2	java.lang.Enum	06959728A6362540	3	SUCCESS | ERROR | INFO
+celestial.rrtY_2	celestial.rrZN	8C04AF2672F758D7	3	| | celestial/images/search.png | minecraft
+celestial.rrtZ_2	java.lang.Object	96C6E8A5357AED74	0	
+celestial.rrt_3	java.lang.Object	-	1	RetryMarker{, previousAttemptAt=, nextScheduledAttemptAt=, currentDelay=}
+celestial.rrta_3	java.lang.Enum	F3BDE6EAC73BD387	2	KEY_TYPED | FOCUS_LOST
+celestial.rrtb_3	java.lang.Enum	9CF201ECA04F10C8	2	READY | RECONNECTING
+celestial.rrtc_3	java.lang.Object	-	0	
+celestial.rrtd_3	celestial.rrtO_2	31A8F2159E6E7A28	2	minecraft | celestial/images/notification/info.png
+celestial.rrte_3	java.lang.Object	22E8BCB312A337B2	0	
+celestial.rrtf_3	java.lang.Object	-	0	
+celestial.rrth_3	java.lang.Enum	61BEAC280552208D	1	INSTANCE
+celestial.rrti_3	java.lang.Object	A6654BD30B4937CE	0	
+celestial.rrtj_3	celestial.rrtt_3	0C01BA55B5C1A259	0	
+celestial.rrtk_3	celestial.rrtd_3	1A39299A6A9082D1	0	
+celestial.rrtl_3	celestial.rrtm_3	996032D416D14BB8	0	
+celestial.rrtm_3	java.lang.Object	5A1F5FAA22616730	0	
+celestial.rrtn_3	java.lang.Object	-	0	
+celestial.rrto_3	java.lang.Object	00D34E96F0D623A6	0	
+celestial.rrtp_3	celestial.rrtm_3	AE87D7B43F359D4B	1	.0
+celestial.rrtq_3	celestial.rrtm_3	0C807A2EB50FAAA2	0	
+celestial.rrtr_3	java.lang.Object	-	0	
+celestial.rrts_3	java.lang.Enum	12C90E684621617A	3	HAS | DOES_NOT_HAVE | FAILED_TO_CHECK
+celestial.rrtt_3	celestial.rrtm_3	31B7B18B45EEE98A	0	
+celestial.rrtu_3	java.lang.Object	C6E4A1C85364A156	0	
+celestial.rrtv_3	java.lang.Object	CC2147C1D007F7D6	0	
+celestial.rrtw_3	celestial.rrtt_3	25358C6A208EF4DA	0	
+celestial.rrtx_3	celestial.rrtO_2	DCD52C89D5D7560E	2	minecraft | celestial/images/notification/error.png
+celestial.rrty_3	celestial.rrtm_3	34CDAD6D4973CE71	2	Конфиг '' загружен | Load
+celestial.rrtz_3	java.lang.Enum	9F8754C4D44712C3	3	ENABLED | DISABLED | BIND_CHANGED
+celestial.rruA	celestial.rruu_1	4C93C0B1EEC2E02E	0	
+celestial.rruB	java.lang.Object	7E5BAA30AE5E6902	0	
+celestial.rruC	java.lang.Object	2713281284C37BDE	0	
+celestial.rruD	java.lang.Enum	B790ED113DCBD8EB	3	# | Неверный цвет, возможно вы забыли добавить # перед hex кодом | INSTANCE
+celestial.rruE	java.lang.Object	0DEE36B9B0455902	0	
+celestial.rruF	java.lang.Object	E085879E7C19DF08	0	
+celestial.rruG	java.lang.Object	-	0	
+celestial.rruH	celestial.rrup_1	1B6BD418BDA713F1	0	
+celestial.rruI	java.lang.Object	EA278F5986A509E4	0	
+celestial.rruJ	java.lang.Object	E5930152CAD59316	0	
+celestial.rruK	java.lang.Enum	C79B4F4F9F47EDBC	30	RANDOM | random | GREEN | green | RED | red
+celestial.rruL	java.lang.Object	647A1AB7F97E6EA7	0	
+celestial.rruM	celestial.Tf_1	26EDB3719A7647CD	0	
+celestial.rruN	java.lang.Enum	9934DBFCC5562D83	10	ADDITION | [+] | IMPROVEMENT | [*] | RENAME | [~]
+celestial.rruO	java.lang.Object	-	0	
+celestial.rruP	java.lang.Object	-	0	
+celestial.rruQ	java.lang.Object	7BFDFE5199225600	0	
+celestial.rruR	java.lang.Object	8E25E2B1E3FFF95A	0	
+celestial.rruS	java.lang.Object	BF5687DF463F58F8	0	
+celestial.rruT	java.lang.Object	-	0	
+celestial.rruU	java.lang.Object	E482538B0F3B18D2	5	Нажмите чтобы удалить '' из списка блоков | blockesp remove  |  -  | Удалить | \n
+celestial.rruV	java.lang.Object	E68F3D6D661DCB5A	0	
+celestial.rruW	java.lang.Object	2E1B4D1D664BF3EE	0	
+celestial.rruX	java.lang.Object	149C9611AB9CF56D	0	
+celestial.rruY	java.lang.Enum	29AAD74BCD085CB6	2	Неизвестный блок:  | INSTANCE
+celestial.rruZ	java.lang.Object	43021837F1FFE2A3	0	
+celestial.rru_3	celestial.rPm_1	-	0	
+celestial.rrua_1	celestial.C_try	B08C7818E340D53E	16	duel | blacklist | add | remove | delete | note
+celestial.rrub_1	java.lang.Object	252EA27FE92B32BA	1	Vector2 [x=, y=]
+celestial.rruc_1	java.lang.Enum	F6E2CF009A353BCC	39	1.1 | 25/05/2026 | Добавлен режим "SpookyTime" в AttackAura | Самая лучшая и быстрая AttackAura среди всех клиентов | Добавлен режим "SpookyTime" в NoSlow | Добавлен режим "SpookyTime" в KeepSprint
+celestial.rrud_1	java.lang.Object	3D7961428B9EFD1D	0	
+celestial.rrue_1	java.lang.Object	0C51D826C94FD052	0	
+celestial.rruf_1	celestial.C_try	169E1CD68BAF664A	7	bind | resetall | list | resetall, list | Команда для настройки биндов | > %s%s resetall - сбрасывает все бинды на дефолтные значения
+celestial.rrug_1	celestial.C_try	849A603A5DDA0EFF	13	blockesp | add | remove | delete | clear | list
+celestial.rruh_1	java.lang.Object	2728360F28BC8747	0	
+celestial.rrui_1	java.lang.Object	B87B79FC0FF331FA	2	, |  
+celestial.rruj_1	java.lang.Object	365202F65EA00C8E	4	Нажмите чтобы сбросить бинд у '' |  -  | Сбросить | \n
+celestial.rruk_1	java.lang.Object	327440815B97890F	0	
+celestial.rrul_1	java.lang.Enum	9C3AD9F5D5D8C8C7	2	TO_DARKER | TO_BRIGHTER
+celestial.rrum_1	java.lang.Object	-	0	
+celestial.rrun_1	celestial.rruu_1	34BA663A817B92BC	0	
+celestial.rruo_1	java.lang.Object	9CEDAC53262F55CE	0	
+celestial.rrup_1	celestial.rruu_1	0586F24D58C64B96	0	
+celestial.rruq_1	java.lang.Object	-	0	
+celestial.rrur_1	java.lang.Enum	A0FD926C210A34FC	2	BLOCKY | SMOOTH
+celestial.rrus_1	java.lang.Enum	81882E3F27883B1B	2	NONE | WAVES
+celestial.rrut_1	celestial.C_try	FE45756AA92AFA22	6	autobuy | save | reload | Команда для работы с авто. покупкой | > %s%s save - сохраняет настройку предметов авто. покупки | > %s%s reload - перезагружает настройку предметов для авто. покупки
+celestial.rruu_1	java.lang.Object	6E0034F91995D7C7	0	
+celestial.rruv_1	java.lang.Object	3507BE0DD23CE85F	1	Bound(x=, y=, width=, height=)
+celestial.rruw_1	java.lang.Object	3450239E5964F711	0	
+celestial.rrux_1	java.lang.Object	5CC67448DD70144B	1	Vector2 [x=, y=]
+celestial.rruy_1	celestial.rrun_1	7EAF2F903793CBE5	0	
+celestial.rruz_1	java.lang.Object	822C8855B2389F71	0	
+celestial.rrvA	java.lang.Object	C2F5885B3BCC819E	0	
+celestial.rrvB	celestial.core.GuiComponent	C93BEAB227186C79	0	
+celestial.rrvC	java.lang.Object	EC9EFF8E81A9960C	0	
+celestial.rrvD	java.lang.Object	084D556877237388	0	
+celestial.rrvE	java.lang.Object	-	0	
+celestial.rrvF	java.lang.Object	DFB3DDE5799BFA20	9	Макрос  добавлен в список | Макрос  не найден | Макрос  удалён из списка | Макрос  не найден в списке | Макрос  уже есть в списке | Macro
+celestial.rrvH	java.util.LinkedList	0C04585C7815A045	0	
+celestial.rrvI	java.lang.Object	-	0	
+celestial.rrvJ	celestial.rrZN	51424B2880562770	3	/celestial/ | Celestial | Выйти
+celestial.rrvK	celestial.rrFl_1	C073B11F3C367FD7	5	Preview Cooldown | **:** | ё | е | [^a-zA-Zа-яА-Я- ]+
+celestial.rrvL	celestial.vB_2	C45B930CC8F101CC	7	Build | :  |  ( | ) | 1.1 |  
+celestial.rrvM	celestial.rrtN_2	01339C4F9A941EDE	1	AutoBuySettingPopUp
+celestial.rrvN	java.lang.Object	B1E219BFA6D90BAA	0	
+celestial.rrvO	celestial.rrtN_2	FFC21625593BB13C	4	Бинд | Выкл. при флаге | disable_on_flag | ModuleMiscSettingPopUp
+celestial.rrvP	java.lang.Enum	D74905B53FD7FCCE	48	PURPLE_BLUE | Фиолетово-голубой | CANDY | Конфетный | LILAC | Сиреневый
+celestial.rrvQ	java.lang.Object	1247706DEA4815DC	0	
+celestial.rrvR_1	celestial.rrvj_1	23F99CE4B9006493	0	
+celestial.rrvS	java.lang.Object	12D98FB5AC5C3500	0	
+celestial.rrvT	java.lang.Object	0BB4DCDA71447A98	1	2
+celestial.rrvU	java.lang.Object	-	0	
+celestial.rrvV	java.lang.Object	C4BDE9133A42C865	0	
+celestial.rrvW	java.lang.Object	E948186BE7CBAA9E	18	Set content or add at least one EmbedObject | content | username | title | description | url
+celestial.rrvX	celestial.rrtN_2	1FE5759E4DECF43E	12	setup_color | Цвет | ColorPickerPopUp | #%08X | #%06X | Успешно!
+celestial.rrvY	celestial.Pv_1	AFACF24C0B4231BF	0	
+celestial.rrvZ	java.lang.Enum	859A60FA13DAB1E0	1	INSTANCE
+celestial.rrv_3	celestial.rrF_2	-	0	
+celestial.rrva_1	celestial.Pv_1	FE05C5093CA8C954	0	
+celestial.rrvc_1	java.lang.Object	376FF3EF6252150B	15	{ | : | [ | , | ] | }
+celestial.rrvd_1	java.lang.Enum	1D55B59E858B4854	1	INSTANCE
+celestial.rrve_1	java.lang.Object	A3598D216CA93F5D	0	
+celestial.rrvf_1	java.lang.Object	D02FA3A5728CA5C7	4	Все бинды были сброшены | Binds | Нет забинженных модулей | Бинд модуля  сброшен
+celestial.rrvg_1	java.lang.Object	4A36E75AA7A0F11E	0	
+celestial.rrvh_1	celestial.rrtN_2	812EE6E0B621FDEC	1	ModuleSettingPopUp
+celestial.rrvi_1	celestial.rrvj_1	CD3C574C4B5C4A05	7	Item Keybinds | Q | W | E | R | T
+celestial.rrvj_1	celestial.rrtN_2	E81D6AC689A56B73	2	Центрирование включено | Центрирование выключено
+celestial.rrvk_1	java.lang.Object	72B853470BC550FC	0	
+celestial.rrvl_1	org.apache.commons.lang3.tuple.MutablePair	7164F8E304407F1C	0	
+celestial.rrvm_1	java.lang.Object	E77E339EF84D1498	0	
+celestial.rrvn_1	java.lang.Object	6B755ED449AEEFAC	0	
+celestial.rrvo_1	celestial.rrvR_1	5637C33258A222C8	1	Cooldowns
+celestial.rrvs_1	java.lang.Object	-	0	
+celestial.rrvu_1	java.lang.Enum	F4A0087FC35EE349	49	Celestial Audit | IP -  | query | , Country -  | country | , City - 
+celestial.rrvv_1	java.lang.Object	-	0	
+celestial.rrvw_1	java.lang.Enum	59E036AF0FD2061B	1	INSTANCE
+celestial.rrvx_1	java.lang.Object	1B1BEB494C18B2DD	0	
+celestial.rrvy_1	celestial.cG_2	CB65CCBEB433C93E	0	
+celestial.rrvz_1	java.lang.Object	36CBE45FBF73C269	0	
+celestial.rrwA_2	celestial.rrwp_3	28C2D9819F4699AD	3	FunTime | mc.funtime.su | Most Popular
+celestial.rrwB_2	java.lang.Object	1A5A91AC2672F5DB	0	
+celestial.rrwC_2	celestial.rrwp_3	6E7377D0B6217193	3	Infinity HVH | cel.infinityhvh.com | Favorites
+celestial.rrwD_2	java.lang.Object	9BE5F45E543EF8AD	6	pos1 | pos2 | selection | x | y | z
+celestial.rrwE_2	java.lang.Enum	7B08F6BF04EBCB8F	9	TOP_LEFT | TOP_CENTER | TOP_RIGHT | MIDDLE_LEFT | CENTER | MIDDLE_RIGHT
+celestial.rrwF_2	celestial.rrwp_3	E118801BC8A98CCD	3	Bravo HVH | celestial.bravohvh.fun | Favorites
+celestial.rrwG_2	java.lang.Object	9B3AB50927543CD9	0	
+celestial.rrwH_2	celestial.rrwp_3	6A4B3195CC0C0BD1	3	ReallyWorld | mc.reallyworld.ru | Most Popular
+celestial.rrwI_2	java.lang.Object	3DD9EE8EC3A96B61	0	
+celestial.rrwJ_2	java.lang.Object	EA394CAC71A711D4	4	ui.proxyserver.ping.pinging | ui.proxyserver.err.cantConnect | ui.proxyserver.err.cantPing | Server Pinger #%d
+celestial.rrwK_2	java.lang.Object	-	0	
+celestial.rrwL_2	celestial.rrwp_3	CA507610E9D4AEB6	3	Clear World | online8.clearworld.pw | Favorites
+celestial.rrwM_2	java.lang.Object	C355F894EC55FC53	0	
+celestial.rrwN_2	java.lang.Object	7FAB3D203CE8E08C	8	proxy | proxies.json | Error creating proxies.json file | UTF-8 | proxy-enabled | accounts
+celestial.rrwO_2	java.lang.Object	BD9B8080D5BA2380	0	
+celestial.rrwP_2	celestial.rrwB_2	-	0	
+celestial.rrwQ_2	celestial.rrwk_3	D0D307D03D7B75E8	2	3b01930b-1b2c-2948-a912-07ff6e2346ee | 2c4b7b7d-f822-2d7f-9ae9-929891fcac08
+celestial.rrwR_2	java.lang.Object	216FBE1657266FD2	2	creeperfarm | .celka
+celestial.rrwS_2	java.lang.Object	AE5292B4F60B42F7	0	
+celestial.rrwT_2	java.lang.Object	-	1	Error parsing LocalDateTime: 
+celestial.rrwU_2	java.lang.Object	9B78B5593F77F354	2	misc | .celka
+celestial.rrwW_2	java.lang.Enum	28922FA3EE6E8855	1	INSTANCE
+celestial.rrwX_2	java.lang.Object	7A6FFFA823878E56	1	...
+celestial.rrwY_2	java.lang.Object	80238E6798A5A233	4	.celka | creeperfarm | .celka | autocfg
+celestial.rrwZ_2	java.lang.Object	B9FA51D50A02F15E	1	none
+celestial.rrw_3	celestial.rPm_1	-	0	
+celestial.rrwa_3	celestial.rrwU_2	23162DAA97FB9E4D	7	account | lastAccount | uuid | name | authType | accessToken
+celestial.rrwb_3	java.lang.Object	D0167C2E94991288	2	ПКМ - Отключить центрирование | ПКМ - Включить центрирование
+celestial.rrwc_3	com.google.gson.reflect.TypeToken	-	0	
+celestial.rrwd_3	io.netty.channel.ChannelInitializer	C487FE7D55F5179A	7	timeout | splitter | decoder | prepender | encoder | packet_handler
+celestial.rrwe_3	java.lang.Object	1B8637835E3EEB46	1	.celka
+celestial.rrwf_3	java.lang.Object	-	0	
+celestial.rrwg_3	java.lang.Object	-	0	
+celestial.rrwh_3	java.lang.Object	82F94F9C3B37F99E	0	
+celestial.rrwi_3	java.lang.Object	BB4044F00B2744AA	0	
+celestial.rrwj_3	java.lang.Object	-	0	
+celestial.rrwk_3	celestial.Pv_1	9BD0152FFB3BB95E	0	
+celestial.rrwl_3	celestial.rrwp_3	EB55220FBFB88725	3	Meta HVH | cel.MetaHVH.space | Favorites
+celestial.rrwm_3	java.lang.Object	59993631C00696D4	2	SOCKS5 | Proxy: 
+celestial.rrwn_3	celestial.rrwp_3	44B38D1A8C1B5031	3	HolyWorld | mc.holyworld.ru | Most Popular
+celestial.rrwo_3	java.lang.Object	B48CDF5D37437BA6	6	Конфиг   | добавлен | удалён | загружен | сохранён | не существует
+celestial.rrwp_3	celestial.Ak_1	3642C94C2E32CDC2	1	UniqueServerData{color=, category='', expirationDate=}
+celestial.rrwq_3	java.lang.Enum	E67DC87A05458554	8	Error parsing JSON data:  | Error adding server :  | Error fetching data:  | Failed to load servers:  | https://pastebin.com/raw/wGRRZUVV | GET
+celestial.rrwr_3	java.lang.Object	-	0	
+celestial.rrws_3	java.lang.Object	447E6678035AD3FE	0	
+celestial.rrwt_3	java.lang.Object	-	0	
+celestial.rrwu_3	java.lang.Object	7D440E475EDA4B49	3	SOCKS5 | SOCKS4 | :
+celestial.rrwv_3	celestial.vm_3	71A1519D2C3A04FB	20	: | ui.proxyserver.options.invalidIpPort | ui.proxyserver.options.proxyType | ui.proxyserver.options.auth | ui.proxyserver.options.ipPort | ui.proxyserver.auth.id
+celestial.rrww_3	java.lang.Object	497594120857EBFF	0	
+celestial.rrwx_3	java.lang.Object	7EC5EB1C26194C41	3	ui.proxyserver.ping.showPing | multiplayer.status.finished | ui.proxyserver.err.cantPingReason
+celestial.rrwy_3	celestial.rrwp_3	BC03BBF3474D62F9	3	Snow HVH | mc.snowhvh.ru | Favorites
+celestial.rrwz_3	java.lang.Object	DBB40A4788E47680	0	
+celestial.rrxA_2	java.lang.Object	-	0	
+celestial.rrxB_2	java.lang.Object	-	1	(Reflector) Class not present: 
+celestial.rrxC_2	java.lang.Object	-	0	
+celestial.rrxD_2	java.lang.Object	-	1	, A: , B: , flips: [], changed: []
+celestial.rrxE_2	java.lang.Object	-	0	
+celestial.rrxF_2	java.lang.Object	-	0	
+celestial.rrxG_2	java.lang.Object	-	3	(Reflector) Method not present: . | (Reflector) More than one method found: . | (Reflector)  - 
+celestial.rrxH_2	java.lang.Object	-	7	Invalid range:  | Invalid count:  <>  | Invalid size:  <>  | Copy VBO range | Expand VBO | Copy VBO: 
+celestial.rrxI_2	celestial.yt_3	-	0	
+celestial.rrxJ_2	java.lang.Object	-	1	Missing value at index: 
+celestial.rrxK_2	java.lang.Object	-	4	FBS  depth | FBS  color | [Shaders] Error creating framebuffer: , status:  | Framebuffer created: 
+celestial.rrxL_2	java.lang.Object	-	0	
+celestial.rrxM_2	java.lang.Object	-	0	
+celestial.rrxN_2	java.lang.Object	-	0	
+celestial.rrxO_2	celestial.rfl_3	-	0	
+celestial.rrxP_2	java.lang.Object	-	1	[OptiFine] 
+celestial.rrxQ_2	java.lang.Object	-	1	enabled: , mode: 
+celestial.rrxR_2	java.lang.Object	-	0	
+celestial.rrxS_2	java.lang.Object	-	1	(Reflector) Constructor not present: , params: 
+celestial.rrxT_2	java.lang.Object	-	0	
+celestial.rrxU_2	java.lang.Object	-	0	
+celestial.rrxV_2	java.lang.Object	-	1	textureUnit: , location: , glTextureId: 
+celestial.rrxW_2	java.lang.Object	-	1	enabled: , func: , ref: 
+celestial.rrxX_2	celestial.rrWy_1	-	0	
+celestial.rrxY_2	java.lang.Object	-	3	Too many draw buffers, mapping:  | N | : , mapping: , glDrawBuffers: 
+celestial.rrxZ_2	java.lang.Object	-	0	
+celestial.rrx_3	celestial.rPm_1	-	0	
+celestial.rrxa_3	java.lang.Object	-	0	
+celestial.rrxb_3	java.lang.Object	-	0	
+celestial.rrxc_3	java.lang.Object	-	0	
+celestial.rrxd_3	java.lang.Object	-	0	
+celestial.rrxe_3	java.lang.Object	-	0	
+celestial.rrxf_3	java.lang.Object	-	1	name: , id: 
+celestial.rrxg_3	java.lang.Object	-	0	
+celestial.rrxh_3	java.lang.Object	-	10	alpha | add | subtract | multiply | dodge | burn
+celestial.rrxi_3	java.lang.Object	-	0	
+celestial.rrxj_3	java.lang.Object	-	1	textureUnit: , path: , glTextureId: 
+celestial.rrxk_3	java.lang.Object	-	0	
+celestial.rrxl_3	java.lang.Object	-	0	
+celestial.rrxm_3	java.lang.Object	-	0	
+celestial.rrxn_3	java.lang.Object	-	0	
+celestial.rrxo_3	java.lang.Object	-	9	[Shaders] Delayed loading of entity mappings after resources are loaded | /shaders/entity.properties | [Shaders] Parsing entity mappings:  | Shaders | entity. | [Shaders] Invalid entity ID: 
+celestial.rrxp_3	java.lang.Object	-	9	Method celestial/rrxp_3.byte(II)Lcelestial/Ok_1; is abstract | Method celestial/rrxp_3.class(FFF)Lcelestial/Ok_1; is abstract | Method celestial/rrxp_3.class()V is abstract | Method celestial/rrxp_3.class(I)Lcelestial/Ok_1; is abstract | Method celestial/rrxp_3.class(II)Lcelestial/Ok_1; is abstract | Method celestial/rrxp_3.class(FF)Lcelestial/Ok_1; is abstract
+celestial.rrxq_3	java.lang.Object	-	0	
+celestial.rrxr_3	java.lang.Object	-	237	 static | *** Exception outside of method *** | Method deactivated:  | *** IllegalArgumentException *** | Method:  | Object: 
+celestial.rrxs_3	java.lang.Object	-	0	
+celestial.rrxt_3	java.lang.Object	-	28	[Shaders] Delayed loading of block mappings after resources are loaded | /shaders/block.properties | [Shaders] Parsing block mappings:  | Shaders | layer. | block.
+celestial.rrxu_3	java.lang.Object	-	0	
+celestial.rrxv_3	celestial.rrWy_1	-	0	
+celestial.rrxw_3	celestial.yt_3	-	0	
+celestial.rrxx_3	java.lang.Object	-	1	Not supported
+celestial.rrxy_3	java.lang.Object	-	0	
+celestial.rrxz_3	java.lang.Object	-	1	enabled: , src: , dst: , srcAlpha: , dstAlpha: 
+celestial.rryA	celestial.rrTF	0B83D5F044448667	7	Режим '' не найден | /duel  | Выбор режима | Тотемы | Выбор набора (1/1) | Настройка поединка
+celestial.rryB	java.lang.Object	8D141E1E2C7208AE	0	
+celestial.rryC	celestial.rrTF	C7CC8840B42F3582	1	эндер жемчуга
+celestial.rryD	java.lang.Enum	452AFAD1D742496F	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rryE	java.lang.Object	912BADA3C6E2ABC1	0	
+celestial.rryF	java.lang.Enum	E46172D00622144B	3	VALID | FRIEND | BLACKLISTED
+celestial.rryH	java.lang.Enum	AE341FE8F8AD9178	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rryI	java.lang.Enum	3293F63B0EBCFD03	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rryJ	celestial.rrTF	A438BC021B7E7259	1	/home
+celestial.rryK	java.lang.Object	E01BD3731D05230B	0	
+celestial.rryL	celestial.rryv_1	D617EEBDE0BE690F	0	
+celestial.rryN	java.lang.Object	25E7362075934DD0	0	
+celestial.rryO	java.lang.Object	38B913F7A8EBA9E8	0	
+celestial.rryP	celestial.rryB	74C00CD045BE3C18	1	 пласт
+celestial.rryQ	celestial.rrTF	D46A470051111C9C	35	Дуэль началась | Игрок '' является вашим другом | Найден игрок в чёрном списке:  | [Block] | Найден игрок '' | duel blacklist add  
+celestial.rryR	celestial.rrpu_3	B5C0E479EA2960D5	9	Рядом игрок | Активация | Огненный смерч | Проверки | огненного смерча | Нет игроков поблизости
+celestial.rryS	celestial.rryB	16C5762BF5387BB4	1	 трапка
+celestial.rryT	java.lang.Enum	299DA59576F1457F	5	PAY | B | AH_SELL | CLAN_WITHDRAW | CLAN_INVEST
+celestial.rryU	celestial.rrpu_3	848CE5658B14F7B3	8	Активация | Только если есть плохие\nэффекты | Божья аура | божьей ауры | Нет плохих эффектов, божья аура не будет использована | [★] Божья аура
+celestial.rryV	celestial.rrpu_3	860B245FB32B7733	4	Активация | Хлопушка | хлопушки | [★] Хлопушка
+celestial.rryW	java.lang.Object	11FA3E3267C8FBE9	9	'' не найден в чёрном списке |  добавлен в чёрный список |  уже есть в чёрном списке | Duel Blacklist |  удалён из чёрного списка |  не найден в чёрном списке
+celestial.rryX	celestial.rrTF	E4CD380060C61C39	0	
+celestial.rryY	java.lang.Enum	1605A55B03F90B9D	4	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN | NO_PLAYER_AROUND
+celestial.rryZ	celestial.rryv_1	16F344DBA1675167	0	
+celestial.rry_3	celestial.rre_3	-	0	
+celestial.rrya_1	celestial.rrpu_3	73816AABE3F2AB0F	4	Активация | Святая вода | святой воды | [★] Святая вода
+celestial.rryc_1	java.lang.Enum	EEC3F3E29A72866A	2	SELECT_TEAMMATES | START_SEARCH
+celestial.rryd_1	java.lang.Enum	1CAA778EAEA0BD06	1	INSTANCE
+celestial.rrye_1	java.lang.Enum	65C8E8BA83C8E74B	4	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN | NO_BAD_EFFECTS
+celestial.rryf_1	celestial.rrpu_3	A1061A72FA7CE9A2	9	Рядом игрок | Активация | Дезориентация | Проверки | дезориентации | Нет игроков поблизости
+celestial.rryg_1	java.lang.Enum	288EBCDAC80F936D	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rryi_1	java.lang.Enum	21F9638978D64B11	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rryj_1	java.lang.Enum	69F9260CECEAA9B3	4	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN | NO_PLAYER_AROUND
+celestial.rryk_1	java.lang.Object	8F97A5B17307031A	0	
+celestial.rryl_1	java.lang.Enum	5CF910E4FACC9DD4	1	WAITING
+celestial.rrym_1	celestial.rryv_1	69BF1EB9C0F2A8C9	0	
+celestial.rryo_1	celestial.rrpu_3	430CF5BA55722081	6	Активация | Снежок заморозка | снежка заморозки | [★] Снежок заморозка | freezeball | spooky-item
+celestial.rryp_1	java.lang.Enum	0508F712C91D254D	3	SUCCESS | ITEM_NOT_FOUND | ITEM_HAS_COOLDOWN
+celestial.rryt_1	java.lang.Object	94DEB08411A121BA	0	
+celestial.rryu_1	java.lang.Object	C5E8EFD2C860A95F	0	
+celestial.rryv_1	java.lang.Object	9AA2458F95B8FBF2	0	
+celestial.rryw_1	celestial.rrpu_3	EFFF2DB61F3CC10F	4	Активация | Зелье ассасина | зелья ассасина | [★] Зелье Ассасина
+celestial.rryy_1	celestial.rrTF	462D47CEC1F87AC8	2	Анти-блокер | эндер жемчуга
+celestial.rryz_1	java.lang.Object	-	0	
+celestial.rrzA_2	java.lang.Object	9CDEDAD6A3A72287	2	Illegal position  | Required length exceeds implementation limit
+celestial.rrzB_2	java.lang.Object	-	1	PacketRunnable: 
+celestial.rrzC_2	java.lang.Object	0FFBFB18D9320FCB	1	UTF-8
+celestial.rrzD_2	java.io.FilterOutputStream	5531227256A42C79	1	Zip entry is null
+celestial.rrzE_2	java.util.Properties	-	0	
+celestial.rrzF_2	java.net.URLStreamHandler	AF195CC9140F3B66	0	
+celestial.rrzG_2	java.lang.Object	-	0	
+celestial.rrzH_2	java.lang.Object	7BD2174384B04820	0	
+celestial.rrzI_2	java.lang.Object	7DA93889B86E9E48	0	
+celestial.rrzJ_2	java.lang.Object	-	67	grass_block_top | grass_block_side | grass_block_side_overlay | snow | grass_block_snow | mycelium_side
+celestial.rrzK_2	celestial.rrzA_2	DDA6E9E6988AE832	0	
+celestial.rrzL_2	java.lang.Object	43943B34FF09FC13	5	META-INF/encrypted_resources | theUnsafe | installedProviders | jar | main
+celestial.rrzM_2	java.lang.Object	-	8	LegacyResourcePackWrapper base resource pack not found:  | LegacyResourcePackWrapperV4 base resource pack not found:  | Unknown resource pack type:  | Unknown resource pack file:  | Skipping non-lowercase path:  | assets/minecraft/
+celestial.rrzN_2	java.lang.Object	-	0	
+celestial.rrzO_2	java.lang.Object	-	0	
+celestial.rrzP_2	java.lang.Object	-	0	
+celestial.rrzQ_2	java.lang.Object	-	0	
+celestial.rrzR_2	java.lang.Object	6C72E5136D53ACF9	0	
+celestial.rrzS_2	java.lang.Object	-	0	
+celestial.rrzT_2	java.lang.Enum	2B4D6F73CAFD315E	15	size | creationTime | lastAccessTime | lastModifiedTime | isDirectory | isRegularFile
+celestial.rrzU_2	java.io.FilterOutputStream	181B08F72B443DD8	1	Zip entry is null
+celestial.rrzV_2	java.util.zip.InflaterInputStream	0B8385A0C80AFA53	1	Unexpected end of ZLIB input stream
+celestial.rrzW_2	celestial.ff_3	-	0	
+celestial.rrzX_2	java.lang.Object	-	1	Search and replace string arrays have different lengths: findStrs=, substStrs=
+celestial.rrzY_2	celestial.rrzi_3	5F58D835E300EC6D	19	posix:permissions | unsupported compression method | invalid CEN header (bad signature) | loc: reading failed | loc extra: reading failed |     name            : %s%n
+celestial.rrzZ_2	java.net.URLConnection	FEC2DC1884732724	0	
+celestial.rrz_3	celestial.rPm_1	-	0	
+celestial.rrza_3	java.io.OutputStream	C5BE3D643CD85281	0	
+celestial.rrzb_3	java.lang.Object	-	0	
+celestial.rrzc_3	java.lang.Object	-	0	
+celestial.rrzd_3	java.lang.Object	-	0	
+celestial.rrze_3	java.util.zip.DeflaterOutputStream	7FC12F24510F29CA	1	Zip entry is null
+celestial.rrzf_3	java.nio.file.FileSystem	A6E31B92E1A9C0AF	65	Value for property defaultGroup must be of type  or  | directory <> exists | Value for property defaultPermissions must be of type  or  | defaultPermissions must only contain objects of type  | Value for property defaultOwner must be of type  or  | encoding
+celestial.rrzh_3	java.lang.Object	-	0	
+celestial.rrzi_3	java.lang.Object	8DA3529753CC0C03	2	 (dir) |  
+celestial.rrzj_3	java.nio.channels.FileChannel	B6EEEF214E2951AE	0	
+celestial.rrzk_3	celestial.rrzW_2	-	0	
+celestial.rrzl_3	celestial.rrzC_2	801B1FF9E7CD523D	0	
+celestial.rrzm_3	java.lang.Object	824EFBED470A2EDF	0	
+celestial.rrzn_3	java.io.InputStream	424EC677D5DF1A21	0	
+celestial.rrzo_3	java.io.InputStream	9BEBFDDCECC45E38	2	invalid loc for entry <> | invalid loc  for entry reading
+celestial.rrzp_3	java.lang.Object	EEE26A0D19A7B361	0	
+celestial.rrzq_3	java.lang.Object	0FB0A7BCD6622DB2	5	'' is unknown or read-only attribute | zip | basic | * | ,
+celestial.rrzr_3	java.lang.Object	-	1	(Reflector) : 
+celestial.rrzs_3	java.lang.Object	-	0	
+celestial.rrzt_3	java.lang.Object	-	0	
+celestial.rrzu_3	java.lang.ClassLoader	83BBFD524FAAFB72	4	.class | java. | file | jar
+celestial.rrzv_3	java.lang.Object	-	0	
+celestial.rrzw_3	java.nio.file.FileStore	C8A7F66F8C8B0B8E	9	zipfs | basic | zip | owner | posix | totalSpace
+celestial.rrzx_3	celestial.jY_2	-	0	
+celestial.rrzy_3	java.lang.Object	65B3F40B60B54A17	1	Iterator has already been returned
+celestial.rrzz_3	java.lang.Object	-	0	
+offline.launcher.OfflineLauncher	java.lang.Object	-	43	sun.net.client.defaultConnectTimeout | 1500 | sun.net.client.defaultReadTimeout | sun.net.http.errorstream.enableBuffering | true | Network policy: ALLOW ALL (Discord webhooks disabled in bytecode, socket timeouts set to 1500ms)
+offline.launcher.ViaCompatibilityProbe	java.lang.Object	-	48	Expected offline-overrides.jar path | celestial.Aq_1 | celestial.rrQV | celestial.rrjg_3 | celestial.rrjY_2 | celestial.rrjf_3
+offline.launcher.ViaProtocolCompat	java.lang.Object	-	5	.x | Unsupported Via protocol range:  | Mismatched Via protocol range:  | via_handshake_target= protocol_id= | Version  is outside Via range 
+offline.launcher.ViaProtocolDiagnostics	java.lang.Object	-	14	Via protocol diagnostics | before | after | PLAY | %02x | VarInt too large
+ru.argentoz.launcher.Launcher	java.lang.Object	-	0	
+ru.ntfhack.StringChecker	java.lang.Object	-	0	
+ru.ntfhack.UserInfo	java.lang.Object	-	1	LORDMAKAVTOJJ

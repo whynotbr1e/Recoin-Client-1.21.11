@@ -9,6 +9,10 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.systems.ProjectionType;
+import com.mojang.blaze3d.systems.RenderSystem;
+import org.joml.Matrix4f;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.MinecraftClient;
@@ -44,6 +48,7 @@ import ru.recoin.implement.screens.menu.MenuScreen;
 
 import java.io.File;
 import java.lang.reflect.Method;
+import java.util.ArrayDeque;
 
 @Getter
 @Setter
@@ -71,6 +76,13 @@ public class Main implements ModInitializer {
     RCTRepository RCTRepository = new RCTRepository(eventManager);
     WorldRenderContext shaderPackRenderContext;
     WorldRenderContext deferredRenderContext;
+    GpuBufferSlice deferredWorldFog;
+    final MatrixStack deferredMatrices = new MatrixStack();
+    final Matrix4f deferredModelView = new Matrix4f();
+    GpuBufferSlice deferredProjection;
+    ProjectionType deferredProjectionType;
+    boolean deferredHasWorldState;
+    final ArrayDeque<Runnable> deferredWorldOverlays = new ArrayDeque<>();
     ModuleProvider moduleProvider;
     DraggableRepository draggableRepository;
     DiscordManager discordManager;
@@ -158,6 +170,10 @@ public class Main implements ModInitializer {
         listenerRepository = new ListenerRepository();
         listenerRepository.setup();
         ClientLifecycleEvents.CLIENT_STOPPING.register(GameRecording.INSTANCE::shutdown);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            clearWorldRenderState();
+            ru.recoin.common.util.particle.ParticleUpdateExecutor.shutdown();
+        });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
                 ru.recoin.common.util.entity.PlayerInventoryUtil.clearSearchCache());
     }
@@ -183,6 +199,7 @@ public class Main implements ModInitializer {
                 renderFogBlur();
             } else {
                 deferredRenderContext = context;
+                deferredWorldFog = null;
             }
         });
         WorldRenderEvents.END_MAIN.register(context -> {
@@ -191,6 +208,23 @@ public class Main implements ModInitializer {
                 shaderPackRenderContext = context;
             }
         });
+    }
+
+    public void clearWorldRenderState() {
+        deferredWorldFog = null;
+        deferredRenderContext = null;
+        deferredProjection = null;
+        deferredProjectionType = null;
+        deferredHasWorldState = false;
+        deferredWorldOverlays.clear();
+        shaderPackRenderContext = null;
+        ChinaHatFeatureRenderer.clearPending();
+        ru.recoin.api.mods.zakoopt.entity.AnimFreeze.clearBuffers();
+        Render3DUtil.clearFrameBatches();
+        Render3DUtil.setWorldFrustum(null);
+        if (moduleRepository != null) {
+            for (var module : moduleRepository.modules()) module.clearWorldState();
+        }
     }
 
     private static boolean isShaderPackActive() {
@@ -216,8 +250,12 @@ public class Main implements ModInitializer {
     }
 
     private void renderWorldFeatures(WorldRenderContext context) {
+        if (context == null) return;
+        renderWorldFeatures(context.matrices());
+    }
+
+    private void renderWorldFeatures(MatrixStack matrices) {
         MinecraftClient client = MinecraftClient.getInstance();
-        MatrixStack matrices = context.matrices();
         if (matrices == null) return;
         float tickProgress = client.getRenderTickCounter().getTickProgress(false);
         float cachedFov = ru.recoin.common.util.render.LegacyRenderSystem.getLastFov();
@@ -230,12 +268,78 @@ public class Main implements ModInitializer {
         Render3DUtil.onWorldRender(event);
     }
 
+    public void renderWorldFeaturesInGraph(GpuBufferSlice fog) {
+        deferredWorldFog = fog;
+        if (wetWorldEnabled()) {
+            if (deferredRenderContext != null && deferredRenderContext.matrices() != null) {
+                deferredMatrices.peek().copy(deferredRenderContext.matrices().peek());
+                deferredModelView.set(RenderSystem.getModelViewMatrix());
+                deferredProjection = RenderSystem.getProjectionMatrixBuffer();
+                deferredProjectionType = RenderSystem.getProjectionType();
+                deferredHasWorldState = true;
+            }
+            return;
+        }
+        deferredHasWorldState = false;
+        deferredProjection = null;
+        deferredProjectionType = null;
+        renderDeferredWorldFeatures();
+    }
+
+    public void renderWorldOverlay(Runnable overlay) {
+        if (wetWorldEnabled() && !ru.recoin.common.util.bot.BotViewRenderer.isRendering()) {
+            deferredWorldOverlays.addLast(overlay);
+        } else {
+            overlay.run();
+        }
+    }
+
+    private static boolean wetWorldEnabled() {
+        var wetWorld = ru.recoin.implement.features.modules.render.WetWorld.getInstance();
+        return wetWorld != null && wetWorld.isState();
+    }
+
+    public void renderWorldOverlaysAfterWetWorld() {
+        while (!deferredWorldOverlays.isEmpty()) deferredWorldOverlays.removeFirst().run();
+    }
+
     public void renderDeferredWorldFeatures() {
         WorldRenderContext context = deferredRenderContext;
-        if (context == null) return;
+        GpuBufferSlice fog = deferredWorldFog;
+        GpuBufferSlice projection = deferredProjection;
+        ProjectionType projectionType = deferredProjectionType;
+        boolean restoreWorldState = deferredHasWorldState;
         deferredRenderContext = null;
-        renderFogBlur();
-        renderWorldFeatures(context);
+        deferredWorldFog = null;
+        deferredProjection = null;
+        deferredProjectionType = null;
+        deferredHasWorldState = false;
+        if (context == null) return;
+        GpuBufferSlice previousFog = RenderSystem.getShaderFog();
+        if (fog != null) RenderSystem.setShaderFog(fog);
+        if (restoreWorldState && projection != null && projectionType != null) {
+            GpuBufferSlice previousProjection = RenderSystem.getProjectionMatrixBuffer();
+            ProjectionType previousType = RenderSystem.getProjectionType();
+            var modelView = RenderSystem.getModelViewStack();
+            modelView.pushMatrix();
+            try {
+                modelView.set(deferredModelView);
+                RenderSystem.setProjectionMatrix(projection, projectionType);
+                renderFogBlur();
+                renderWorldFeatures(deferredMatrices);
+            } finally {
+                RenderSystem.setProjectionMatrix(previousProjection, previousType);
+                modelView.popMatrix();
+                if (fog != null) RenderSystem.setShaderFog(previousFog);
+            }
+            return;
+        }
+        try {
+            renderFogBlur();
+            renderWorldFeatures(context);
+        } finally {
+            if (fog != null) RenderSystem.setShaderFog(previousFog);
+        }
     }
 
     private void renderFogBlur() {
@@ -249,6 +353,7 @@ public class Main implements ModInitializer {
     }
 
     public void renderWorldFeaturesAfterShaderPack() {
+        renderWorldOverlaysAfterWetWorld();
         renderDeferredWorldFeatures();
         WorldRenderContext context = shaderPackRenderContext;
         if (context == null) return;

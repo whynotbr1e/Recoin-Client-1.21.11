@@ -28,7 +28,7 @@ final class RoomView {
     final Map<String, ItemStack> stacks = new HashMap<>();
     final List<Particle> particles = new ArrayList<>();
     final Resident player = new Resident("", false, 5.0F);
-    final Resident altukha = new Resident("Девушка", true, 7.0F);
+    final Resident altukha = new Resident("", true, 7.0F);
     final List<Resident> residents = List.of(player, altukha);
     Resident controlled = player;
     float[] floorWidths = new float[0];

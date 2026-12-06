@@ -1,0 +1,20 @@
+package ru.recoin.common.util.wardentest;
+
+public record Class_78640d19(int anarchy, String storage_clan_home, String warden_home, String supply_container, String loot_container) {
+
+   public int anarchy() {
+      return this.anarchy;
+   }
+
+   public String storage_clan_home() {
+      return this.storage_clan_home;
+   }
+
+   public String warden_home() {
+      return this.warden_home;
+   }
+
+   public String loot_container() {
+      return this.loot_container;
+   }
+}

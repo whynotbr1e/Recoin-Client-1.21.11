@@ -3,6 +3,7 @@ package ru.recoin.implement.screens.autobuy;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.text.Text;
 import ru.recoin.implement.features.modules.player.AutoBuy;
+import ru.recoin.implement.screens.menu.MenuDescriptionLocalizer;
 
 public final class ParserDiscountSlider extends SliderWidget {
     private final AutoBuy autoBuy;
@@ -15,7 +16,8 @@ public final class ParserDiscountSlider extends SliderWidget {
 
     @Override
     protected void updateMessage() {
-        setMessage(Text.literal("Парсер: " + (int) Math.round(value * 100.0D) + "%"));
+        String prefix = MenuDescriptionLocalizer.isRussian() ? "Парсер: " : "Parser: ";
+        setMessage(Text.literal(prefix + (int) Math.round(value * 100.0D) + "%"));
     }
 
     @Override

@@ -1,260 +1,212 @@
 package ru.recoin.implement.features.modules.combat;
 
-import net.minecraft.client.network.ClientPlayerEntity;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
+import lombok.experimental.NonFinal;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.AttributeModifiersComponent;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
+import net.minecraft.util.Hand;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.util.Hand;
-import net.minecraft.client.util.InputUtil;
+import net.minecraft.component.type.AttributeModifiersComponent;
+import net.minecraft.component.type.PiercingWeaponComponent;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.enchantment.Enchantments;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
-import ru.recoin.common.util.entity.PlayerInventoryComponent;
-import ru.recoin.common.util.entity.ScreenWalkInventorySync;
-import ru.recoin.common.util.other.Instance;
-import ru.recoin.implement.events.player.TickEvent;
+import ru.recoin.api.feature.module.setting.implement.BindSetting;
+import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.implement.events.keyboard.KeyEvent;
+import ru.recoin.implement.events.player.InputEvent;
+import ru.recoin.implement.events.player.TickEvent;
 
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class SpearBoost extends Module {
-    private transient ClientPlayerEntity owner;
-    private transient ItemStack spear;
-    private transient ItemStack bufferStack;
-    private transient int originalSlot = -1;
-    private transient int fastSlot = -1;
-    private transient int spearIndex = -1;
-    private transient int startedAt;
-    private transient boolean repeatRequested;
-    private transient boolean swapping;
-    private transient boolean inventorySwapped;
-    private transient int generation;
+    static int LATCH_TICKS = 30;
+
+    BooleanSetting autoJump = new BooleanSetting("Прыгать при использовании", "Прыгать во время рывка копьём").setValue(true);
+    BooleanSetting rapid = new BooleanSetting("Быстрый", "Рывок без ожидания перезарядки").setValue(false);
+    BindSetting boostKey = new BindSetting("Кнопка ускорения", "Удерживайте для рывков копьём");
+
+    @NonFinal boolean jumpPending;
+    @NonFinal boolean keyHeld;
+    @NonFinal boolean latched;
+    @NonFinal int latchTicks;
+    @NonFinal boolean started;
+    @NonFinal int phase;
+    @NonFinal int originalSlot = -1;
 
     public SpearBoost() {
         super("SpearBoost", "Spear Boost", ModuleCategory.COMBAT);
+        setup(autoJump, rapid, boostKey);
     }
 
-    public static SpearBoost getInstance() {
-        return Instance.get(SpearBoost.class);
-    }
-
-    public boolean handleAttackClick() {
-        if (!isState() || mc.player == null || mc.world == null || mc.interactionManager == null
-                || mc.currentScreen != null || mc.player.isSpectator() || mc.player.isRiding()
-                || mc.player.isUsingItem()) return false;
-        if (owner != null) {
-            if (mc.player == owner && mc.player.getInventory().getSelectedSlot() == fastSlot) {
-                repeatRequested = true;
-                return true;
-            }
-            restore();
-        }
-        if (PlayerInventoryComponent.isInventoryActionBusy()
-                || mc.player.currentScreenHandler != mc.player.playerScreenHandler) return false;
-        int source = findSpear();
-        if (source < 0) return false;
-        ItemStack held = mc.player.getInventory().getStack(source);
-        int candidate = fastestSlot(held, source);
-        if (candidate < 0) return false;
-        owner = mc.player;
-        spear = held.copy();
-        originalSlot = mc.player.getInventory().getSelectedSlot();
-        fastSlot = candidate;
-        spearIndex = source;
-        bufferStack = mc.player.getInventory().getStack(fastSlot).copy();
-        startedAt = mc.player.age;
-        repeatRequested = false;
-        select(fastSlot);
-        return true;
-    }
-
-    @EventHandler
-    public void onTick(TickEvent event) {
-        if (owner == null) return;
-        if (mc.player != owner || mc.world == null || mc.interactionManager == null) {
-            clear();
-            return;
-        }
-        if (!mc.options.attackKey.isPressed()) repeatRequested = false;
-        if (mc.currentScreen != null || mc.player.isUsingItem() || mc.player.getInventory().getSelectedSlot() != fastSlot) {
-            restore();
-            return;
-        }
-        if (swapping || PlayerInventoryComponent.isInventoryActionBusy()) return;
-        if (!mc.player.getInventory().getStack(spearIndex).isOf(spear.getItem())
-                || !ItemStack.areItemsAndComponentsEqual(bufferStack, mc.player.getInventory().getStack(fastSlot))) {
-            restore();
-            return;
-        }
-        if (mc.player.age - startedAt < 1) return;
-        if (mc.player.age - startedAt > 40) {
-            restore();
-            return;
-        }
-        if (mc.player.isBelowMinimumAttackCharge(spear, 0)) return;
-        if (spearIndex < 9) {
-            select(spearIndex);
-            jab();
-            finishClick();
-            return;
-        }
-        Slot source = inventorySlot(owner, spearIndex);
-        if (source == null || !owner.currentScreenHandler.getCursorStack().isEmpty()) {
-            restore();
-            return;
-        }
-        swapping = true;
-        int token = generation;
-        ClientPlayerEntity player = owner;
-        int sourceIndex = spearIndex, buffer = fastSlot, selected = originalSlot;
-        ItemStack expectedSpear = spear, expectedBuffer = bufferStack;
-        ScreenWalkInventorySync.swapSlot(source, fastSlot, false, () -> {
-            if (token != generation || mc.player != owner) {
-                restoreInventory(player, sourceIndex, buffer, selected, expectedSpear, expectedBuffer, null);
-                return;
-            }
-            inventorySwapped = owner.getInventory().getStack(fastSlot).isOf(spear.getItem());
-            if (inventorySwapped && isState() && mc.currentScreen == null
-                    && owner.getInventory().getSelectedSlot() == fastSlot) jab();
-            restoreInventory(player, sourceIndex, buffer, selected, expectedSpear, expectedBuffer, () -> {
-                if (token != generation || mc.player != owner) return;
-                inventorySwapped = false;
-                swapping = false;
-                finishClick();
-            });
-        });
-    }
-
-    private void jab() {
-        try {
-            var piercing = mc.player.getMainHandStack().get(DataComponentTypes.PIERCING_WEAPON);
-            if (piercing != null) {
-                mc.interactionManager.attackWithPiercingWeapon(piercing);
-                mc.player.swingHand(Hand.MAIN_HAND);
-            }
-        } finally {
-            if (spearIndex < 9) select(fastSlot);
-        }
-    }
-
-    private void finishClick() {
-        if (repeatRequested && isState() && mc.options.attackKey.isPressed()) {
-            repeatRequested = false;
-            select(fastSlot);
-            startedAt = mc.player.age;
-        } else {
-            select(originalSlot);
-            clear();
-        }
-    }
-
-    @EventHandler
-    public void onKey(KeyEvent event) {
-        if (event.action() != 0 || owner == null) return;
-        InputUtil.Key key = InputUtil.fromTranslationKey(mc.options.attackKey.getBoundKeyTranslationKey());
-        if (event.type() == key.getCategory() && event.key() == key.getCode()) repeatRequested = false;
-    }
-
-    private int findSpear() {
-        int selected = mc.player.getInventory().getSelectedSlot();
-        if (mc.player.getMainHandStack().contains(DataComponentTypes.PIERCING_WEAPON)) return selected;
-        int fallback = -1;
-        for (int index = 0; index < 36; index++) {
-            ItemStack stack = mc.player.getInventory().getStack(index);
-            if (!stack.contains(DataComponentTypes.PIERCING_WEAPON)) continue;
-            if (hasLunge(stack)) return index;
-            if (fallback < 0) fallback = index;
-        }
-        return fallback;
-    }
-
-    private int fastestSlot(ItemStack held, int source) {
-        double base = mc.player.getAttributeBaseValue(EntityAttributes.ATTACK_SPEED);
-        double best = attackSpeed(held, base);
-        int result = -1;
-        for (int slot = 0; slot < 9; slot++) {
-            if (slot == source) continue;
-            ItemStack stack = mc.player.getInventory().getStack(slot);
-            double speed = attackSpeed(stack, base);
-            if (speed > best) {
-                best = speed;
-                result = slot;
-            }
-        }
-        return result;
-    }
-
-    private double attackSpeed(ItemStack stack, double base) {
-        return stack.getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT)
-                .applyOperations(EntityAttributes.ATTACK_SPEED, base, EquipmentSlot.MAINHAND);
-    }
-
-    private boolean hasLunge(ItemStack stack) {
-        if (!stack.contains(DataComponentTypes.PIERCING_WEAPON)) return false;
-        var lunge = mc.world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT)
-                .getEntry(Enchantments.LUNGE.getValue()).orElse(null);
-        return lunge != null && EnchantmentHelper.getLevel(lunge, stack) > 0;
-    }
-
-    private void select(int slot) {
-        mc.player.getInventory().setSelectedSlot(slot);
-        mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(slot));
-    }
-
-    private void restore() {
-        ClientPlayerEntity player = owner;
-        int buffer = fastSlot, source = spearIndex, selected = originalSlot;
-        ItemStack expectedSpear = spear, expectedBuffer = bufferStack;
-        if (mc.player == player && inventorySwapped) {
-            restoreInventory(player, source, buffer, selected, expectedSpear, expectedBuffer, null);
-        } else if (mc.player == owner && originalSlot >= 0 && mc.player.getInventory().getSelectedSlot() == fastSlot) {
-            select(originalSlot);
-        }
-        clear();
-    }
-
-    private void restoreInventory(ClientPlayerEntity player, int source, int buffer, int selected,
-                                  ItemStack expectedSpear, ItemStack expectedBuffer, Runnable completion) {
-        ScreenWalkInventorySync.whenIdle(() -> {
-            if (mc.player != player || source < 9 || !player.currentScreenHandler.getCursorStack().isEmpty()) return;
-            ItemStack current = player.getInventory().getStack(buffer);
-            if (!current.isEmpty() && !current.isOf(expectedSpear.getItem())
-                    || !ItemStack.areItemsAndComponentsEqual(player.getInventory().getStack(source), expectedBuffer)) {
-                if (completion != null) completion.run();
-                return;
-            }
-            ScreenWalkInventorySync.swapSlot(inventorySlot(player, source), buffer, false, () -> {
-                if (mc.player != player) return;
-                if (completion != null) completion.run();
-                else if (player.getInventory().getSelectedSlot() == buffer) select(selected);
-            });
-        });
-    }
-
-    private Slot inventorySlot(ClientPlayerEntity player, int index) {
-        return player.currentScreenHandler.slots.stream()
-                .filter(slot -> slot.inventory == player.getInventory() && slot.getIndex() == index)
-                .findFirst().orElse(null);
-    }
-
-    private void clear() {
-        owner = null;
-        spear = null;
-        bufferStack = null;
-        originalSlot = fastSlot = spearIndex = -1;
-        repeatRequested = false;
-        swapping = inventorySwapped = false;
-        generation++;
+    @Override
+    public void activate() {
+        reset();
+        super.activate();
     }
 
     @Override
     public void deactivate() {
-        restore();
+        reset();
         super.deactivate();
+    }
+
+    @EventHandler
+    public void onKey(KeyEvent e) {
+        if (mc.player == null || mc.world == null) return;
+        if (e.isKeyDown(boostKey.getKey())) {
+            keyHeld = true;
+            latched = true;
+        } else if (e.isKeyReleased(boostKey.getKey())) {
+            keyHeld = false;
+        }
+    }
+
+    @EventHandler
+    public void onInput(InputEvent e) {
+        if (!jumpPending && !keyHeld) return;
+        if (autoJump.isValue() && spearSlot() != -1) e.setJumping(true);
+        jumpPending = false;
+    }
+
+    @EventHandler
+    public void onTick(TickEvent e) {
+        if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
+        boolean active = keyHeld || latched || phase != 0;
+        if (!active || !canLunge()) {
+            restoreSlot();
+            started = false;
+            latched = false;
+            phase = 0;
+            latchTicks = 0;
+            return;
+        }
+
+        if (latched && !keyHeld) {
+            if (++latchTicks > LATCH_TICKS) latched = false;
+        } else {
+            latchTicks = 0;
+        }
+
+        if (!started) {
+            if (spearReady()) {
+                lunge();
+                phase = 2 % period();
+                return;
+            }
+            started = true;
+        }
+
+        if (phase == 0) {
+            swapAway();
+        } else if (phase == 1 && (rapid.isValue() || spearReady())) {
+            lunge();
+        }
+        phase = (phase + 1) % period();
+    }
+
+    private int period() {
+        return 2;
+    }
+
+    private boolean canLunge() {
+        return spearSlot() != -1 && (mc.player.getHungerManager().canSprint() || mc.player.getAbilities().allowFlying);
+    }
+
+    private boolean spearReady() {
+        int slot = spearSlot();
+        return slot != -1 && !mc.player.isBelowMinimumAttackCharge(mc.player.getInventory().getStack(slot), 0);
+    }
+
+    private int spearSlot() {
+        if (mc.player == null || mc.world == null) return -1;
+        for (int slot = 0; slot < 9; slot++) {
+            if (isLungeSpear(mc.player.getInventory().getStack(slot))) return slot;
+        }
+        return -1;
+    }
+
+    private boolean isLungeSpear(ItemStack stack) {
+        if (!stack.contains(DataComponentTypes.PIERCING_WEAPON)) return false;
+        var lunge = mc.world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT).getEntry(Enchantments.LUNGE.getValue()).orElse(null);
+        return lunge != null && EnchantmentHelper.getLevel(lunge, stack) > 0;
+    }
+
+    private void lunge() {
+        int slot = spearSlot();
+        if (slot == -1) return;
+        PiercingWeaponComponent weapon = mc.player.getInventory().getStack(slot).get(DataComponentTypes.PIERCING_WEAPON);
+        if (weapon == null) return;
+        if (autoJump.isValue()) jumpPending = true;
+        select(slot);
+        mc.interactionManager.attackWithPiercingWeapon(weapon);
+        mc.player.swingHand(Hand.MAIN_HAND);
+        started = true;
+        latched = false;
+        latchTicks = 0;
+    }
+
+    private void swapAway() {
+        int spear = spearSlot();
+        int current = mc.player.getInventory().getSelectedSlot();
+        int best = -1;
+        int bestDistance = Integer.MAX_VALUE;
+        double bestDamage = -Double.MAX_VALUE;
+        for (int slot = 0; slot < 9; slot++) {
+            if (slot == spear) continue;
+            int distance = Math.abs(slot - current);
+            distance = Math.min(distance, 9 - distance);
+            double damage = attackDamage(mc.player.getInventory().getStack(slot));
+            if (distance < bestDistance || distance == bestDistance && damage > bestDamage) {
+                best = slot;
+                bestDistance = distance;
+                bestDamage = damage;
+            }
+        }
+        if (best != -1) select(best);
+    }
+
+    private double attackDamage(ItemStack stack) {
+        double sum = 0.0D;
+        for (AttributeModifiersComponent.Entry entry : stack.getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT).modifiers()) {
+            if (entry.attribute().equals(EntityAttributes.ATTACK_DAMAGE) && entry.slot().matches(EquipmentSlot.MAINHAND)
+                    && entry.modifier().operation() == EntityAttributeModifier.Operation.ADD_VALUE) {
+                sum += entry.modifier().value();
+            }
+        }
+        return sum;
+    }
+
+    private void select(int slot) {
+        if (originalSlot == -1) originalSlot = mc.player.getInventory().getSelectedSlot();
+        if (mc.player.getInventory().getSelectedSlot() == slot) return;
+        mc.player.getInventory().setSelectedSlot(slot);
+        mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(slot));
+    }
+
+    private void restoreSlot() {
+        if (originalSlot == -1) return;
+        int slot = originalSlot;
+        originalSlot = -1;
+        if (mc.player != null && mc.player.getInventory().getSelectedSlot() != slot) {
+            mc.player.getInventory().setSelectedSlot(slot);
+            mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(slot));
+        }
+    }
+
+    private void reset() {
+        restoreSlot();
+        jumpPending = false;
+        keyHeld = false;
+        latched = false;
+        latchTicks = 0;
+        started = false;
+        phase = 0;
     }
 }

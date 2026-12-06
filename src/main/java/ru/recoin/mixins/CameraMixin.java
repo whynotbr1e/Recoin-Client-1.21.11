@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.recoin.api.event.EventManager;
 import ru.recoin.common.navigation.FreeLookStorage;
+import ru.recoin.common.util.wardentest.Class_182ebe02;
 import ru.recoin.implement.events.render.CameraEvent;
 import ru.recoin.implement.events.render.CameraPositionEvent;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
@@ -26,6 +27,7 @@ import ru.recoin.implement.features.modules.combat.Aura;
 import ru.recoin.implement.features.modules.movement.Speed;
 import ru.recoin.implement.features.modules.movement.PitBike;
 import ru.recoin.implement.features.modules.movement.pitbike.PitBikeEntity;
+import ru.recoin.implement.features.modules.player.KTLeave;
 import net.minecraft.util.math.MathHelper;
 
 @Mixin(Camera.class)
@@ -69,6 +71,18 @@ public abstract class CameraMixin {
     private void recoin$resetRotationCall(World world, Entity focusedEntity, boolean thirdPerson,
                                          boolean inverseView, float tickDelta, CallbackInfo ci) {
         recoin$rotationCall = 0;
+    }
+
+    @Inject(method = "update", at = @At("TAIL"))
+    private void recoin$ktLeaveCamera(World world, Entity focusedEntity, boolean thirdPerson,
+                                      boolean inverseView, float tickDelta, CallbackInfo ci) {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (thirdPerson || player == null || focusedEntity != player) return;
+        Vec3d anchor = KTLeave.getCameraAnchor();
+        if (anchor != null) setPos(anchor);
+        if (KTLeave.controlsCamera(player)) {
+            setRotation(Class_182ebe02.方律(tickDelta), Class_182ebe02.方径(tickDelta));
+        }
     }
 
     @Inject(method = "update", at = @At("TAIL"))

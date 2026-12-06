@@ -41,7 +41,7 @@ public final class ModuleDescriptionProvider {
             case "AimAssist" -> "Плавно помогает наводить прицел на противника";
             case "AimBot" -> "Наводит выбранным луком, арбалетом или трезубцем; Show Target отмечает точку прицела; при цели Attack Aura её коррекция главнее";
             case "AutoSwap" -> "Быстро переключает выбранные предметы через колесо свапа";
-            case "SpearBoost" -> "На каждый клик берёт копьё из руки, хотбара или инвентаря и выполняет укол через свап скорости атаки; Рывок даёт ускорение";
+            case "SpearBoost" -> "Выполняет рывки копьём из хотбара, пока удерживается кнопка ускорения";
             case "Velocity" -> "Изменяет получаемое от ударов отбрасывание";
             case "NoFriendDamage" -> "Не позволяет атаковать игроков из списка друзей";
             case "No Server Rotation" -> "Не даёт серверу принудительно сбрасывать поворот вашей камеры";
@@ -238,7 +238,7 @@ public final class ModuleDescriptionProvider {
             case "AimAssist" -> "Smoothly assists crosshair aiming towards enemies";
             case "AimBot" -> "Aims with selected bows, crossbows, or tridents; Show Target marks the aim point; Attack Aura correction takes priority while it has a target";
             case "AutoSwap" -> "Quickly switches selected items via swap wheel";
-            case "SpearBoost" -> "Uses a spear from your hand, hotbar or inventory for an attack-speed-swap jab on each click; Lunge supplies the boost";
+            case "SpearBoost" -> "Lunges with a spear from the hotbar while the boost key is held";
             case "Velocity" -> "Modifies knockback received from damage";
             case "NoFriendDamage" -> "Prevents attacking players on friends list";
             case "No Server Rotation" -> "Prevents server from forcing camera rotations";

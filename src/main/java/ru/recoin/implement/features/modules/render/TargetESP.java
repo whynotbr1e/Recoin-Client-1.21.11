@@ -167,6 +167,13 @@ public class TargetESP extends Module {
 
     @Override
     public void deactivate() {
+        customTargetESP.unloadImage();
+        super.deactivate();
+    }
+
+    @Override
+    public void clearWorldState() {
+        Render3DUtil.closeTargetScan();
         pendingProjection = null;
         pendingRender = null;
         pendingWorld = null;
@@ -178,9 +185,8 @@ public class TargetESP extends Module {
         sakuraTargetESP.reset();
         roseTargetESP.reset();
         effects.values().forEach(TargetFx::reset);
-        customTargetESP.unloadImage();
+        customTargetESP.reset();
         garlandTargetESP.reset();
-        super.deactivate();
     }
 
     @EventHandler

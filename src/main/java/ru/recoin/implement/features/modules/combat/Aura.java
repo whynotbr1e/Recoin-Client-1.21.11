@@ -59,7 +59,6 @@ import ru.recoin.implement.events.render.WorldLoadEvent;
 import ru.recoin.implement.features.draggables.Notifications;
 import ru.recoin.implement.features.modules.combat.killaura.attack.AttackHandler;
 import ru.recoin.implement.features.modules.combat.killaura.attack.AttackPerpetrator;
-import ru.recoin.implement.features.modules.combat.killaura.attack.ShardWallBypass;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.*;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.ai.NeuroRotation;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.*;
@@ -100,7 +99,6 @@ public class Aura extends Module {
     String cachedSmoothModeName;
     @NonFinal
     AngleSmoothMode cachedSmoothMode;
-    ShardWallBypass wallBypass = new ShardWallBypass();
 
     ValueSetting attackDistance = new ValueSetting("Attack Distance", "Maximum attack distance")
             .setValue(3.0F).range(0.1F, 6.0F).step(0.1F);
@@ -116,14 +114,11 @@ public class Aura extends Module {
 
     MultiSelectSetting attackSetting = new MultiSelectSetting("Attack Setting", "Allows you to customize the attack")
             .value("Only Critical", "Crits Only Space", "Break Shield", "UnPress Shield", "No Attack When Eat",
-                    "No Attack In Containers", "Only Weapon", "Ignore The Walls", "Wall Bypass")
+                    "No Attack In Containers", "Only Weapon", "Ignore The Walls")
             .selected("Only Critical", "Break Shield", "No Attack When Eat", "No Attack In Containers");
     BooleanSetting onlyThroughPartialBlocks = new BooleanSetting("Only Through Partial Blocks",
             "Allows attacks only through non-full blocks while Ignore The Walls is enabled")
             .setValue(false).visible(() -> attackSetting.isSelected("Ignore The Walls"));
-    BooleanSetting wallBypassFullBlocksOnly = new BooleanSetting("Wall Bypass Full Blocks Only",
-            "Limits Wall Bypass to blocks with full outline and collision shapes")
-            .setValue(true).visible(() -> attackSetting.isSelected("Wall Bypass"));
 
     BooleanSetting randomizeHits = new BooleanSetting("Рандомизировать удары", "Рандомизация высоты падения для критов")
             .setValue(false);
@@ -225,7 +220,7 @@ public class Aura extends Module {
 
         setup(targetType, priority, aimMode, rotationBuilder, legitSpeed, attackDistance, extraAimDistance,
                 pvpMode, minCps, maxCps,
-                attackSetting, onlyThroughPartialBlocks, wallBypassFullBlocksOnly, randomizeHits, correctionGroup,
+                attackSetting, onlyThroughPartialBlocks, randomizeHits, correctionGroup,
                 customPointMode,
                 customYawSpeedMin, customYawSpeedMax, customPitchSpeedMin, customPitchSpeedMax,
                 customAttackYawSpeed, customAttackPitchSpeed, customYawRandom, customPitchRandom,
@@ -255,7 +250,6 @@ public class Aura extends Module {
     @Override
     public void activate() {
         super.activate();
-        wallBypass.reset();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
         target = null;
@@ -266,7 +260,6 @@ public class Aura extends Module {
     @Override
     public void deactivate() {
         Main.getInstance().getAttackPerpetrator().getAttackHandler().restoreDamageAccessory();
-        wallBypass.reset();
         if (cachedSmoothMode instanceof FrameStepSmoothMode frameMode) frameMode.resetState();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
@@ -316,38 +309,22 @@ public class Aura extends Module {
     }
 
     private boolean ignoreWalls() {
-        return attackSetting.isSelected("Ignore The Walls") || attackSetting.isSelected("Wall Bypass");
+        return attackSetting.isSelected("Ignore The Walls");
     }
 
     private boolean partialOnly() {
-        return !isWallBypassEnabled() && onlyThroughPartialBlocks.isValue()
+        return onlyThroughPartialBlocks.isValue()
                 && attackSetting.isSelected("Ignore The Walls");
-    }
-
-    private boolean isWallBypassEnabled() {
-        return attackSetting.isSelected("Wall Bypass");
     }
 
     @EventHandler(Priority.LOWEST)
     public void onLatePacket(PacketEvent e) {
-        wallBypass.onPacket(e, isWallBypassEnabled());
         if (e.isReceive()) targetPositionFreeze.onPacket(e, isTargetPositionFreezeEnabled());
-    }
-
-    @EventHandler(Priority.LOWEST)
-    public void onWallBypassSync(ru.recoin.implement.events.player.MotionEvent e) {
-        wallBypass.sync(isWallBypassEnabled() && target != null && canAttackWithHeldItem()
-                ? getConfig() : null, wallBypassFullBlocksOnly.isValue());
     }
 
     @EventHandler
     public void onTick(ru.recoin.implement.events.player.TickEvent e) {
-        wallBypass.tick(isWallBypassEnabled() && target != null);
         targetPositionFreeze.update(target, isTargetPositionFreezeEnabled());
-    }
-
-    public boolean prepareWallBypass(AttackPerpetrator.AttackPerpetratorConfigurable config) {
-        return !isWallBypassEnabled() || wallBypass.prepareAttack(config, wallBypassFullBlocksOnly.isValue());
     }
 
     @EventHandler

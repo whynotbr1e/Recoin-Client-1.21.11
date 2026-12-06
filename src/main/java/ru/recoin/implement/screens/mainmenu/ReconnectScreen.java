@@ -42,7 +42,10 @@ public class ReconnectScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
         long remaining = Math.max(0, targetTime - System.currentTimeMillis());
-        String text = String.format("Переподключение через %.1f сек...", remaining / 1000.0F);
+        String fmt = ru.recoin.implement.screens.menu.MenuDescriptionLocalizer.isRussian()
+                ? "Переподключение через %.1f сек..."
+                : "Reconnecting in %.1f sec...";
+        String text = String.format(fmt, remaining / 1000.0F);
         context.drawCenteredTextWithShadow(textRenderer, text, width / 2, height / 2 - 10, 0xFFFFFF);
     }
 }

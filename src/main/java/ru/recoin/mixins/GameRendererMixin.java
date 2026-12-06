@@ -11,6 +11,7 @@ import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.command.RenderDispatcher;
 import net.minecraft.client.render.fog.FogRenderer;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -34,6 +35,7 @@ import ru.recoin.implement.features.modules.combat.killaura.rotation.AngleUtil;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RaytracingUtil;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 import ru.recoin.implement.features.modules.misc.FreeCam;
+import ru.recoin.implement.features.modules.player.KTLeave;
 import ru.recoin.implement.features.modules.render.AspectRatio;
 import ru.recoin.implement.features.modules.render.HandsShader;
 import ru.recoin.implement.features.modules.render.MotionBlur;
@@ -55,6 +57,11 @@ import ru.recoin.core.Main;
 
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
+    @Inject(method = "tiltViewWhenHurt", at = @At("HEAD"), cancellable = true)
+    private void recoin$ktLeaveSuppressHurtTilt(MatrixStack matrices, float tickProgress, CallbackInfo ci) {
+        if (KTLeave.isActive()) ci.cancel();
+    }
+
     @Inject(method = "render", at = @At("TAIL"))
     private void recoin$captureRecordingFrame(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
         GameRecording.INSTANCE.capture(MinecraftClient.getInstance());
@@ -67,6 +74,7 @@ public abstract class GameRendererMixin {
 
     @Inject(method = "render", at = @At("HEAD"))
     private void recoin$beginEffectUniforms(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
+        ru.recoin.common.util.render.ChinaHatFeatureRenderer.clearPending();
         ru.recoin.common.util.render.GuiTextureCache.beginFrame();
         ru.recoin.api.system.shape.implement.Rectangle.beginFrame();
         ru.recoin.common.util.render.pipeline.EffectUniforms.beginFrame();
@@ -77,6 +85,7 @@ public abstract class GameRendererMixin {
         if (!GuiRenderFlusher.unbind(this.guiRenderer)) return;
         ru.recoin.common.util.render.GuiTextureCache.beginFrame();
         ru.recoin.api.system.shape.implement.Rectangle.closePipeline();
+        ru.recoin.api.system.font.FontRenderer.closePipeline();
         ru.recoin.common.util.render.pipeline.EffectUniforms.close();
         ru.recoin.common.util.render.pipeline.SaturationPipeline.close();
         ru.recoin.api.system.shape.implement.Blur.closePipelines();
@@ -273,8 +282,14 @@ public abstract class GameRendererMixin {
             ru.recoin.implement.features.modules.render.Ambience.renderPost(proj);
             MotionBlur.updateMatrices(viewMatrix, proj, camera);
             MotionBlur.render();
+            Main main = Main.getInstance();
+            if (main != null && !ru.recoin.common.util.bot.BotViewRenderer.isRendering()) {
+                main.renderWorldOverlaysAfterWetWorld();
+                main.renderDeferredWorldFeatures();
+            }
             JumpCircle.renderAfterWorldEffects();
             TargetESP.renderAfterWorldEffects();
+            ru.recoin.implement.screens.menu.MenuWorldPanel.renderAfterWorldEffects();
         }
     }
 

@@ -885,10 +885,10 @@ final class RoomScreen extends Screen implements QuickImports, RecoinPostGuiScre
         for (String id : CasinoWallet.inventory()) counts.merge(id, 1, Integer::sum);
         List<Entry> result = new ArrayList<>();
         for (String item : EclipseCollection.ITEMS) {
-            if (CasinoWallet.isUnlocked(item)) result.add(new Entry(COSMETIC_PREFIX + item, item, 0L, 1));
+            if (CasinoWallet.isUnlocked(item)) result.add(new Entry(COSMETIC_PREFIX + item, CosmeticCollections.displayName(item), 0L, 1));
         }
         for (String item : NewYearCollection.ITEMS) {
-            if (CasinoWallet.isUnlocked(item)) result.add(new Entry(COSMETIC_PREFIX + item, item, 0L, 1));
+            if (CasinoWallet.isUnlocked(item)) result.add(new Entry(COSMETIC_PREFIX + item, CosmeticCollections.displayName(item), 0L, 1));
         }
         counts.forEach((id, count) -> result.add(new Entry(CASINO_PREFIX + id, CasinoItems.byId(id).name(), 0L, count)));
         return result;
@@ -1816,6 +1816,7 @@ final class RoomScreen extends Screen implements QuickImports, RecoinPostGuiScre
     }
 
     private String residentName(RoomView.Resident resident) {
+        if (resident == view.altukha) return tr("Девушка", "Girl");
         return resident.name.isEmpty() ? mc.getSession().getUsername() : resident.name;
     }
 

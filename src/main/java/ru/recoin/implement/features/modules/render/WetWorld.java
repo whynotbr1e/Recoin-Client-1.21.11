@@ -35,6 +35,13 @@ public final class WetWorld extends Module {
     @Override
     public void deactivate() {
         hasCurrent = false;
+        super.deactivate();
+    }
+
+    @Override
+    public void clearWorldState() {
+        pipeline.close();
+        hasCurrent = false;
     }
 
     public static void updateMatrices(Matrix4f positionMatrix, Matrix4f projectionMatrix, Camera camera, float fov) {

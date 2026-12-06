@@ -44,7 +44,7 @@ public final class HitBubble extends Module {
     }
 
     @Override
-    public void deactivate() {
+    public void clearWorldState() {
         bubbles.clear();
         effectWorld = null;
         pipeline.close();
@@ -117,8 +117,7 @@ public final class HitBubble extends Module {
 
     private void synchronizeWorld() {
         if (effectWorld == mc.world) return;
-        bubbles.clear();
-        pipeline.close();
+        clearWorldState();
         effectWorld = mc.world;
     }
 

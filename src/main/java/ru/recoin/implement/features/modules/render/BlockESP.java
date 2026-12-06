@@ -48,7 +48,7 @@ public final class BlockESP extends Module {
     }
 
     @Override
-    public void deactivate() {
+    public void clearWorldState() {
         markedBlocks.clear();
         regionBlocks.clear();
         pendingRegionBlocks.clear();
@@ -60,9 +60,9 @@ public final class BlockESP extends Module {
 
     @EventHandler
     public void onTick(TickEvent event) {
-        if (mc.world == null || mc.player == null) { deactivate(); return; }
+        if (mc.world == null || mc.player == null) { clearWorldState(); return; }
         if (world != mc.world) {
-            deactivate();
+            clearWorldState();
             world = mc.world;
         }
         long now = System.currentTimeMillis();

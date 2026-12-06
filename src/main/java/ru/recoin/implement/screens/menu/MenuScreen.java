@@ -38,7 +38,7 @@ public class MenuScreen extends Screen implements QuickImports {
     private static final long OPEN_ANIMATION_MS = MenuStyle.OPEN_ANIMATION_MS;
     private static final long CLOSE_ANIMATION_MS = MenuStyle.CLOSE_ANIMATION_MS;
     private static final long CLOSE_3D_ANIMATION_MS = 650L;
-    private static final long CLOSE_WORLD_ANIMATION_MS = 180L;
+    private static final long CLOSE_WORLD_ANIMATION_MS = 0L;
     public static MenuScreen INSTANCE = new MenuScreen();
     private final List<AbstractComponent> components = new ArrayList<>();
     private final SearchComponent searchComponent = new SearchComponent();
@@ -203,7 +203,7 @@ public class MenuScreen extends Screen implements QuickImports {
                         centerY - height * snapshotScale * 0.5F,
                         width * snapshotScale, height * snapshotScale, MenuStyle.FRAME_RADIUS * snapshotScale);
             }
-            if (closing && closingWorld && !worldHandedOff && getCloseProgress() >= 1.0F) {
+            if (closing && closingWorld && !worldHandedOff) {
                 Render2DUtil.onRender(context);
                 context.drawDeferredElements();
                 FontRenderer.flushQueuedText(context);
@@ -212,6 +212,8 @@ public class MenuScreen extends Screen implements QuickImports {
                         centerY - height * configuredScale * 0.5F,
                         width * configuredScale, height * configuredScale, MenuStyle.FRAME_RADIUS * configuredScale);
                 worldHandedOff = true;
+                TextComponent.typing = false;
+                super.close();
             }
         } finally {
             blur.setLiveMode(false);
@@ -449,7 +451,8 @@ public class MenuScreen extends Screen implements QuickImports {
     }
 
     private float getCloseProgress() {
-        long duration = closingWorld ? CLOSE_WORLD_ANIMATION_MS : closing3D ? CLOSE_3D_ANIMATION_MS : CLOSE_ANIMATION_MS;
+        if (closingWorld) return 1.0F;
+        long duration = closing3D ? CLOSE_3D_ANIMATION_MS : CLOSE_ANIMATION_MS;
         return MathHelper.clamp((System.currentTimeMillis() - closeAnimStart) / (float) duration, 0.0F, 1.0F);
     }
 

@@ -36,6 +36,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.recoin.api.event.EventManager;
 import ru.recoin.api.event.types.EventType;
 import ru.recoin.common.util.entity.PlayerInventoryComponent;
+import ru.recoin.common.util.wardentest.Class_182ebe02;
 import ru.recoin.implement.events.block.PushEvent;
 import ru.recoin.implement.events.container.CloseScreenEvent;
 import ru.recoin.implement.events.item.UsingItemEvent;
@@ -46,6 +47,7 @@ import ru.recoin.implement.events.player.PostMotionEvent;
 import ru.recoin.implement.events.player.PostTickEvent;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
+import ru.recoin.implement.features.modules.misc.AutoWardenTest;
 import ru.recoin.implement.features.modules.movement.AutoSprint;
 import ru.recoin.implement.features.modules.movement.NoSlow;
 
@@ -125,6 +127,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
             require = 0
     )
     private float hookSilentRotationYaw(float original) {
+        if (Class_182ebe02.字摏.方嫝((ClientPlayerEntity) (Object) this)) return original;
         return RotationController.INSTANCE.getRotation().getYaw();
     }
 
@@ -137,6 +140,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
             require = 0
     )
     private float hookSilentRotationPitch(float original) {
+        if (Class_182ebe02.字摏.方嫝((ClientPlayerEntity) (Object) this)) return original;
         if (recoin$overrideMotionPitch) return recoin$motionPitch;
         return RotationController.INSTANCE.getRotation().getPitch();
     }
@@ -246,7 +250,10 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
         recoin$overrideMotionPitch = !event.isCancelled() && recoin$motionPitch != getPitch(1);
 
         if (event.isCancelled()) {
+            Class_182ebe02.字摏.方嫣();
             ci.cancel();
+        } else {
+            Class_182ebe02.方彷((ClientPlayerEntity) (Object) this);
         }
     }
 
@@ -266,7 +273,12 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
         double oldX = this.getX();
         double oldZ = this.getZ();
 
-        super.move(movementType, event.getMovement());
+        Vec3d appliedMovement = event.getMovement();
+        AutoWardenTest warden = AutoWardenTest.getInstance();
+        if (warden != null && client.player == (Object) this) {
+            appliedMovement = warden.movement(client, appliedMovement);
+        }
+        super.move(movementType, appliedMovement);
         this.autoJump((float) (this.getX() - oldX), (float) (this.getZ() - oldZ));
 
         ci.cancel();
@@ -274,6 +286,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
 
     @Inject(method = "sendMovementPackets", at = @At("RETURN"), cancellable = true)
     private void postMotion(CallbackInfo ci) {
+        Class_182ebe02.方彵((ClientPlayerEntity) (Object) this);
         PostMotionEvent postMotionEvent = new PostMotionEvent();
         recoin$overrideMotionGround = false;
         recoin$overrideMotionPitch = false;

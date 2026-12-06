@@ -6,6 +6,7 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.ProjectionType;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
@@ -62,14 +63,17 @@ public final class MenuWorldPanel {
     private static final Vector3f OFFSET = new Vector3f();
     private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
     private static final float DISTANCE = 1.0F;
-    private static final float PUSH_DISTANCE = 0.85F;
-    private static final float FLY_SECONDS = 0.75F;
     private static final float FADE_START_SECONDS = 4.5F;
     private static final float LIFETIME_SECONDS = 6.0F;
     private static final float FADE_NEAR = 7.0F;
     private static final float FADE_FAR = 11.0F;
     private static final int MAX_PANELS = 3;
     private final List<Panel> panels = new ArrayList<>();
+    private final MatrixStack pendingMatrices = new MatrixStack();
+    private final Matrix4f pendingModelView = new Matrix4f();
+    private GpuBufferSlice pendingProjection;
+    private ProjectionType pendingProjectionType;
+    private boolean pendingFrame;
     private boolean registered;
     private ClientWorld world;
 
@@ -78,6 +82,10 @@ public final class MenuWorldPanel {
 
     public static boolean spawn(float x, float y, float width, float height, float radius) {
         return INSTANCE.create(x, y, width, height, radius);
+    }
+
+    public static void renderAfterWorldEffects() {
+        INSTANCE.renderPending();
     }
 
     private boolean create(float x, float y, float width, float height, float radius) {
@@ -145,7 +153,45 @@ public final class MenuWorldPanel {
 
     @EventHandler
     public void onWorldRender(WorldRenderEvent event) {
+        if (panels.isEmpty()) {
+            pendingFrame = false;
+            pendingProjection = null;
+            return;
+        }
+        pendingMatrices.peek().copy(event.getStack().peek());
+        pendingModelView.set(RenderSystem.getModelViewMatrix());
+        pendingProjection = RenderSystem.getProjectionMatrixBuffer();
+        pendingProjectionType = RenderSystem.getProjectionType();
+        pendingFrame = true;
+    }
+
+    private void renderPending() {
+        if (!pendingFrame || pendingProjection == null || pendingProjectionType == null) {
+            pendingFrame = false;
+            pendingProjection = null;
+            return;
+        }
+        GpuBufferSlice projection = pendingProjection;
+        ProjectionType projectionType = pendingProjectionType;
+        pendingFrame = false;
+        pendingProjection = null;
         if (panels.isEmpty()) return;
+
+        GpuBufferSlice previousProjection = RenderSystem.getProjectionMatrixBuffer();
+        ProjectionType previousType = RenderSystem.getProjectionType();
+        var modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        try {
+            modelView.set(pendingModelView);
+            RenderSystem.setProjectionMatrix(projection, projectionType);
+            renderPanels(pendingMatrices);
+        } finally {
+            RenderSystem.setProjectionMatrix(previousProjection, previousType);
+            modelView.popMatrix();
+        }
+    }
+
+    private void renderPanels(MatrixStack matrices) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.world == null || client.world != world || client.gameRenderer == null) {
             clear();
@@ -154,18 +200,14 @@ public final class MenuWorldPanel {
         Framebuffer framebuffer = client.getFramebuffer();
         if (framebuffer == null || framebuffer.getColorAttachmentView() == null) return;
         Vec3d cameraPosition = client.gameRenderer.getCamera().getCameraPos();
-        MatrixStack matrices = event.getStack();
         long now = System.nanoTime();
         int accent = ColorUtil.getClientColor();
         for (int i = panels.size() - 1; i >= 0; i--) {
             Panel panel = panels.get(i);
             float age = (now - panel.started) / 1_000_000_000.0F;
-            float fly = easeOutCubic(MathHelper.clamp(age / FLY_SECONDS, 0.0F, 1.0F));
             Vec3d offset = panel.anchor.subtract(cameraPosition);
             float alpha = 1.0F - smoothStep(FADE_START_SECONDS, LIFETIME_SECONDS, age);
-            Vector3f center = new Vector3f(panel.centerX * (1.0F - 0.25F * fly),
-                    panel.centerY * (1.0F - 0.25F * fly) + (float) Math.sin(age * 1.7F) * 0.012F * fly,
-                    -(DISTANCE + PUSH_DISTANCE * fly));
+            Vector3f center = new Vector3f(panel.centerX, panel.centerY, -DISTANCE);
             Vector3f worldCenter = panel.rotation.transform(new Vector3f(center));
             double distance = offset.add(worldCenter.x, worldCenter.y, worldCenter.z).length();
             alpha *= 1.0F - smoothStep(FADE_NEAR, FADE_FAR, (float) distance);
@@ -174,15 +216,12 @@ public final class MenuWorldPanel {
                 continue;
             }
             if (alpha <= 0.002F) continue;
-            float scale = 1.0F - 0.08F * fly;
             BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
             matrices.push();
             try {
                 matrices.translate(offset.x, offset.y, offset.z);
                 matrices.multiply(panel.rotation);
                 matrices.translate(center.x, center.y, center.z);
-                matrices.multiply(new Quaternionf().rotationXYZ(-0.14F * fly, 0.06F * fly * Math.signum(panel.centerX), 0.0F));
-                matrices.scale(scale, scale, scale);
                 Matrix4f matrix = matrices.peek().getPositionMatrix();
                 int color = (Math.round(alpha * 255.0F) << 24) | 0x00FFFFFF;
                 buffer.vertex(matrix, -panel.halfWidth, panel.halfHeight, 0.0F).texture(0.0F, 0.0F).color(color);
@@ -193,7 +232,7 @@ public final class MenuWorldPanel {
                 matrices.pop();
             }
             BuiltBuffer built = buffer.endNullable();
-            if (built != null) draw(built, panel, framebuffer, accent, (1.0F - fly) * 0.9F + 0.25F);
+            if (built != null) draw(built, panel, framebuffer, accent, 0.0F);
         }
     }
 
@@ -202,7 +241,7 @@ public final class MenuWorldPanel {
             ByteBuffer data = stack.malloc(48);
             data.putFloat(panel.pixelWidth).putFloat(panel.pixelHeight).putFloat(panel.pixelRadius).putFloat(rim);
             data.putFloat(((accent >> 16) & 0xFF) / 255.0F).putFloat(((accent >> 8) & 0xFF) / 255.0F)
-                    .putFloat((accent & 0xFF) / 255.0F).putFloat(0.85F);
+                    .putFloat((accent & 0xFF) / 255.0F).putFloat(0.0F);
             data.putFloat(panel.u0).putFloat(panel.v0).putFloat(panel.u1).putFloat(panel.v1).flip();
             GpuBufferSlice uniform = EffectUniforms.write(data);
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -232,11 +271,8 @@ public final class MenuWorldPanel {
         panels.forEach(Panel::close);
         panels.clear();
         world = null;
-    }
-
-    private static float easeOutCubic(float value) {
-        float inverse = 1.0F - value;
-        return 1.0F - inverse * inverse * inverse;
+        pendingFrame = false;
+        pendingProjection = null;
     }
 
     private static float smoothStep(float start, float end, float value) {

@@ -48,8 +48,8 @@ public final class ScriptsPanel {
     private static final int SOFT = 0x0DFFFFFF;
     private static final int DIM = 0xFF5F6573;
     private static final int SECONDARY = 0xFFA3A9B5;
-    private static final float ROW = 22;
-    private static final float BUMP = 1;
+    private static final float ROW = 24;
+    private static final float BUMP = 2.5F;
     private static final float TRANSITION = 260_000_000.0F;
     private static final Pattern LINE = Pattern.compile("\\.java:(\\d+)");
     private static final Pattern FIELD = Pattern.compile("(\\w+)\\s*=\\s*(checkBox|slider|selectable|combo|colorPicker|input|button|hotkey|custom)\\s*\\(");
@@ -211,18 +211,18 @@ public final class ScriptsPanel {
     private void renderSegments(MatrixStack matrix, float x, float y, float titleWidth, int mouseX, int mouseY) {
         String[] tabs = MenuDescriptionLocalizer.isRussian() ? TABS_RU : TABS_EN;
         float segX = x + 19 + titleWidth + 12;
-        float segY = y - 47;
-        FontRenderer font = medium(9.0F);
+        float segY = y - 50;
+        FontRenderer font = medium(8.5F);
         float total = 4;
         float[] widths = new float[tabs.length];
         for (int i = 0; i < tabs.length; i++) {
-            widths[i] = font.getStringWidth(tabs[i]) + (i == 3 && tab != 3 ? 13 : 18) + 12;
+            widths[i] = font.getStringWidth(tabs[i]) + (i == 3 && tab != 3 ? 15 : 20) + 12;
             total += widths[i] + (i > 0 ? 2 : 0);
         }
         total += 2;
-        if (headerAlpha >= 0.5F) header = new Rect(segX, segY, total, 23);
-        MenuStyle.fill(matrix, segX, segY, total, 23, 7, SOFT);
-        MenuStyle.outline(matrix, segX, segY, total, 23, 7, 0.6F, CARD_LINE);
+        if (headerAlpha >= 0.5F) header = new Rect(segX, segY, total, 26);
+        MenuStyle.fill(matrix, segX, segY, total, 26, 7, SOFT);
+        MenuStyle.outline(matrix, segX, segY, total, 26, 7, 0.6F, CARD_LINE);
         float cx = segX + 2;
         float targetX = cx;
         for (int i = 0; i < tab; i++) targetX += widths[i] + 2;
@@ -232,9 +232,9 @@ public final class ScriptsPanel {
         }
         pillX += (targetX - pillX) * pillBlend;
         pillW += (widths[tab] - pillW) * pillBlend;
-        MenuStyle.fill(matrix, pillX, segY + 2, pillW, 19, 5.5F, MenuStyle.accent());
+        MenuStyle.fill(matrix, pillX, segY + 2, pillW, 22, 5.5F, MenuStyle.accent());
         for (int i = 0; i < tabs.length; i++) {
-            Rect chip = new Rect(cx, segY + 2, widths[i], 19);
+            Rect chip = new Rect(cx, segY + 2, widths[i], 22);
             if (headerAlpha >= 0.5F) buttons.put("Tab:" + i, chip);
             boolean selected = tab == i;
             float hovered = progress("Tab:" + i, chip.hover(mouseX, mouseY));
@@ -335,15 +335,15 @@ public final class ScriptsPanel {
         stat(matrix, x + (tileW + 6) * 3, y, tileW, "", "MCP", server.running() ? MenuKit.tr("онлайн", "online") : MenuKit.tr("выкл", "off"),
                 server.running() ? server.requests() + MenuKit.tr(" запросов", " requests") : "", server.running() ? MenuKit.GREEN : MenuStyle.MUTED);
 
-        float rowY = y + 48;
+        float rowY = y + 52;
         String[] filters = {MenuKit.tr("Все", "All"), MenuKit.tr("Включённые", "Enabled"), MenuKit.tr("С ошибками", "Errors")};
         int[] counts = {all.size(), enabled, broken};
         float chipX = x;
         for (int i = 0; i < filters.length; i++) chipX = filterChip(matrix, "Filter:" + i, filters[i], counts[i], chipX, rowY, moduleFilter == i, 0, mouseX, mouseY) + 4;
         float right = x + width;
-        right = button(matrix, "New", MenuKit.tr("Новый скрипт", "New script"), "", right, rowY - 2, MenuKit.Kind.PRIMARY, mouseX, mouseY) - 5;
-        right = button(matrix, "Reload", MenuKit.tr("Обновить", "Reload"), "", right, rowY - 2, MenuKit.Kind.SECONDARY, mouseX, mouseY) - 5;
-        iconButton(matrix, "Folder", "", right - ROW, rowY - 2, ROW, mouseX, mouseY);
+        right = button(matrix, "New", MenuKit.tr("Новый скрипт", "New script"), "", right, rowY - 1, MenuKit.Kind.PRIMARY, mouseX, mouseY) - 5;
+        right = button(matrix, "Reload", MenuKit.tr("Обновить", "Reload"), "", right, rowY - 1, MenuKit.Kind.SECONDARY, mouseX, mouseY) - 5;
+        iconButton(matrix, "Folder", "", right - ROW, rowY - 1, ROW, mouseX, mouseY);
 
         List<Entry> visible = new ArrayList<>();
         for (Entry entry : all) {
@@ -352,7 +352,7 @@ public final class ScriptsPanel {
             if (!search.isEmpty() && !entry.name().toLowerCase(Locale.ROOT).contains(search)) continue;
             visible.add(entry);
         }
-        float top = y + 77;
+        float top = y + 83;
         cardArea = new Rect(x, top, width, y + height - top);
         float cardW = (width - 6) / 2;
         float cardH = 90;
@@ -379,35 +379,35 @@ public final class ScriptsPanel {
     }
 
     private void stat(MatrixStack matrix, float x, float y, float w, String icon, String label, String value, String suffix, int valueColor) {
-        MenuStyle.fill(matrix, x, y, w, 41, 8, CARD);
-        MenuStyle.outline(matrix, x, y, w, 41, 8, 0.6F, CARD_LINE);
-        MenuKit.icon(matrix, icon, x + 12, y + 11, 7, MenuStyle.MUTED);
-        MenuKit.leftCentered(matrix, font(7), label, x + 19, y + 11, MenuStyle.MUTED);
-        FontRenderer big = medium(12.5F);
-        MenuKit.leftCentered(matrix, big, value, x + 9, y + 28, valueColor);
+        MenuStyle.fill(matrix, x, y, w, 45, 8, CARD);
+        MenuStyle.outline(matrix, x, y, w, 45, 8, 0.6F, CARD_LINE);
+        MenuKit.icon(matrix, icon, x + 12, y + 12, 7.5F, MenuStyle.MUTED);
+        MenuKit.leftCentered(matrix, font(7), label, x + 20, y + 12, MenuStyle.MUTED);
+        FontRenderer big = medium(12.0F);
+        MenuKit.leftCentered(matrix, big, value, x + 9, y + 31, valueColor);
         if (!suffix.isEmpty()) {
-            MenuKit.leftCentered(matrix, font(7), fit(suffix, w - 22 - big.getStringWidth(value), 7), x + 13 + big.getStringWidth(value), y + 29, MenuStyle.MUTED);
+            MenuKit.leftCentered(matrix, font(7), fit(suffix, w - 22 - big.getStringWidth(value), 7), x + 13 + big.getStringWidth(value), y + 32, MenuStyle.MUTED);
         }
     }
 
     private float filterChip(MatrixStack matrix, String key, String label, int count, float x, float y, boolean selected, int textColor, int mouseX, int mouseY) {
-        FontRenderer font = font(7);
-        FontRenderer small = medium(6);
+        FontRenderer font = font(7.5F);
+        FontRenderer small = medium(6.5F);
         String number = count < 0 ? "" : String.valueOf(count);
         float w = font.getStringWidth(label) + 14 + (number.isEmpty() ? 0 : small.getStringWidth(number) + 10);
-        Rect chip = new Rect(x, y, w, 18);
+        Rect chip = new Rect(x, y, w, 22);
         buttons.put(key, chip);
         float hovered = progress(key, chip.hover(mouseX, mouseY));
         MenuStyle.fill(matrix, chip.x, chip.y, chip.width, chip.height, 5, selected ? ColorUtil.multAlpha(MenuStyle.accent(), 0.16F)
                 : ColorUtil.multAlpha(0xFFFFFFFF, 0.045F + hovered * 0.04F));
         MenuStyle.outline(matrix, chip.x, chip.y, chip.width, chip.height, 5, 0.6F, selected ? ColorUtil.multAlpha(MenuStyle.accent(), 0.45F) : CARD_LINE);
         int color = textColor != 0 ? textColor : selected ? MenuStyle.TEXT : SECONDARY;
-        MenuKit.leftCentered(matrix, font, label, chip.x + 7, chip.y + 9, color);
+        MenuKit.leftCentered(matrix, font, label, chip.x + 7, chip.y + 11, color);
         if (!number.isEmpty()) {
             float nw = small.getStringWidth(number) + 7;
             float nx = chip.x + chip.width - 6 - nw;
-            MenuStyle.fill(matrix, nx, chip.y + 4.5F, nw, 9, 3, 0x14FFFFFF);
-            MenuKit.centered(matrix, small, number, nx + nw / 2, chip.y + 9, 0xFFC4C9D3);
+            MenuStyle.fill(matrix, nx, chip.y + 5.0F, nw, 12, 3, 0x14FFFFFF);
+            MenuKit.centered(matrix, small, number, nx + nw / 2, chip.y + 11, 0xFFC4C9D3);
         }
         return chip.x + chip.width;
     }

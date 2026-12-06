@@ -134,6 +134,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     private final Map<String, Float> navigationSelection = new HashMap<>();
     private long navigationFrameNanos;
     private float navigationHoverBlend;
+    private final Map<Setting, Map<String, Float>> choiceHover = new IdentityHashMap<>();
     private final Map<Module, Float> bindChipAnimation = new HashMap<>();
     private final Map<Module, Float> moduleBindWidthAnimation = new HashMap<>();
     private final Map<Module, ModuleMotion> moduleMotions = new HashMap<>();
@@ -316,6 +317,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         float radius = MenuStyle.FRAME_RADIUS;
         blur.renderBackdrop(ShapeProperties.create(matrix, x, y, width, height)
                 .round(radius).color(MenuStyle.frameTint()).build(), MenuStyle.FRAME_BLUR_SIGMA);
+        MenuStyle.shadow(matrix, x, y, width, height, radius);
         MenuStyle.fill(matrix, x + MenuStyle.SIDEBAR_INSET, y + 88, SIDEBAR_WIDTH - MenuStyle.SIDEBAR_INSET * 2,
                 1, 0, MenuStyle.SUBTLE_STROKE);
         logoButton = new Bounds(x + 65, y + 7, 61, 34);
@@ -644,6 +646,7 @@ public class DropdownMenuComponent extends AbstractComponent {
 
         blur.renderBackdrop(ShapeProperties.create(matrix, panelX, panelY, panelWidth, panelHeight)
                 .round(14).color(MenuStyle.frameTint()).build(), MenuStyle.FRAME_BLUR_SIGMA);
+        MenuStyle.shadow(matrix, panelX, panelY, panelWidth, panelHeight, 14);
         MenuStyle.outline(matrix, panelX, panelY, panelWidth, panelHeight, 14, 1, MenuStyle.SUBTLE_STROKE);
         boolean russian = MenuDescriptionLocalizer.isRussian();
         MenuKit.leftCentered(matrix, MenuStyle.medium(15), russian ? "Личный кабинет" : "Account",
@@ -1097,8 +1100,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     private static String cosmeticName(CosmeticEntry item) {
         return switch (item.value) {
             case "Ancient Royal Great Sword" -> "Ancient Royal Guard";
-            case "Клинок Затмения" -> cosmeticLabel("Eclipse Blade", "Клинок Затмения");
-            default -> item.value;
+            default -> CosmeticCollections.displayName(item.value);
         };
     }
 
@@ -1561,7 +1563,11 @@ public class DropdownMenuComponent extends AbstractComponent {
         drawSettingField(matrix, setting, summary, MenuIcon.CARET, inlineChoices == setting, sx, sy, sw);
         float top = Math.max(visibleTop, sy + FIELD_ROW_H);
         float bottom = Math.min(visibleBottom, sy + FIELD_ROW_H + choiceProgress(setting) * values.size() * CHOICE_ROW_H);
-        if (bottom <= top) return;
+        if (bottom <= top) {
+            choiceHover.remove(setting);
+            return;
+        }
+        Map<String, Float> colors = choiceHover.computeIfAbsent(setting, key -> new HashMap<>());
         var scissor = Main.getInstance().getScissorManager();
         scissor.push(matrix.peek().getPositionMatrix(), sx, top, sw, bottom - top);
         try {
@@ -1569,12 +1575,17 @@ public class DropdownMenuComponent extends AbstractComponent {
             float cy = sy + FIELD_ROW_H;
             for (String value : values) {
                 Bounds row = new Bounds(sx, cy, sw, CHOICE_ROW_H);
-                if (cy + CHOICE_ROW_H > top && cy < bottom) {
+                boolean visible = cy + CHOICE_ROW_H > top && cy < bottom;
+                boolean hovered = visible && inlineChoices == setting && mouseY >= top && mouseY < bottom
+                        && row.hover(mouseX, mouseY) && !windowManager.isHover(mouseX, mouseY);
+                float blend = colors.getOrDefault(value, 0.0F);
+                blend += ((hovered ? 1.0F : 0.0F) - blend) * navigationHoverBlend;
+                colors.put(value, blend);
+                if (visible) {
                     boolean active = selected.contains(value);
-                    MenuStyle.fill(matrix, sx, cy, sw, CHOICE_ROW_H - 2, 5,
-                            row.hover(mouseX, mouseY) ? 0x14FFFFFF : FIELD);
+                    MenuStyle.fill(matrix, sx, cy, sw, CHOICE_ROW_H - 2, 5, ColorUtil.overCol(FIELD, 0x14FFFFFF, blend));
                     MenuKit.leftCentered(matrix, MenuStyle.font(11), MenuStyle.fit(optionName(setting.getName(), value), sw - 30, 11),
-                            sx + 9, cy + CHOICE_ROW_H / 2 - 1, active ? TEXT : MUTED);
+                            sx + 9, cy + CHOICE_ROW_H / 2 - 1, active ? TEXT : ColorUtil.overCol(MUTED, TEXT, blend));
                     if (active) MenuKit.icon(matrix, "\uE05A", sx + sw - 12, cy + CHOICE_ROW_H / 2 - 1, 9, accent());
                     float hitTop = Math.max(cy, top);
                     choices.add(new ChipBounds(value, new Bounds(sx, hitTop, sw, Math.min(cy + CHOICE_ROW_H, bottom) - hitTop)));
@@ -2978,6 +2989,13 @@ public class DropdownMenuComponent extends AbstractComponent {
     public static String optionName(String settingName, String value) {
         if ("Rotation Type".equals(settingName) && "AI".equals(value)) return "FunTime (AI)";
         if (MenuDescriptionLocalizer.isRussian()) {
+            if ("Rotation Type".equals(settingName)) {
+                if ("Snap".equals(value)) return "Снап";
+                if ("Custom".equals(value)) return "Кастом";
+            }
+            if ("Correction Type".equals(settingName) && "Target".equals(value)) {
+                return "Таргет";
+            }
             String translated = CrystalSettingsLocalizer.optionName(settingName, value);
             if (translated != null) return translated;
         }
