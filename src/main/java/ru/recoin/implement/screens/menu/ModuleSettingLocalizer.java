@@ -9,6 +9,8 @@ public final class ModuleSettingLocalizer {
     private static final Dictionary DESCRIPTIONS = new Dictionary();
 
     static {
+        LABELS.add("AutoCraft Batch", "Предметов за запуск");
+        DESCRIPTIONS.add("Maximum number of tools per run", "Максимальное число предметов в одной партии AutoCraft");
         LABELS.add("Rotation", "Поворот");
         LABELS.add("Aim Distance", "Дальность наведения");
         LABELS.add("Aim FOV", "Угол обзора");
@@ -173,6 +175,8 @@ public final class ModuleSettingLocalizer {
         LABELS.add("GUI Opacity", "Прозрачность GUI");
         LABELS.add("HUD Opacity", "Прозрачность HUD");
         LABELS.add("Tag Opacity", "Прозрачность тегов");
+        LABELS.add("Tag Style", "Стиль тегов");
+        OPTIONS.add("Rounded Dark", "Тёмный");
         LABELS.add("Target Radius", "Радиус цели");
         LABELS.add("Target Distance", "Дистанция целей");
         LABELS.add("Item Distance", "Дистанция предметов");
@@ -562,6 +566,11 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Crop Target ESP", "Подсветка целевой грядки");
         LABELS.add("Droplet Size", "Размер капель");
         LABELS.add("Ground Stop", "Остановка на земле");
+        LABELS.add("Full Mace Cooldown", "Полная перезарядка булавы");
+        DESCRIPTIONS.add("Wait for full mace attack cooldown while hovering",
+                "Ждать полной перезарядки удара булавы во время зависания");
+        DESCRIPTIONS.add("Wait for full mace attack cooldown outside AirStuck",
+                "Ждать полной перезарядки удара булавы вне зависания AirStuck");
         LABELS.add("Interface Pitch", "Тон звуков интерфейса");
         LABELS.add("Interface Sounds", "Звуки интерфейса");
         LABELS.add("Interface Volume", "Громкость интерфейса");

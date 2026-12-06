@@ -22,13 +22,14 @@ import net.minecraft.client.gl.UniformType;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.util.Identifier;
 import org.lwjgl.system.MemoryUtil;
+import ru.recoin.implement.features.modules.render.ShaderESP;
 
 import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 
 public final class ShaderEspGlowPipeline {
-    private static final int MAX_RADIUS = 12;
-    private static final int GLOW_DATA_SIZE = 80;
+    private static final int MAX_RADIUS = 40;
+    private static final int GLOW_DATA_SIZE = 64 + MAX_RADIUS * Float.BYTES;
     private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_shader_esp_glow");
     private static final RenderPipeline MODEL_SOURCE = sourcePipeline("source", null);
     private static final RenderPipeline MODEL_REDUCED_SOURCE = sourcePipeline("source_reduced", "DOWNSAMPLED_SOURCE");
@@ -136,32 +137,39 @@ public final class ShaderEspGlowPipeline {
         }
     }
 
-    public void drawModels(Framebuffer main, float radius, float intensity, boolean fill) {
+    public void drawModels(Framebuffer main, ShaderESP shader) {
         if (!modelCaptured || main == null || main.getColorAttachmentView() == null) return;
         modelCaptured = false;
         int width = main.textureWidth;
         int height = main.textureHeight;
         if (modelMaskView.getWidth(0) != width || modelMaskView.getHeight(0) != height) return;
-        updateBlurKernel(radius, blurDivisor);
+        float intensity = shader.getGlowIntensity();
+        if (intensity > 0.0F) updateBlurKernel(shader.getGlowRadius(), blurDivisor);
+        int color = shader.getGlowColor();
         data.clear();
         data.putFloat(modelBlurView.getWidth(0)).putFloat(modelBlurView.getHeight(0)).putFloat(0.0F).putFloat(intensity);
-        data.putFloat(fill ? 1.0F : 0.0F).putFloat(centerWeight).putFloat(pairCount).putFloat(blurDivisor);
+        data.putFloat(shader.getFillOpacity()).putFloat(centerWeight).putFloat(pairCount).putFloat(blurDivisor);
+        float phase = Math.floorMod(System.nanoTime(), 4_000_000_000L) / 4e9F;
+        data.putFloat(shader.hasOutline() ? 1.0F : 0.0F).putFloat(shader.getBrightness())
+                .putFloat(shader.hasShimmer() ? 1.0F : 0.0F).putFloat(phase);
+        data.putFloat((color >> 16 & 255) / 255.0F).putFloat((color >> 8 & 255) / 255.0F)
+                .putFloat((color & 255) / 255.0F).putFloat(shader.isCustomColor() ? (color >>> 24) / 255.0F : -1.0F);
         for (float tap : pairedTaps) data.putFloat(tap);
         data.flip();
         GpuBufferSlice uniforms = EffectUniforms.write(data);
         GpuSampler sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        drawBlur(encoder, MODEL_BLUR, modelSourceView, modelBlurView, sampler, uniforms);
         boolean reduced = blurDivisor != 1;
-        if (reduced) {
-            drawBlur(encoder, MODEL_BLUR_VERTICAL, modelBlurView, modelSourceView, sampler, uniforms);
+        if (intensity > 0.0F) {
+            drawBlur(encoder, MODEL_BLUR, modelSourceView, modelBlurView, sampler, uniforms);
+            if (reduced) drawBlur(encoder, MODEL_BLUR_VERTICAL, modelBlurView, modelSourceView, sampler, uniforms);
         }
         try (RenderPass pass = encoder
                 .createRenderPass(() -> "recoin:shader_esp_model_bloom", main.getColorAttachmentView(), OptionalInt.empty())) {
             pass.setPipeline(reduced ? MODEL_RESOLVED_BLOOM : MODEL_BLOOM);
             pass.setVertexBuffer(0, vertex);
-            pass.bindTexture("MaskSampler", modelMaskView, sampler);
-            pass.bindTexture("GlowSampler", reduced ? modelSourceView : modelBlurView, sampler);
+            pass.bindTexture("MaskSampler", modelMaskView, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
+            pass.bindTexture("GlowSampler", reduced || intensity <= 0.0F ? modelSourceView : modelBlurView, sampler);
             pass.setUniform("GlowData", uniforms);
             pass.draw(0, 6);
         }

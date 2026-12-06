@@ -66,6 +66,11 @@ public class ClientPlayNetworkHandlerMixin implements QuickImports {
 
     @Inject(method = "sendChatMessage(Ljava/lang/String;)V", at = @At("HEAD"), cancellable = true)
     private void sendChatMessage(String string, CallbackInfo ci) {
+        if ((Object) this == mc.getNetworkHandler()
+                && ru.recoin.implement.features.modules.misc.Unhook.handleRestoreMessage(string)) {
+            ci.cancel();
+            return;
+        }
         ChatEvent event = new ChatEvent(string);
         EventManager.callEvent(event);
         if (event.isCancelled()) {

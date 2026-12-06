@@ -6,6 +6,7 @@ import net.minecraft.network.ClientConnection;
 import net.minecraft.network.listener.PacketListener;
 import net.minecraft.network.packet.Packet;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -16,7 +17,46 @@ import ru.recoin.implement.events.packet.PacketEvent;
 import ru.recoin.implement.features.modules.player.GodModePacketBlocker;
 
 @Mixin(ClientConnection.class)
-public class ClientConnectionMixin {
+public class ClientConnectionMixin implements ru.recoin.api.accessor.FunTimeLookAccess {
+    @Unique
+    private volatile ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeSentLook recoin$sentLook;
+
+    @Override
+    public ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeLook recoin$funTimeLook(long now) {
+        var look = recoin$sentLook;
+        return look == null ? null : look.at(now);
+    }
+
+    @Inject(method = "sendInternal", at = @At("TAIL"))
+    private void recoin$captureFunTimeLook(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
+        float yaw;
+        float pitch;
+        if (packet instanceof net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket move && move.changesLook()) {
+            yaw = move.getYaw(0.0F);
+            pitch = move.getPitch(0.0F);
+        } else if (packet instanceof net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket use) {
+            yaw = use.getYaw();
+            pitch = use.getPitch();
+        } else return;
+        if (Float.isFinite(yaw) && Float.isFinite(pitch)) {
+            recoin$sentLook = ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeSentLook.update(
+                    recoin$sentLook, new ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeLook(yaw, pitch),
+                    System.nanoTime(), false);
+        }
+    }
+
+    @Inject(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/packet/Packet;)V", at = @At("HEAD"))
+    private void recoin$clearFunTimeLook(ChannelHandlerContext context, Packet<?> packet, CallbackInfo ci) {
+        if (packet instanceof net.minecraft.network.packet.s2c.play.GameJoinS2CPacket
+                || packet instanceof net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket
+                || packet instanceof net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket) recoin$sentLook = null;
+    }
+    @Unique
+    private static ru.recoin.implement.features.modules.movement.NoSlow recoin$noSlow() {
+        var main = ru.recoin.core.Main.getInstance();
+        return main == null || main.getModuleProvider() == null ? null
+                : ru.recoin.implement.features.modules.movement.NoSlow.getInstance();
+    }
     @Inject(method = "exceptionCaught", at = @At("HEAD"))
     private void recoin$recordNetworkFailure(ChannelHandlerContext context, Throwable error, CallbackInfo ci) {
         if (error instanceof java.util.ConcurrentModificationException
@@ -29,11 +69,23 @@ public class ClientConnectionMixin {
     private static <T extends PacketListener> void handlePacketPre(Packet<T> packet, PacketListener listener, CallbackInfo info) {
         if (BotSessions.backgroundSessionOf(listener) != null || SharedSession.isSessionListener(listener)) return;
         SharedSession.recordConfig(packet, listener);
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        if (listener == client.getNetworkHandler()) {
+            var noSlow = recoin$noSlow();
+            if (noSlow != null) noSlow.funTime.incoming(packet);
+        }
         PacketEvent packetEvent = new PacketEvent(packet, PacketEvent.Type.RECEIVE);
         EventManager.callEvent(packetEvent);
         if (packetEvent.isCancelled()) {
             info.cancel();
         }
+    }
+
+    @Inject(method = "send(Lnet/minecraft/network/packet/Packet;Lio/netty/channel/ChannelFutureListener;Z)V", at = @At("RETURN"))
+    private void recoin$funTimePacketAccepted(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
+        if (BotSessions.isBackground()) return;
+        var noSlow = recoin$noSlow();
+        if (noSlow != null) noSlow.funTime.accepted((ClientConnection) (Object) this, packet);
     }
 
     @Inject(method = "send(Lnet/minecraft/network/packet/Packet;)V", at = @At("HEAD"),cancellable = true)
@@ -42,6 +94,11 @@ public class ClientConnectionMixin {
         if (SharedSession.isFriendConnection((ClientConnection) (Object) this)) return;
         PacketEvent packetEvent = new PacketEvent(packet, PacketEvent.Type.SEND);
         EventManager.callEvent(packetEvent);
+        var noSlow = recoin$noSlow();
+        if (!packetEvent.isCancelled() && noSlow != null && !BotSessions.isBackground()
+                && net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler() != null
+                && (Object) this == net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler().getConnection()
+                && noSlow.funTime.outgoing(packet)) packetEvent.cancel();
         if (packetEvent.isCancelled()) {
             info.cancel();
         }

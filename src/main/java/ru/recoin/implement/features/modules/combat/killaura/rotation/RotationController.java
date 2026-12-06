@@ -43,6 +43,7 @@ public class RotationController implements QuickImports {
     Module lastRotationProvider;
     Angle auraCameraAngle, previousAuraCameraAngle;
     int resetTicks;
+    boolean funTimeMovementTickPending;
 
     public RotationController() {
         Main.getInstance().getEventManager().register(this);
@@ -131,7 +132,9 @@ public class RotationController implements QuickImports {
         if (resetting && lastRotationPlan != null) {
             Angle resetAngle = activePlan.getResetAngle(clientAngle);
             double differenceFromCurrentToPlayer = computeRotationDifference(serverAngle, resetAngle);
-            if (activePlan.getTicksUntilReset() <= resetTicks && differenceFromCurrentToPlayer < activePlan.getResetThreshold()) {
+            boolean resetReady = activePlan.getAngleSmooth() instanceof ru.recoin.implement.features.modules.combat.killaura.rotation.angle.FunTimeSmoothMode funTime
+                    ? funTime.canCompleteReset() : differenceFromCurrentToPlayer < activePlan.getResetThreshold();
+            if (activePlan.getTicksUntilReset() <= resetTicks && resetReady) {
                 if (activePlan.getAngleSmooth() instanceof ru.recoin.implement.features.modules.combat.killaura.rotation.angle.EblanSmoothMode mode
                         && mc.player != null && mode.hasPendingReset()) {
                     Aura aura = Aura.getInstance();
@@ -139,6 +142,9 @@ public class RotationController implements QuickImports {
                         applyPlayerRotation(aura.getRenderCameraRotation(1.0F));
                     }
                     mode.onResetComplete();
+                }
+                if (activePlan.getAngleSmooth() instanceof ru.recoin.implement.features.modules.combat.killaura.rotation.angle.FunTimeSmoothMode funTime) {
+                    funTime.onResetComplete();
                 }
                 setRotation(null);
                 lastRotationPlan = null;
@@ -297,6 +303,18 @@ public class RotationController implements QuickImports {
 
     @EventHandler
     public void onTick(GlobalTickEvent e) {
+        Aura aura = Aura.getInstance();
+        funTimeMovementTickPending = aura != null && aura.isState() && aura.getAimMode().isSelected("FunTime");
+        if (!funTimeMovementTickPending) updateRotations();
+    }
+
+    public void beforePlayerMovement() {
+        if (!funTimeMovementTickPending) return;
+        funTimeMovementTickPending = false;
+        updateRotations();
+    }
+
+    private void updateRotations() {
         tickTasks();
         EventManager.callEvent(new RotationUpdateEvent(EventType.PRE));
         update();

@@ -260,6 +260,11 @@ public final class HudKit implements QuickImports {
 
     public static void hotbar(DrawContext context, float x, float y, int slots, boolean vertical) {
         int color = ColorHelper.getWhite(Render2DUtil.getRenderAlpha());
+        if (ShapeShaderRenderer.isCapturingHudShimmer() && slots > 0) {
+            ShapeShaderRenderer.captureHudShimmer(MatrixStackCompat.from(context.getMatrices()), x, y,
+                    vertical ? 22.0F : hotbarLength(slots), vertical ? hotbarLength(slots) : 22.0F, 2.0F,
+                    Render2DUtil.getRenderAlpha());
+        }
         var matrices = context.getMatrices();
         matrices.pushMatrix();
         try {

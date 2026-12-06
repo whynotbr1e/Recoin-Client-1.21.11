@@ -14,6 +14,7 @@ import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.other.Instance;
+import ru.recoin.implement.features.draggables.ModuleArrayList;
 import ru.recoin.implement.screens.menu.MenuScreen;
 
 import java.awt.*;
@@ -44,7 +45,7 @@ public class Hud extends Module {
     private transient int appliedAccentColor = 0xFF6C9AFD;
 
     public MultiSelectSetting interfaceSettings = new MultiSelectSetting("Elements", "Customize the interface elements")
-                .value("Watermark", "Banner", "Hot Keys", "ServerHelper Binds", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Inventory", "Notifications", "Media Player", "Totem Counter", "Bot Views");
+                .value("Watermark", "Banner", "Hot Keys", ModuleArrayList.NAME, "ServerHelper Binds", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Inventory", "Notifications", "Media Player", "Totem Counter", "Bot Views");
 
     public ValueSetting botViewCount = new ValueSetting("Экранов ботов", "Количество мини-экранов в HUD")
             .range(1, 8).step(1).setValue(4).visible(() -> interfaceSettings.isSelected("Bot Views"));
@@ -148,6 +149,7 @@ public class Hud extends Module {
     public SelectSetting hudStyleSetting = new SelectSetting("Стиль HUD", "Оформление элементов HUD")
             .value("Блюр", "Жидкое стекло", "Nursultan HUD")
             .selected("Блюр");
+    public BooleanSetting hudShimmer = new BooleanSetting("Блики HUD", "Показывать бегущие блики на элементах HUD во время игры");
     public ColorSetting guiAccentColorSetting =new ColorSetting("GUI Accent Color", "Цвет иконок и элементов управления GUI")
             .setColor(0xFF6C9AFD)
             .presets(0xFF6C9AFD, 0xFF8C7FFF, 0xFF45D5FF, 0xFF55E6B2, 0xFFFF6B9A, 0xFFFFFFFF)
@@ -220,7 +222,7 @@ public class Hud extends Module {
     public Hud() {
         super("Interface", ModuleCategory.RENDER);
         setup(languageSetting, interfaceSettings, botViewCount, botViewFps, bannerPromoCode, bannerDiscount, openThemeEditor,
-                guiScaleSetting, guiOpacitySetting, blurQualitySetting, hudStyleSetting,
+                guiScaleSetting, guiOpacitySetting, blurQualitySetting, hudStyleSetting, hudShimmer,
                 hudOpacitySetting, hudBlurStrengthSetting, hudBlurColorSetting, interface3DSetting, interfaceWorldSetting,
                 notificationSettings, cooldownReadyChat,
                 targetRedOnHit, targetHitParticles, targetShowOnHover, targetFunTimeDurability, targetEnemyCooldowns,

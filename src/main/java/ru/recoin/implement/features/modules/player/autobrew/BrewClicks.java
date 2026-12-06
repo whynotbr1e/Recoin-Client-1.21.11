@@ -14,13 +14,23 @@ import net.minecraft.screen.slot.SlotActionType;
 import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 public class BrewClicks {
     private static final String STUCK = "Предмет застрял в курсоре, освободи слот инвентаря";
 
     private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final LongSupplier stallTimeout;
     private Job job;
+
+    public BrewClicks() {
+        stallTimeout = () -> 1500L;
+    }
+
+    BrewClicks(BrewTimings timings) {
+        stallTimeout = () -> Math.max(timings.responseTimeout(), timings.transfer.getInt() * 2L);
+    }
 
     public boolean jobActive() {
         return job != null;
@@ -409,7 +419,6 @@ public class BrewClicks {
     }
 
     private final class Job {
-        private static final long STALL_MS = 1500L;
         private final int syncId;
         private final int source;
         private final int[] targets;
@@ -440,7 +449,7 @@ public class BrewClicks {
         }
 
         private boolean stalled() {
-            return System.currentTimeMillis() - stageAt > STALL_MS;
+            return System.currentTimeMillis() - stageAt > stallTimeout.getAsLong();
         }
 
         private void stage(int next) {

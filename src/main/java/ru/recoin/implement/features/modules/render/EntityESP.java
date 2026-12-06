@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import net.minecraft.client.gui.DrawContext;
+import ru.recoin.common.util.render.MatrixStackCompat;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BundleContentsComponent;
@@ -58,6 +59,7 @@ import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.other.StringUtil;
 import ru.recoin.common.util.render.GuiRenderFlusher;
 import ru.recoin.common.util.render.Render2DUtil;
+import ru.recoin.common.util.render.ShapeShaderRenderer;
 import ru.recoin.implement.events.render.DrawEvent;
 import ru.recoin.implement.events.packet.PacketEvent;
 import ru.recoin.implement.events.player.TickEvent;
@@ -76,6 +78,9 @@ public class EntityESP extends Module {
     private static final float HEALTH_GAP = 2.0F;
     private static final int FRIEND_TAG_RGB = 0x1E8A3A;
     private static final int CRUSHER_SLOT = 0x80E8615A;
+    private static final String DARK_TAGS = "Тёмный";
+    private static final long TAG_SHIMMER_PERIOD = 2_600_000_000L;
+    private static final float DARK_ARMOR_PADDING = 1.5F;
     private static final int CONTENT_LINES = 6;
     private static final String ITEM_COLUMNS = "Чёрный фон";
     private static final float ITEM_ICON_SIZE = 8.0F;
@@ -139,6 +144,8 @@ public class EntityESP extends Module {
                     || entityType.isSelected("Naked Player"));
     BooleanSetting specialSymbols = new BooleanSetting("Спецсимволы", "Показывать символы и серверные шрифты в тегах; выключите для обычного текста")
             .setValue(true);
+    SelectSetting tagStyle = new SelectSetting("Стиль тегов", "Стиль фона неймтегов")
+            .value("Обычный", DARK_TAGS).selected("Обычный");
     SelectSetting itemTagStyle = new SelectSetting("Стиль тегов предметов", "Второй вид показывает иконки предметов на общей плашке")
             .value("Обычный", ITEM_COLUMNS).selected("Обычный").visible(() -> entityType.isSelected("Item"));
     BooleanSetting stackDroppedItems = new BooleanSetting("Группировать предметы", "Собирать предметы в одном блоке в общий список")
@@ -147,7 +154,7 @@ public class EntityESP extends Module {
             .value("Сверху", "Снизу", "Слева", "Справа", "По центру",
                     "Сверху слева", "Сверху справа", "Снизу слева", "Снизу справа")
             .selected("Сверху").visible(this::usesItemColumns);
-    BooleanSetting itemDisplayName = new BooleanSetting("Визуальное имя предмета", "Показывать переименованные предметы и размер стака")
+    BooleanSetting itemDisplayName = new BooleanSetting("Визуальное имя предмета", "Показывать имя с учётом переименования предмета")
             .setValue(true).visible(() -> entityType.isSelected("Item"));
     BooleanSetting largerDonationTags = new BooleanSetting("Крупные теги донат-предметов", "Увеличивать теги сфер, талисманов и шаров")
             .setValue(false).visible(() -> entityType.isSelected("Item"));
@@ -158,8 +165,33 @@ public class EntityESP extends Module {
             .visible(() -> playerSetting.isSelected("Armor"));
     public EntityESP() {
         super("EntityESP", "Entity ESP", ModuleCategory.RENDER);
-        setup(entityType, playerSetting, durabilityMode, highlightCrusher, showAccessory, specialSymbols,
+        setup(entityType, playerSetting, durabilityMode, highlightCrusher, showAccessory, specialSymbols, tagStyle,
                 itemTagStyle, stackDroppedItems, itemTagPosition, itemDisplayName, largerDonationTags, tagOpacity);
+    }
+
+    private boolean isDarkTagStyle() {
+        return tagStyle.isSelected(DARK_TAGS);
+    }
+
+    public void drawPlayerPreview(DrawContext context, PlayerEntity player, Vector4d bounds, float tagLift) {
+        if (!entityType.isSelected("Self") && !entityType.isSelected("Player")
+                && !entityType.isSelected("Naked Player")) return;
+        MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
+        FontRenderer font = Fonts.getSize(TAG_FONT_SIZE);
+        NametagEntry tag = new NametagEntry();
+        updateTag(tag, font, getTextPlayer(player, false), player);
+        double center = ProjectionUtil.centerX(bounds);
+        if (playerSetting.isSelected("Box") || playerSetting.isSelected("Flat Box")) {
+            drawFlatBox(matrix, ColorUtil.getClientColor(), bounds);
+        }
+        if (playerSetting.isSelected("Armor")) {
+            drawArmor(context, matrix, player, (float) center, (float) bounds.y - tagLift - 5.0F, tag.boxHeight, false);
+        }
+        drawHealthTag(matrix, tag, (float) center, (float) bounds.y - tagLift - 5.0F, false);
+        double bottom = playerSetting.isSelected("Hand Items") ? drawHands(matrix, player, bounds) : bounds.w;
+        if (playerSetting.isSelected("Effects")) {
+            drawEffects(matrix, player, Fonts.getSize(12, Fonts.Type.INTER_SEMI), center, (float) bottom + 1.5F);
+        }
     }
 
     private boolean usesItemColumns() {
@@ -355,7 +387,6 @@ public class EntityESP extends Module {
             boolean effects = playerSetting.isSelected("Effects");
             FontRenderer effectFont = effects ? Fonts.getSize(12, Fonts.Type.INTER_SEMI) : null;
             boolean showLocalPlayer = showSelf && !mc.options.getPerspective().isFirstPerson();
-            boolean highlightArmor = armor && highlightCrusher.isValue();
 
             for (PlayerEntity player : mc.world.getPlayers()) {
                 if (player == mc.player) {
@@ -375,33 +406,14 @@ public class EntityESP extends Module {
 
                 if (flatBox) drawFlatBox(matrix, friend ? friendColor : clientColor, vec4d);
                 double handsBottom = handItems ? drawHands(matrix, player, vec4d) : vec4d.w;
-                double tagCenter = ProjectionUtil.centerX(vec4d);
-                float tagBoxHeight = tag.boxHeight;
+                float tagCenter = (float) ProjectionUtil.centerX(vec4d);
+                float tagBottom = (float) vec4d.y - 5.0F;
 
                 if (armor) {
-                    collectArmorItems(player);
-                    if (!armorItems.isEmpty()) {
-                        int count = armorItems.size();
-                        float blockSize = tagBoxHeight;
-                        float gap = 1.5F;
-                        float totalWidth = count * blockSize + (count - 1) * gap;
-                        float startX = (float) tagCenter - totalWidth / 2.0F;
-                        float armorTop = (float) vec4d.y - 5.0F - tagBoxHeight - 1.0F - blockSize;
-
-                        for (int i = 0; i < count; i++) {
-                            float slotX = startX + i * (blockSize + gap);
-                            drawTagBackground(matrix, slotX, armorTop, blockSize, blockSize);
-                            if (highlightArmor && isCrusher(armorItems.get(i))) {
-                                rectangle.render(ShapeProperties.create(matrix, slotX, armorTop, blockSize, blockSize)
-                                        .color(CRUSHER_SLOT).build());
-                            }
-                        }
-                        drawArmor(context, startX, armorTop, blockSize, gap);
-                    }
+                    drawArmor(context, matrix, player, tagCenter, tagBottom, tag.boxHeight, true);
                 }
 
-                drawHealthTag(matrix, tag.text, tag.healthText, tag.nameWidth, tag.width,
-                        tagCenter, vec4d.y - 5, friend);
+                drawHealthTag(matrix, tag, tagCenter, tagBottom, friend);
                 if (effects) drawEffects(matrix, player, effectFont, tagCenter, (float) handsBottom + 1.5F);
             }
             clearProjectedTags();
@@ -433,8 +445,7 @@ public class EntityESP extends Module {
             } else if (entity instanceof LivingEntity living) {
                 drawFlatBox(matrix, getLivingColor(living), vec4d);
                 NametagEntry tag = getCachedLivingTag(living, livingNow);
-                drawHealthTag(matrix, tag.text, tag.healthText, tag.nameWidth, tag.width,
-                        ProjectionUtil.centerX(vec4d), vec4d.y - 5, false);
+                drawHealthTag(matrix, tag, (float) ProjectionUtil.centerX(vec4d), (float) vec4d.y - 5.0F, false);
             }
         }
         if (itemTagPanels) drawItemColumns(context, matrix);
@@ -631,42 +642,47 @@ public class EntityESP extends Module {
         return 3;
     }
 
-    private void drawArmor(DrawContext context, float startX, float posY, float blockSize, float gap) {
-        float itemScale = MathHelper.clamp((blockSize - 3.0F) / 16.0F, 0.42F, 0.55F);
-        float itemSize = 16.0F * itemScale;
-        float itemY = posY + (blockSize - itemSize) / 2.0F - 1.0F;
+    private void drawArmor(DrawContext context, MatrixStack matrix, PlayerEntity player, float centerX,
+                           float tagBottom, float blockSize, boolean drawBackground) {
+        collectArmorItems(player);
+        if (armorItems.isEmpty()) return;
 
-        if (!armorItems.isEmpty()) {
-            for (int i = 0; i < armorItems.size(); i++) {
-                ItemStack stack = armorItems.get(i);
-                ItemStack renderedStack = durabilityMode.isSelected("FunTime")
-                        ? getDurabilityStack(stack)
-                        : stack;
-                float boxX = startX + i * (blockSize + gap);
-                float itemX = boxX + (blockSize - itemSize) / 2.0F - 1.0F;
-                Render2DUtil.defaultDrawStack(context, renderedStack,
-                        itemX, itemY, false, true, itemScale);
+        float gap = 1.5F;
+        float step = blockSize + gap;
+        float width = armorItems.size() * step - gap;
+        float startX = centerX - width * 0.5F;
+        float top = tagBottom - blockSize * 2.0F - 1.0F;
+        boolean darkTags = drawBackground && isDarkTagStyle();
+        boolean highlightArmor = drawBackground && highlightCrusher.isValue();
+        if (darkTags) {
+            top -= DARK_ARMOR_PADDING;
+            drawEntityTagBackground(matrix, startX - DARK_ARMOR_PADDING, top - DARK_ARMOR_PADDING,
+                    width + DARK_ARMOR_PADDING * 2.0F, blockSize + DARK_ARMOR_PADDING * 2.0F);
+        }
+
+        float itemScale = MathHelper.clamp((blockSize - 3.0F) / 16.0F, 0.42F, 0.55F);
+        // defaultDrawStack adds a one-pixel inset before drawing its 16-pixel icon.
+        float itemInset = (blockSize - 16.0F * itemScale) * 0.5F - 1.0F;
+        boolean funTimeDurability = durabilityMode.isSelected("FunTime");
+        for (int i = 0; i < armorItems.size(); i++) {
+            ItemStack stack = armorItems.get(i);
+            float slotX = startX + i * step;
+            if (drawBackground && !darkTags) drawTagBackground(matrix, slotX, top, blockSize, blockSize);
+            if (highlightArmor && isCrusher(stack)) {
+                rectangle.render(ShapeProperties.create(matrix, slotX, top, blockSize, blockSize)
+                        .round(darkTags ? 2.0F : 0.0F).color(CRUSHER_SLOT).build());
             }
+            Render2DUtil.defaultDrawStack(context, funTimeDurability ? getDurabilityStack(stack) : stack,
+                    slotX + itemInset, top + itemInset, false, true, itemScale);
         }
     }
 
     private double drawHands(MatrixStack matrix, PlayerEntity player, Vector4d vec) {
-        double posY = vec.w;
+        double centerX = ProjectionUtil.centerX(vec);
         ItemStack mainHand = player.getMainHandStack();
-        if (!mainHand.isEmpty() && !isDonationItem(mainHand)) {
-            ItemTagEntry tag = getItemTag(mainHand);
-            if (!tag.empty) {
-                posY += tag.handHeight / 2 + 3;
-                drawItemTag(matrix, tag, ProjectionUtil.centerX(vec), posY);
-            }
-        }
         ItemStack offHand = player.getOffHandStack();
-        if (offHand.isEmpty() || offHand == mainHand || isDonationItem(offHand)) return posY;
-        ItemTagEntry tag = getItemTag(offHand);
-        if (tag.empty) return posY;
-        posY += tag.handHeight / 2 + 6.5F;
-        drawItemTag(matrix, tag, ProjectionUtil.centerX(vec), posY);
-        return posY;
+        double bottom = drawHandTag(matrix, mainHand, centerX, vec.w);
+        return offHand == mainHand ? bottom : drawHandTag(matrix, offHand, centerX, bottom);
     }
 
     private ItemTagEntry getItemEntry(ItemStack stack) {
@@ -693,14 +709,14 @@ public class EntityESP extends Module {
         ItemTagEntry entry = getItemEntry(stack);
         Language language = Language.getInstance();
         if (language != entry.language) {
-            MutableText name = itemName(stack, true).copy();
+            String accessory = accessoryName(stack);
+            MutableText name = (accessory.isEmpty() ? itemName(stack, true) : accessoryDisplayName(stack, accessory)).copy();
             if (stack.getCount() > 1) name.append(Text.literal(" x" + stack.getCount()).formatted(Formatting.GRAY));
             entry.empty = name.getString().isBlank();
             FontRenderer font = Fonts.getSize(TAG_FONT_SIZE);
             entry.name = layoutTagText(font, name);
             entry.width = entry.name.width();
             entry.boxHeight = tagTextHeight(font) + 3.0F;
-            entry.handHeight = entry.boxHeight;
             entry.contentLines = contentLines(stack).stream().map(line -> layoutTagText(font, line)).toList();
             entry.contentWidth = 0.0F;
             for (TagLabel line : entry.contentLines) {
@@ -727,8 +743,8 @@ public class EntityESP extends Module {
         DroppedItemTag tag = entry.dropped;
         if (tag == null || tag.fontSize() != fontSize || tag.displayName() != displayName
                 || tag.columns() != columns || tag.language() != language) {
-            MutableText name = itemName(stack, displayName).copy();
-            if (displayName && stack.getCount() > 1 && !columns) {
+            MutableText name = Text.empty().append(itemName(stack, displayName));
+            if (!columns) {
                 name.append(Text.literal(" x" + stack.getCount()).formatted(Formatting.GRAY));
             }
             FontRenderer font = Fonts.getSize(fontSize);
@@ -745,7 +761,8 @@ public class EntityESP extends Module {
         if (tag == null) return;
         float x = centerX - tag.width() * 0.5F;
         float y = top - tag.height();
-        drawTagBackground(matrix, x - 2.0F, y, tag.width() + 4.0F, tag.height());
+        float padding = isDarkTagStyle() ? 4.0F : 2.0F;
+        drawEntityTagBackground(matrix, x - padding, y, tag.width() + 2.0F * padding, tag.height());
         drawTagText(matrix, tag.font(), tag.text(), x, y, tag.height(), 0xFFFFFFFF);
     }
 
@@ -814,9 +831,49 @@ public class EntityESP extends Module {
 
     private static void drawTagText(MatrixStack matrix, FontRenderer font, String text, float x, float top,
                                     float height, int color) {
-        FontRenderer.TextBounds bounds = font.getStringBounds("НруAg");
-        float y = top + (height - bounds.height()) * 0.5F - bounds.y() - Render2DUtil.getTextYOffset();
+        float y = top + height * 0.5F - tagFontCenterY(font) - Render2DUtil.getTextYOffset();
         font.drawString(matrix, text, x, y, color);
+    }
+
+    private static float tagFontCenterY(FontRenderer font) {
+        FontRenderer.TextBounds bounds = font.getStringBounds("НруAg");
+        return bounds.y() + bounds.height() * 0.5F;
+    }
+
+    private static FontRenderer.TextBounds centeredTagBounds(FontRenderer font, String text) {
+        FontRenderer.TextBounds bounds = font.getStringBounds(text);
+        return new FontRenderer.TextBounds(bounds.x(), bounds.y() - tagFontCenterY(font), bounds.width(), bounds.height());
+    }
+
+    private static FontRenderer.TextBounds measureTagLabel(FontRenderer font, TagLabel label) {
+        FontRenderer.TextBounds bounds = new FontRenderer.TextBounds(0.0F, 0.0F, 0.0F, 0.0F);
+        float cursor = 0.0F;
+        for (TagTextRun run : label.runs()) {
+            FontRenderer.TextBounds runBounds;
+            if (run.glyphs() != null) {
+                float height = mc.textRenderer.fontHeight * vanillaTagScale(font);
+                runBounds = new FontRenderer.TextBounds(0.0F, -height * 0.5F, run.width(), height);
+            } else {
+                runBounds = centeredTagBounds(tagRunFont(font, run.style()), run.text());
+            }
+            bounds = mergeTagBounds(bounds, runBounds, cursor);
+            cursor += run.width();
+        }
+        return bounds;
+    }
+
+    private static FontRenderer.TextBounds mergeTagBounds(FontRenderer.TextBounds left,
+                                                           FontRenderer.TextBounds right, float offsetX) {
+        if (right.width() <= 0.0F) return left;
+        float rightX = right.x() + offsetX;
+        if (left.width() <= 0.0F) {
+            return new FontRenderer.TextBounds(rightX, right.y(), right.width(), right.height());
+        }
+        float x = java.lang.Math.min(left.x(), rightX);
+        float y = java.lang.Math.min(left.y(), right.y());
+        float maxX = java.lang.Math.max(left.x() + left.width(), rightX + right.width());
+        float maxY = java.lang.Math.max(left.y() + left.height(), right.y() + right.height());
+        return new FontRenderer.TextBounds(x, y, maxX - x, maxY - y);
     }
 
     private static FontRenderer tagRunFont(FontRenderer font, Style style) {
@@ -859,9 +916,7 @@ public class EntityESP extends Module {
                                          float height, int color) {
         Style style = run.style();
         int runColor = style.getColor() == null ? color : color & 0xFF000000 | style.getColor().getRgb();
-        FontRenderer.TextBounds bounds = runFont.getStringBounds("НруAg");
-        float y = top + (height - bounds.height()) * 0.5F - bounds.y() - Render2DUtil.getTextYOffset();
-        runFont.drawString(matrix, run.text(), x, y, runColor);
+        drawTagText(matrix, runFont, run.text(), x, top, height, runColor);
     }
 
     private void collectItemColumn(ItemEntity entity, ProjectedTag projected, boolean grouped) {
@@ -895,6 +950,7 @@ public class EntityESP extends Module {
     private void drawItemColumns(DrawContext context, MatrixStack matrix) {
         String position = itemTagPosition.getSelected();
         int viewportHeight = context.getScaledWindowHeight();
+        boolean darkTags = isDarkTagStyle();
         for (DroppedItemColumn column : itemColumns.values()) {
             column.rows.sort(ITEM_ROW_ORDER);
             float height = column.height;
@@ -912,9 +968,11 @@ public class EntityESP extends Module {
             };
             x = java.lang.Math.clamp(x, 0.0F, java.lang.Math.max(0.0F, context.getScaledWindowWidth() - width));
             y = java.lang.Math.clamp(y, 0.0F, java.lang.Math.max(0.0F, viewportHeight - height));
-            reserveTagArea(matrix, x, y, width, height);
-            rectangle.render(ShapeProperties.create(matrix, x, y, width, height)
-                    .round(2.5F).color(0xC614151D).build());
+            if (darkTags) {
+                drawEntityTagBackground(matrix, x, y, width, height);
+            } else {
+                drawTagPanel(matrix, x, y, width, height, 2.5F, 0xC614151D);
+            }
             for (ProjectedTag row : column.rows) {
                 if (y > viewportHeight + 2.0F) break;
                 DroppedItemTag tag = row.itemTag;
@@ -985,20 +1043,25 @@ public class EntityESP extends Module {
         boolean special;
     }
 
-    private void drawItemTag(MatrixStack matrix, ItemTagEntry tag, double startX, double startY) {
+    private double drawHandTag(MatrixStack matrix, ItemStack stack, double centerX, double bottom) {
+        if (stack.isEmpty()) return bottom;
+        ItemTagEntry tag = getItemTag(stack);
+        if (tag.empty) return bottom;
+
         float lineStep = tag.boxHeight + 0.5F;
         float width = java.lang.Math.max(tag.width, tag.contentWidth);
         float height = tag.boxHeight + tag.contentLines.size() * lineStep;
-        float left = (float) startX - width * 0.5F - 2.0F;
-        float top = (float) startY - height;
+        float left = (float) centerX - width * 0.5F - 2.0F;
+        float top = (float) bottom + 2.0F;
         FontRenderer font = Fonts.getSize(TAG_FONT_SIZE);
-        drawTagBackground(matrix, left, top, width + 4.0F, height);
-        drawTagText(matrix, font, tag.name, (float) startX - tag.width * 0.5F, top, tag.boxHeight, 0xFFFFFFFF);
+        drawEntityTagBackground(matrix, left, top, width + 4.0F, height);
+        drawTagText(matrix, font, tag.name, (float) centerX - tag.width * 0.5F, top, tag.boxHeight, 0xFFFFFFFF);
         float y = top + lineStep;
         for (TagLabel line : tag.contentLines) {
-            drawTagText(matrix, font, line, (float) startX - line.width() * 0.5F, y, tag.boxHeight, 0xFFFFFFFF);
+            drawTagText(matrix, font, line, (float) centerX - line.width() * 0.5F, y, tag.boxHeight, 0xFFFFFFFF);
             y += lineStep;
         }
+        return top + height;
     }
 
     private record DroppedItemTag(int fontSize, boolean displayName, boolean columns, Language language, FontRenderer font,
@@ -1021,7 +1084,6 @@ public class EntityESP extends Module {
         TagLabel name;
         float width;
         float boxHeight;
-        float handHeight;
         boolean empty;
         List<TagLabel> contentLines;
         float contentWidth;
@@ -1034,19 +1096,22 @@ public class EntityESP extends Module {
         float height = tagTextHeight(font) + 3.0F;
         float left = (float) startX - width * 0.5F;
         float top = (float) startY - height;
-        drawTagBackground(matrix, left - 2.0F, top, width + 4.0F, height);
+        drawEntityTagBackground(matrix, left - 2.0F, top, width + 4.0F, height);
         drawTagText(matrix, font, label, left, top, height, 0xFFFFFFFF);
     }
 
-    private void drawHealthTag(MatrixStack matrix, TagLabel nameText, String healthText, float nameWidth, float width,
-                               double startX, double startY, boolean friend) {
+    private void drawHealthTag(MatrixStack matrix, NametagEntry tag, float centerX, float bottom, boolean friend) {
         FontRenderer font = Fonts.getSize(TAG_FONT_SIZE);
-        float height = tagTextHeight(font) + 3.0F;
-        float left = (float) startX - width * 0.5F;
-        float top = (float) startY - height;
-        drawTagBackground(matrix, left - 2.0F, top, width + 4.0F, height, friend);
-        drawTagText(matrix, font, nameText, left, top, height, 0xFFFFFFFF);
-        drawTagText(matrix, font, healthText, left + nameWidth + HEALTH_GAP, top, height, 0xFFFF5555);
+        FontRenderer.TextBounds bounds = tag.bounds;
+        float left = centerX - bounds.width() * 0.5F;
+        float top = bottom - tag.boxHeight;
+        float padding = isDarkTagStyle() ? 4.0F : 2.0F;
+        drawEntityTagBackground(matrix, left - padding, top, bounds.width() + padding * 2.0F, tag.boxHeight, friend);
+
+        float textX = left - bounds.x();
+        float textTop = top - bounds.y() - bounds.height() * 0.5F;
+        drawTagText(matrix, font, tag.text, textX, textTop, tag.boxHeight, 0xFFFFFFFF);
+        drawTagText(matrix, font, tag.healthText, textX + tag.healthX, textTop, tag.boxHeight, 0xFFFF5555);
     }
 
     private void drawEffects(MatrixStack matrix, PlayerEntity player, FontRenderer font, double centerX, float top) {
@@ -1060,7 +1125,7 @@ public class EntityESP extends Module {
             float height = font.getStringHeight(label) / 2.15F + paddingY * 2.0F;
             float posX = (float) (centerX - width / 2.0F);
 
-            drawTagBackground(matrix, posX - paddingX, top, width + paddingX * 2.0F, height);
+            drawEntityTagBackground(matrix, posX - paddingX, top, width + paddingX * 2.0F, height);
             font.drawString(matrix, label, posX, top + paddingY + 0.5F, effectColor(effect));
             if (!duration.isEmpty()) {
                 font.drawString(matrix, duration, posX + labelWidth, top + paddingY + 0.5F, 0xFFB4B8C4);
@@ -1128,9 +1193,32 @@ public class EntityESP extends Module {
     public void drawTagBackground(MatrixStack matrix, float x, float y, float width, float height, boolean friend) {
         int background = ColorUtil.getColor(0, tagOpacity.getValue());
         if (friend) background = (background & 0xFF000000) | FRIEND_TAG_RGB;
+        drawTagPanel(matrix, x, y, width, height, 2.0F, background);
+    }
+
+    private void drawEntityTagBackground(MatrixStack matrix, float x, float y, float width, float height) {
+        drawEntityTagBackground(matrix, x, y, width, height, false);
+    }
+
+    private void drawEntityTagBackground(MatrixStack matrix, float x, float y, float width, float height, boolean friend) {
+        if (!isDarkTagStyle()) {
+            drawTagBackground(matrix, x, y, width, height, friend);
+            return;
+        }
+        float opacity = 1.0F - (float) java.lang.Math.pow(1.0F - tagOpacity.getValue(), 5.0D);
+        int background = ColorUtil.multAlpha(0xF20C0C0D, opacity);
+        float radius = java.lang.Math.min(6.0F, height * 0.31F);
+        reserveTagArea(matrix, x, y, width, height);
+        ShapeProperties shape = ShapeProperties.create(matrix, x, y, width, height)
+                .round(radius).color(background).build();
+        double shimmerCycle = (double) java.lang.Math.floorMod(System.nanoTime(), TAG_SHIMMER_PERIOD) / TAG_SHIMMER_PERIOD;
+        if (!ShapeShaderRenderer.renderDarkTag(shape, shimmerCycle)) rectangle.render(shape);
+    }
+
+    private void drawTagPanel(MatrixStack matrix, float x, float y, float width, float height, float radius, int background) {
         reserveTagArea(matrix, x, y, width, height);
         rectangle.render(ShapeProperties.create(matrix, x, y, width, height)
-                .round(2.0F)
+                .round(radius)
                 .color(background)
                 .build());
     }
@@ -1175,20 +1263,23 @@ public class EntityESP extends Module {
             entry.sourceName = name;
             entry.language = language;
             entry.text = layoutTagText(font, name);
-            entry.nameWidth = entry.text.width();
-            entry.boxHeight = tagTextHeight(font) + 3.0F;
+            entry.nameBounds = measureTagLabel(font, entry.text);
         }
         entry.healthText = tagHealth(living);
-        entry.width = entry.nameWidth + HEALTH_GAP + font.getStringWidth(entry.healthText);
+        FontRenderer.TextBounds healthBounds = centeredTagBounds(font, entry.healthText);
+        entry.healthX = entry.nameBounds.x() + entry.nameBounds.width() + HEALTH_GAP - healthBounds.x();
+        entry.bounds = mergeTagBounds(entry.nameBounds, healthBounds, entry.healthX);
+        entry.boxHeight = java.lang.Math.max(tagTextHeight(font), entry.bounds.height()) + 3.0F;
     }
 
     private static final class NametagEntry {
         Text sourceName;
         Language language;
         TagLabel text;
+        FontRenderer.TextBounds nameBounds;
+        FontRenderer.TextBounds bounds;
         String healthText = "";
-        float nameWidth;
-        float width;
+        float healthX;
         float boxHeight;
         boolean friend;
         boolean accessoryVisible;
@@ -1225,11 +1316,7 @@ public class EntityESP extends Module {
                 if (label != null) {
                     text.append(" ").append(Text.literal("[" + label + "]").formatted(Formatting.RED));
                 } else {
-                    Text styledName = accessory.getName();
-                    if (styledName.getString().equals(accessory.getItem().getName().getString())) {
-                        styledName = Text.literal(name).formatted(Formatting.GOLD);
-                    }
-                    text.append(" [").append(styledName.copy()).append("]");
+                    text.append(" [").append(accessoryDisplayName(accessory, name).copy()).append("]");
                 }
             }
         }
@@ -1326,6 +1413,12 @@ public class EntityESP extends Module {
             entry.accessoryLanguage = language;
         }
         return entry.accessoryName;
+    }
+
+    private Text accessoryDisplayName(ItemStack stack, String name) {
+        Text displayName = stack.getName();
+        return displayName.getString().equals(stack.getItem().getName().getString())
+                ? Text.literal(name).formatted(Formatting.GOLD) : displayName;
     }
 
     private String resolveAccessoryName(ItemStack stack) {

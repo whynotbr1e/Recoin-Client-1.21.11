@@ -41,7 +41,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
-final class RoomScreen extends Screen implements QuickImports, RecoinPostGuiScreen {
+final class RoomScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports, RecoinPostGuiScreen {
     private static final int MAX_STACK = RoomView.MAX_LEVEL;
     private static final int MAX_ROOM_PETS = 3;
     private static final int MAX_FLOORS = 5;

@@ -31,6 +31,12 @@ import java.util.List;
 
 @Mixin(Entity.class)
 public abstract class EntityMixin implements QuickImports, IEntityTrails {
+    @Inject(method = "changeLookDirection", at = @At("HEAD"))
+    private void recoin$observeFunTimeMouse(double x, double y, CallbackInfo ci) {
+        if ((Object) this == mc.player) {
+            ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeSensitivity.observeTurn(x, y);
+        }
+    }
 
     @Shadow
     private Box boundingBox;

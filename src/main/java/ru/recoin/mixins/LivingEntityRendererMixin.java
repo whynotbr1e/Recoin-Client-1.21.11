@@ -251,6 +251,15 @@ public abstract class LivingEntityRendererMixin implements QuickImports {
                 controller.getPreviousRotation().getPitch(),
                 controller.getRotation().getPitch()
         );
+        ru.recoin.implement.features.modules.combat.Aura funTimeAura = ru.recoin.implement.features.modules.combat.Aura.getInstance();
+        if (funTimeAura != null && funTimeAura.isState() && funTimeAura.getAimMode().isSelected("FunTime")
+                && mc.getNetworkHandler() != null) {
+            var look = ((ru.recoin.api.accessor.FunTimeLookAccess) mc.getNetworkHandler().getConnection()).recoin$funTimeLook(System.nanoTime());
+            if (look != null) {
+                targetHeadYaw = look.yaw();
+                targetPitch = look.pitch();
+            }
+        }
 
         float headYaw = targetHeadYaw;
         float visualPitch = targetPitch;

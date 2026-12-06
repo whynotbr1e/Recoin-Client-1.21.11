@@ -2,6 +2,7 @@ package ru.recoin.implement.features.modules.player;
 
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
 import net.minecraft.util.Hand;
 import ru.recoin.api.event.EventHandler;
@@ -47,6 +48,13 @@ public class AntiAFK extends Module {
     public AntiAFK() {
         super("AntiAFK", "Anti AFK", ModuleCategory.PLAYER);
         setup(mode, actions, reactOnMessage, delay, onlyIdle);
+    }
+
+    public static void wakeForInteraction() {
+        var client = MinecraftClient.getInstance();
+        if (client.player == null || client.currentScreen != null) return;
+        if (client.player.isOnGround()) client.player.jump();
+        client.player.swingHand(Hand.MAIN_HAND);
     }
 
     @Override

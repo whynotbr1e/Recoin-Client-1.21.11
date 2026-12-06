@@ -1,6 +1,7 @@
 package ru.recoin.implement.features.modules.player.autobrew;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ChestBlock;
 import net.minecraft.block.entity.BlockEntity;
@@ -16,6 +17,7 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.Potions;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.screen.BrewingStandScreenHandler;
 import net.minecraft.screen.CraftingScreenHandler;
 import net.minecraft.screen.ScreenHandler;
@@ -494,13 +496,15 @@ public final class BrewLogic {
         BlockPos origin = player.getBlockPos();
         double chest = Double.MAX_VALUE;
         double table = Double.MAX_VALUE;
+        double anvil = Double.MAX_VALUE;
         double fluid = Double.MAX_VALUE;
         BlockPos.Mutable mutable = new BlockPos.Mutable();
         for (int x = -radius; x <= radius; x++) {
             for (int y = -radius; y <= radius; y++) {
                 for (int z = -radius; z <= radius; z++) {
                     mutable.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
-                    Block block = world.getBlockState(mutable).getBlock();
+                    BlockState state = world.getBlockState(mutable);
+                    Block block = state.getBlock();
                     double distance = player.squaredDistanceTo(Vec3d.ofCenter(mutable));
                     if (block == Blocks.BREWING_STAND) {
                         if (inReach(player, mutable)) scan.stands.add(mutable.toImmutable());
@@ -514,6 +518,11 @@ public final class BrewLogic {
                     if (utility && block == Blocks.CRAFTING_TABLE && distance < table && inReach(player, mutable)) {
                         scan.workbench = mutable.toImmutable();
                         table = distance;
+                        continue;
+                    }
+                    if (utility && state.isIn(BlockTags.ANVIL) && distance < anvil && inReach(player, mutable)) {
+                        scan.anvil = mutable.toImmutable();
+                        anvil = distance;
                         continue;
                     }
                     if (water && isWaterSurface(world, mutable) && distance < fluid && reachable(player, mutable) && waterVisible(world, player, mutable)) {
@@ -558,6 +567,7 @@ public final class BrewLogic {
         public final List<BlockPos> stands = new ArrayList<>();
         public BlockPos chest;
         public BlockPos workbench;
+        public BlockPos anvil;
         public BlockPos water;
     }
 }

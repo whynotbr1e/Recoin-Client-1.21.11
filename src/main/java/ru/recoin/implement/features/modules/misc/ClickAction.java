@@ -10,7 +10,6 @@ import net.minecraft.text.Text;
 import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
 import net.minecraft.block.Blocks;
-import net.minecraft.util.math.Box;
 import ru.recoin.common.QuickLogger;
 import net.minecraft.util.Hand;
 import net.minecraft.entity.player.PlayerEntity;
@@ -27,7 +26,6 @@ import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BindSetting;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.api.feature.module.setting.implement.SelectSetting;
-import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.api.repository.friend.FriendUtils;
 import ru.recoin.common.util.entity.PlayerIntersectionUtil;
 import ru.recoin.common.util.entity.PlayerInventoryComponent;
@@ -69,11 +67,6 @@ public class ClickAction extends Module {
     SelectSetting windChargeType = new SelectSetting("Wind Charge Type", "Camera turn used for throwing a wind charge at your feet")
             .value("Default", "FunTime").selected("Default").visible(windChargeUnderSelf::isValue);
     BooleanSetting windChargeJump = new BooleanSetting("Wind Charge Jump", "Jump after using wind charge").setValue(true);
-    BooleanSetting spookyCeilingCheck = new BooleanSetting("SpookyTime: учитывать потолок",
-            "Отменять бросок под ноги, если сверху мало места").setValue(true).visible(windChargeUnderSelf::isValue);
-    ValueSetting spookyMinCeiling = new ValueSetting("SpookyTime: мин. потолок",
-            "Минимальная высота от ног до потолка в блоках").setValue(5.0F).range(0.0F, 20.0F).step(0.5F)
-            .visible(() -> windChargeUnderSelf.isValue() && spookyCeilingCheck.isValue());
     List<KeyBind> keyBindings = new ArrayList<>();
     StopWatch stopWatch = new StopWatch();
     Script script = new Script();
@@ -122,7 +115,7 @@ public class ClickAction extends Module {
         keyBindings.add(new KeyBind(Items.ENDER_PEARL, new BindSetting("Ender Pearl", "Throw Ender Pearl"), new BooleanSettable()));
         keyBindings.add(new KeyBind(Items.WIND_CHARGE, new BindSetting("Wind Charge", "Throw Wind Charge"), new BooleanSettable()));
         keyBindings.forEach(bind -> setup(bind.setting));
-        setup(expBind, friendBind, windChargeUnderSelf, windChargeType, windChargeJump, spookyCeilingCheck, spookyMinCeiling, windChargeDebug);
+        setup(expBind, friendBind, windChargeUnderSelf, windChargeType, windChargeJump, windChargeDebug);
     }
 
     @EventHandler
@@ -200,20 +193,6 @@ public class ClickAction extends Module {
             return;
         }
         windCooling = PlayerInventoryUtil.isCoolingDown(slot.getStack());
-        if (!windCooling && !hasWindChargeClearance()) {
-            cancelWindThrow("сверху блоки");
-        }
-    }
-
-    private boolean hasWindChargeClearance() {
-        Box bounds = mc.player.getBoundingBox();
-        if (!ServerUtil.isSpookyTime()) {
-            return mc.world.isSpaceEmpty(mc.player, bounds.stretch(0.0D, 3.0D, 0.0D));
-        }
-        double requiredTop = bounds.minY + spookyMinCeiling.getValue();
-        if (!spookyCeilingCheck.isValue() || requiredTop <= bounds.maxY) return true;
-        Box abovePlayer = new Box(bounds.minX, bounds.maxY, bounds.minZ, bounds.maxX, requiredTop, bounds.maxZ);
-        return !mc.world.getBlockCollisions(mc.player, abovePlayer).iterator().hasNext();
     }
 
     @EventHandler(Priority.HIGHEST)
@@ -331,10 +310,6 @@ public class ClickAction extends Module {
 
     private void throwWindCharge() {
         if (!isState() || mc.player == null || mc.world == null || !windAwaitingUse) return;
-        if (ServerUtil.isSpookyTime() && !hasWindChargeClearance()) {
-            cancelWindThrow("сверху блоки");
-            return;
-        }
         if (!mc.player.isOnGround()) {
             windAwaitingUse = false;
             clearWindTurn(true);
@@ -372,9 +347,6 @@ public class ClickAction extends Module {
             reason = "паутина погасит подброс";
         } else if (mc.world.getBlockState(BlockPos.ofFloored(player.getX(), player.getY() - 0.1D, player.getZ())).isOf(Blocks.HONEY_BLOCK)) {
             reason = "мёд режет прыжок";
-        } else if (mc.world.isSpaceEmpty(player, player.getBoundingBox().stretch(0.0D, 3.0D, 0.0D))
-                && !mc.world.isSpaceEmpty(player, player.getBoundingBox().stretch(0.0D, 12.0D, 0.0D))) {
-            reason = "потолок ниже 12 блоков";
         }
         if (reason != null) PlayerInventoryUtil.notifyUseFail(Items.WIND_CHARGE, "Wind Charge", reason, true);
     }

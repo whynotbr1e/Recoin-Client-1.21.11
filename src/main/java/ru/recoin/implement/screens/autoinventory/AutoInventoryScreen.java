@@ -18,7 +18,7 @@ import ru.recoin.implement.features.modules.render.Hud;
 
 import java.util.List;
 
-public final class AutoInventoryScreen extends Screen implements QuickImports {
+public final class AutoInventoryScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports {
     private static final String LOGO_ICON = "\uE108";
     private static final int COLUMNS = 10;
     private static final int PANEL_WIDTH = 590;

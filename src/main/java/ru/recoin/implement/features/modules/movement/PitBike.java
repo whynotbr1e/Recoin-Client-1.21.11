@@ -34,7 +34,7 @@ public final class PitBike extends Module {
     private final BindSetting wheelieBind = new BindSetting("Wheelie Bind", "Hold to ride on the rear wheel").setKey(GLFW.GLFW_KEY_R);
     private final ValueSetting topSpeed = new ValueSetting("Bike Top Speed", "Maximum forward speed in blocks per tick").setValue(0.75F).range(0.2F, 1.2F).step(0.05F);
     private final ValueSetting acceleration = new ValueSetting("Bike Acceleration", "Throttle acceleration per tick").setValue(0.018F).range(0.005F, 0.04F).step(0.001F);
-    private final BooleanSetting manualGears = new BooleanSetting("Bike Manual Gears", "N and four forward gears; S brakes").setValue(true);
+    private final BooleanSetting manualGears = new BooleanSetting("Bike Manual Gears", "Neutral and four forward gears. Brake, then hold back to reverse").setValue(true);
     private final BindSetting gearUp = new BindSetting("Bike Gear Up", "Shift up one gear").setKey(GLFW.GLFW_KEY_X);
     private final BindSetting gearDown = new BindSetting("Bike Gear Down", "Shift down one gear").setKey(GLFW.GLFW_KEY_Z);
     private final BooleanSetting dashboard = new BooleanSetting("Bike Dashboard", "Speed, engine RPM and selected gear").setValue(true);

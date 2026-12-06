@@ -96,6 +96,7 @@ public class MouseMixin {
 
     @Inject(method = "updateMouse", at = @At("HEAD"), require = 0)
     private void onUpdateMouse(double timeDelta, CallbackInfo ci) {
+        ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeSensitivity.beginMouse(cursorDeltaX, cursorDeltaY);
         if (SelfDestruct.isLocked()) {
             return;
         }
@@ -133,5 +134,10 @@ public class MouseMixin {
 
         instance.changeLookDirection(event.getCursorDeltaX(), event.getCursorDeltaY());
         return false;
+    }
+
+    @Inject(method = "updateMouse", at = @At("RETURN"))
+    private void recoin$endMouseCounts(double timeDelta, CallbackInfo ci) {
+        ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeSensitivity.endMouse();
     }
 }

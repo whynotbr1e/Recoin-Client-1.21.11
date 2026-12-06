@@ -16,6 +16,7 @@ import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.common.util.render.LegacyRenderSystem;
+import ru.recoin.common.util.render.Render3DUtil;
 import ru.recoin.compat.render.BufferRenderer;
 import ru.recoin.compat.render.GlStateManager;
 import ru.recoin.compat.render.ShaderProgramKeys;
@@ -86,7 +87,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
         try {
             BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
             if (style == 3) {
-                renderArcs(buffer, base, camera, cameraPos, center, target, alpha, hurt, radiusScale, sizeScale, redGhosts);
+                renderArcs(matrices, buffer, base, camera, cameraPos, center, target, alpha, hurt, radiusScale, sizeScale, redGhosts);
             } else {
                 boolean souls = style != 0;
                 Vec3d[][] trails = souls ? soulTrails : ghostTrails;
@@ -108,25 +109,30 @@ public final class OrbitGhostTargetESP implements QuickImports {
                     updateTrail(trails[orbit], head.subtract(origin), souls ? 0.03 : 0.018);
                     int color = redGhosts ? 0xFFFF2424 : tint(ColorUtil.fade(orbit * 360 / trails.length), hurt);
                     if (souls) {
+                        float pulse = 1.0F + 0.08F * (float) Math.sin(orbitPhase * 1.7 + orbit * 1.3);
+                        float opacity = (float) (0.82 + 0.18 * (Math.cos(verticalPhase) + 1.0) * 0.5);
                         for (int segment = 1; segment < trails[orbit].length; segment++) {
                             if (trails[orbit][segment] == null) continue;
                             float progress = (float) segment / (trails[orbit].length - 1);
                             float tailSize = size * (1.0F - progress * 0.85F);
-                            int tailAlpha = (int) (alpha * (1.0F - progress * progress));
-                            if (tailAlpha >= 5) soul(buffer, base, camera, cameraPos, trails[orbit][segment].add(origin),
-                                    tailSize, tailAlpha, color, verticalPhase, orbit);
+                            int tailAlpha = (int) (alpha * opacity * 0.55F * (1.0F - progress * progress));
+                            if (tailAlpha >= 5) sphere(buffer, base, camera, cameraPos, trails[orbit][segment].add(origin),
+                                    tailSize * pulse, tailAlpha, color);
                         }
-                        soul(buffer, base, camera, cameraPos, head, size, alpha, color, verticalPhase, orbit);
+                        Render3DUtil.drawGhostGlow(matrices, billboard(base, camera, cameraPos, head),
+                                size * pulse * 1.35F, alpha * opacity / 255.0F, hurt, redGhosts);
                     } else {
                         renderGhostTrail(buffer, base, camera, cameraPos, trails[orbit], origin, size, alpha, color);
                         double offset = orbit * 6.0;
                         float pulse = 1.0F + 0.08F * (float) Math.sin(elapsed * 1.7 + offset);
-                        int headAlpha = (int) (alpha * (0.82 + 0.18 * (Math.sin(elapsed * 1.5 + offset) + 1.0) * 0.5));
-                        sphere(buffer, base, camera, cameraPos, head, size * pulse * 1.25F, headAlpha, color);
+                        float opacity = (float) (0.82 + 0.18 * (Math.sin(elapsed * 1.5 + offset) + 1.0) * 0.5);
+                        Render3DUtil.drawGhostGlow(matrices, billboard(base, camera, cameraPos, head),
+                                size * pulse * 1.6F, alpha * opacity / 255.0F, hurt, redGhosts);
                     }
                 }
             }
-            BufferRenderer.drawWithGlobalProgram(buffer.end());
+            var trail = buffer.endNullable();
+            if (trail != null) BufferRenderer.drawWithGlobalProgram(trail);
         } finally {
             LegacyRenderSystem.depthMask(true);
             LegacyRenderSystem.enableDepthTest();
@@ -146,19 +152,12 @@ public final class OrbitGhostTargetESP implements QuickImports {
         for (int i = 0; i <= last; i++) {
             float fade = (float) Math.pow(1.0 - (double) i / last, 0.6);
             float tailSize = size * fade;
-            int tailAlpha = (int) (alpha * fade * pulse);
+            int tailAlpha = (int) (alpha * fade * pulse * 0.6F);
             if (tailSize < 0.003F || tailAlpha < 3) continue;
             Vec3d position = trail[i].add(origin);
             quad(buffer, base, camera, cameraPos, position, tailSize * 1.7F, color, (int) (tailAlpha * 0.4F));
             quad(buffer, base, camera, cameraPos, position, tailSize, coreColor, tailAlpha);
         }
-    }
-
-    private void soul(BufferBuilder buffer, Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d position,
-                      float size, int alpha, int color, double verticalPhase, int orbit) {
-        float pulse = 1.0F + 0.08F * (float) Math.sin(orbitPhase * 1.7 + orbit * 1.3);
-        int opacity = (int) (alpha * (0.82 + 0.18 * (Math.cos(verticalPhase) + 1.0) * 0.5));
-        sphere(buffer, base, camera, cameraPos, position, size * pulse, opacity, color);
     }
 
     private void sphere(BufferBuilder buffer, Matrix4f base, Camera camera, Vec3d cameraPos,
@@ -169,7 +168,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
         quad(buffer, base, camera, cameraPos, position, size * 0.55F, ColorUtil.overCol(color, 0xFFFFFFFF, 0.55F), alpha);
     }
 
-    private void renderArcs(BufferBuilder buffer, Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d center,
+    private void renderArcs(MatrixStack matrices, BufferBuilder buffer, Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d center,
                             LivingEntity target, int alpha, float hurt, float radiusScale, float sizeScale, boolean redGhosts) {
         double radius = target.getWidth() * radiusScale;
         for (int orbit = 0; orbit < 4; orbit++) {
@@ -179,10 +178,16 @@ public final class OrbitGhostTargetESP implements QuickImports {
                 double angle = arc + orbitPhase + phase;
                 Vec3d position = center.add(radius * Math.cos(angle), target.getHeight() * 0.5 + 0.2
                         + Math.sin(elapsed + orbit * 15.0 + arc + orbit) * 0.7, radius * Math.sin(angle));
+                if (segment == 14) {
+                    Render3DUtil.drawGhostGlow(matrices, billboard(base, camera, cameraPos, position),
+                            0.46F * sizeScale, alpha / 255.0F, hurt, redGhosts);
+                    continue;
+                }
                 float progress = segment / 14.0F;
                 float blend = (float) ((Math.sin(segment * 0.24434609527920614 - elapsed * 2.0) + 1.0) * 0.5);
                 int color = ColorUtil.overCol(ColorUtil.fade(segment * 12), ColorUtil.fade(segment * 12 + 180), blend);
-                quad(buffer, base, camera, cameraPos, position, 0.4F * sizeScale * (0.5F + progress), redGhosts ? 0xFFFF2424 : tint(color, hurt), alpha);
+                quad(buffer, base, camera, cameraPos, position, 0.32F * sizeScale * (0.5F + progress),
+                        redGhosts ? 0xFFFF2424 : tint(color, hurt), Math.round(alpha * (0.12F + 0.3F * progress)));
             }
         }
     }
@@ -207,11 +212,15 @@ public final class OrbitGhostTargetESP implements QuickImports {
         return ColorUtil.overCol(color, 0xFFFF0000 | channel << 8 | channel, hurt * 0.5F);
     }
 
-    private void quad(BufferBuilder buffer, Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d position,
-                      float size, int color, int alpha) {
-        Matrix4f matrix = billboard.set(base)
+    private Matrix4f billboard(Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d position) {
+        return billboard.set(base)
                 .translate((float) (position.x - cameraPos.x), (float) (position.y - cameraPos.y), (float) (position.z - cameraPos.z))
                 .rotate(camera.getRotation());
+    }
+
+    private void quad(BufferBuilder buffer, Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d position,
+                      float size, int color, int alpha) {
+        Matrix4f matrix = billboard(base, camera, cameraPos, position);
         float half = size * 0.5F;
         int argb = ColorUtil.replAlpha(color, MathHelper.clamp(alpha, 0, 255));
         buffer.vertex(matrix, -half, -half, 0.0F).texture(0.0F, 1.0F).color(argb);

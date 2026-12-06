@@ -10,7 +10,6 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.item.CrossbowItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.consume.UseAction;
@@ -60,9 +59,11 @@ import ru.recoin.implement.events.item.UsingItemEvent;
 import ru.recoin.implement.events.packet.PacketEvent;
 import ru.recoin.implement.events.player.MotionEvent;
 import ru.recoin.implement.events.player.TickEvent;
+import ru.recoin.implement.features.modules.movement.noslow.FunTimeUseSequence;
 
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class NoSlow extends Module {
+    public final FunTimeUseSequence funTime = new FunTimeUseSequence();
     public static NoSlow getInstance() {
         return Instance.get(NoSlow.class);
     }
@@ -119,10 +120,20 @@ public class NoSlow extends Module {
     private final ValueSetting bravoSpeed = new ValueSetting("Bravo Speed", "Скорость движения при использовании")
             .setValue(0.6F).range(0.1F, 1.0F).step(0.05F)
             .visible(() -> itemMode.isSelected("BravoHvH"));
+    private final ValueSetting funTimePrepare = new ValueSetting("FunTime Prepare", "Время подготовки последовательности в миллисекундах")
+            .setValue(500).range(100, 2000).step(50).visible(() -> itemMode.isSelected("FunTime"));
 
     public NoSlow() {
         super("NoSlow", "No Slow", ModuleCategory.MOVEMENT);
-        setup(itemMode, bravoSpeed);
+        setup(itemMode, bravoSpeed, funTimePrepare);
+    }
+
+    public boolean prepareFunTimeUse() {
+        return isState() && itemMode.isSelected("FunTime") && funTime.startUse(funTimePrepare.getInt());
+    }
+
+    public boolean keepsItemSprint() {
+        return !itemMode.isSelected("FunTime") || funTime.bypassesSlowdown();
     }
 
     @EventHandler
@@ -204,6 +215,7 @@ public class NoSlow extends Module {
                 }
 
                 case "FunTime" -> {
+                    if (funTime.bypassesSlowdown()) e.cancel();
                 }
             }
         } else if (e.getType() == EventType.POST) {
@@ -257,15 +269,7 @@ public class NoSlow extends Module {
             return;
         }
 
-        if (!itemMode.isSelected("FunTime")) return;
-
-        if (mc.player.getActiveItem().getItem() instanceof CrossbowItem) {
-            e.cancel();
-        } else if (mc.player.getActiveHand() == Hand.MAIN_HAND
-                && mc.player.getActiveItem().getUseAction() == UseAction.EAT
-                && mc.player.getOffHandStack().getItem() instanceof CrossbowItem) {
-            e.cancel();
-        }
+        if (itemMode.isSelected("FunTime") && funTime.bypassesSlowdown()) e.cancel();
     }
 
     public boolean isGrimAllHurt() {
@@ -862,6 +866,7 @@ public class NoSlow extends Module {
 
     @Override
     public void activate() {
+        funTime.reset(false);
         clearSpooky();
         spookyWorld = mc.world;
         spookyConnection = mc.getNetworkHandler();
@@ -881,6 +886,7 @@ public class NoSlow extends Module {
 
     @Override
     public void deactivate() {
+        funTime.reset(true);
         resetSpooky();
         clearSpooky();
         spookyWorld = null;

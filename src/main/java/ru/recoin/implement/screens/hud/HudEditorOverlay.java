@@ -1,7 +1,14 @@
 package ru.recoin.implement.screens.hud;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.ScreenRect;
+import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.texture.TextureSetup;
 import net.minecraft.client.util.math.MatrixStack;
+import org.joml.Matrix3x2f;
 import ru.recoin.api.feature.draggable.AbstractDraggable;
 import ru.recoin.api.feature.module.setting.implement.MultiSelectSetting;
 import ru.recoin.api.system.font.FontRenderer;
@@ -12,6 +19,7 @@ import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.common.util.render.GuiRenderFlusher;
 import ru.recoin.common.util.render.MatrixStackCompat;
 import ru.recoin.common.util.render.Render2DUtil;
+import ru.recoin.common.util.render.ShapeShaderRenderer;
 import ru.recoin.core.Main;
 import ru.recoin.implement.features.draggables.Armor;
 import ru.recoin.implement.features.draggables.ArmorPiece;
@@ -24,6 +32,7 @@ import ru.recoin.implement.features.draggables.ServerHelperBinds;
 import ru.recoin.implement.features.draggables.TargetHud;
 import ru.recoin.implement.features.draggables.Watermark;
 import ru.recoin.implement.features.modules.render.Hud;
+import ru.recoin.mixins.DrawContextAccessor;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,6 +42,14 @@ import java.util.List;
 import java.util.Map;
 
 public final class HudEditorOverlay implements QuickImports {
+    private static final int GRID_STEP = 12;
+    private static final int GRID_SEGMENT = GRID_STEP / 3;
+    private static final float SHIMMER_PERIOD = 2.8F;
+    private static long openedAt;
+    private static long lastGridFrame;
+    private static float gridStrength;
+    private static GridDent lastDent;
+    private static float editorAlpha;
     private static float hintAlpha;
     private static AbstractDraggable lastHovered;
     private static final float PAD = 5.0F;
@@ -47,11 +64,159 @@ public final class HudEditorOverlay implements QuickImports {
 
     private HudEditorOverlay() {}
 
+    public static void renderBackdrop(DrawContext context, Hud hud, float tickDelta) {
+        long now = System.nanoTime();
+        int width = context.getScaledWindowWidth();
+        int height = context.getScaledWindowHeight();
+        if (openedAt == 0L) {
+            openedAt = now;
+            lastGridFrame = now;
+            gridStrength = 0.0F;
+            lastDent = null;
+        }
+        float opening = Math.min(1.0F, (now - openedAt) / 180_000_000.0F);
+        editorAlpha = opening * (2.0F - opening);
+
+        AbstractDraggable dragged = null;
+        List<AbstractDraggable> draggables = Main.getInstance().getDraggableRepository().renderOrder();
+        for (int i = draggables.size() - 1; i >= 0; i--) {
+            AbstractDraggable draggable = draggables.get(i);
+            if (draggable.isDragging() && draggable.canDraw(hud, draggable)) {
+                dragged = draggable;
+                break;
+            }
+        }
+
+        context.fill(0, 0, width, height, ColorUtil.multAlpha(0x100B0815, editorAlpha));
+        if (dragged != null) {
+            int mouseX = (int) mc.mouse.getScaledX(mc.getWindow());
+            int mouseY = (int) mc.mouse.getScaledY(mc.getWindow());
+            dragged.render(context, mouseX, mouseY, tickDelta);
+            dragged.validPosition();
+            float scale = dragged.getRenderedScale();
+            lastDent = new GridDent(dragged.getX() + dragged.getWidth() * 0.5F,
+                    dragged.getY() + dragged.getHeight() * 0.5F,
+                    dragged.getWidth() * scale * 0.5F + 36.0F,
+                    dragged.getHeight() * scale * 0.5F + 36.0F);
+        }
+        float delta = Math.min(0.05F, (now - lastGridFrame) / 1_000_000_000.0F);
+        lastGridFrame = now;
+        float blend = 1.0F - (float) Math.exp(-delta * 18.0F);
+        gridStrength += ((dragged == null ? 0.0F : 1.0F) - gridStrength) * blend;
+        if (dragged == null && gridStrength < 0.005F) lastDent = null;
+        drawGrid(context, width, height);
+        renderHintBehind(context);
+        GuiRenderFlusher.flush();
+    }
+
+    private static void drawGrid(DrawContext context, int width, int height) {
+        int minor = ColorUtil.multAlpha(0x0DE5DBF6, editorAlpha);
+        int major = ColorUtil.multAlpha(0x1DE5DBF6, editorAlpha);
+        Matrix3x2f matrix = new Matrix3x2f(context.getMatrices());
+        ScreenRect bounds = new ScreenRect(0, 0, width, height).transformEachVertex(matrix);
+        ((DrawContextAccessor) context).recoin$getState().addSimpleElement(
+                new GridElement(matrix, bounds, width, height, minor, major, lastDent, gridStrength));
+    }
+
+    private record GridDent(float x, float y, float radiusX, float radiusY) {
+    }
+
+    private record GridElement(Matrix3x2f matrix, ScreenRect bounds, int width, int height,
+                               int minor, int major, GridDent dent, float strength) implements SimpleGuiElementRenderState {
+        @Override
+        public void setupVertices(VertexConsumer vertices) {
+            lines(vertices, true, width, height);
+            lines(vertices, false, height, width);
+        }
+
+        private void lines(VertexConsumer vertices, boolean vertical, int extent, int length) {
+            int center = (extent + 1) / 2;
+            int focus = dent == null ? 0 : (int) (vertical ? dent.y() : dent.x());
+            int radius = dent == null ? 0 : (int) Math.ceil(vertical ? dent.radiusY() : dent.radiusX()) + GRID_SEGMENT;
+            int start = Math.clamp(Math.floorDiv(focus - radius, GRID_SEGMENT) * GRID_SEGMENT, 0, length);
+            int end = Math.clamp(focus + radius, start, length);
+            for (int i = -center / GRID_STEP, axis = center + i * GRID_STEP; axis < extent; i++, axis += GRID_STEP) {
+                int color = i % 4 == 0 ? major : minor;
+                if (!nearDent(vertical, axis)) {
+                    segment(vertices, vertical, axis, 0, length, color, false);
+                    continue;
+                }
+                segment(vertices, vertical, axis, 0, start, color, false);
+                for (int from = start; from < end; from += GRID_SEGMENT) {
+                    segment(vertices, vertical, axis, from, Math.min(end, from + GRID_SEGMENT), color, true);
+                }
+                segment(vertices, vertical, axis, end, length, color, false);
+            }
+        }
+
+        private boolean nearDent(boolean vertical, int axis) {
+            if (dent == null) return false;
+            float center = vertical ? dent.x() : dent.y();
+            float radius = vertical ? dent.radiusX() : dent.radiusY();
+            return Math.abs(axis + 0.5F - center) < radius + 0.5F;
+        }
+
+        private void segment(VertexConsumer vertices, boolean vertical, int axis, int from, int to, int color, boolean bend) {
+            if (from == to) return;
+            int x1 = vertical ? axis : from;
+            int y1 = vertical ? from : axis;
+            int x2 = vertical ? axis + 1 : to;
+            int y2 = vertical ? to : axis + 1;
+            vertex(vertices, x1, y1, color, bend);
+            vertex(vertices, x1, y2, color, bend);
+            vertex(vertices, x2, y2, color, bend);
+            vertex(vertices, x2, y1, color, bend);
+        }
+
+        private void vertex(VertexConsumer vertices, float x, float y, int color, boolean bend) {
+            if (bend) {
+                float dx = (x - dent.x()) / dent.radiusX();
+                float dy = (y - dent.y()) / dent.radiusY();
+                float falloff = Math.max(0.0F, 1.0F - dx * dx - dy * dy);
+                float displacement = 32.0F * strength * falloff * falloff;
+                x += dx * displacement;
+                y += dy * displacement;
+            }
+            vertices.vertex(matrix, x, y).color(color);
+        }
+
+        @Override
+        public RenderPipeline pipeline() {
+            return RenderPipelines.GUI;
+        }
+
+        @Override
+        public TextureSetup textureSetup() {
+            return TextureSetup.empty();
+        }
+
+        @Override
+        public ScreenRect scissorArea() {
+            return bounds;
+        }
+    }
+
+    public static void renderShimmer(DrawContext context, AbstractDraggable draggable, boolean editing) {
+        float visibility = editing ? editorAlpha : 1.0F;
+        if (visibility <= 0.0F) return;
+
+        long periodNanos = (long) (SHIMMER_PERIOD * 1_000_000_000.0D);
+        long elapsed = editing ? System.nanoTime() - openedAt : System.nanoTime();
+        float time = Math.floorMod(elapsed, periodNanos) / 1_000_000_000.0F;
+        float delay = Math.floorMod(draggable.getName().hashCode(), 17) * 0.031F;
+        float progress = ((time + delay) % SHIMMER_PERIOD) / (SHIMMER_PERIOD * 0.9F);
+        if (progress >= 1.0F) return;
+        float strength = editing ? (draggable.isDragging() ? 0.40F : 0.28F) : 0.22F;
+        int tint = ColorUtil.overCol(0xFFFFFFFF, HudStyle.accent(), 0.24F);
+        ShapeShaderRenderer.renderHudShimmer(context, progress, ColorUtil.multAlpha(tint, visibility * strength));
+    }
+
     public static void render(DrawContext context, int mouseX, int mouseY) {
         renderInternal(context, mouseX, mouseY, true);
     }
 
     public static void renderClosing(DrawContext context) {
+        openedAt = 0L;
         panels.values().forEach(panel -> panel.open = false);
         lastHovered = null;
         renderInternal(context, -10000, -10000, false);
@@ -63,15 +228,26 @@ public final class HudEditorOverlay implements QuickImports {
 
         AbstractDraggable hovered = null;
         if (editorOpen) {
-            List<AbstractDraggable> draggables = Main.getInstance().getDraggableRepository().draggable();
-            synchronized (draggables) {
-                for (int i = draggables.size() - 1; i >= 0; i--) {
-                    AbstractDraggable d = draggables.get(i);
-                    if (d.canDraw(Hud.getInstance(), d) && d.isHovered(mouseX, mouseY)) {
-                        hovered = d;
-                        break;
-                    }
+            Hud hud = Hud.getInstance();
+            AbstractDraggable dragged = null;
+            List<AbstractDraggable> draggables = Main.getInstance().getDraggableRepository().renderOrder();
+            for (int i = draggables.size() - 1; i >= 0; i--) {
+                AbstractDraggable draggable = draggables.get(i);
+                if (!draggable.canDraw(hud, draggable)) continue;
+                if (draggable.isDragging()) {
+                    dragged = draggable;
+                    break;
                 }
+                if (hovered == null && draggable.isHovered(mouseX, mouseY)) {
+                    hovered = draggable;
+                }
+            }
+            if (dragged != null) {
+                drawSelection(context, dragged);
+                hovered = null;
+                lastHovered = null;
+            } else if (hovered != null) {
+                drawSelection(context, hovered);
             }
         }
         if (hovered != null) lastHovered = hovered;
@@ -103,6 +279,65 @@ public final class HudEditorOverlay implements QuickImports {
         }
     }
 
+    private static void drawSelection(DrawContext context, AbstractDraggable draggable) {
+        float scale = draggable.getRenderedScale();
+        float width = draggable.getWidth() * scale;
+        float height = draggable.getHeight() * scale;
+        if (width <= 0.0F || height <= 0.0F) return;
+
+        float unit = Math.min(context.getScaledWindowWidth() / 1920.0F, context.getScaledWindowHeight() / 1080.0F);
+        float left = draggable.getX() + (draggable.getWidth() - width) * 0.5F - 2.0F * unit;
+        float top = draggable.getY() + (draggable.getHeight() - height) * 0.5F - 2.0F * unit;
+        float frameWidth = width + 4.0F * unit;
+        float frameHeight = height + 4.0F * unit;
+        float right = left + frameWidth;
+        float bottom = top + frameHeight;
+        int accent = HudStyle.accent() | 0xFF000000;
+
+        context.createNewRootLayer();
+        MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
+        HudStyle.rect(matrix, left, top, frameWidth, frameHeight, 11.0F * unit, ColorUtil.multAlpha(accent, 0.04F));
+        float thickness = 1.5F * unit;
+        float dash = 6.0F * unit;
+        float step = 10.0F * unit;
+        for (float x = left; x < right; x += step) {
+            float length = Math.min(dash, right - x);
+            HudStyle.rect(matrix, x, top, length, thickness, 0.0F, accent);
+            HudStyle.rect(matrix, x, bottom - thickness, length, thickness, 0.0F, accent);
+        }
+        for (float y = top; y < bottom; y += step) {
+            float length = Math.min(dash, bottom - y);
+            HudStyle.rect(matrix, left, y, thickness, length, 0.0F, accent);
+            HudStyle.rect(matrix, right - thickness, y, thickness, length, 0.0F, accent);
+        }
+        for (int corner = 0; corner < 4; corner++) {
+            float x = (corner % 2 == 0 ? left : right) - 4.25F * unit;
+            float y = (corner < 2 ? top : bottom) - 4.25F * unit;
+            HudStyle.rect(matrix, x, y, 8.5F * unit, 8.5F * unit, 2.0F * unit, accent);
+            HudStyle.rect(matrix, x + thickness, y + thickness, 5.5F * unit, 5.5F * unit, 1.5F * unit, 0xFFFFFFFF);
+        }
+
+        FontRenderer font = HudStyle.small(Math.max(1, Math.round(23.75F * unit)));
+        String name = draggable instanceof TargetHud ? "Target HUD" : draggable.getName();
+        String dimensions = Math.round(width) + "×" + Math.round(height);
+        var nameBounds = font.getStringBounds(name);
+        var dimensionBounds = font.getStringBounds(dimensions);
+        float padding = 7.5F * unit;
+        float labelWidth = nameBounds.width() + dimensionBounds.width() + 3.0F * padding;
+        float labelHeight = 22.5F * unit;
+        float labelX = Math.clamp(left, 0.0F, Math.max(0.0F, context.getScaledWindowWidth() - labelWidth));
+        float labelY = bottom + 5.0F * unit;
+        if (labelY + labelHeight > context.getScaledWindowHeight() - 17.0F) {
+            labelY = Math.max(0.0F, top - labelHeight - 5.0F * unit);
+        }
+        HudStyle.rect(matrix, labelX, labelY, labelWidth, labelHeight, 5.0F * unit, accent);
+        float textCenter = labelY + labelHeight * 0.5F - Render2DUtil.getTextYOffset();
+        font.drawString(matrix, name, labelX + padding - nameBounds.x(),
+                textCenter - nameBounds.height() * 0.5F - nameBounds.y(), 0xFF0B0D14);
+        font.drawString(matrix, dimensions, labelX + 2.0F * padding + nameBounds.width() - dimensionBounds.x(),
+                textCenter - dimensionBounds.height() * 0.5F - dimensionBounds.y(), 0xB30B0D14);
+    }
+
     private static void updatePanelAlpha(PanelState panel) {
         panel.alpha = (float) MathUtil.interpolateSmooth(
                 2.0D,
@@ -113,7 +348,7 @@ public final class HudEditorOverlay implements QuickImports {
         if (!panel.open && panel.alpha < 0.005F) panel.alpha = 0.0F;
     }
 
-    public static void renderHintBehind(DrawContext context) {
+    private static void renderHintBehind(DrawContext context) {
         if (lastHovered == null || hintAlpha <= 0.02F) return;
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
         drawHint(matrix, Fonts.getSize(12, Fonts.Type.INTER_SEMI), lastHovered, hintAlpha);

@@ -211,6 +211,7 @@ public final class EventManager {
     }
 
     public static Event callEvent(final Event event) {
+        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return event;
         if (ru.recoin.common.util.bot.BotSessions.dispatch(event)) return event;
         MethodData[] listeners = CACHE_MAP.get(event.getClass());
 
@@ -218,6 +219,7 @@ public final class EventManager {
             boolean stoppable = event instanceof EventStoppable;
             for (int i = 0; i < listeners.length; i++) {
                 MethodData data = listeners[i];
+                if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) break;
                 try {
                     data.invoker().invoke(event);
                 } catch (InvocationTargetException e) {

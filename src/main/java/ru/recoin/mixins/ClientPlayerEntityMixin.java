@@ -82,6 +82,8 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
 
     @Inject(method = "tick", at = @At("HEAD"))
     public void tick(CallbackInfo info) {
+        NoSlow noSlow = NoSlow.getInstance();
+        if (noSlow != null) noSlow.funTime.beforeTick(noSlow.isState() && noSlow.itemMode.isSelected("FunTime"));
         if (client.player != null && client.world != null) {
             EventManager.callEvent(TickEvent.INSTANCE);
         }
@@ -151,6 +153,11 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
         }
     }
 
+    @Inject(method = "tickMovement", at = @At("HEAD"))
+    private void recoin$funTimeBeforeMovement(CallbackInfo ci) {
+        if ((Object) this == client.player) RotationController.INSTANCE.beforePlayerMovement();
+    }
+
     @ModifyExpressionValue(
             method = "tickMovement",
             at = @At(
@@ -209,7 +216,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
     private boolean shouldSlowDownHook(boolean original) {
         NoSlow noSlow = NoSlow.getInstance();
         return noSlow.isState()
-                && !noSlow.isGrimAllHurt()
+                && !noSlow.isGrimAllHurt() && noSlow.keepsItemSprint()
                 && (!noSlow.itemMode.isSelected("Spooky") || noSlow.isSpookyBypass())
                 && !noSlow.isSneakInputActive()
                 ? false
@@ -305,6 +312,8 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void recoin$playerTickEnd(CallbackInfo ci) {
+        NoSlow noSlow = NoSlow.getInstance();
+        if (noSlow != null) noSlow.funTime.afterMovement();
         if (client.player != null && client.world != null) {
             EventManager.callEvent(new ru.recoin.implement.events.player.PlayerTickEndEvent());
         }
@@ -329,7 +338,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
     public void shouldStopSprintingHook(CallbackInfoReturnable<Boolean> cir) {
         NoSlow noSlow = NoSlow.getInstance();
         if (noSlow.isState()
-                && !noSlow.isGrimAllHurt()
+                && !noSlow.isGrimAllHurt() && noSlow.keepsItemSprint()
                 && (!noSlow.itemMode.isSelected("Spooky") || noSlow.isSpookyBypass())
                 && !noSlow.isSneakInputActive()) {
             cir.setReturnValue(false);
@@ -348,7 +357,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
     public void canStartSprintingHook(CallbackInfoReturnable<Boolean> cir) {
         NoSlow noSlow = NoSlow.getInstance();
         if (noSlow.isState()
-                && !noSlow.isGrimAllHurt()
+                && !noSlow.isGrimAllHurt() && noSlow.keepsItemSprint()
                 && (!noSlow.itemMode.isSelected("Spooky") || noSlow.isSpookyBypass())
                 && !noSlow.isSneakInputActive()) {
             cir.setReturnValue(true);

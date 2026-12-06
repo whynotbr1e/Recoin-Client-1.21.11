@@ -90,6 +90,10 @@ public final class PlayerGlassPipeline {
         return INSTANCE;
     }
 
+    public static PlayerGlassPipeline createPreviewPipeline() {
+        return new PlayerGlassPipeline();
+    }
+
     private static RenderPipeline effectPipeline(String name, String fragment, String block) {
         var builder = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                 .withLocation(Identifier.of("recoin", "pipeline/player_glass_" + name))

@@ -29,6 +29,7 @@ public class KeyboardMixin {
         int key = input.key();
 
         if (key != GLFW.GLFW_KEY_UNKNOWN && window == client.getWindow().getHandle()) {
+            if (ru.recoin.implement.features.modules.misc.Unhook.handleRestoreKey(key, action)) return;
             if (SelfDestruct.isLocked()) {
                 return;
             }

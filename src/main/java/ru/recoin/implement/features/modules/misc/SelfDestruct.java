@@ -29,7 +29,7 @@ public class SelfDestruct extends Module {
     }
 
     public static boolean isLocked() {
-        return locked;
+        return locked || Unhook.isHidden();
     }
 
     @Override

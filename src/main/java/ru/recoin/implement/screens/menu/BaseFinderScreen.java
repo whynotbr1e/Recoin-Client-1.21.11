@@ -12,7 +12,7 @@ import ru.recoin.implement.features.modules.misc.BaseFinder;
 import java.util.List;
 import java.util.Locale;
 
-public final class BaseFinderScreen extends Screen {
+public final class BaseFinderScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen {
     private final BaseFinder module;
     private final Screen parent;
     private boolean basesTab;

@@ -115,6 +115,9 @@ public final class ModuleDescriptionProvider {
             case "ChinaHat" -> "Рисует декоративную китайскую шляпу над игроком";
             case "PenisESP" -> "Рисует стилизованный пенис на своей модели; только клиентское отображение";
             case "ShaderESP" -> "Подсвечивает модели сущностей шейдерным свечением";
+            case "LineGlyphs" -> "Рисует растущие светящиеся глифы в мире";
+            case "KTLeave" -> "Сохраняет вещи в шалкеры и выходит из КТ FunTime через возрождение и возврат в хаб";
+            case "LowHP" -> "Подсвечивает края экрана при низком здоровье и получении урона";
             case "PlayerGlass" -> "Заливает модели игроков жидким стеклом с преломлением, бликами и волнами";
             case "TargetESP" -> "Отображает визуальный эффект на текущей боевой цели; Ghosts → Вид 3 — свечение вокруг цели";
             case "HitBubble" -> "Создаёт круг жидкого стекла в точке удара с искажением по всей площади и настройкой времени жизни";
@@ -140,6 +143,7 @@ public final class ModuleDescriptionProvider {
             case "NameProtect" -> "Скрывает настоящее имя игрока в интерфейсе";
             case "AutoArmor" -> "Автоматически надевает наиболее подходящую броню";
             case "AutoUse" -> "Автоматически использует настроенные предметы";
+            case "AutoBrew" -> "Варит зелья, а на FunTime закупает ресурсы, совмещает силу III со скоростью III и выставляет партии по 8";
             case "OpenWalls" -> "Позволяет открывать контейнеры через блоки";
 
             case "ServerHelper" -> "Автоматизирует серверные предметы, таймеры и действия";
@@ -149,11 +153,13 @@ public final class ModuleDescriptionProvider {
             case "ActionTracker" -> "Сообщает в чат, какие предметы используют игроки";
             case "ClickAction" -> "Использует настроенный предмет одним нажатием клавиши";
             case "SelfDestruct" -> "Безопасно отключает и скрывает функции клиента";
+            case "Unhook" -> "Приостанавливает Recoin и скрывает интерфейс. Возврат: Home или слово recoin в чате";
             case "PvPSafe" -> "Выполняет защитные действия в опасных боевых ситуациях";
             case "ChatHelper" -> "Убирает спам и расширяет историю игрового чата";
             case "ItemTweaks" -> "Добавляет удобные действия с предметами и контейнерами";
             case "AppleFarm" -> "Автоматически выращивает яблоки и чинит мотыгу";
             case "AutoTrade" -> "Автоматически торгует с жителями по заданным правилам";
+            case "AutoCraft" -> "Закупает материалы и крафтит выгодные изумрудные инструменты";
             case "BaseFinder" -> "Ищет признаки баз и контейнеры в загруженных чанках";
             case "AutoMine" -> "Копает ресурсы в шахтах FunTime и SpookyTime, обходит анархии и сохраняет добычу";
             case "BlockESP" -> "Подсвечивает контейнеры, спавнеры и блоки приватов";
@@ -168,6 +174,10 @@ public final class ModuleDescriptionProvider {
             case "Sounds" -> "Настраивает звуки включения, выключения и покупки";
             case "BassBoost" -> "Усиливает низкие частоты игровых звуков через OpenAL EFX";
             case "AutoSell" -> "Автоматически выставляет предметы на аукцион по средней цене";
+            case "LayoutFixer" -> "Исправляет раскладку известных команд перед отправкой";
+            case "ChestTracker" -> "Запоминает открытые сундуки и находит предметы по названию";
+            case "FPSBooster" -> "Снижает нагрузку на рендер выбранным профилем";
+            case "HitEffect" -> "Рисует кольца, волны, разрезы или искры в точке удара";
             case "TelegramAPI" -> "Позволяет управлять клиентом через Telegram-бота";
             case "AuctionRelist" -> "Повторно выставляет непроданные аукционные лоты";
             case "AutoBuy" -> "Автоматически покупает подходящие предметы на аукционе";
@@ -313,6 +323,9 @@ public final class ModuleDescriptionProvider {
             case "ChinaHat" -> "Renders a decorative conical hat on player";
             case "PenisESP" -> "Renders a stylized penis on your own player model; client-side only";
             case "ShaderESP" -> "Renders glowing shader outlines around entities";
+            case "LineGlyphs" -> "Draws growing luminous glyphs in the world";
+            case "KTLeave" -> "Stores items in shulkers and leaves FunTime combat through respawn and returning to the hub";
+            case "LowHP" -> "Highlights the screen edges at low health and when you take damage";
             case "PlayerGlass" -> "Fills player models with liquid glass: refraction, highlights and waves";
             case "TargetESP" -> "Renders visuals on current combat target; Ghosts → Style 3 adds an orbiting glow";
             case "HitBubble" -> "Creates a liquid-glass circle at the impact point, with full-area distortion and adjustable lifetime";
@@ -337,6 +350,7 @@ public final class ModuleDescriptionProvider {
             case "NameProtect" -> "Hides player names on screen";
             case "AutoArmor" -> "Automatically equips best armor";
             case "AutoUse" -> "Automatically uses configured items";
+            case "AutoBrew" -> "Brews potions and on FunTime buys supplies, combines Strength III and Speed III, and lists batches of eight";
             case "OpenWalls" -> "Allows interacting with containers through blocks";
 
             case "ServerHelper" -> "Automates server items, timers, and actions";
@@ -346,11 +360,13 @@ public final class ModuleDescriptionProvider {
             case "ActionTracker" -> "Announces used items in chat";
             case "ClickAction" -> "Executes configured item action on click";
             case "SelfDestruct" -> "Safely disables and cleans up client";
+            case "Unhook" -> "Pauses Recoin and hides its interface. Restore with Home or the word recoin in chat";
             case "PvPSafe" -> "Performs defensive actions in dangerous PvP";
             case "ChatHelper" -> "Cleans up spam and extends chat history";
             case "ItemTweaks" -> "Quick item management in inventories";
             case "AppleFarm" -> "Automates apple farming and hoe repair";
             case "AutoTrade" -> "Automates villager trading";
+            case "AutoCraft" -> "Buys materials and crafts profitable emerald tools";
             case "BaseFinder" -> "Detects signs of player bases and containers";
             case "AutoMine" -> "Mines FunTime and SpookyTime resources, switches anarchies and deposits the loot";
             case "BlockESP" -> "Highlights containers, spawners and region marker blocks";
@@ -365,6 +381,10 @@ public final class ModuleDescriptionProvider {
             case "Sounds" -> "Configures toggle and purchase sounds";
             case "BassBoost" -> "Boosts low frequencies in game audio using OpenAL EFX";
             case "AutoSell" -> "Automatically lists items on auction";
+            case "LayoutFixer" -> "Fixes the keyboard layout of supported commands before sending";
+            case "ChestTracker" -> "Remembers opened chests and finds items by name";
+            case "FPSBooster" -> "Reduces rendering load with a performance profile";
+            case "HitEffect" -> "Draws rings, ripples, slashes or sparks at the point of impact";
             case "TelegramAPI" -> "Allows controlling client via Telegram bot";
             case "AuctionRelist" -> "Relists expired auction lots";
             case "AutoBuy" -> "Automatically buys matching auction listings";

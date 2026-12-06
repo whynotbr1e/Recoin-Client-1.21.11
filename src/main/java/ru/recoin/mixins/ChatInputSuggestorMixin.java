@@ -38,6 +38,7 @@ public class ChatInputSuggestorMixin {
 
     @Inject(method = "refresh", at = @At("HEAD"), cancellable = true)
     private void preUpdateSuggestion(CallbackInfo ci) {
+        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return;
         if (SelfDestruct.isLocked()) {
             ci.cancel();
             this.parse = null;

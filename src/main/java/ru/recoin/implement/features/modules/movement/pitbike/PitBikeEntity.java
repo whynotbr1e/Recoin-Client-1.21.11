@@ -1,5 +1,6 @@
 package ru.recoin.implement.features.modules.movement.pitbike;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.data.DataTracker;
@@ -15,6 +16,10 @@ public final class PitBikeEntity extends BoatEntity {
     private static final TrackedData<Boolean> WHEELIE = DataTracker.registerData(PitBikeEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Integer> GEAR = DataTracker.registerData(PitBikeEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final float[] GEAR_LIMITS = {0.0F, 0.34F, 0.55F, 0.77F, 1.0F};
+    private static final double REVERSE_SPEED = 0.14D;
+    private static final double MANEUVER_SPEED = 0.065D;
+    private static final double MANEUVER_ACCELERATION_SCALE = 0.5D;
+    private static final double BRAKE_DECELERATION = 0.045D;
     private transient boolean throttleForward, throttleBack, steerLeft, steerRight;
     private transient double driveSpeed;
     private transient double motionX, motionZ;
@@ -107,26 +112,25 @@ public final class PitBikeEntity extends BoatEntity {
         double torque = manualTransmission ? 1.5D - gear * 0.2D : 1.0D;
         boolean driving = isLogicalSideForUpdatingMovement() && !isTouchingWater();
         if (driving) {
-            if (!hasPassengers()) {
+            Entity rider = getFirstPassenger();
+            if (rider == null) {
                 throttleForward = throttleBack = steerLeft = steerRight = false;
-                driveSpeed *= 0.78D;
-            } else if (isOnGround()) {
-                if (throttleBack && driveSpeed > 0.0D) driveSpeed = Math.max(0.0D, driveSpeed - 0.045D);
-                else if (throttleForward && !throttleBack && gearLimit > 0.0D && shiftTicks == 0) {
-                    if (driveSpeed > gearLimit) driveSpeed = Math.max(gearLimit, driveSpeed - 0.018D);
-                    else driveSpeed = Math.min(gearLimit, driveSpeed + acceleration * torque * (1.0D - 0.55D * Math.max(0.0D, driveSpeed) / gearLimit));
-                }
-                else if (throttleBack && !throttleForward && !manualTransmission) driveSpeed = Math.max(-0.14D, driveSpeed - acceleration * 0.4D);
-                else driveSpeed *= 0.97D;
-            } else {
-                driveSpeed *= 0.998D;
             }
-            if (Math.abs(driveSpeed) < 0.002D) driveSpeed = 0.0D;
             int steering = (steerRight ? 1 : 0) - (steerLeft ? 1 : 0);
-            float turn = steering * (float) Math.min(Math.abs(driveSpeed) * 12.0D, 3.5D)
+            if (rider == null) driveSpeed *= 0.78D;
+            else if (isOnGround()) updateGroundSpeed(gearLimit, torque, steering);
+            else driveSpeed *= 0.998D;
+            if (Math.abs(driveSpeed) < 0.002D) driveSpeed = 0.0D;
+            float turnRate = (float) Math.min(Math.abs(driveSpeed) * 12.0D, 3.5D);
+            if (isOnGround()) turnRate = Math.max(turnRate, 1.25F);
+            float turn = steering * turnRate
                     * (driveSpeed < 0.0D ? -1.0F : 1.0F) * (wheelieAngle > 10.0F ? 0.45F : 1.0F)
                     * (isOnGround() ? 1.0F : 0.12F);
-            setYaw(getYaw() + turn);
+            if (rider != null && turn != 0.0F) {
+                setYaw(getYaw() + turn);
+                rider.setYaw(rider.getYaw() + turn);
+                rider.setHeadYaw(rider.getHeadYaw() + turn);
+            }
             steeringAngle += (steering * 25.0F - steeringAngle) * 0.3F;
             leanAngle += (-steering * (float) Math.min(Math.abs(driveSpeed) * 22.0D, 14.0D) - leanAngle) * 0.2F;
         }
@@ -152,6 +156,25 @@ public final class PitBikeEntity extends BoatEntity {
         double traveled = Math.hypot(getX() - previousX, getZ() - previousZ);
         if (traveled < 2.0D) wheelPhase += (float) (traveled / 0.34D) * (driveSpeed < 0.0D ? -1.0F : 1.0F);
         if (!hasPassengers() && !getEntityWorld().isClient()) setWheelieRequested(false);
+    }
+
+    private void updateGroundSpeed(double gearLimit, double torque, int steering) {
+        if ((throttleBack && driveSpeed > 0.0D) || (throttleForward && driveSpeed < 0.0D)) {
+            driveSpeed -= Math.copySign(Math.min(Math.abs(driveSpeed), BRAKE_DECELERATION), driveSpeed);
+        } else if (throttleBack && !throttleForward) {
+            driveSpeed = Math.max(-REVERSE_SPEED, driveSpeed - acceleration * MANEUVER_ACCELERATION_SCALE);
+        } else if (throttleForward && !throttleBack && gearLimit > 0.0D && shiftTicks == 0) {
+            if (driveSpeed > gearLimit) {
+                driveSpeed = Math.max(gearLimit, driveSpeed - 0.018D);
+            } else {
+                driveSpeed = Math.min(gearLimit, driveSpeed + acceleration * torque * (1.0D - 0.55D * driveSpeed / gearLimit));
+            }
+        } else if (!throttleForward && !throttleBack && steering != 0 && gearLimit > 0.0D
+                && shiftTicks == 0 && driveSpeed >= 0.0D && driveSpeed < MANEUVER_SPEED) {
+            driveSpeed = Math.min(Math.min(gearLimit, MANEUVER_SPEED), driveSpeed + acceleration * MANEUVER_ACCELERATION_SCALE);
+        } else {
+            driveSpeed *= 0.97D;
+        }
     }
 
     @Override

@@ -118,7 +118,7 @@ public class ModuleFile extends ClientFile {
             JsonObject moduleObject = new JsonObject();
             moduleObject.addProperty("bind", module.getKey());
             moduleObject.addProperty("type", module.getType());
-            moduleObject.addProperty("state", module.isState());
+            moduleObject.addProperty("state", ru.recoin.implement.features.modules.misc.Unhook.persistedState(module));
             module.settings().forEach(setting -> addSettingToJsonObject(moduleObject, setting));
             functionObject.add(module.getName().toLowerCase(), moduleObject);
         }

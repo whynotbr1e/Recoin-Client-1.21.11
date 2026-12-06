@@ -52,6 +52,7 @@ public class Blur implements Shape, QuickImports {
     @Override
     public void render(ShapeProperties shape) {
         if (ru.recoin.common.util.render.Render2DUtil.getRenderAlpha() <= 0.0F) return;
+        ShapeShaderRenderer.captureHudShimmer(shape, Render2DUtil.getRenderAlpha());
         if (isHudContext() && !isGuiContext() && Hud.getInstance().shouldUseSimpleHudPanels()) {
             renderSolid(shape);
             return;
@@ -231,6 +232,7 @@ public class Blur implements Shape, QuickImports {
     public void renderClassicHudBackdrop(ShapeProperties shape) {
         float opacity = Render2DUtil.getRenderAlpha();
         if (opacity <= 0.0F) return;
+        ShapeShaderRenderer.captureHudShimmer(shape, opacity);
         if (shouldDisableBlur()) {
             rectangle.render(shape);
             return;
@@ -246,6 +248,16 @@ public class Blur implements Shape, QuickImports {
                                      float rowRadius, int rowCount, IntToDoubleFunction rowAlpha) {
         float opacity = Render2DUtil.getRenderAlpha();
         if (opacity <= 0.0F) return;
+        if (ShapeShaderRenderer.isCapturingHudShimmer()) {
+            ShapeShaderRenderer.captureHudShimmer(header, opacity);
+            float top = header.getY() + rowOffset;
+            for (int i = 0; i < rowCount; i++) {
+                float alpha = Math.clamp((float) rowAlpha.applyAsDouble(i), 0.0F, 1.0F);
+                ShapeShaderRenderer.captureHudShimmer(header.getMatrix(), header.getX(), top,
+                        header.getWidth(), rowHeight * alpha, rowRadius, opacity * alpha);
+                top += rowStep * alpha;
+            }
+        }
         if (shouldDisableBlur()) {
             rectangle.render(header);
             try {

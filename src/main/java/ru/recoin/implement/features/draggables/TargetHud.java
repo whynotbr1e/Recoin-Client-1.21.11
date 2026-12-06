@@ -248,6 +248,7 @@ public class TargetHud extends AbstractDraggable {
         float y = getY() - equipmentHeight - height - 3.0F + (1.0F - resultAlpha) * 2.5F;
         int tint = ColorUtil.overCol(0xFFFF7F87, 0xFF71F0A2, winBlend);
         HudStyle.withAlpha(resultAlpha, () -> {
+            ShapeShaderRenderer.captureHudShimmer(matrix, x, y, width, height, 2.5F, Render2DUtil.getRenderAlpha());
             HudKit.rect(matrix, x, y, width, height, 2.5F, 0xC8000000);
             HudStyle.withAlpha(1.0F - winBlend,
                     () -> HudStyle.text(matrix, font, "LOSE", x + (width - HudKit.width(font, "LOSE")) * 0.5F, y, height, tint));
@@ -368,7 +369,7 @@ public class TargetHud extends AbstractDraggable {
         }
 
         HealthBypass healthBypass = HealthBypass.getInstance();
-        float absorption = healthBypass.isScoreboardActive(lastTarget)
+        float absorption = healthBypass.enabled() && healthBypass.isScoreboardMode()
                 ? healthBypass.scoreboardAbsorption(lastTarget, hp) : lastTarget.getAbsorptionAmount();
         float targetAbsorption = Float.isFinite(absorption) ? MathHelper.clamp(absorption, 0.0F, hp) : 0.0F;
         float targetHealth = Math.max(0.0F, hp - targetAbsorption);

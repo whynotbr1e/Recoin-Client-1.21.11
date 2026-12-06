@@ -3,6 +3,7 @@ package ru.recoin.implement.features.modules.render;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BuiltBuffer;
@@ -11,7 +12,9 @@ import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.state.BipedEntityRenderState;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.MathHelper;
@@ -30,6 +33,7 @@ import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.entity.EntityCompat;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.render.LegacyRenderSystem;
+import ru.recoin.common.util.render.Render2DUtil;
 import ru.recoin.common.util.render.Render3DUtil;
 import ru.recoin.compat.render.BufferRenderer;
 import ru.recoin.implement.events.render.WorldRenderEvent;
@@ -53,6 +57,56 @@ public class SkeletonESP extends Module {
 
     public static SkeletonESP getInstance() {
         return Instance.get(SkeletonESP.class);
+    }
+
+    public void drawPlayerPreview(DrawContext context, PlayerEntityModel model, PlayerEntityRenderState state,
+                                  float x, float y, float scale) {
+        if (targets.getSelected().isEmpty()) return;
+        int color = Render2DUtil.applyRenderAlpha(customColor.isValue() ? boneColor.getColor() : ColorUtil.getClientColor());
+        model.setAngles(state);
+        MatrixStack pose = new MatrixStack();
+        pose.translate(x, y, 0.0F);
+        pose.scale(scale, scale, -scale);
+        pose.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180.0F));
+        pose.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0F - state.bodyYaw));
+        pose.scale(-1.0F, -1.0F, 1.0F);
+        pose.translate(0.0F, -1.501F, 0.0F);
+
+        Matrix4f transform = pose.peek().getPositionMatrix();
+        previewLine(context, transform.transformPosition(0.0F, 0.70F, 0.0F, new Vector3f()),
+                transform.transformPosition(0.0F, 0.10F, 0.0F, new Vector3f()), color);
+        previewLine(context, transform.transformPosition(-0.31F, 0.13F, 0.0F, new Vector3f()),
+                transform.transformPosition(0.31F, 0.13F, 0.0F, new Vector3f()), color);
+        previewLine(context, transform.transformPosition(-0.12F, 0.75F, 0.0F, new Vector3f()),
+                transform.transformPosition(0.12F, 0.75F, 0.0F, new Vector3f()), color);
+        previewLimb(context, pose, model.head, -0.29F, color);
+        previewLimb(context, pose, model.rightLeg, 0.64F, color);
+        previewLimb(context, pose, model.leftLeg, 0.64F, color);
+        previewLimb(context, pose, model.rightArm, 0.55F, color);
+        previewLimb(context, pose, model.leftArm, 0.55F, color);
+    }
+
+    private static void previewLimb(DrawContext context, MatrixStack pose, ModelPart part, float length, int color) {
+        pose.push();
+        part.applyTransform(pose);
+        Matrix4f transform = pose.peek().getPositionMatrix();
+        previewLine(context, transform.transformPosition(0.0F, 0.0F, 0.0F, new Vector3f()),
+                transform.transformPosition(0.0F, length, 0.0F, new Vector3f()), color);
+        pose.pop();
+    }
+
+    private static void previewLine(DrawContext context, Vector3f start, Vector3f end, int color) {
+        float dx = end.x - start.x;
+        float dy = end.y - start.y;
+        var gui = context.getMatrices();
+        gui.pushMatrix();
+        gui.translate(start.x, start.y);
+        gui.rotate((float) Math.atan2(dy, dx));
+        gui.scale(0.5F, 0.5F);
+        int length = Math.round((float) Math.hypot(dx, dy) * 2.0F);
+        context.fill(0, -2, length, 2, ColorUtil.multAlpha(color, 0.26F));
+        context.fill(0, -1, length, 1, color);
+        gui.popMatrix();
     }
 
     @EventHandler

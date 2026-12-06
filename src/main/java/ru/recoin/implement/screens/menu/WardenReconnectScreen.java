@@ -7,7 +7,7 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import ru.recoin.common.util.warden.luxury.WardenSupport.WardenReconnect;
 
-public final class WardenReconnectScreen extends Screen {
+public final class WardenReconnectScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen {
     private final String name;
     private final long deadline;
 

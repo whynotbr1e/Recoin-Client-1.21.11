@@ -16,6 +16,7 @@ import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.common.util.render.LegacyRenderSystem;
+import ru.recoin.common.util.render.Render3DUtil;
 import ru.recoin.compat.render.BufferRenderer;
 import ru.recoin.compat.render.GlStateManager;
 import ru.recoin.compat.render.ShaderProgramKeys;
@@ -91,12 +92,15 @@ public final class DebudaGhostTargetESP implements QuickImports {
                     Matrix4f matrix = billboard.set(base)
                             .translate((float) (position.x + 0.2D - cameraPos.x),
                                     (float) (position.y + 1.25D - cameraPos.y), (float) (position.z - cameraPos.z))
-                            .scale(scale)
-                            .translate((float) x - SIZE / 2.0F, (float) y - SIZE / 2.0F, (float) z)
+                            .translate(((float) x - SIZE / 2.0F) * scale, ((float) y - SIZE / 2.0F) * scale, (float) z * scale)
                             .rotate(camera.getRotation());
+                    if (segment == 0) {
+                        Render3DUtil.drawGhostGlow(matrices, matrix, SIZE * scale, scale, hurt, redGhosts);
+                        continue;
+                    }
                     int color = redGhosts ? 0xFFFF2424
                             : ColorUtil.overCol(ColorUtil.fade(segment * 10 + colorOffset), redTint, hurt * 0.5F);
-                    quad(buffer, matrix, ColorUtil.replAlpha(color, alpha));
+                    quad(buffer, matrix.scale(scale), ColorUtil.replAlpha(color, Math.round(alpha * 0.54F)));
                 }
             }
             BufferRenderer.drawWithGlobalProgram(buffer.end());
