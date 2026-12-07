@@ -48,6 +48,7 @@ import ru.recoin.implement.events.player.PostTickEvent;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 import ru.recoin.implement.features.modules.misc.AutoWardenTest;
+import ru.recoin.implement.features.modules.movement.AirStuck;
 import ru.recoin.implement.features.modules.movement.AutoSprint;
 import ru.recoin.implement.features.modules.movement.NoSlow;
 
@@ -86,6 +87,8 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
     public void tick(CallbackInfo info) {
         NoSlow noSlow = NoSlow.getInstance();
         if (noSlow != null) noSlow.funTime.beforeTick(noSlow.isState() && noSlow.itemMode.isSelected("FunTime"));
+        AirStuck airStuck = AirStuck.getInstance();
+        if (airStuck != null && (Object) this == client.player) airStuck.onTestPreTick();
         if (client.player != null && client.world != null) {
             EventManager.callEvent(TickEvent.INSTANCE);
         }
@@ -101,6 +104,8 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
             require = 0
     )
     public void postTick(CallbackInfo callbackInfo) {
+        AirStuck airStuck = AirStuck.getInstance();
+        if (airStuck != null && (Object) this == client.player) airStuck.onTestPostPhysics();
         if (client.player != null && client.world != null) {
             EventManager.callEvent(PostTickEvent.INSTANCE);
         }
@@ -312,6 +317,8 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
 
     @Inject(method = "sendMovementPackets", at = @At("HEAD"), cancellable = true)
     private void preMotion(CallbackInfo ci) {
+        AirStuck airStuck = AirStuck.getInstance();
+        if (airStuck != null && (Object) this == client.player) airStuck.resyncTestReleaseInput();
         MotionEvent event = new MotionEvent(getX(), getY(), getZ(), getYaw(1), getPitch(1), isOnGround());
         EventManager.callEvent(event);
         recoin$motionGround = event.isOnGround();
@@ -380,7 +387,9 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
 
     @Inject(method = "shouldStopSprinting", at = @At("HEAD"), cancellable = true)
     private void stopTestSprint(CallbackInfoReturnable<Boolean> cir) {
-        if (ru.recoin.core.Main.getInstance().getAttackPerpetrator().getAttackHandler().isSprintHoldActive()) {
+        AirStuck airStuck = AirStuck.getInstance();
+        if ((airStuck != null && airStuck.shouldSuppressSprint())
+                || ru.recoin.core.Main.getInstance().getAttackPerpetrator().getAttackHandler().isSprintHoldActive()) {
             cir.setReturnValue(true);
         }
     }
@@ -396,7 +405,9 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
 
     @Inject(method = "canStartSprinting", at = @At("HEAD"), cancellable = true)
     private void blockTestSprint(CallbackInfoReturnable<Boolean> cir) {
-        if (ru.recoin.core.Main.getInstance().getAttackPerpetrator().getAttackHandler().isSprintHoldActive()) {
+        AirStuck airStuck = AirStuck.getInstance();
+        if ((airStuck != null && airStuck.shouldSuppressSprint())
+                || ru.recoin.core.Main.getInstance().getAttackPerpetrator().getAttackHandler().isSprintHoldActive()) {
             cir.setReturnValue(false);
         }
     }

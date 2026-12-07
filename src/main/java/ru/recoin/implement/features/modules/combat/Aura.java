@@ -144,7 +144,7 @@ public class Aura extends Module {
             .setValue(14.0F).range(1.0F, 20.0F).step(1.0F).visible(() -> pvpMode.isSelected("1.8"));
 
     SelectSetting aimMode = new SelectSetting("Rotation Type", "Allows you to select the rotation type")
-            .value("ReallyWorld", "Polar", "Snap", "Smooth", "FunTime", SpookyTestSmoothMode.NAME,
+            .value("ReallyWorld", "Polar", "Snap", "Smooth", "FunTime", SpookyTestSmoothMode.NAME, TestSmoothMode.NAME,
                     "HVH", "Custom", "AI", "Legit / Funtime")
             .selected("ReallyWorld");
 
@@ -257,6 +257,7 @@ public class Aura extends Module {
         super.activate();
         funTimeCombat.reset();
         if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.reset();
+        if (cachedSmoothMode instanceof TestSmoothMode testMode) testMode.reset();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
         target = null;
@@ -269,6 +270,7 @@ public class Aura extends Module {
         funTimeCombat.reset();
         Main.getInstance().getAttackPerpetrator().getAttackHandler().restoreDamageAccessory();
         if (cachedSmoothMode instanceof FrameStepSmoothMode frameMode) frameMode.resetState();
+        if (cachedSmoothMode instanceof TestSmoothMode testMode) testMode.reset();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
         if (!aimMode.isSelected("FunTime") && !otvodka.isValue()) {
@@ -322,6 +324,7 @@ public class Aura extends Module {
     @EventHandler
     public void onWorldLoad(WorldLoadEvent event) {
         targetPositionFreeze.release(false);
+        if (cachedSmoothMode instanceof TestSmoothMode testMode) testMode.reset();
     }
 
     private boolean ignoreWalls() {
@@ -362,6 +365,7 @@ public class Aura extends Module {
             targetSelector.releaseTarget();
             target = null;
             lastTarget = null;
+            if (cachedSmoothMode instanceof TestSmoothMode testMode) testMode.reset();
             return;
         }
         ru.recoin.implement.features.modules.misc.ClickAction clickAction = ru.recoin.implement.features.modules.misc.ClickAction.getInstance();
@@ -372,6 +376,7 @@ public class Aura extends Module {
                     boolean lostTarget = target != null;
                     targetSelector.releaseTarget();
                     target = null;
+                    if (cachedSmoothMode instanceof TestSmoothMode testMode) testMode.reset();
                     targetPositionFreeze.release(true);
                     Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
                     Main.getInstance().getAttackPerpetrator().getAttackHandler().clearLegitSprintReset(this);
@@ -393,6 +398,7 @@ public class Aura extends Module {
                     rotateToTarget(config);
                     lastTarget = target;
                 } else {
+                    if (cachedSmoothMode instanceof TestSmoothMode testMode) testMode.reset();
                     Main.getInstance().getAttackPerpetrator().getAttackHandler().updateLegitSprintReset(null);
                     Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
                     if (previousTarget != null) {
@@ -464,6 +470,9 @@ public class Aura extends Module {
             funTimeCombat.onAttack();
             if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.onAttack(attackedTarget);
             return;
+        }
+        if (cachedSmoothMode instanceof TestSmoothMode testMode) {
+            testMode.onAttack();
         }
         if (!aimMode.isSelected("Polar") && !aimMode.isSelected("Snap")) return;
         rotationHoldTarget = attackedTarget;
@@ -637,6 +646,7 @@ public class Aura extends Module {
         }
 
         if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.reset();
+        if (cachedSmoothMode instanceof TestSmoothMode testMode) testMode.reset();
         if ("FunTime".equals(selected) || "FunTime".equals(cachedSmoothModeName)) {
             funTimeCombat.reset();
             var handler = Main.getInstance().getAttackPerpetrator().getAttackHandler();
@@ -653,6 +663,7 @@ public class Aura extends Module {
             case "Snap" -> new SnapSmoothMode();
             case "Smooth" -> new SmoothMode();
             case SpookyTestSmoothMode.NAME -> new SpookyTestSmoothMode();
+            case TestSmoothMode.NAME -> new TestSmoothMode();
             case "HVH" -> new HvhSmoothMode();
             case "AI" -> new AiRotationSmoothMode();
             case "Custom" -> new CustomSmoothMode();

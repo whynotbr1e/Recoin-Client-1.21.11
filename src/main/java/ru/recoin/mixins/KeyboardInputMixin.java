@@ -16,6 +16,7 @@ import ru.recoin.implement.features.modules.combat.Aura;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationPlan;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
+import ru.recoin.implement.features.modules.movement.AirStuck;
 import ru.recoin.implement.features.modules.movement.AutoSprint;
 import ru.recoin.implement.features.modules.movement.ScreenWalk;
 
@@ -26,6 +27,8 @@ public class KeyboardInputMixin extends InputMixin {
     private PlayerInput tickHook(PlayerInput original) {
         InputEvent event = new InputEvent(original);
         EventManager.callEvent(event);
+        AirStuck airStuck = AirStuck.getInstance();
+        if (airStuck != null) airStuck.onTestInput(event);
         PlayerInventoryComponent.input(event);
         ru.recoin.implement.features.modules.misc.ClickAction clickAction = ru.recoin.implement.features.modules.misc.ClickAction.getInstance();
         if (clickAction != null && clickAction.isSpookyWindChargeMovementSuppressed()) return PlayerInput.DEFAULT;
@@ -37,6 +40,10 @@ public class KeyboardInputMixin extends InputMixin {
                 && (input.forward() != input.backward() || input.left() != input.right()) && input.sprint()) {
             input = new PlayerInput(input.forward(), input.backward(), input.left(), input.right(),
                     input.jump(), input.sneak(), false);
+        }
+        if (airStuck != null && airStuck.isRakejTestSneakBlocked()) {
+            input = new PlayerInput(input.forward(), input.backward(), input.left(), input.right(),
+                    input.jump(), false, input.sprint());
         }
         return input;
     }

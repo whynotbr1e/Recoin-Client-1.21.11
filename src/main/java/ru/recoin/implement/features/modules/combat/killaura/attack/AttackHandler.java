@@ -129,6 +129,13 @@ public class AttackHandler implements QuickImports {
 
     public void handleAttack(AttackPerpetrator.AttackPerpetratorConfigurable config) {
         damageAccessorySwap.tick();
+        AirStuck airStuck = AirStuck.getInstance();
+        if (airStuck != null && !airStuck.isRakejTestAttackReady()) {
+            damageAccessorySwap.restore();
+            restorePacketSprintReset();
+            restoreManualSprintKey(config);
+            return;
+        }
         Aura aura = auraOwner(config);
         if (isItemActionReserved()) {
             damageAccessorySwap.restore();
@@ -553,6 +560,11 @@ public class AttackHandler implements QuickImports {
     public boolean attackEntity(AttackPerpetrator.AttackPerpetratorConfigurable config) {
         damageAccessorySwap.tick();
         if (isItemActionReserved()) return false;
+        AirStuck airStuck = AirStuck.getInstance();
+        if (airStuck != null && airStuck.isRakejTestActive()
+                && (!airStuck.isRakejTestAttackReady() || !rayTraceTarget(config) || !isWithinAttackRange(config))) {
+            return false;
+        }
         Aura wallOwner = auraOwner(config);
         if (wallOwner != null && wallOwner.getMaxDamage().isValue()) {
             damageAccessorySwap.prepare(wallOwner, config.getTarget());
@@ -560,7 +572,7 @@ public class AttackHandler implements QuickImports {
         }
 
         Aura aura = Aura.getInstance();
-        attack(config);
+        if (!attack(config)) return false;
         breakShield(config);
         attackTimer.reset();
         if (aura != null && config.getAttackOwner() == aura) {
@@ -651,17 +663,27 @@ public class AttackHandler implements QuickImports {
         renderer.recoin$setEquipProgressMainHand(Math.max(0.0F, renderer.recoin$getEquipProgressMainHand() - 0.4F));
     }
 
-    private void attack(AttackPerpetrator.AttackPerpetratorConfigurable config) {
+    private boolean attack(AttackPerpetrator.AttackPerpetratorConfigurable config) {
         Aura owner = auraOwner(config);
+        AirStuck airStuck = AirStuck.getInstance();
+        if (airStuck != null && airStuck.isRakejTestActive()) {
+            Angle angle = RotationController.INSTANCE.getRotation();
+            if (!RaytracingUtil.rayTrace(angle.toVector(), config.getMaximumRange(), config.getBox(), config.isPartialBlocksOnly())
+                    || !airStuck.beginRakejTestAttack(angle)) {
+                return false;
+            }
+        }
         boolean restoreAccessory = damageAccessorySwap.matches(owner, config.getTarget());
         try {
             mc.interactionManager.attackEntity(mc.player, config.getTarget());
         } finally {
             if (restoreAccessory) damageAccessorySwap.restore();
+            if (airStuck != null) airStuck.endRakejTestAttack();
         }
         mc.player.swingHand(Hand.MAIN_HAND);
         applySwingMode(config);
         if (owner != null) owner.notifyRotationAttack();
+        return true;
     }
 
     private boolean canClickInventoryNow() {
@@ -765,7 +787,8 @@ public class AttackHandler implements QuickImports {
     private AirStuck activeAirStuck(AttackPerpetrator.AttackPerpetratorConfigurable config) {
         Aura aura = auraOwner(config);
         AirStuck airStuck = AirStuck.getInstance();
-        return aura != null && config.getTarget() == aura.getTarget() && airStuck != null && airStuck.isFrozen()
+        return aura != null && config.getTarget() == aura.getTarget() && airStuck != null
+                && !airStuck.isRakejTestActive() && airStuck.isFrozen()
                 ? airStuck : null;
     }
 
@@ -856,6 +879,12 @@ public class AttackHandler implements QuickImports {
     }
 
     private CriticalState resolveCriticalState(int ticks) {
+        AirStuck airStuck = AirStuck.getInstance();
+        AirStuck.FrozenMotion frozenMotion = airStuck == null ? null : airStuck.getRakejTestMotion();
+        if (frozenMotion != null) {
+            return new CriticalState(frozenMotion.onGround(), (float) frozenMotion.fallDistance(),
+                    frozenMotion.velocityY(), mc.player.getBoundingBox(), mc.player.horizontalCollision);
+        }
         boolean onGround = packetPositionKnown ? packetOnGround : mc.player.isOnGround();
         float fallDistance = packetPositionKnown ? packetFallDistance : (float) mc.player.fallDistance;
         double velocityY = packetPositionKnown ? packetVelocityY : mc.player.getVelocity().y;

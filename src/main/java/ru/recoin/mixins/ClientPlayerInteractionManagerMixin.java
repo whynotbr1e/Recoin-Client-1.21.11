@@ -25,6 +25,7 @@ import ru.recoin.implement.events.block.BreakBlockEvent;
 import ru.recoin.implement.events.item.ClickSlotEvent;
 import ru.recoin.implement.events.item.UsingItemEvent;
 import ru.recoin.implement.events.player.AttackEvent;
+import ru.recoin.implement.features.modules.movement.AirStuck;
 import ru.recoin.implement.features.modules.movement.ScreenWalk;
 
 import ru.recoin.implement.features.modules.combat.NoInteract;
@@ -40,6 +41,20 @@ public class ClientPlayerInteractionManagerMixin {
 
     @Inject(method = "attackEntity", at = @At("HEAD"),cancellable = true)
     public void attackEntityHook(PlayerEntity player, Entity target, CallbackInfo info) {
+        AirStuck airStuck = AirStuck.getInstance();
+        if (airStuck != null && airStuck.isTestReleaseAttackBlocked()) {
+            info.cancel();
+            return;
+        }
+        if (player == client.player && airStuck != null && airStuck.isRakejTestActive()
+                && !airStuck.isRakejTestAttackInProgress()) {
+            var angle = ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController.INSTANCE.getRotation();
+            if (!airStuck.beginRakejTestAttack(angle)) {
+                info.cancel();
+                return;
+            }
+            airStuck.endRakejTestAttack();
+        }
         AttackEvent event = new AttackEvent(target, true);
         EventManager.callEvent(event);
         if (event.isCancelled()) info.cancel();

@@ -106,16 +106,14 @@ public class NoSlow extends Module {
     private final ValueSetting bravoSpeed = new ValueSetting("Bravo Speed", "Скорость движения при использовании")
             .setValue(0.6F).range(0.1F, 1.0F).step(0.05F)
             .visible(() -> itemMode.isSelected("BravoHvH"));
-    private final ValueSetting funTimePrepare = new ValueSetting("FunTime Prepare", "Время подготовки последовательности в миллисекундах")
-            .setValue(500).range(100, 2000).step(50).visible(() -> itemMode.isSelected("FunTime"));
 
     public NoSlow() {
         super("NoSlow", "No Slow", ModuleCategory.MOVEMENT);
-        setup(itemMode, bravoSpeed, funTimePrepare);
+        setup(itemMode, bravoSpeed);
     }
 
     public boolean prepareFunTimeUse() {
-        return isState() && itemMode.isSelected("FunTime") && funTime.startUse(funTimePrepare.getInt());
+        return isState() && itemMode.isSelected("FunTime") && funTime.startUse(500);
     }
 
     public boolean keepsItemSprint() {

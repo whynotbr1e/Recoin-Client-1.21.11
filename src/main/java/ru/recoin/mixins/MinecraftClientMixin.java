@@ -48,10 +48,25 @@ import java.io.IOException;
 @Environment(EnvType.CLIENT)
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientMixin implements QuickImports {
+
+
+    @Inject(method = "doAttack", at = @At("HEAD"))
+    private void recoin$airStuckAttackInput(CallbackInfoReturnable<Boolean> cir) {
+        var airStuck = ru.recoin.implement.features.modules.movement.AirStuck.getInstance();
+        if (airStuck != null) airStuck.onRakejTestInteraction();
+    }
+
+    @Inject(method = "doItemUse", at = @At("HEAD"))
+    private void recoin$airStuckUseInput(CallbackInfo ci) {
+        var airStuck = ru.recoin.implement.features.modules.movement.AirStuck.getInstance();
+        if (airStuck != null) airStuck.onRakejTestInteraction();
+    }
+
     @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
     private void recoin$protectAutomatedItemTransaction(CallbackInfo ci) {
         if (ru.recoin.common.util.entity.PlayerInventoryComponent.isInventoryActionBusy()) ci.cancel();
     }
+
     @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
     private void recoin$prepareFunTimeUse(CallbackInfo ci) {
         var noSlow = ru.recoin.implement.features.modules.movement.NoSlow.getInstance();
@@ -61,6 +76,7 @@ public abstract class MinecraftClientMixin implements QuickImports {
     private void recoin$tvScreenClick(CallbackInfoReturnable<Boolean> cir) {
         if (ru.recoin.implement.features.modules.render.TVScreens.handleAttack()) cir.setReturnValue(false);
     }
+
     @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
     private void recoin$tvScreenControl(CallbackInfo ci) {
         if (ru.recoin.implement.features.modules.render.TVScreens.handleUse()) ci.cancel();
@@ -159,7 +175,6 @@ public abstract class MinecraftClientMixin implements QuickImports {
     private void stopTail(CallbackInfo ci) {
         System.exit(0);
     }
-
 
     @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
     private void recoin$crossbowCooldownCheck(CallbackInfo ci) {
