@@ -22,7 +22,7 @@ public class AutoSprint extends Module {
     public int tickStop = 0;
 
     public final SelectSetting mode = new SelectSetting("Mode", "Selects AutoSprint mode")
-            .value("Default", "SpookyTime", "FunTime")
+            .value("Default", "SpookyTime", "FunTime", "DonutSMP")
             .selected("Default");
 
     public final BooleanSetting ignoreHungerSetting = new BooleanSetting("Ignore Hunger", "Keep sprint before impact, thus not slowing you down")
@@ -33,14 +33,11 @@ public class AutoSprint extends Module {
             .setValue(false)
             .visible(() -> mode.isSelected("Default"));
 
-    private final BooleanSetting donutBypass = new BooleanSetting("Обход DonutSMP", "Hold the sprint key like a real player")
-            .setValue(false);
-
     private boolean needsKeyRestore;
 
     public AutoSprint() {
         super("AutoSprint", "Auto Sprint", ModuleCategory.MOVEMENT);
-        setup(mode, ignoreHungerSetting, ignoreBlindness, donutBypass);
+        setup(mode, ignoreHungerSetting, ignoreBlindness);
     }
 
     public boolean isSpookyTimeMode() {
@@ -51,12 +48,17 @@ public class AutoSprint extends Module {
         return isState() && mode.isSelected("FunTime");
     }
 
+    public boolean isDonutSmpMode() {
+        return isState() && mode.isSelected("DonutSMP");
+    }
+
     public boolean ignoresHunger() {
         return isState() && mode.isSelected("Default") && ignoreHungerSetting.isValue();
     }
 
     public boolean ignoresBlindness() {
-        return isState() && (isSpookyTimeMode() || (mode.isSelected("Default") && ignoreBlindness.isValue()));
+        return isState() && (isSpookyTimeMode()
+                || (mode.isSelected("Default") && ignoreBlindness.isValue()));
     }
 
     public boolean ignoresSneakAndCrawl() {
@@ -123,7 +125,7 @@ public class AutoSprint extends Module {
             }
         }
 
-        if (donutBypass.isValue()) {
+        if (isDonutSmpMode()) {
             mc.options.sprintKey.setPressed(true);
             needsKeyRestore = true;
             return;

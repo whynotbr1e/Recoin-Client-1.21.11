@@ -57,6 +57,13 @@ public class ClientConnectionMixin implements ru.recoin.api.accessor.FunTimeLook
         return main == null || main.getModuleProvider() == null ? null
                 : ru.recoin.implement.features.modules.movement.NoSlow.getInstance();
     }
+
+    @Unique
+    private static ru.recoin.implement.features.modules.movement.AirStuck recoin$airStuck() {
+        var main = ru.recoin.core.Main.getInstance();
+        return main == null || main.getModuleProvider() == null ? null
+                : ru.recoin.implement.features.modules.movement.AirStuck.getInstance();
+    }
     @Inject(method = "exceptionCaught", at = @At("HEAD"))
     private void recoin$recordNetworkFailure(ChannelHandlerContext context, Throwable error, CallbackInfo ci) {
         if (error instanceof java.util.ConcurrentModificationException
@@ -73,6 +80,8 @@ public class ClientConnectionMixin implements ru.recoin.api.accessor.FunTimeLook
         if (listener == client.getNetworkHandler()) {
             var noSlow = recoin$noSlow();
             if (noSlow != null) noSlow.funTime.incoming(packet);
+            var airStuck = recoin$airStuck();
+            if (airStuck != null) airStuck.onTestServerPacket(packet);
         }
         PacketEvent packetEvent = new PacketEvent(packet, PacketEvent.Type.RECEIVE);
         EventManager.callEvent(packetEvent);
@@ -92,6 +101,14 @@ public class ClientConnectionMixin implements ru.recoin.api.accessor.FunTimeLook
     private void sendPre(Packet<?> packet, CallbackInfo info) {
         if (!BotSessions.isBackground() && BotSessions.isBackgroundConnection((ClientConnection) (Object) this)) return;
         if (SharedSession.isFriendConnection((ClientConnection) (Object) this)) return;
+        var airStuck = recoin$airStuck();
+        if (airStuck != null && !BotSessions.isBackground()
+                && net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler() != null
+                && (Object) this == net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler().getConnection()
+                && airStuck.onTestReleaseOutgoing(packet)) {
+            info.cancel();
+            return;
+        }
         PacketEvent packetEvent = new PacketEvent(packet, PacketEvent.Type.SEND);
         EventManager.callEvent(packetEvent);
         var noSlow = recoin$noSlow();
@@ -117,5 +134,14 @@ public class ClientConnectionMixin implements ru.recoin.api.accessor.FunTimeLook
             at = @At("HEAD"))
     private void recoin$trackInventoryClicks(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo info) {
         ru.recoin.common.util.entity.InventoryClickAck.onSent(packet);
+        if (!BotSessions.isBackground()
+                && net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler() != null
+                && (Object) this == net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler().getConnection()) {
+            var airStuck = recoin$airStuck();
+            if (airStuck != null) {
+                airStuck.onTestPacketAccepted(packet);
+                airStuck.onRakejTestPacketSent(packet);
+            }
+        }
     }
 }

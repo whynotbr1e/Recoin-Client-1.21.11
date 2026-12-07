@@ -832,6 +832,7 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_EN.put("Яркость свечения по краю стекла", "Glass edge glow brightness");
         DESCRIPTIONS_EN.put("Яркость свечения частиц", "Particle glow brightness");
         DESCRIPTIONS_EN.put("Яркость солнечных лучей", "Sunbeam brightness");
+        DESCRIPTIONS_EN.put("Состояние", "Status");
     }
 
 

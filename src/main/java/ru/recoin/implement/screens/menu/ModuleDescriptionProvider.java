@@ -80,7 +80,7 @@ public final class ModuleDescriptionProvider {
             case "DragonFly" -> "Управляет серверной способностью полёта";
             case "FireWorkBooster" -> "Настраивает ускорение фейерверка по направлению полёта и углам";
             case "Spider" -> "Позволяет подниматься по вертикальным стенам";
-            case "AirStuck" -> "Замораживает положение игрока в воздухе; SpookyTime каждые 4 секунды отпускает падение на один тик";
+            case "AirStuck" -> "Замораживает положение игрока в воздухе; SpookyTime Old каждые 4 секунды отпускает падение на один тик";
             case "GodMode" -> "На 7 секунд создаёт копию игрока, блокирует пакеты движения, способностей и ввода, отменяет серверные коррекции позиции. Затем выключается, возвращает в исходную точку и оставляет бокс копии. Для выхода из серверной рассинхронизации используй хорус";
             case "PITBIKE" -> "Питбайк в одиночном мире: физика, подвеска, заезд на блоки, wheelie; ручные передачи, спидометр и тахометр, пыль, следы шин, брызги и вид от руля с руками. После слезания остаётся";
 
@@ -288,7 +288,7 @@ public final class ModuleDescriptionProvider {
             case "DragonFly" -> "Controls server flight abilities";
             case "FireWorkBooster" -> "Adjusts firework acceleration according to flight direction and angles";
             case "Spider" -> "Allows climbing vertical walls";
-            case "AirStuck" -> "Freezes the player in mid-air; SpookyTime releases falling for one tick every 4 seconds";
+            case "AirStuck" -> "Freezes the player in mid-air; SpookyTime Old releases falling for one tick every 4 seconds";
             case "GodMode" -> "For 7 seconds, creates a player copy, blocks movement, abilities and input packets, and cancels server position corrections. Then disables, returns to the starting position and leaves the copy's box. Use chorus fruit to exit server desync";
             case "PITBIKE" -> "Singleplayer pit bike with suspension, block climbing, wheelies and persistent parking; manual gears, speedometer, tachometer, dust, tire tracks, splashes and handlebar view with hands";
 

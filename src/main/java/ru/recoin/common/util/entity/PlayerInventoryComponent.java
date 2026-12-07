@@ -178,7 +178,9 @@ public class PlayerInventoryComponent implements QuickImports {
     }
 
     private boolean shouldQueueInventoryAction() {
-        return !inventoryActionRunning && isInventoryActionBusy();
+        if (inventoryActionRunning) return false;
+        var airStuck = ru.recoin.implement.features.modules.movement.AirStuck.getInstance();
+        return isInventoryActionBusy() || (airStuck != null && !airStuck.prepareRakejTestInventoryAction());
     }
 
     private void updateInventoryActions() {

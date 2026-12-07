@@ -393,6 +393,15 @@ public class ModuleFile extends ClientFile {
                     default -> selected;
                 };
             } else if ("Mode".equals(setting.getName())
+                    && selectSetting.getList().equals(List.of("Normal", "Universal", "SpookyTime Old",
+                    "HolyTime/BigCraft", "SpookyTime Test", "SpookyTime"))) {
+                selected = switch (selected) {
+                    case "Test" -> "SpookyTime Test";
+                    case "SpookyTime Old" -> "SpookyTime Old";
+                    case "test" -> "SpookyTime";
+                    default -> selected;
+                };
+            } else if ("Mode".equals(setting.getName())
                     && selectSetting.getList().equals(List.of("Normal", "Universal"))
                     && ("RW 1.16".equals(selected) || "RW 1.21".equals(selected))) {
                 selected = "Normal";

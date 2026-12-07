@@ -6,6 +6,8 @@ import net.minecraft.block.Blocks;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
 import net.minecraft.network.packet.s2c.play.UnloadChunkS2CPacket;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -24,11 +26,58 @@ import ru.recoin.implement.events.chat.ChatEvent;
 import ru.recoin.implement.events.chat.ChatCommandEvent;
 import ru.recoin.api.system.sound.SoundManager;
 import ru.recoin.core.Main;
+import ru.recoin.common.util.bot.BotSessions;
+import ru.recoin.implement.features.modules.movement.AirStuck;
 import ru.recoin.implement.features.modules.render.XRay;
 import ru.recoin.common.util.other.Instance;
 
 @Mixin(ClientPlayNetworkHandler.class)
 public class ClientPlayNetworkHandlerMixin implements QuickImports {
+
+
+    @Inject(method = "onEntityVelocityUpdate", at = @At("TAIL"))
+    private void recoin$preserveAirStuckVelocity(EntityVelocityUpdateS2CPacket packet, CallbackInfo ci) {
+        if (mc.isOnThread() && !BotSessions.isBackground() && mc.player != null && mc.player.networkHandler == (Object) this
+                && packet.getEntityId() == mc.player.getId()) {
+            AirStuck airStuck = AirStuck.getInstance();
+            if (airStuck != null) {
+                airStuck.onTestVelocityUpdate();
+                airStuck.afterRakejTestVelocity();
+            }
+        }
+    }
+
+    @WrapMethod(method = "onPlayerPositionLook")
+    private void recoin$airStuckPositionCorrection(PlayerPositionLookS2CPacket packet, Operation<Void> original) {
+        boolean local = mc.isOnThread() && !BotSessions.isBackground()
+                && mc.player != null && mc.player.networkHandler == (Object) this;
+        AirStuck airStuck = local ? AirStuck.getInstance() : null;
+        boolean preserveCamera = local && airStuck != null && airStuck.isRakejTestActive();
+        float camYaw = 0.0F, camPitch = 0.0F, camLastYaw = 0.0F, camLastPitch = 0.0F;
+        if (preserveCamera) {
+            camYaw = mc.player.getYaw();
+            camPitch = mc.player.getPitch();
+            camLastYaw = mc.player.lastYaw;
+            camLastPitch = mc.player.lastPitch;
+        }
+        if (airStuck != null) {
+            airStuck.onTestPositionCorrection(false);
+            airStuck.beforeRakejTestCorrection();
+        }
+        original.call(packet);
+        if (airStuck != null) {
+            airStuck.onTestPositionCorrection(true);
+            airStuck.afterRakejTestCorrection();
+        }
+        if (preserveCamera && mc.player != null && mc.player.networkHandler == (Object) this) {
+            mc.player.setYaw(camYaw);
+            mc.player.setPitch(camPitch);
+            mc.player.lastYaw = camLastYaw;
+            mc.player.lastPitch = camLastPitch;
+        }
+    }
+
+
 
     @Inject(method = "onChunkData", at = @At("RETURN"))
     private void onChunkDataHook(ChunkDataS2CPacket packet, CallbackInfo ci) {

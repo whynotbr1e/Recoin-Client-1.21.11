@@ -1084,6 +1084,16 @@ public final class ModuleSettingLocalizer {
         LABELS.addEnOnly("Энд-анархия", "End Anarchy");
         LABELS.addEnOnly("Эффекты", "Effects");
         LABELS.addEnOnly("Яркость", "Brightness");
+        LABELS.addEnOnly("Состояние", "Status");
+        LABELS.addEnOnly("Выключен", "Disabled");
+        LABELS.addEnOnly("Регистрация…", "Registering…");
+        LABELS.addEnOnly("Ожидание подключения", "Waiting for Connection");
+        LABELS.addEnOnly("Принятие отправлено", "Approval Sent");
+        LABELS.addEnOnly("Идёт соединение…", "Connecting…");
+        LABELS.addEnOnly("Ошибка отправлена", "Error Sent");
+        LABELS.addEnOnly("Переподключение…", "Reconnecting…");
+        LABELS.addEnOnly("Ошибка запуска", "Startup Error");
+        LABELS.addEnOnly("Остановлен", "Stopped");
 
         // Remaining Russian option & button names -> English (EN UI only)
         OPTIONS.addEnOnly("Выбрать", "Select");
@@ -1135,6 +1145,20 @@ public final class ModuleSettingLocalizer {
         OPTIONS.addEnOnly("Леденцовый меч", "Candy Cane Sword");
         OPTIONS.addEnOnly("Ёлочная булава", "Christmas Tree Mace");
         OPTIONS.addEnOnly("Снежные крылья", "Snow Wings");
+        OPTIONS.addEnOnly("Скопировать ID", "Copy ID");
+        OPTIONS.addEnOnly("Без ошибки", "No Error");
+        OPTIONS.addEnOnly("Подключение отклонено", "Connection Rejected");
+        OPTIONS.addEnOnly("Ошибка авторизации", "Authentication Failed");
+        OPTIONS.addEnOnly("Доступ запрещён", "Access Denied");
+        OPTIONS.addEnOnly("Нет разрешения на захват экрана", "No Screen Capture Permission");
+        OPTIONS.addEnOnly("Несовместимая версия", "Incompatible Version");
+        OPTIONS.addEnOnly("Удалённый вход отключён", "Remote Logon Disabled");
+        OPTIONS.addEnOnly("Ошибка двухфакторной авторизации", "2FA Authentication Failed");
+        OPTIONS.addEnOnly("Двухфакторная авторизация не поддерживается", "2FA Not Supported");
+        OPTIONS.addEnOnly("Удалённый клиент перезапускается", "Remote Client Restarting");
+        OPTIONS.addEnOnly("Сеанс завершён пользователем", "Session Closed by User");
+        OPTIONS.addEnOnly("Ошибка протокола", "Protocol Error");
+        OPTIONS.addEnOnly("Внутренняя ошибка", "Internal Error");
 
         // User-selected English options -> Russian (RU UI only)
         OPTIONS.addRuOnly("Mine Base", "Копать базу");
