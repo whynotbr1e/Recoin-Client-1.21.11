@@ -12,7 +12,6 @@ import ru.recoin.api.system.font.FontRenderer;
 import ru.recoin.api.system.font.Fonts;
 import ru.recoin.common.util.render.MatrixStackCompat;
 import ru.recoin.common.util.render.Render2DUtil;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 import ru.recoin.implement.features.modules.render.AuctionHelper;
 import ru.recoin.implement.features.modules.render.AuctionHelper.AuctionItem;
 import ru.recoin.implement.features.modules.render.AuctionHelper.QuickBuyOffers;
@@ -46,9 +45,9 @@ public final class AuctionQuickBuyPanel {
                 0xFFB39456, Kind.ARMOR);
     }
 
-    public boolean update(HandledScreenAccessor container, boolean visible) {
+    public boolean update(HandledScreenAccessor container) {
         AuctionHelper helper = AuctionHelper.getInstance();
-        QuickBuyOffers offers = visible && helper != null ? helper.getQuickBuyOffers(screen) : null;
+        QuickBuyOffers offers = helper != null ? helper.getQuickBuyOffers(screen) : null;
         int x = container.recoin$getX() + container.recoin$getBackgroundWidth() + GAP;
         int width = Math.min(168, screen.width - x - GAP);
         boolean compact = width < WIDE_WIDTH;
@@ -113,7 +112,7 @@ public final class AuctionQuickBuyPanel {
     private void buy(OfferButton button) {
         long now = System.nanoTime();
         AuctionHelper helper = AuctionHelper.getInstance();
-        if (helper == null || SelfDestruct.isLocked() || now - lastClick < CLICK_INTERVAL_NANOS) return;
+        if (helper == null || now - lastClick < CLICK_INTERVAL_NANOS) return;
         lastClick = now;
         helper.quickBuy(screen, button.offer);
     }

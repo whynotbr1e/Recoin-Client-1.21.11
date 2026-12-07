@@ -58,7 +58,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
-public final class CosmeticEditorScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports {
+public final class CosmeticEditorScreen extends Screen implements QuickImports {
     private static final float PANEL_W = 920.0F;
     private static final float PANEL_H = 500.0F;
     private static final float TOP_H = 38.0F;

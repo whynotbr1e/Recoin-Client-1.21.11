@@ -153,8 +153,6 @@ public final class ModuleDescriptionProvider {
             case "RPSpoofer" -> "Подтверждает серверный ресурс-пак без его загрузки";
             case "ActionTracker" -> "Сообщает в чат, какие предметы используют игроки";
             case "ClickAction" -> "Использует настроенный предмет одним нажатием клавиши";
-            case "SelfDestruct" -> "Безопасно отключает и скрывает функции клиента";
-            case "Unhook" -> "Приостанавливает Recoin и скрывает интерфейс. Возврат: Home или слово recoin в чате";
             case "PvPSafe" -> "Выполняет защитные действия в опасных боевых ситуациях";
             case "ChatHelper" -> "Убирает спам и расширяет историю игрового чата";
             case "ItemTweaks" -> "Добавляет удобные действия с предметами и контейнерами";
@@ -162,6 +160,7 @@ public final class ModuleDescriptionProvider {
             case "AutoTrade" -> "Автоматически торгует с жителями по заданным правилам";
             case "AutoCraft" -> "Закупает материалы и крафтит выгодные изумрудные инструменты";
             case "BaseFinder" -> "Ищет признаки баз и контейнеры в загруженных чанках";
+            case "BaseAssistant" -> "Поиск блоков и следов базы, трассеры ко всем сущностям и предметам, защита кирки";
             case "AutoMine" -> "Копает ресурсы в шахтах FunTime и SpookyTime, обходит анархии и сохраняет добычу";
             case "BlockESP" -> "Подсвечивает контейнеры, спавнеры и блоки приватов";
             case "CreeperFarm" -> "Автоматически фармит криперов и собирает порох в зоне фермы";
@@ -169,6 +168,7 @@ public final class ModuleDescriptionProvider {
             case "Anchor Farming", "AnchorFarming" -> "Автоматически ищет и копает якоря возрождения, сдает в /sell и делает /rtp";
             case "AutoEnd" -> "Лутает вазы и подозрительный песок в Энде, пополняясь и разгружаясь на основной анархии";
             case "AutoWarden" -> "Автоматизирует фарм варденов на анархии";
+            case "WardenFly" -> "Облетает сундуки Вардена на FunTime и относит добычу на склад";
             case "AutoMedka" -> "Фармит медный данж: разбивает вазы, лутает бочки без кулдауна и выгружает лут";
             case "WardenHelper" -> "Показывает таймеры сундуков в данже Вардена";
             case "AutoFarm" -> "Автоматизирует фермы яблок, культур, зелий и продажу лута";
@@ -361,8 +361,6 @@ public final class ModuleDescriptionProvider {
             case "RPSpoofer" -> "Acknowledges server resource packs without downloading them";
             case "ActionTracker" -> "Announces used items in chat";
             case "ClickAction" -> "Executes configured item action on click";
-            case "SelfDestruct" -> "Safely disables and cleans up client";
-            case "Unhook" -> "Pauses Recoin and hides its interface. Restore with Home or the word recoin in chat";
             case "PvPSafe" -> "Performs defensive actions in dangerous PvP";
             case "ChatHelper" -> "Cleans up spam and extends chat history";
             case "ItemTweaks" -> "Quick item management in inventories";
@@ -370,6 +368,7 @@ public final class ModuleDescriptionProvider {
             case "AutoTrade" -> "Automates villager trading";
             case "AutoCraft" -> "Buys materials and crafts profitable emerald tools";
             case "BaseFinder" -> "Detects signs of player bases and containers";
+            case "BaseAssistant" -> "Block search, entity and item tracers, and low-durability pickaxe protection";
             case "AutoMine" -> "Mines FunTime and SpookyTime resources, switches anarchies and deposits the loot";
             case "BlockESP" -> "Highlights containers, spawners and region marker blocks";
             case "CreeperFarm" -> "Automates creeper farming and gunpowder collection";
@@ -377,6 +376,7 @@ public final class ModuleDescriptionProvider {
             case "Anchor Farming", "AnchorFarming" -> "Automates respawn anchor farming, selling via /sell, and /rtp roaming";
             case "AutoEnd" -> "Loots End pots and suspicious sand";
             case "AutoWarden" -> "Automates Warden farming on anarchy";
+            case "WardenFly" -> "Flies between Warden chests on FunTime and stores the loot";
             case "AutoMedka" -> "Farms the copper dungeon: breaks pots, loots barrels off cooldown and stores loot";
             case "WardenHelper" -> "Shows chest timers in Warden dungeon";
             case "AutoFarm" -> "Automates farms, crops, potions, and selling";

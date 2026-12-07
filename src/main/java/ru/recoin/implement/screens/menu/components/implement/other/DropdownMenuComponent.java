@@ -2878,7 +2878,6 @@ public class DropdownMenuComponent extends AbstractComponent {
             case "Stealth Mode (Warden)" -> "Скрытный режим (Варден)";
             case "Hide Hand Texture" -> "Скрыть текстуру руки";
             case "Pitch Follow" -> "Следование Pitch";
-            case "Restore Word" -> "Слово восстановления";
             case "Slots" -> "Слоты";
             case "Pitch Offset" -> "Смещение Pitch";
             case "Yaw Offset" -> "Смещение Yaw";

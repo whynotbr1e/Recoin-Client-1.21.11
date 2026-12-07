@@ -29,7 +29,6 @@ public class DiscordManager {
     private final DiscordDaemonThread discordDaemonThread = new DiscordDaemonThread();
     private final long startTimestamp = System.currentTimeMillis() / 1000L;
     private boolean running;
-    private volatile boolean paused;
     private DiscordInfo info = new DiscordInfo("Unknown", "", "");
     private Identifier avatarId;
     private RandomAccessFile ipc;
@@ -42,7 +41,6 @@ public class DiscordManager {
     }
 
     private synchronized void updatePresence() {
-        if (paused) return;
         try {
             if (ipc == null) {
                 ipc = connectIpc();
@@ -50,7 +48,7 @@ public class DiscordManager {
             }
 
             JsonObject activity = new JsonObject();
-            activity.addProperty("details", "Build: 2.7 #global");
+            activity.addProperty("details", "Build: 2.8 #global");
             activity.addProperty("state", "UID: " + UserProfile.getUidString());
 
             JsonObject timestamps = new JsonObject();
@@ -97,30 +95,6 @@ public class DiscordManager {
         } catch (Throwable ignored) {
         }
         closeIpc();
-    }
-
-    public synchronized void setPaused(boolean paused) {
-        if (this.paused == paused) return;
-        this.paused = paused;
-        if (paused) {
-            try {
-                if (ipc != null) {
-                    JsonObject args = new JsonObject();
-                    args.addProperty("pid", ProcessHandle.current().pid());
-                    args.add("activity", com.google.gson.JsonNull.INSTANCE);
-                    JsonObject payload = new JsonObject();
-                    payload.addProperty("cmd", "SET_ACTIVITY");
-                    payload.add("args", args);
-                    payload.addProperty("nonce", UUID.randomUUID().toString());
-                    writeFrame(1, payload);
-                }
-            } catch (IOException ignored) {
-            } finally {
-                closeIpc();
-            }
-        } else if (running) {
-            updatePresence();
-        }
     }
 
     public void load() throws IOException {

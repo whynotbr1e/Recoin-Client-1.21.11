@@ -16,7 +16,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.recoin.common.util.world.ServerUtil;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 
 @Mixin(DisconnectedScreen.class)
 public abstract class DisconnectedScreenMixin extends Screen {
@@ -29,7 +28,6 @@ public abstract class DisconnectedScreenMixin extends Screen {
 
     @Inject(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/DisconnectedScreen;refreshWidgetPositions()V", shift = At.Shift.BEFORE))
     private void recoin$addReconnectButton(CallbackInfo ci) {
-        if (SelfDestruct.isLocked()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         ServerInfo server = ServerUtil.lastAttemptedServerInfo != null
                 ? ServerUtil.lastAttemptedServerInfo

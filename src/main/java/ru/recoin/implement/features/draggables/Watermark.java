@@ -11,6 +11,8 @@ import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.entity.MovingUtil;
 import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.common.util.render.MatrixStackCompat;
+import ru.recoin.common.util.render.MenuDraw;
+import ru.recoin.common.util.render.Render2DUtil;
 import ru.recoin.common.util.world.ServerUtil;
 import ru.recoin.implement.features.modules.render.Hud;
 
@@ -21,9 +23,11 @@ import java.util.List;
 import java.util.Locale;
 
 public class Watermark extends AbstractDraggable {
+    private static final Identifier SANTA_HAT = Identifier.of("recoin", "textures/menu/santa_hat.png");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter CLASSIC_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final float HEIGHT = 13.0F;
+    private static final float BACKGROUND_INSET_Y = 0.5F;
     private static final float PAD = 3.5F;
     private static final float GAP = 3.5F;
     private static final float ICON = 4.5F;
@@ -80,6 +84,26 @@ public class Watermark extends AbstractDraggable {
         } else {
             drawCompact(context, matrix, hud);
         }
+        if (hud.watermarkSantaHat.isValue() && getWidth() > 0 && getHeight() > 0) {
+            drawSantaHat(context, NursultanHud.active() ? CLASSIC_HEIGHT : HEIGHT);
+        }
+    }
+
+    private void drawSantaHat(DrawContext context, float rowHeight) {
+        float hatWidth = rowHeight * 1.25F;
+        float hatHeight = hatWidth * (2.0F / 3.0F);
+        var matrices = context.getMatrices();
+        matrices.pushMatrix();
+        try {
+            matrices.translate(getX() + rowHeight * 0.42F, getY() + rowHeight * 0.05F);
+            matrices.rotate(0.10F);
+            // Mirror the existing hat so its soft tip hangs off the left corner.
+            MenuDraw.texture(context, SANTA_HAT, -hatWidth * 0.5F, -hatHeight * 0.62F,
+                    hatWidth, hatHeight, 1.0F, 0.0F, 0.0F, 1.0F,
+                    Render2DUtil.applyRenderAlpha(0xFFFFFFFF));
+        } finally {
+            matrices.popMatrix();
+        }
     }
 
     private void drawNursultan(DrawContext context, MatrixStack matrix, Hud hud) {
@@ -132,7 +156,7 @@ public class Watermark extends AbstractDraggable {
             }
             return;
         }
-        if (editionWidth > 0.0F) NursultanHud.panel(matrix, x, y, editionWidth, CLASSIC_HEIGHT, 2.1F);
+        if (editionWidth > 0.0F) drawClassicBackground(matrix, x, y, editionWidth);
         float editionCursor = x;
         if (showLogo) {
             HudKit.iconCenter(context, HudKit.LOGO, editionCursor + CLASSIC_MARK_WIDTH * 0.5F, y + CLASSIC_HEIGHT * 0.5F,
@@ -153,14 +177,14 @@ public class Watermark extends AbstractDraggable {
         if (!identity.isEmpty()) {
             drawClassicChip(context, matrix, font, identityX, y, infoWidth, CLASSIC_PROFILE, identity, iconColor);
         } else if (metricsTopWidth > 0.0F) {
-            NursultanHud.panel(matrix, identityX, y, metricsTopWidth, CLASSIC_HEIGHT, 2.1F);
+            drawClassicBackground(matrix, identityX, y, metricsTopWidth);
         }
 
         float topX = identityX + identityWidth;
         float bottomX = x + CLASSIC_MARK_WIDTH + CLASSIC_GAP;
         if (showBottom) {
             float chipY = y + bottomOffset;
-            NursultanHud.panel(matrix, x, chipY, CLASSIC_MARK_WIDTH, CLASSIC_HEIGHT, 2.1F);
+            drawClassicBackground(matrix, x, chipY, CLASSIC_MARK_WIDTH);
             HudKit.icon(context, CLASSIC_SPARKLES, x + (CLASSIC_MARK_WIDTH - 5.0F) * 0.5F, chipY + 2.0F, 5.0F, iconColor);
         }
         for (Metric metric : metrics) {
@@ -183,9 +207,13 @@ public class Watermark extends AbstractDraggable {
 
     private static void drawClassicChip(DrawContext context, MatrixStack matrix, FontRenderer font,
                                         float x, float y, float width, Identifier icon, String label, int iconColor) {
-        NursultanHud.panel(matrix, x, y, width, CLASSIC_HEIGHT, 2.1F);
+        drawClassicBackground(matrix, x, y, width);
         HudKit.icon(context, icon, x + 2.25F, y + 2.0F, 5.0F, iconColor);
         HudStyle.text(matrix, font, label, x + 9.5F, y, CLASSIC_HEIGHT, NursultanHud.TEXT);
+    }
+
+    private static void drawClassicBackground(MatrixStack matrix, float x, float y, float width) {
+        NursultanHud.panel(matrix, x, y + BACKGROUND_INSET_Y, width, CLASSIC_HEIGHT - 2.0F * BACKGROUND_INSET_Y, 2.1F);
     }
 
     private static Identifier classicIcon(String name) {
@@ -288,7 +316,7 @@ public class Watermark extends AbstractDraggable {
         float x = getX();
         float y = getY();
         float centerY = y + HEIGHT * 0.5F;
-        HudKit.panel(matrix, x, y, width, HEIGHT, 3.5F, 0, 0.0F);
+        HudKit.panel(matrix, x, y + BACKGROUND_INSET_Y, width, HEIGHT - 2.0F * BACKGROUND_INSET_Y, 3.5F, 0, 0.0F);
         float cx = x + PAD;
         HudStyle.roundGlow(matrix, cx + 0.5F, centerY - LOGO_H * 0.5F, LOGO_W - 1.0F, LOGO_H, LOGO_H * 0.5F,
                 LOGO_GLOW_SIGMA, ColorUtil.multAlpha(HudKit.accent(), LOGO_GLOW_ALPHA));

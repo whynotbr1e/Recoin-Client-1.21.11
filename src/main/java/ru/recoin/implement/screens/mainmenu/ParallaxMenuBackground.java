@@ -7,7 +7,7 @@ import ru.recoin.common.util.render.MenuDraw;
 import ru.recoin.common.util.render.pipeline.MainMenuBackgroundPipeline;
 
 final class ParallaxMenuBackground {
-    private static final Identifier FIGMA_BACKGROUND = Identifier.ofVanilla("textures/gui/menu/background.png");
+    private static final Identifier FIGMA_BACKGROUND = Identifier.of("recoin", "textures/menu/winter_background.png");
     private static Boolean figmaBackground;
     private final MainMenuBackgroundPipeline pipeline = new MainMenuBackgroundPipeline();
     private float mouseX;
@@ -71,8 +71,8 @@ final class ParallaxMenuBackground {
             u0 = (1.0F - visible) / 2.0F;
             u1 = u0 + visible;
         }
-        MenuDraw.texture(context, FIGMA_BACKGROUND, 0.0F, 0.0F, width, height, u0, v0, u1, v1, 0xFFFFFFFF);
-        context.fill(0, 0, width, height, MenuKit.OVERLAY);
+        MenuDraw.blurredTexture(context, FIGMA_BACKGROUND, width, height, u0, v0, u1, v1);
+        context.fill(0, 0, width, height, 0xAF080E19);
     }
 
     private static boolean hasFigmaBackground() {

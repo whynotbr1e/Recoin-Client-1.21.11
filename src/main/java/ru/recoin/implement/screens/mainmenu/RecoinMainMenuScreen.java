@@ -16,7 +16,7 @@ import ru.recoin.common.util.stats.ClientStats;
 
 import java.util.List;
 
-public final class RecoinMainMenuScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports, RecoinPostGuiScreen {
+public final class RecoinMainMenuScreen extends Screen implements QuickImports, RecoinPostGuiScreen {
     static final float FOOTER_Y = 1035.0F;
     private static final int SINGLEPLAYER = 0;
     private static final int MULTIPLAYER = 1;

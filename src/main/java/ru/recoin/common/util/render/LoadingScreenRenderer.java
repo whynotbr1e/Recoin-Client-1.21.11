@@ -104,7 +104,7 @@ public final class LoadingScreenRenderer {
         int height = context.getScaledWindowHeight();
         float alpha = Math.clamp(opacity, 0.0F, 1.0F);
         if (alpha <= 0.0F || width <= 0 || height <= 0) return;
-        drawFigmaBackground(context, width, height, alpha);
+        drawWinterBackground(context, width, height, alpha);
         float k = height / 1080.0F;
         float centerX = width / 2.0F;
         float centerY = height / 2.0F;
@@ -175,7 +175,7 @@ public final class LoadingScreenRenderer {
         }
     }
 
-    private static void drawFigmaBackground(DrawContext context, int width, int height, float alpha) {
+    private static void drawWinterBackground(DrawContext context, int width, int height, float alpha) {
         int alphaByte = Math.clamp(Math.round(alpha * 255.0F), 0, 255);
         if (backgroundReady) {
             float screenAspect = (float) width / height;
@@ -192,7 +192,7 @@ public final class LoadingScreenRenderer {
             }
             MenuDraw.texture(context, BACKGROUND_TEXTURE, 0.0F, 0.0F, width, height, u0, v0, u1, v1,
                     alphaByte << 24 | 0xFFFFFF);
-            context.fill(0, 0, width, height, Math.round(alphaByte * 0.88F) << 24 | 0x121212);
+            context.fill(0, 0, width, height, Math.round(alpha * 175.0F) << 24 | 0x080E19);
         } else {
             context.fill(0, 0, width, height, alphaByte << 24 | 0x121212);
         }
@@ -216,8 +216,9 @@ public final class LoadingScreenRenderer {
         if (menuAssetsTried) return;
         menuAssetsTried = true;
         try {
+            // The splash runs before the resource reload can supply the menu blur shaders.
             MinecraftClient.getInstance().getTextureManager().registerTexture(BACKGROUND_TEXTURE,
-                    classpathTexture("/assets/minecraft/textures/gui/menu/background.png", "recoin_loading_background"));
+                    classpathTexture("/assets/recoin/textures/menu/winter_loading.png", "recoin_loading_background"));
             backgroundReady = true;
         } catch (IOException | RuntimeException exception) {
             LoggerFactory.getLogger(LoadingScreenRenderer.class).warn("Cannot load loading background", exception);

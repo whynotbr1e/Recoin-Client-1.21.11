@@ -8,6 +8,9 @@ import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.entity.PlayerIntersectionUtil;
 import ru.recoin.common.util.entity.PlayerInventoryUtil;
 import ru.recoin.common.util.entity.ScreenWalkInventorySync;
+import ru.recoin.common.util.world.ServerUtil;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 
 import java.util.Comparator;
 import java.util.function.Predicate;
@@ -27,9 +30,23 @@ public final class PotionUseHandler implements QuickImports {
             return false;
         }
 
-        Runnable interact = () -> PlayerIntersectionUtil.interactItem(Hand.MAIN_HAND);
-        ScreenWalkInventorySync.swapUseRestore(slot, interact);
+        ScreenWalkInventorySync.swapUseRestore(slot, PotionUseHandler::throwAtCurrentAim);
         return true;
+    }
+
+    public static void throwAtCurrentAim() {
+        if (!ServerUtil.isFunTime()) {
+            PlayerIntersectionUtil.interactItem(Hand.MAIN_HAND);
+            return;
+        }
+        Angle aim = RotationController.INSTANCE.getRotation();
+        Angle previous = RotationController.getForcedInteractAngle();
+        RotationController.setForcedInteractAngle(aim);
+        try {
+            PlayerIntersectionUtil.interactItem(Hand.MAIN_HAND, aim);
+        } finally {
+            RotationController.setForcedInteractAngle(previous);
+        }
     }
 
     private static int priority(Slot slot) {

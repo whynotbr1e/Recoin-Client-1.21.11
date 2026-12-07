@@ -37,7 +37,6 @@ public class ChatScreenMixin extends Screen implements QuickImports {
 
     @Inject(method = "render", at = @At("TAIL"))
     private void recoin$renderAuctionCalculator(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        if (ru.recoin.implement.features.modules.misc.SelfDestruct.isLocked()) return;
         Render2DUtil.setActiveContext(context);
         Render2DUtil.setQueuedShapeActive(true);
         float previousTextYOffset = Render2DUtil.getTextYOffset();
@@ -67,7 +66,6 @@ public class ChatScreenMixin extends Screen implements QuickImports {
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void onMouseClicked(Click click, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-        if (ru.recoin.implement.features.modules.misc.SelfDestruct.isLocked()) return;
         double mouseX = click.x();
         double mouseY = click.y();
         int button = click.buttonInfo().button();
@@ -107,7 +105,6 @@ public class ChatScreenMixin extends Screen implements QuickImports {
 
     @Override
     public boolean mouseReleased(Click click) {
-        if (ru.recoin.implement.features.modules.misc.SelfDestruct.isLocked()) return super.mouseReleased(click);
         double mouseX = click.x();
         double mouseY = click.y();
         int button = click.buttonInfo().button();
@@ -120,7 +117,6 @@ public class ChatScreenMixin extends Screen implements QuickImports {
 
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void recoin$onMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount, CallbackInfoReturnable<Boolean> cir) {
-        if (ru.recoin.implement.features.modules.misc.SelfDestruct.isLocked()) return;
         ViewModel viewModel = ViewModel.getInstance();
         if (viewModel != null && viewModel.isState() && viewModel.onMouseScroll(mouseX, mouseY, verticalAmount)) {
             cir.setReturnValue(true);

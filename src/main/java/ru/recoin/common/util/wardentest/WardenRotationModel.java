@@ -8,6 +8,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -15,7 +16,7 @@ final class WardenRotationModel {
    public static final int 字巓 = 17;
    private static final Path PROFILE_DIRECTORY = FabricLoader.getInstance().getGameDir().resolve("nightix").resolve("neuro");
    static final Path SAMPLE_DIRECTORY = PROFILE_DIRECTORY.resolve("data");
-   private static final String DEFAULT_MODEL = "assets/nightix/neuro/default.json";
+   private static final String DEFAULT_MODEL = "assets/recoin/rotation/funtime-default.json";
    public String 字巘;
    public boolean 字巙;
    public float[][] 字巚;
@@ -63,9 +64,28 @@ final class WardenRotationModel {
       } catch (java.io.IOException ignored) {
       }
 
-      WardenRotationModel model = 方娟(name);
-      if (model == null) model = 方娟("aim");
-      return model != null ? model : 方娟("default");
+      WardenRotationModel selected = null;
+      WardenRotationModel aim = null;
+      WardenRotationModel fallback = 方娟("default");
+      String selectedName = name.toLowerCase(Locale.ROOT);
+      try (var entries = Files.list(PROFILE_DIRECTORY)) {
+         for (Path entry : entries.sorted().toList()) {
+            String file = entry.getFileName().toString();
+            if (!file.endsWith(".json")) continue;
+            String profile = file.substring(0, file.length() - ".json".length());
+            String key = profile.toLowerCase(Locale.ROOT);
+            if (!key.equals(selectedName) && !key.equals("aim") && !key.equals("default")) continue;
+            WardenRotationModel model = 方娟(profile);
+            if (model == null) continue;
+            if (key.equals(selectedName)) selected = model;
+            if (key.equals("aim")) aim = model;
+            if (key.equals("default")) fallback = model;
+         }
+      } catch (java.io.IOException | java.io.UncheckedIOException ignored) {
+      }
+      if (selected != null) return selected;
+      if (selectedName.equals("default") && fallback != null) return fallback;
+      return aim != null ? aim : fallback;
    }
 
    public static WardenRotationModel 方娟(String var0) {

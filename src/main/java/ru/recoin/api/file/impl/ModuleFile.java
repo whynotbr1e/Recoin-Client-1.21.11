@@ -23,10 +23,20 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ModuleFile extends ClientFile {
     private static final int LAYOUT_VERSION = 2;
+    private static final String LEGACY_WARDEN_FLY_KEY = "autowarden test";
+    private static final Map<String, String> WARDEN_FLY_SETTINGS = Map.of(
+            "Анархия", "Анархия фарма",
+            "Клан хом склада", "Клановый склад",
+            "Хом для вардена", "Дом Вардена",
+            "Сундук снабжения", "Табличка припасов",
+            "Сундук для добычи", "Табличка добычи",
+            "Информация на экране", "Статус в HUD",
+            "Сундуки с табличками", "Метки сундуков");
     Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     ModuleRepository moduleRepository;
@@ -55,7 +65,7 @@ public class ModuleFile extends ClientFile {
         JsonObject config;
         try {
             config = JsonParser.parseString(content).getAsJsonObject();
-            boolean compatible = moduleRepository.modules().stream()
+            boolean compatible = config.has(LEGACY_WARDEN_FLY_KEY) || moduleRepository.modules().stream()
                     .anyMatch(module -> config.has(module.getName().toLowerCase(java.util.Locale.ROOT)));
             if (!compatible) throw new IllegalArgumentException();
         } catch (RuntimeException error) {
@@ -118,7 +128,7 @@ public class ModuleFile extends ClientFile {
             JsonObject moduleObject = new JsonObject();
             moduleObject.addProperty("bind", module.getKey());
             moduleObject.addProperty("type", module.getType());
-            moduleObject.addProperty("state", ru.recoin.implement.features.modules.misc.Unhook.persistedState(module));
+            moduleObject.addProperty("state", module.isState());
             module.settings().forEach(setting -> addSettingToJsonObject(moduleObject, setting));
             functionObject.add(module.getName().toLowerCase(), moduleObject);
         }
@@ -253,6 +263,18 @@ public class ModuleFile extends ClientFile {
         if (moduleObject == null && "interface".equals(moduleName)) {
             moduleObject = functionObject.getAsJsonObject("hud");
         }
+        if (moduleObject == null && "wardenfly".equals(moduleName)) {
+            JsonObject previous = functionObject.getAsJsonObject(LEGACY_WARDEN_FLY_KEY);
+            if (previous != null) {
+                JsonObject migrated = previous.deepCopy();
+                WARDEN_FLY_SETTINGS.forEach((oldName, newName) -> {
+                    if (previous.has(oldName) && !migrated.has(newName)) {
+                        migrated.add(newName, previous.get(oldName));
+                    }
+                });
+                moduleObject = migrated;
+            }
+        }
         if (moduleObject != null && "targetesp".equals(moduleName) && moduleObject.has("Ghost Type")
                 && moduleObject.get("Ghost Type").isJsonPrimitive()
                 && "Красный".equals(moduleObject.get("Ghost Type").getAsString())) {
@@ -354,6 +376,12 @@ public class ModuleFile extends ClientFile {
                 selected = "Вид 4";
             } else if ("Jump Mode".equals(setting.getName()) && "Debuda".equals(selected)) {
                 selected = "Instant";
+            } else if ("Wind Charge Type".equals(setting.getName()) && "Nightix".equalsIgnoreCase(selected)
+                    && selectSetting.getList().contains("Нейро")) {
+                selected = "Нейро";
+            } else if ("Wind Charge Type".equals(setting.getName()) && "FunTime".equals(selected)
+                    && selectSetting.getList().contains("WindHop")) {
+                selected = "WindHop";
             } else if ("Bypass".equals(setting.getName())
                     && selectSetting.getList().equals(List.of("Default", "Vanilla"))) {
                 selected = "Vanilla".equalsIgnoreCase(selected) ? "Vanilla" : "Default";

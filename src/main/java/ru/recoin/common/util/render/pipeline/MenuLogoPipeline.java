@@ -23,6 +23,7 @@ import ru.recoin.common.util.render.Render2DUtil;
 import ru.recoin.mixins.DrawContextAccessor;
 
 public final class MenuLogoPipeline {
+    private static final Identifier SANTA_HAT = Identifier.of("recoin", "textures/menu/santa_hat.png");
     private static final Identifier TEXTURE = Identifier.of("minecraft", "textures/gui/menu_logo_distance.png");
     private static final float TEXTURE_LOGO_WIDTH = 1024.0F;
     private static final float TEXTURE_LOGO_HEIGHT = 517.0F;
@@ -61,6 +62,11 @@ public final class MenuLogoPipeline {
                 .transformEachVertex(matrix);
         var state = ((DrawContextAccessor) context).recoin$getState();
         state.addSimpleElement(new LogoElement(matrix, x1, y1, x2, y2, color, bounds, false));
+        float hatWidth = width * 0.68F;
+        float hatHeight = hatWidth * (2.0F / 3.0F);
+        ru.recoin.common.util.render.MenuDraw.texture(context, SANTA_HAT,
+                x + width * 0.52F, y - hatHeight * 0.72F, hatWidth, hatHeight,
+                (color & 0xFF000000) | 0x00FFFFFF);
     }
 
     private record LogoElement(Matrix3x2f matrix, float x1, float y1, float x2, float y2, int color, ScreenRect bounds, boolean glow)

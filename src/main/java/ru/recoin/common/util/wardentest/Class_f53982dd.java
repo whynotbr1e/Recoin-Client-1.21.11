@@ -106,6 +106,7 @@ public final class Class_f53982dd {
 
    public void 方屭(MinecraftClient var1) {
       this.方岑();
+      Class_182ebe02.字摞.invalidateModel();
       this.字惛.方忯();
       this.字惜.方岨(var1);
       this.字惙.方崏();

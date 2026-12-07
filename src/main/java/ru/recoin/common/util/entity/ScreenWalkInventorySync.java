@@ -193,8 +193,7 @@ public class ScreenWalkInventorySync implements QuickImports {
     }
 
     private void deltaClose() {
-        if (mc.player == null || !mc.player.playerScreenHandler.getCursorStack().isEmpty()) return;
-        mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
+        closeAfterClick();
     }
 
     public void swapUseRestore(Slot slot, Runnable useAction) {
@@ -486,8 +485,9 @@ public class ScreenWalkInventorySync implements QuickImports {
     }
 
     private void closeAfterClick() {
-        if (mc.player == null || !mc.player.playerScreenHandler.getCursorStack().isEmpty()) return;
-        mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
+        if (mc.player == null || mc.player.currentScreenHandler != mc.player.playerScreenHandler
+                || !mc.player.playerScreenHandler.getCursorStack().isEmpty()) return;
+        mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.playerScreenHandler.syncId));
     }
 
     private boolean isHotbarSlot(Slot slot) {

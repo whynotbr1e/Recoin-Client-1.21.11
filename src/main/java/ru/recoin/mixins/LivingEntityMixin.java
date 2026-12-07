@@ -80,10 +80,31 @@ public abstract class LivingEntityMixin {
     @Inject(method = "jump", at = @At("HEAD"), cancellable = true)
     private void jump(CallbackInfo info) {
         if ((Object) this instanceof ClientPlayerEntity player) {
+            var delay = ru.recoin.implement.features.modules.player.NoDelay.getInstance();
+            if (player == client.player && delay != null && delay.controlsJump() && !delay.jumpReady()) {
+                info.cancel();
+                return;
+            }
             JumpEvent event = new JumpEvent(player);
             EventManager.callEvent(event);
             if (event.isCancelled()) info.cancel();
         }
+    }
+
+    @ModifyExpressionValue(method = "tickMovement", at = @At(value = "FIELD",
+            target = "Lnet/minecraft/entity/LivingEntity;jumpingCooldown:I", opcode = org.objectweb.asm.Opcodes.GETFIELD, ordinal = 2))
+    private int recoin$timedJumpCooldown(int cooldown) {
+        if ((Object) this != client.player) return cooldown;
+        var delay = ru.recoin.implement.features.modules.player.NoDelay.getInstance();
+        return delay != null && delay.controlsJump() ? (delay.jumpReady() ? 0 : 1) : cooldown;
+    }
+
+    @Inject(method = "jump", at = @At(value = "FIELD",
+            target = "Lnet/minecraft/entity/LivingEntity;velocityDirty:Z", opcode = org.objectweb.asm.Opcodes.PUTFIELD, shift = At.Shift.AFTER))
+    private void recoin$recordJump(CallbackInfo ci) {
+        if ((Object) this != client.player) return;
+        var delay = ru.recoin.implement.features.modules.player.NoDelay.getInstance();
+        if (delay != null && delay.controlsJump()) delay.recordJump();
     }
 
     @ModifyExpressionValue(method = "jump", at = @At(value = "NEW", target = "(DDD)Lnet/minecraft/util/math/Vec3d;"))

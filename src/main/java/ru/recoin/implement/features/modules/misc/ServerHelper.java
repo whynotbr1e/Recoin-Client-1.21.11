@@ -85,6 +85,7 @@ import ru.recoin.implement.events.render.DrawEvent;
 import ru.recoin.implement.events.render.WorldRenderEvent;
 import ru.recoin.implement.features.draggables.CoolDowns;
 import ru.recoin.implement.features.modules.combat.PotionWheelController;
+import ru.recoin.implement.features.modules.combat.PotionUseHandler;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.*;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.LinearSmoothMode;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.WindChargeSmoothMode;
@@ -103,6 +104,10 @@ import java.nio.charset.StandardCharsets;
 public class ServerHelper extends Module {
     public static ServerHelper getInstance() {
         return Instance.get(ServerHelper.class);
+    }
+
+    private boolean isFunTimeRotationMode() {
+        return isState() && serverSelect.isSelected("FunTime") && ServerUtil.isFunTime();
     }
 
     private enum ActionState {
@@ -158,7 +163,7 @@ public class ServerHelper extends Module {
             "Бросает выбранные донатные зелья под игрока")
             .setValue(false).visible(() -> serverSelect.isSelected("FunTime")
                     && donationThrowMode.isSelected("Бинды"));
-    transient RotationConfig donationPotionRotation = new RotationConfig(new DonationPotionSmoothMode(), true, true);
+    @NonFinal transient RotationConfig donationPotionRotation = new RotationConfig(new DonationPotionSmoothMode(), true, true);
 
     private enum DebuffStage {
         IDLE, SLEEPING, AURA, ASSASSIN
@@ -325,7 +330,7 @@ public class ServerHelper extends Module {
                         }
                         queueDonationPotionUnderSelf(slot);
                     } else {
-                        useSlot(slot, AngleUtil.cameraAngle());
+                        useSlot(slot, bind.donationPotionName != null);
                     }
                 });
     }
@@ -354,6 +359,9 @@ public class ServerHelper extends Module {
             useDonationPotionUnderSelf(slot, null);
             return;
         }
+        if (isFunTimeRotationMode()) donationPotionRotation = new RotationConfig(
+                new ru.recoin.implement.features.modules.misc.clickaction.FunTimeItemSmoothMode(), true, true);
+        else donationPotionRotation = new RotationConfig(new DonationPotionSmoothMode(), true, true);
         pendingDonationPotionSlot = slot;
         pendingDonationPotionAngle = new Angle(RotationController.INSTANCE.getRotation().getYaw(), 90.0F);
         pendingDonationPotionScheduled = false;
@@ -365,14 +373,20 @@ public class ServerHelper extends Module {
     }
 
     private void useDonationPotionUnderSelf(Slot slot, Angle requested) {
+        boolean funTime = ServerUtil.isFunTime();
         Runnable useAction = () -> {
+            if (funTime && !ServerUtil.isFunTime()) {
+                clearPendingDonationPotion();
+                return;
+            }
             Angle angle = requested != null ? requested
                     : new Angle(RotationController.INSTANCE.getRotation().getYaw(), 90.0F);
+            Angle previous = RotationController.getForcedInteractAngle();
             RotationController.setForcedInteractAngle(angle);
             try {
                 PlayerIntersectionUtil.interactItem(Hand.MAIN_HAND, angle);
             } finally {
-                RotationController.setForcedInteractAngle(null);
+                RotationController.setForcedInteractAngle(previous);
                 clearPendingDonationPotion();
             }
         };
@@ -583,8 +597,9 @@ public class ServerHelper extends Module {
         }
     }
 
-    private void useSlot(Slot slot, Angle angle) {
-        Runnable useAction = () -> PlayerIntersectionUtil.interactItem(Hand.MAIN_HAND, angle);
+    private void useSlot(Slot slot, boolean potion) {
+        Runnable useAction = potion ? PotionUseHandler::throwAtCurrentAim
+                : () -> PlayerIntersectionUtil.interactItem(Hand.MAIN_HAND, AngleUtil.cameraAngle());
         if (PlayerInventoryUtil.isBundleBackedSlot(slot)) {
             ScreenWalkInventorySync.bundleUseFromHandRestore(slot, useAction);
         } else {
@@ -626,12 +641,15 @@ public class ServerHelper extends Module {
                     && !PlayerInventoryComponent.isInventoryActionBusy()) {
                 float pitchError = Math.abs(RotationController.INSTANCE.getRotation().getPitch()
                         - pendingDonationPotionAngle.getPitch());
-                float sentPitchError = Math.abs(RotationController.INSTANCE.getServerAngle().getPitch()
+                Angle sent = RotationController.INSTANCE.getServerAngle();
+                float sentPitchError = Math.abs(sent.getPitch()
                         - pendingDonationPotionAngle.getPitch());
                 if (pitchError <= 1.0F && sentPitchError <= 1.0F) {
+                    boolean funTime = ServerUtil.isFunTime();
+                    if (funTime && Math.abs(MathHelper.wrapDegrees(sent.getYaw() - pendingDonationPotionAngle.getYaw())) > 1.0F) return;
                     pendingDonationPotionScheduled = true;
                     Slot slot = pendingDonationPotionSlot;
-                    Angle angle = pendingDonationPotionAngle;
+                    Angle angle = funTime ? new Angle(sent.getYaw(), sent.getPitch()) : pendingDonationPotionAngle;
                     useDonationPotionUnderSelf(slot, angle);
                 }
             }

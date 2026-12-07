@@ -20,7 +20,6 @@ import ru.recoin.implement.events.keyboard.HotBarScrollEvent;
 import ru.recoin.implement.events.keyboard.KeyEvent;
 import ru.recoin.implement.events.keyboard.MouseRotationEvent;
 import ru.recoin.implement.events.render.FovEvent;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 import ru.recoin.implement.features.modules.render.Animations;
 
 @Mixin(Mouse.class)
@@ -59,9 +58,6 @@ public class MouseMixin {
         int button = input.button();
 
         if (button != GLFW.GLFW_KEY_UNKNOWN && window == client.getWindow().getHandle()) {
-            if (SelfDestruct.isLocked()) {
-                return;
-            }
 
             EventManager.callEvent(new KeyEvent(
                     client.currentScreen,
@@ -82,9 +78,6 @@ public class MouseMixin {
             require = 0
     )
     public void onMouseScrollHook(long window, double horizontal, double vertical, CallbackInfo ci) {
-        if (SelfDestruct.isLocked()) {
-            return;
-        }
 
         HotBarScrollEvent event = new HotBarScrollEvent(horizontal, vertical);
         EventManager.callEvent(event);
@@ -97,9 +90,6 @@ public class MouseMixin {
     @Inject(method = "updateMouse", at = @At("HEAD"), require = 0)
     private void onUpdateMouse(double timeDelta, CallbackInfo ci) {
         ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeSensitivity.beginMouse(cursorDeltaX, cursorDeltaY);
-        if (SelfDestruct.isLocked()) {
-            return;
-        }
 
         FovEvent event = new FovEvent();
         EventManager.callEvent(event);
@@ -121,9 +111,6 @@ public class MouseMixin {
             allow = 1
     )
     private boolean modifyMouseRotationInput(ClientPlayerEntity instance, double cursorDeltaX, double cursorDeltaY) {
-        if (SelfDestruct.isLocked()) {
-            return true;
-        }
 
         MouseRotationEvent event = new MouseRotationEvent((float) cursorDeltaX, (float) cursorDeltaY);
         EventManager.callEvent(event);

@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.recoin.api.event.EventManager;
 import ru.recoin.common.recording.GameRecording;
 import ru.recoin.implement.events.keyboard.KeyEvent;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 import ru.recoin.implement.screens.menu.MenuScreen;
 
 @Mixin(Keyboard.class)
@@ -29,10 +28,6 @@ public class KeyboardMixin {
         int key = input.key();
 
         if (key != GLFW.GLFW_KEY_UNKNOWN && window == client.getWindow().getHandle()) {
-            if (ru.recoin.implement.features.modules.misc.Unhook.handleRestoreKey(key, action)) return;
-            if (SelfDestruct.isLocked()) {
-                return;
-            }
 
             if (action == GLFW.GLFW_PRESS && !(client.currentScreen instanceof MenuScreen)) {
                 if (key == GLFW.GLFW_KEY_F9 && client.world != null) GameRecording.INSTANCE.start(client);

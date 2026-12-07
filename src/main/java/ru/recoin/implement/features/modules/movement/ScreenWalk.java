@@ -12,6 +12,7 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.item.BundleItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.c2s.play.BundleItemSelectedC2SPacket;
 import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
 import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
 import net.minecraft.network.packet.s2c.play.CloseScreenS2CPacket;
@@ -47,6 +48,7 @@ public class ScreenWalk extends Module {
     boolean externalInventorySwapBlocked;
     boolean externalInventorySwapSyncing;
     boolean externalBundleSwap;
+    boolean capturingWardenInventory;
     int funTimeClosePhase;
     int funTimeCloseInputTicks;
     boolean funTimeClosePacketPending;
@@ -67,6 +69,11 @@ public class ScreenWalk extends Module {
     public void onPacket(PacketEvent e) {
         if (bypass.isSelected("Vanilla") || externalInventorySwap && !externalInventorySwapSyncing) return;
 
+        if (e.isSend()) {
+            if (e.getPacket() instanceof ClickSlotC2SPacket click && click.syncId() != 0) return;
+            if (e.getPacket() instanceof CloseHandledScreenC2SPacket close && close.getSyncId() != 0) return;
+        }
+
         if (externalBundleSwap
                 && e.isSend()
                 && (e.getPacket() instanceof ClickSlotC2SPacket
@@ -75,26 +82,26 @@ public class ScreenWalk extends Module {
         }
 
         if (!bypass.isSelected("Default") && !externalInventorySwapSyncing) return;
+        if (capturingWardenInventory && e.isSend() && e.getPacket() instanceof BundleItemSelectedC2SPacket) {
+            packets.add(e.getPacket());
+            e.cancel();
+            return;
+        }
         switch (e.getPacket()) {
-            case ClickSlotC2SPacket slot when externalInventorySwapSyncing
+            case ClickSlotC2SPacket slot when usesPlayerInventory() && (externalInventorySwapSyncing
                     || (!packets.isEmpty() || !isServerInputIdle()
                     || InventoryClickAck.pacing() && !InventoryClickAck.settled())
-                    && PlayerInventoryComponent.shouldSkipExecution() -> {
+                    && PlayerInventoryComponent.shouldSkipExecution()) -> {
                 packets.add(slot);
                 e.cancel();
             }
             case CloseHandledScreenC2SPacket close when !externalInventorySwapSyncing
                     && (isMovingNow() || !isServerInputIdle() || !packets.isEmpty() || funTimeClosePhase > 0) -> {
-                boolean needed = funTimeClosePhase > 0 || !packets.isEmpty() || softClosePending
-                        || close.getSyncId() != 0;
+                boolean needed = funTimeClosePhase > 0 || !packets.isEmpty() || softClosePending;
                 if (needed) {
                     funTimeClosePacketPending = true;
                     if (funTimeClosePhase == 0) {
-                        funTimeClosingPackets.clear();
-                        funTimeClosingPackets.addAll(packets);
-                        packets.clear();
-                        funTimeClosePhase = 1;
-                        funTimeCloseInputTicks = 0;
+                        beginInventoryClose();
                     }
                 }
                 e.cancel();
@@ -126,6 +133,8 @@ public class ScreenWalk extends Module {
             return;
         }
 
+        if (!usesPlayerInventory()) return;
+
         if (bypass.isSelected("Default") && funTimeClosePhase > 0) {
             if (funTimeCloseInputTicks > 0
                     && (!ru.recoin.core.listener.impl.EventListener.serverSprint || funTimeCloseInputTicks > 5)) {
@@ -137,11 +146,14 @@ public class ScreenWalk extends Module {
                     return;
                 }
                 flushPackets(funTimeClosingPackets);
-                if (funTimeClosePacketPending && mc.player != null && mc.currentScreen == null) {
-                    PlayerIntersectionUtil.sendPacketWithOutEvent(
-                            new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
+                if (funTimeClosePacketPending) {
+                    if (mc.currentScreen == null && canSoftClose()) {
+                        PlayerIntersectionUtil.sendPacketWithOutEvent(new CloseHandledScreenC2SPacket(0));
+                        softClosePending = false;
+                    } else {
+                        softClosePending = true;
+                    }
                     funTimeClosePacketPending = false;
-                    softClosePending = false;
                 }
                 PlayerInventoryUtil.updateSlots();
                 funTimeClosePhase = 0;
@@ -151,7 +163,6 @@ public class ScreenWalk extends Module {
         }
 
         if (bypass.isSelected("Default")
-                && !PlayerInventoryUtil.isServerScreen()
                 && PlayerInventoryComponent.shouldSkipExecution()
                 && (!packets.isEmpty() || mc.player.currentScreenHandler.getCursorStack().isEmpty())
                 && !externalInventorySwapBlocked) {
@@ -182,8 +193,12 @@ public class ScreenWalk extends Module {
                 && !ru.recoin.core.listener.impl.EventListener.serverSprint;
     }
 
+    private boolean usesPlayerInventory() {
+        return mc.player != null && mc.player.currentScreenHandler == mc.player.playerScreenHandler;
+    }
+
     private boolean canSoftClose() {
-        if (mc.player == null || mc.player.currentScreenHandler != mc.player.playerScreenHandler) return false;
+        if (!usesPlayerInventory()) return false;
         var handler = mc.player.playerScreenHandler;
         if (!handler.getCursorStack().isEmpty()) return false;
         for (int slot = 1; slot <= 4; slot++) {
@@ -198,7 +213,7 @@ public class ScreenWalk extends Module {
             e.inputNone();
             return;
         }
-        if (bypass.isSelected("Default") && funTimeClosePhase > 0) {
+        if (bypass.isSelected("Default") && funTimeClosePhase > 0 && usesPlayerInventory()) {
             e.inputNone();
             funTimeCloseInputTicks++;
             return;
@@ -209,7 +224,8 @@ public class ScreenWalk extends Module {
 
     @EventHandler
     public void onClickSlot(ClickSlotEvent e) {
-        if (bypass.isSelected("Vanilla") || externalInventorySwap || isAllowedInventoryClick(e)) return;
+        if (e.getWindowId() != 0 || !usesPlayerInventory()
+                || bypass.isSelected("Vanilla") || externalInventorySwap || isAllowedInventoryClick(e)) return;
 
         SlotActionType actionType = e.getActionType();
 
@@ -249,13 +265,10 @@ public class ScreenWalk extends Module {
     @EventHandler
     public void onCloseScreen(CloseScreenEvent e) {
         if (bypass.isSelected("Vanilla")) return;
+        if (!usesPlayerInventory()) return;
 
         if (bypass.isSelected("Default") && !packets.isEmpty()) {
-            funTimeClosingPackets.clear();
-            funTimeClosingPackets.addAll(packets);
-            packets.clear();
-            funTimeClosePhase = 1;
-            funTimeCloseInputTicks = 0;
+            beginInventoryClose();
             return;
         }
 
@@ -318,6 +331,31 @@ public class ScreenWalk extends Module {
         } finally {
             externalInventorySwap = false;
         }
+    }
+
+    public boolean runWardenInventoryAction(Runnable action) {
+        if (isInventorySyncBusy() || externalInventorySwap || externalInventorySwapSyncing || serverClosedInventory) {
+            return false;
+        }
+        capturingWardenInventory = externalInventorySwap = externalInventorySwapSyncing = true;
+        try {
+            action.run();
+        } finally {
+            capturingWardenInventory = externalInventorySwap = externalInventorySwapSyncing = false;
+            if (!packets.isEmpty()) {
+                funTimeClosePacketPending = true;
+                beginInventoryClose();
+            }
+        }
+        return true;
+    }
+
+    private void beginInventoryClose() {
+        funTimeClosingPackets.clear();
+        funTimeClosingPackets.addAll(packets);
+        packets.clear();
+        funTimeClosePhase = 1;
+        funTimeCloseInputTicks = 0;
     }
 
     public void runRaw(Runnable action) {

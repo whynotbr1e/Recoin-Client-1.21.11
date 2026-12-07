@@ -17,7 +17,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 import ru.recoin.api.repository.friend.FriendUtils;
 
 import java.util.List;
@@ -32,7 +31,7 @@ public abstract class PlayerListHudMixin {
                                         @Local(ordinal = 0) List<PlayerListEntry> entries,
                                         @Local(index = 22) int entryIndex) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (!SelfDestruct.isLocked() && client.player != null
+        if (client.player != null
                 && entryIndex >= 0 && entryIndex < entries.size()
                 && client.player.getUuid().equals(entries.get(entryIndex).getProfile().id())) {
             color = 0xB32D7FCC;
@@ -42,7 +41,6 @@ public abstract class PlayerListHudMixin {
 
     @Inject(method = "getPlayerName", at = @At("RETURN"), cancellable = true)
     private void recoin$decorateNearbyPlayer(PlayerListEntry entry, CallbackInfoReturnable<Text> cir) {
-        if (SelfDestruct.isLocked()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null) return;
         MutableText result = Text.empty();

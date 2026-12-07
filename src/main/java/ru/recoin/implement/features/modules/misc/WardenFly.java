@@ -30,7 +30,6 @@ import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.api.feature.module.setting.implement.TextSetting;
-import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.api.system.font.Fonts;
 import ru.recoin.common.util.render.MatrixStackCompat;
 import ru.recoin.common.util.wardentest.Class_12f95fa3;
@@ -46,21 +45,22 @@ import ru.recoin.common.util.wardentest.Class_f53982dd;
 import ru.recoin.implement.features.modules.player.KTLeave;
 import ru.recoin.implement.events.render.DrawEvent;
 import ru.recoin.implement.events.render.WorldRenderEvent;
+import ru.recoin.implement.features.draggables.HudKit;
 import ru.recoin.implement.features.draggables.HudStyle;
 
-public final class AutoWardenTest extends Module {
-   private static final Logger LOGGER = LoggerFactory.getLogger("recoin/auto-warden-test");
-   private static AutoWardenTest instance;
+public final class WardenFly extends Module {
+   private static final Logger LOGGER = LoggerFactory.getLogger("recoin/warden-fly");
+   private static final double FLIGHT_SPEED = 1.7;
+   private static WardenFly instance;
    private static boolean clientHooksRegistered;
 
-   private final TextSetting anarchySetting = new TextSetting("Анархия", "Номер анархии FunTime").setText("215").setMin(1).setMax(5);
-   private final TextSetting storageClanHomeSetting = new TextSetting("Клан хом склада", "Имя клан хома склада").setText("storage").setMin(1).setMax(32);
-   private final TextSetting returnHomeSetting = new TextSetting("Хом для вардена", "Имя дома для вардена").setText("home").setMin(1).setMax(32);
-   private final TextSetting equipmentContainerSetting = new TextSetting("Сундук снабжения", "Подпись таблички сундука снабжения").setText("priv").setMin(1).setMax(32);
-   private final TextSetting lootContainerSetting = new TextSetting("Сундук для добычи", "Подпись таблички сундука добычи").setText("home").setMin(1).setMax(32);
-   private final ValueSetting flightSpeedSetting = new ValueSetting("Скорость полёта", "Скорость полёта (x0.1)").range(1, 43).setValue(43);
-   private final BooleanSetting showHudSetting = new BooleanSetting("Информация на экране", "Показывать статус на экране").setValue(true);
-   private final BooleanSetting showChestsSetting = new BooleanSetting("Сундуки с табличками", "Подсвечивать сундуки с табличками").setValue(true);
+   private final TextSetting anarchySetting = new TextSetting("Анархия фарма", "Номер анархии на FunTime").setText("215").setMin(1).setMax(5);
+   private final TextSetting storageClanHomeSetting = new TextSetting("Клановый склад", "Название точки склада для /clan home").setText("storage").setMin(1).setMax(32);
+   private final TextSetting returnHomeSetting = new TextSetting("Дом Вардена", "Название точки возврата для /home").setText("home").setMin(1).setMax(32);
+   private final TextSetting equipmentContainerSetting = new TextSetting("Табличка припасов", "Текст на сундуке с экипировкой").setText("priv").setMin(1).setMax(32);
+   private final TextSetting lootContainerSetting = new TextSetting("Табличка добычи", "Текст на сундуке для сдачи добычи").setText("home").setMin(1).setMax(32);
+   private final BooleanSetting showHudSetting = new BooleanSetting("Статус в HUD", "Показывать прогресс и таймер сундуков").setValue(true);
+   private final BooleanSetting showChestsSetting = new BooleanSetting("Метки сундуков", "Подсвечивать сундуки с подходящими табличками").setValue(true);
 
    public final Class_f53982dd controller = new Class_f53982dd(this::stop);
    public final Class_a12e00f9 entityScanner = new Class_a12e00f9();
@@ -71,15 +71,15 @@ public final class AutoWardenTest extends Module {
    public Class_78640d19 cachedSettings;
    public String cachedAnarchyText;
    public int lastTimerSec = Integer.MIN_VALUE;
-   public String timerText = "Нет данных";
+   public String timerText = "—";
    public ClientWorld lastWorld;
    public long worldJoinTime;
    public volatile boolean worldReady;
    public volatile int currentTargetAnarchy = -1;
    public String lastStatusPattern = "";
 
-   public AutoWardenTest() {
-      super("AutoWarden Test", "AutoWarden Test", ModuleCategory.MISC);
+   public WardenFly() {
+      super("WardenFly", "WardenFly", ModuleCategory.MISC);
       instance = this;
       setup(
          anarchySetting,
@@ -87,7 +87,6 @@ public final class AutoWardenTest extends Module {
          returnHomeSetting,
          equipmentContainerSetting,
          lootContainerSetting,
-         flightSpeedSetting,
          showHudSetting,
          showChestsSetting
       );
@@ -106,8 +105,13 @@ public final class AutoWardenTest extends Module {
       }
    }
 
-   public static AutoWardenTest getInstance() {
+   public static WardenFly getInstance() {
       return instance;
+   }
+
+   public static boolean shouldKeepRunningInBackground(MinecraftClient client) {
+      WardenFly module = getInstance();
+      return module != null && module.isState() && client.world != null && Class_1f7ad3e8.方帣();
    }
 
    @Override
@@ -128,7 +132,7 @@ public final class AutoWardenTest extends Module {
       Class_356c1bf9.方屏();
       this.chestStore.方層(this.controller.字惙);
       this.lastTimerSec = Integer.MIN_VALUE;
-      this.timerText = "Нет данных";
+      this.timerText = "—";
       this.controller.方屬();
       this.entityScanner.方崍();
       this.chestEsp.方属();
@@ -153,7 +157,7 @@ public final class AutoWardenTest extends Module {
                this.controller.字惙.方崛();
                this.currentTargetAnarchy = cfg.anarchy();
                this.updateNearestTimer(this.currentTargetAnarchy);
-               this.controller.方屩(mc, cfg, this.flightSpeedSetting.getInt() / 10.0);
+               this.controller.方屩(mc, cfg, FLIGHT_SPEED);
                if (this.isState()) {
                   String pattern = this.controller.方岔().replaceAll("[0-9]+", "#");
                   if (!pattern.equals(this.lastStatusPattern)) {
@@ -175,7 +179,7 @@ public final class AutoWardenTest extends Module {
                   }
                }
             } else {
-               this.controller.方屯("Жду данные нового мира");
+               this.controller.方屯("Загрузка мира");
             }
          }
       }
@@ -190,7 +194,7 @@ public final class AutoWardenTest extends Module {
 
    public Vec3d movement(MinecraftClient mc, Vec3d movement) {
       return this.isState() && mc.player != null && mc.player.isAlive() && Class_1f7ad3e8.方帣()
-         ? this.controller.方屰(mc.player, movement, this.flightSpeedSetting.getInt() / 10.0)
+         ? this.controller.方屰(mc.player, movement, FLIGHT_SPEED)
          : movement;
    }
 
@@ -272,36 +276,54 @@ public final class AutoWardenTest extends Module {
    @EventHandler
    public void onHudRender(DrawEvent event) {
       MinecraftClient mc = MinecraftClient.getInstance();
-      if (this.isState() && mc.player != null && mc.world != null && !mc.options.hudHidden && Class_1f7ad3e8.方帣()) {
-         if (this.showHudSetting.isValue()) {
-            var matrices = MatrixStackCompat.from(event.getDrawContext().getMatrices());
-            int accent = HudStyle.accent();
-            int text = 0xE6FFFFFF;
-            Fonts.getSize(10, Fonts.Type.INTER_BOLD).drawString(matrices, "AutoWarden", 6.0F, 10.0F, accent);
-            Fonts.getSize(10).drawString(matrices, this.controller.方岔(), 6.0F, 22.0F, text);
-            Fonts.getSize(10).drawString(matrices, "Залутал сундуков: " + this.controller.字惙.字憔, 6.0F, 34.0F, text);
-            int target = this.currentTargetAnarchy;
-            Fonts.getSize(10).drawString(
-               matrices,
-               "Точки: " + this.controller.字惙.方崒(target).size() + " · Таймеры: " + this.controller.字惙.方崜(target),
-               6.0F,
-               46.0F,
-               text
-            );
-            Fonts.getSize(10).drawString(
-               matrices,
-               "Проверено точек: " + this.controller.字惟.方峝(target) + "/" + Class_af401e0f.字慰.size(),
-               6.0F,
-               58.0F,
-               text
-            );
-            Fonts.getSize(10).drawString(matrices, "До ближайшего сундука: " + this.timerText, 6.0F, 70.0F, text);
-         }
+      if (!this.isState() || !this.showHudSetting.isValue() || mc.player == null || mc.world == null
+         || mc.options.hudHidden || !Class_1f7ad3e8.方帣()) {
+         return;
+      }
+
+      var context = event.getDrawContext();
+      var matrices = MatrixStackCompat.from(context.getMatrices());
+      var titleFont = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
+      var font = Fonts.getSize(10);
+      int target = this.currentTargetAnarchy;
+      String[] lines = {
+         this.controller.方岔(),
+         "Собрано: " + this.controller.字惙.字憔,
+         "Найдено: " + this.controller.字惙.方崒(target).size() + " · Таймеры: " + this.controller.字惙.方崜(target),
+         "Обход: " + this.controller.字惟.方峝(target) + "/" + Class_af401e0f.字慰.size(),
+         "Ближайший: " + this.timerText
+      };
+
+      String title = getName();
+      float x = 6.0F;
+      float y = 6.0F;
+      float padding = 5.0F;
+      float headerHeight = 14.0F;
+      float rowHeight = 11.0F;
+      float contentWidth = HudStyle.DIVIDER_GAP + HudStyle.ICON + HudStyle.textWidth(titleFont, title);
+      for (String line : lines) {
+         contentWidth = Math.max(contentWidth, HudStyle.textWidth(font, line));
+      }
+
+      float width = contentWidth + padding * 2.0F;
+      float height = headerHeight + 1.0F + rowHeight * lines.length + padding;
+      HudStyle.rect(matrices, x, y, width, height, HudStyle.RADIUS, 0xE6000000);
+      float textX = x + padding;
+      HudKit.iconCenter(context, HudKit.FEATHER, textX + HudStyle.ICON * 0.5F,
+         y + headerHeight * 0.5F, HudStyle.ICON, HudStyle.accent());
+      float titleOffset = HudStyle.divider(matrices, textX, y + 2.0F, headerHeight - 4.0F);
+      HudStyle.text(matrices, titleFont, title, textX + titleOffset, y, headerHeight, HudStyle.TEXT);
+      HudStyle.rect(matrices, textX, y + headerHeight, contentWidth, 1.0F, 0.0F, HudStyle.BORDER);
+
+      float rowY = y + headerHeight + 1.0F;
+      for (String line : lines) {
+         HudStyle.text(matrices, font, line, textX, rowY, rowHeight, HudStyle.TEXT);
+         rowY += rowHeight;
       }
    }
 
    public static void onChat(String msg) {
-      AutoWardenTest mod = instance;
+      WardenFly mod = instance;
       if (mod != null && mod.isState() && Class_1f7ad3e8.方帣()) {
          mod.controller.字惙.方崗(msg, Class_1f7ad3e8.方帢());
          mod.controller.字惚.方峖(msg);
@@ -347,7 +369,7 @@ public final class AutoWardenTest extends Module {
                return null;
             }
          } else {
-            this.stop("Анархия отсутствует в списке AutoWarden");
+            this.stop("Этой анархии нет в списке WardenFly");
             return null;
          }
       } catch (NumberFormatException e) {
@@ -394,7 +416,7 @@ public final class AutoWardenTest extends Module {
       int ceilSec = !Double.isNaN(secs) ? (int)Math.ceil(secs) : -1;
       if (ceilSec != this.lastTimerSec) {
          this.lastTimerSec = ceilSec;
-         this.timerText = ceilSec >= 0 ? (ceilSec != 0 ? ceilSec / 60 + ":" + (ceilSec % 60 >= 10 ? "" : "0") + ceilSec % 60 : "Готов") : "Нет данных";
+         this.timerText = ceilSec >= 0 ? (ceilSec != 0 ? ceilSec / 60 + ":" + (ceilSec % 60 >= 10 ? "" : "0") + ceilSec % 60 : "Готов") : "—";
       }
    }
 
@@ -402,7 +424,7 @@ public final class AutoWardenTest extends Module {
       MinecraftClient mc = MinecraftClient.getInstance();
       LOGGER.info("Остановлен: {} (статус: {})", reason, this.controller.方岔());
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("AutoWarden: " + reason), true);
+         mc.player.sendMessage(Text.literal(getName() + ": " + reason), true);
       }
       this.setState(false);
    }

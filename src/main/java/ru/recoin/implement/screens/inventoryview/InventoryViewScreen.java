@@ -18,7 +18,7 @@ import ru.recoin.implement.screens.menu.MenuKit;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class InventoryViewScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen {
+public final class InventoryViewScreen extends Screen {
     private static final EquipmentSlot[] SLOTS = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
             EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND

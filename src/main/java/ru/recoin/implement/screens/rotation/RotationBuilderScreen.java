@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-public final class RotationBuilderScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports {
+public final class RotationBuilderScreen extends Screen implements QuickImports {
     private static final float K = 0.46F;
     private static final float PANEL_W = 1840.0F * K;
     private static final float PANEL_H = 876.0F * K;

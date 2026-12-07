@@ -17,6 +17,8 @@ import ru.recoin.mixins.DrawContextAccessor;
 
 public final class MenuDraw {
     private static final int RING_SEGMENTS = 128;
+    private static final ru.recoin.common.util.render.pipeline.MenuBackgroundBlur BACKGROUND_BLUR =
+            new ru.recoin.common.util.render.pipeline.MenuBackgroundBlur();
 
     private MenuDraw() {
     }
@@ -27,12 +29,23 @@ public final class MenuDraw {
 
     public static void texture(DrawContext context, Identifier id, float x, float y, float width, float height,
                                float u0, float v0, float u1, float v1, int color) {
+        texture(context, id, x, y, width, height, u0, v0, u1, v1, color, false);
+    }
+
+    public static void blurredTexture(DrawContext context, Identifier id, float width, float height,
+                                      float u0, float v0, float u1, float v1) {
+        texture(context, id, 0, 0, width, height, u0, v0, u1, v1, 0xFFFFFFFF, true);
+    }
+
+    private static void texture(DrawContext context, Identifier id, float x, float y, float width, float height,
+                                float u0, float v0, float u1, float v1, int color, boolean blurred) {
         if (context == null || width <= 0.0F || height <= 0.0F || (color >>> 24) == 0) return;
         AbstractTexture texture = MinecraftClient.getInstance().getTextureManager().getTexture(id);
         if (texture == null) return;
+        var view = blurred ? BACKGROUND_BLUR.view(texture) : texture.getGlTextureView();
         Matrix3x2f matrix = new Matrix3x2f(context.getMatrices());
         ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new TextureElement(matrix, x, y, x + width, y + height,
-                u0, v0, u1, v1, color, texture, bounds(matrix, x, y, x + width, y + height)));
+                u0, v0, u1, v1, color, view, bounds(matrix, x, y, x + width, y + height)));
     }
 
     public static void ring(DrawContext context, float centerX, float centerY, float radius, float thickness,
@@ -53,7 +66,7 @@ public final class MenuDraw {
 
     private record TextureElement(Matrix3x2f matrix, float x1, float y1, float x2, float y2,
                                   float u0, float v0, float u1, float v1, int color,
-                                  AbstractTexture texture, ScreenRect bounds) implements SimpleGuiElementRenderState {
+                                  com.mojang.blaze3d.textures.GpuTextureView view, ScreenRect bounds) implements SimpleGuiElementRenderState {
         @Override
         public void setupVertices(VertexConsumer consumer) {
             consumer.vertex(matrix, x1, y1).texture(u0, v0).color(color);
@@ -69,7 +82,7 @@ public final class MenuDraw {
 
         @Override
         public TextureSetup textureSetup() {
-            return GuiTextureCache.get(texture.getGlTextureView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+            return GuiTextureCache.get(view, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
         }
 
         @Override

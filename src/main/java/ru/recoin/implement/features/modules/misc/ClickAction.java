@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.text.Text;
@@ -58,14 +59,17 @@ import ru.recoin.implement.features.modules.player.AutoTool;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+import ru.recoin.implement.features.modules.misc.clickaction.WindHopSmoothMode;
 
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ClickAction extends Module {
     BindSetting expBind = new BindSetting("EXP Bottle", "Throw Experience Bottle");
     BindSetting friendBind = new BindSetting("Friend Add", "add/remove Friend");
     BooleanSetting windChargeUnderSelf = new BooleanSetting("Wind Charge Under Self", "Throw wind charges straight down").setValue(true);
-    SelectSetting windChargeType = new SelectSetting("Wind Charge Type", "Camera turn used for throwing a wind charge at your feet")
-            .value("Default", "FunTime").selected("Default").visible(windChargeUnderSelf::isValue);
+    SelectSetting windChargeType = new SelectSetting("Wind Charge Type", "Rotation for an underfoot wind charge on FunTime")
+            .value("Default", "WindHop", "Нейро").selected("Нейро")
+            .visible(() -> windChargeUnderSelf.isValue() && ServerUtil.isFunTime());
     BooleanSetting windChargeJump = new BooleanSetting("Wind Charge Jump", "Jump after using wind charge").setValue(true);
     List<KeyBind> keyBindings = new ArrayList<>();
     StopWatch stopWatch = new StopWatch();
@@ -82,12 +86,9 @@ public class ClickAction extends Module {
     @NonFinal transient boolean windThrowRequested;
     @NonFinal transient boolean windAwaitingUse;
     @NonFinal transient boolean windUseInProgress;
-    @NonFinal transient ClientPlayerEntity windTurnPlayer;
-    @NonFinal transient float windTurnStartPitch;
-    @NonFinal transient float windTurnAppliedPitch;
-    @NonFinal transient int windTurnSteps;
-    @NonFinal transient int windTurnLastTick = -1;
-    @NonFinal transient int windTurnReturnAt = -1;
+    @NonFinal transient WindHopAim windHopAim;
+    @NonFinal transient Angle windHopUseAngle;
+    @NonFinal transient int windHopHoldUntil = -1;
     @NonFinal transient volatile int windJumpDelayTicks = -1;
     @NonFinal transient long windGroundedSince;
     @NonFinal transient long windThrowDeadline;
@@ -150,13 +151,14 @@ public class ClickAction extends Module {
 
     @EventHandler(Priority.HIGHEST)
     public void onWindChargeTick(TickEvent e) {
-        if (windTurnPlayer != null && (mc.player != windTurnPlayer || mc.world == null)) {
-            clearWindTurn(false);
+        if (windHopAim != null && (mc.player != windHopAim.player() || mc.world != windHopAim.world()
+                || !usesFunTimeWindHop())) {
+            clearWindHop();
             windThrowRequested = false;
             windAwaitingUse = false;
         }
         if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
-        restoreWindTurn();
+        if (windHopHoldUntil >= 0 && mc.player.age >= windHopHoldUntil) resetWindHopState();
         long now = System.currentTimeMillis();
         if (!mc.player.isOnGround()) {
             windGroundedSince = 0L;
@@ -170,6 +172,7 @@ public class ClickAction extends Module {
         if (windThrowRequested && now > windThrowDeadline) {
             if (windCooling) {
                 windThrowRequested = false;
+                clearWindHop();
                 PlayerInventoryUtil.notifyCooldown(Items.WIND_CHARGE, "Wind Charge");
             } else {
                 cancelWindThrow("не вышло кинуть");
@@ -188,7 +191,7 @@ public class ClickAction extends Module {
         Slot slot = PlayerInventoryUtil.getSlot(Items.WIND_CHARGE);
         if (slot == null) {
             windThrowRequested = false;
-            clearWindTurn(true);
+            clearWindHop();
             PlayerInventoryUtil.notifyUseFail(Items.WIND_CHARGE, "Wind Charge", "нет в инвентаре");
             return;
         }
@@ -197,15 +200,25 @@ public class ClickAction extends Module {
 
     @EventHandler(Priority.HIGHEST)
     public void onWindChargeRotation(RotationUpdateEvent event) {
-        if (event.getType() != EventType.POST || !windThrowRequested || mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.world == null) return;
         long now = System.currentTimeMillis();
+        if (event.getType() == EventType.PRE) {
+            if (usesFunTimeWindHop()) prepareWindHop(now);
+            return;
+        }
+        if (event.getType() != EventType.POST || !windThrowRequested) return;
         if (windCooling || !mc.player.isOnGround() || now - windGroundedSince < 40L
                 || PlayerInventoryComponent.isInventoryActionBusy()) return;
         if (ServerUtil.isSpookyTime() && spookyStoppedInputs < 1) return;
         Slot slot = PlayerInventoryUtil.getSlot(Items.WIND_CHARGE);
         if (slot == null) return;
-        if (windTurnPlayer != null || windChargeType.isSelected("FunTime")) {
-            if (needsAuraUseRotation() || !advanceWindTurn()) return;
+        if (usesFunTimeWindHop()) {
+            if (windHopAim == null || needsAuraUseRotation()) return;
+            Angle sent = RotationController.INSTANCE.getServerAngle();
+            if (sent.getPitch() < windHopAim.releasePitch()
+                    || Math.abs(MathHelper.wrapDegrees(sent.getYaw() - windHopAim.angle().getYaw())) > 6.0F
+                    || RotationController.INSTANCE.getRotation().getPitch() < windHopAim.releasePitch()) return;
+            windHopUseAngle = new Angle(sent.getYaw(), sent.getPitch());
         }
         windThrowRequested = false;
         windAwaitingUse = true;
@@ -214,48 +227,41 @@ public class ClickAction extends Module {
         ScreenWalkInventorySync.swapUseRestore(slot, this::throwWindCharge);
     }
 
-    private boolean advanceWindTurn() {
-        if (windTurnPlayer == null) {
-            windTurnPlayer = mc.player;
-            windTurnStartPitch = mc.player.getPitch();
-            windTurnAppliedPitch = windTurnStartPitch;
-        }
-        if (Math.abs(mc.player.getPitch() - windTurnAppliedPitch) > 1.0F) {
-            cancelWindThrow("поворот прерван движением камеры");
-            return false;
-        }
-        if (windTurnLastTick == mc.player.age) return false;
-        if (windTurnSteps == 2) return true;
-        windTurnLastTick = mc.player.age;
-        windTurnSteps++;
-        windTurnAppliedPitch = MathHelper.lerp(windTurnSteps * 0.5F, windTurnStartPitch, 90.0F);
-        mc.player.setPitch(windTurnAppliedPitch);
-        return false;
+    private boolean usesFunTimeWindHop() {
+        return ServerUtil.isFunTime() && windChargeUnderSelf.isValue() && (windChargeType.isSelected("WindHop") || windChargeType.isSelected("Нейро"));
     }
 
-    private void restoreWindTurn() {
-        if (windTurnPlayer == null || windTurnReturnAt < 0 || mc.player.age < windTurnReturnAt) return;
-        if (Math.abs(mc.player.getPitch() - windTurnAppliedPitch) > 1.0F) {
-            clearWindTurn(false);
+    private void prepareWindHop(long now) {
+        if (windHopAim != null && (mc.player != windHopAim.player() || mc.world != windHopAim.world())) return;
+        if (windHopUseAngle != null && (windAwaitingUse || windHopHoldUntil > mc.player.age)) {
+            RotationController.INSTANCE.rotateTo(windHopUseAngle, windHopAim.config(), TaskPriority.HIGH_IMPORTANCE_2, this);
             return;
         }
-        if (mc.player.age > windTurnReturnAt) {
-            clearWindTurn(true);
-        } else {
-            windTurnAppliedPitch = MathHelper.lerp(0.5F, 90.0F, windTurnStartPitch);
-            mc.player.setPitch(windTurnAppliedPitch);
+        if (!windThrowRequested || windCooling || !mc.player.isOnGround() || now - windGroundedSince < 40L
+                || PlayerInventoryComponent.isInventoryActionBusy() || pendingUseSlot != null || needsAuraUseRotation()) return;
+        if (windHopAim != null && mc.player.age - windHopAim.startTick() > 12) {
+            cancelWindThrow("не удалось повернуться для WindHop");
+            return;
         }
+        if (windHopAim == null) {
+            var random = ThreadLocalRandom.current();
+            Angle aim = new Angle(mc.player.getYaw() + (float) random.nextGaussian() * 2.5F, random.nextFloat(83.5F, 90.0F));
+            windHopAim = new WindHopAim(mc.player, mc.world, aim, random.nextFloat(72.0F, 80.0F), mc.player.age,
+                    new RotationConfig(windChargeType.isSelected("Нейро")
+                            ? new ru.recoin.implement.features.modules.misc.clickaction.FunTimeItemSmoothMode() : new WindHopSmoothMode(), true, true));
+        }
+        RotationController.INSTANCE.rotateTo(windHopAim.angle(), windHopAim.config(), TaskPriority.HIGH_IMPORTANCE_2, this);
     }
 
-    private void clearWindTurn(boolean restorePitch) {
-        if (restorePitch && windTurnPlayer != null && windTurnPlayer == mc.player
-                && Math.abs(windTurnPlayer.getPitch() - windTurnAppliedPitch) <= 1.0F) {
-            windTurnPlayer.setPitch(windTurnStartPitch);
-        }
-        windTurnPlayer = null;
-        windTurnLastTick = -1;
-        windTurnReturnAt = -1;
-        windTurnSteps = 0;
+    private void clearWindHop() {
+        if (windHopAim != null) RotationController.INSTANCE.release(this);
+        resetWindHopState();
+    }
+
+    private void resetWindHopState() {
+        windHopAim = null;
+        windHopUseAngle = null;
+        windHopHoldUntil = -1;
     }
 
     private void tickCameraWindThrow(long now) {
@@ -312,7 +318,7 @@ public class ClickAction extends Module {
         if (!isState() || mc.player == null || mc.world == null || !windAwaitingUse) return;
         if (!mc.player.isOnGround()) {
             windAwaitingUse = false;
-            clearWindTurn(true);
+            clearWindHop();
             if (windRetries++ < 2) {
                 windThrowRequested = true;
                 windThrowDeadline = System.currentTimeMillis() + 1500L;
@@ -321,21 +327,12 @@ public class ClickAction extends Module {
             }
             return;
         }
-        if (windTurnPlayer != null) {
-            if (mc.player != windTurnPlayer || Math.abs(mc.player.getPitch() - 90.0F) > 1.0F) {
-                cancelWindThrow("камера больше не направлена под ноги");
-                return;
-            }
-            windUseInProgress = true;
-            try {
-                mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-            } finally {
-                windUseInProgress = false;
-            }
-            if (windAwaitingUse) cancelWindThrow("не вышло кинуть");
+        if (windHopUseAngle != null && (!usesFunTimeWindHop() || mc.player != windHopAim.player()
+                || mc.world != windHopAim.world())) {
+            cancelWindThrow("поворот WindHop прерван");
             return;
         }
-        interactWindCharge(getUnderfootWindChargeAngle());
+        interactWindCharge(windHopUseAngle != null ? windHopUseAngle : getUnderfootWindChargeAngle());
     }
 
     private void warnWindSurface() {
@@ -371,7 +368,7 @@ public class ClickAction extends Module {
     private void cancelWindThrow(String reason) {
         windThrowRequested = false;
         windAwaitingUse = false;
-        clearWindTurn(true);
+        clearWindHop();
         PlayerInventoryUtil.notifyUseFail(Items.WIND_CHARGE, "Wind Charge", reason);
     }
 
@@ -443,7 +440,7 @@ public class ClickAction extends Module {
                 && event.getPacket() instanceof PlayerInteractItemC2SPacket) {
             windAwaitingUse = false;
             int delay = windChargeJump.isValue() ? 1 : -1;
-            if (windTurnPlayer == mc.player) windTurnReturnAt = mc.player.age + (delay >= 0 ? 2 : 1);
+            if (windHopUseAngle != null) windHopHoldUntil = mc.player.age + 2;
             windUseTick = mc.player.age;
             windJumpDelayTicks = delay;
             windLogJump = delay;
@@ -589,7 +586,7 @@ public class ClickAction extends Module {
             return;
         }
 
-        if (windAwaitingUse || windJumpDelayTicks >= 0 || windTurnReturnAt >= 0) return;
+        if (windAwaitingUse || windJumpDelayTicks >= 0 || windHopHoldUntil >= 0) return;
         windThrowDeadline = System.currentTimeMillis() + 1500L;
         if (windThrowRequested) return;
         windThrowRequested = true;
@@ -638,11 +635,11 @@ public class ClickAction extends Module {
     }
 
     private void interactItem(Angle requested) {
-        interactItemRaw(sentAngle());
+        interactItemRaw(ServerUtil.isFunTime() && requested != null ? requested : sentAngle());
     }
 
     private Angle sentAngle() {
-        return RotationController.INSTANCE.getRotation();
+        return ServerUtil.isFunTime() ? RotationController.INSTANCE.getServerAngle() : RotationController.INSTANCE.getRotation();
     }
 
     private void interactItemRaw(Angle angle) {
@@ -674,7 +671,7 @@ public class ClickAction extends Module {
     public void deactivate() {
         ScreenWalkInventorySync.whenIdle(script::update);
         clearPendingUse();
-        clearWindTurn(true);
+        clearWindHop();
         windThrowRequested = false;
         windAwaitingUse = false;
         windCameraThrowDeadline = 0L;
@@ -715,6 +712,9 @@ public class ClickAction extends Module {
     public void scheduleSpookyWindChargeJump() {
         if (windChargeJump.isValue()) windJumpDelayTicks = 1;
     }
+
+    private record WindHopAim(ClientPlayerEntity player, ClientWorld world, Angle angle,
+                              float releasePitch, int startTick, RotationConfig config) {}
 
     public record KeyBind(Item item, BindSetting setting, BooleanSettable draw) {}
 }

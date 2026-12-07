@@ -20,6 +20,12 @@ public final class Class_5a1bdde7 {
    public boolean 字搩;
    public int 字搪;
 
+   public void invalidateModel() {
+      this.model = null;
+      this.modelLoaded = false;
+      this.predictor.方娳();
+   }
+
    public void 方彃() {
       this.方彄(false);
    }

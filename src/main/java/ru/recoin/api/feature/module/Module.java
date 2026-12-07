@@ -17,7 +17,6 @@ import ru.recoin.common.QuickImports;
 import ru.recoin.core.Main;
 import ru.recoin.implement.features.draggables.Notifications;
 import ru.recoin.implement.features.modules.misc.Sounds;
-import ru.recoin.implement.features.modules.misc.Unhook;
 
 @Getter
 @Setter
@@ -54,7 +53,6 @@ public class Module extends SettingRepository implements QuickImports {
     }
 
     public void setState(boolean state) {
-        if (state && Unhook.blocksModuleEnable()) return;
         animation.setDirection(state ? Direction.FORWARDS : Direction.BACKWARDS);
         if (state != this.state) {
             this.state = state;
@@ -65,17 +63,15 @@ public class Module extends SettingRepository implements QuickImports {
     private void handleStateChange() {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player != null && client.world != null) {
-            if (!Unhook.isHidden()) {
-                Notifications.getInstance().queueModuleSwitch(
-                        visibleName,
-                        ru.recoin.implement.features.draggables.HudStyle.categoryIcon(category),
-                        state,
-                        (this instanceof Sounds || SoundManager.moduleSoundsEnabled())
-                                ? SoundManager.moduleToggle(state) : null
-                );
-                if (this instanceof Sounds || SoundManager.moduleSoundsEnabled()) {
-                    SoundManager.playModuleToggleWave(state);
-                }
+            Notifications.getInstance().queueModuleSwitch(
+                    visibleName,
+                    ru.recoin.implement.features.draggables.HudStyle.categoryIcon(category),
+                    state,
+                    (this instanceof Sounds || SoundManager.moduleSoundsEnabled())
+                            ? SoundManager.moduleToggle(state) : null
+            );
+            if (this instanceof Sounds || SoundManager.moduleSoundsEnabled()) {
+                SoundManager.playModuleToggleWave(state);
             }
             if (state) {
                 activate();

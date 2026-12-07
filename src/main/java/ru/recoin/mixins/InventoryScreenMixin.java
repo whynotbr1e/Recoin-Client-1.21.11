@@ -16,7 +16,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.recoin.api.accessor.ContainerButtonHost;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 import ru.recoin.implement.screens.mainmenu.LogoToy;
 
 @Mixin(InventoryScreen.class)
@@ -31,7 +30,7 @@ public abstract class InventoryScreenMixin {
         buttons.recoin$updateContainerButtonStates();
 
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || SelfDestruct.isLocked()) return;
+        if (client.player == null) return;
 
         for (ButtonWidget button : new ButtonWidget[]{buttons.recoin$getInventoryThrowButton(), buttons.recoin$getSortButton()}) {
             if (button != null && button.visible) {

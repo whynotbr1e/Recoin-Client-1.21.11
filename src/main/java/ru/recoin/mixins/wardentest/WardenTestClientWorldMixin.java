@@ -7,13 +7,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import ru.recoin.implement.features.modules.misc.AutoWardenTest;
+import ru.recoin.implement.features.modules.misc.WardenFly;
 
 @Mixin(ClientWorld.class)
 public abstract class WardenTestClientWorldMixin {
    @Inject(method = "handleBlockUpdate", at = @At("HEAD"))
    private void recoin$wardenTestBlockChanged(BlockPos pos, BlockState state, int flags, CallbackInfo ci) {
-      AutoWardenTest mod = AutoWardenTest.getInstance();
+      WardenFly mod = WardenFly.getInstance();
       if (mod != null && mod.isState()) {
          mod.blockChanged(pos, state);
       }

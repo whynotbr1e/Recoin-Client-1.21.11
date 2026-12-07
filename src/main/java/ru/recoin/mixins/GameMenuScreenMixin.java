@@ -30,7 +30,6 @@ public abstract class GameMenuScreenMixin extends Screen {
 
     @Inject(method = "initWidgets", at = @At("TAIL"))
     private void recoin$addReconnectButton(CallbackInfo ci) {
-        if (ru.recoin.implement.features.modules.misc.SelfDestruct.isLocked()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         ServerInfo serverEntry = client.getCurrentServerEntry();
         if (serverEntry == null) return;

@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 
-public final class InventoryManagerScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports {
+public final class InventoryManagerScreen extends Screen implements QuickImports {
     private static final String LOGO_ICON = "\uE108";
     private static final int PANEL_WIDTH = 650;
     private static final int PANEL_HEIGHT = 370;

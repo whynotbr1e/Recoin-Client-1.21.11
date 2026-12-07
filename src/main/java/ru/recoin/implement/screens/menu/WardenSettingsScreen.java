@@ -14,7 +14,7 @@ import ru.recoin.common.util.bot.BotPreferences;
 import java.util.List;
 import java.util.Locale;
 
-public final class WardenSettingsScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen {
+public final class WardenSettingsScreen extends Screen {
     private final Screen parent;
     private final Module module;
     private final String owner;

@@ -1,5 +1,9 @@
 package ru.recoin.mixins;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
@@ -13,15 +17,20 @@ import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.util.Icons;
 import net.minecraft.client.util.Window;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.Entity;
 import net.minecraft.item.CrossbowItem;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.resource.ResourcePack;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.EntityHitResult;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -41,13 +50,105 @@ import ru.recoin.implement.features.modules.combat.NoInteract;
 import ru.recoin.implement.features.modules.misc.LockSlot;
 import ru.recoin.implement.features.modules.misc.PvPSafe;
 import ru.recoin.implement.features.modules.player.OpenWalls;
+import ru.recoin.implement.features.modules.player.NoDelay;
 import ru.recoin.implement.screens.menu.MenuScreen;
 
 import java.io.IOException;
+import java.util.function.Supplier;
 
 @Environment(EnvType.CLIENT)
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientMixin implements QuickImports {
+    @Shadow private long uptimeInTicks;
+    @Unique private long recoin$lastNativeUseTick = Long.MIN_VALUE;
+    @Unique private boolean recoin$heldItemUse;
+    @Unique private boolean recoin$nativeUseAccepted;
+    @Unique private int recoin$previousUseCooldown;
+    @Unique private NoDelay recoin$useDelay;
+
+    @ModifyExpressionValue(method = "handleInputEvents", at = @At(value = "FIELD",
+            target = "Lnet/minecraft/client/MinecraftClient;itemUseCooldown:I", opcode = org.objectweb.asm.Opcodes.GETFIELD))
+    private int recoin$heldItemUseCooldown(int cooldown) {
+        NoDelay module = NoDelay.getInstance();
+        if (module == null || !module.controlsAnyUse() || !module.inGame()) return cooldown;
+        return recoin$lastNativeUseTick == uptimeInTicks ? Math.max(1, cooldown) : 0;
+    }
+
+    @WrapOperation(method = "handleInputEvents", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/MinecraftClient;doItemUse()V", ordinal = 1))
+    private void recoin$heldItemUse(MinecraftClient client, Operation<Void> original) {
+        recoin$heldItemUse = true;
+        try {
+            original.call(client);
+        } finally {
+            recoin$heldItemUse = false;
+        }
+    }
+
+    @WrapMethod(method = "doItemUse")
+    private void recoin$timeNativeUse(Operation<Void> original) {
+        NoDelay module = NoDelay.getInstance();
+        if (module == null || !module.controlsAnyUse() || !module.inGame()) {
+            original.call();
+            return;
+        }
+        recoin$useDelay = module;
+        recoin$lastNativeUseTick = uptimeInTicks;
+        recoin$nativeUseAccepted = false;
+        recoin$previousUseCooldown = mc.itemUseCooldown;
+        try {
+            original.call();
+        } finally {
+            if (recoin$heldItemUse && !recoin$nativeUseAccepted) mc.itemUseCooldown = recoin$previousUseCooldown;
+            recoin$useDelay = null;
+        }
+    }
+
+    @WrapOperation(method = "doItemUse", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/network/ClientPlayerInteractionManager;interactItem(Lnet/minecraft/entity/player/PlayerEntity;Lnet/minecraft/util/Hand;)Lnet/minecraft/util/ActionResult;"))
+    private ActionResult recoin$timeItemUse(ClientPlayerInteractionManager manager, PlayerEntity player, Hand hand,
+                                            Operation<ActionResult> original) {
+        return recoin$timedInteraction(player, hand, () -> original.call(manager, player, hand));
+    }
+
+    @WrapOperation(method = "doItemUse", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/network/ClientPlayerInteractionManager;interactBlock(Lnet/minecraft/client/network/ClientPlayerEntity;Lnet/minecraft/util/Hand;Lnet/minecraft/util/hit/BlockHitResult;)Lnet/minecraft/util/ActionResult;"))
+    private ActionResult recoin$timeBlockUse(ClientPlayerInteractionManager manager, ClientPlayerEntity player, Hand hand,
+                                             BlockHitResult hit, Operation<ActionResult> original) {
+        return recoin$timedInteraction(player, hand, () -> original.call(manager, player, hand, hit));
+    }
+
+    @WrapOperation(method = "doItemUse", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/network/ClientPlayerInteractionManager;interactEntityAtLocation(Lnet/minecraft/entity/player/PlayerEntity;Lnet/minecraft/entity/Entity;Lnet/minecraft/util/hit/EntityHitResult;Lnet/minecraft/util/Hand;)Lnet/minecraft/util/ActionResult;"))
+    private ActionResult recoin$timeEntityHitUse(ClientPlayerInteractionManager manager, PlayerEntity player, Entity entity,
+                                                 EntityHitResult hit, Hand hand, Operation<ActionResult> original) {
+        return recoin$timedInteraction(player, hand, () -> original.call(manager, player, entity, hit, hand));
+    }
+
+    @WrapOperation(method = "doItemUse", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/network/ClientPlayerInteractionManager;interactEntity(Lnet/minecraft/entity/player/PlayerEntity;Lnet/minecraft/entity/Entity;Lnet/minecraft/util/Hand;)Lnet/minecraft/util/ActionResult;"))
+    private ActionResult recoin$timeEntityUse(ClientPlayerInteractionManager manager, PlayerEntity player, Entity entity,
+                                              Hand hand, Operation<ActionResult> original) {
+        return recoin$timedInteraction(player, hand, () -> original.call(manager, player, entity, hand));
+    }
+
+    @Unique
+    private ActionResult recoin$timedInteraction(PlayerEntity player, Hand hand, Supplier<ActionResult> interact) {
+        NoDelay module = recoin$useDelay;
+        if (module == null) return interact.get();
+        boolean bottle = player.getStackInHand(hand).isOf(Items.EXPERIENCE_BOTTLE);
+        boolean controlled = module.controlsUse(bottle);
+        if (controlled ? !module.useReady(bottle) : recoin$heldItemUse && recoin$previousUseCooldown != 0) {
+            return ActionResult.FAIL;
+        }
+        ActionResult result = interact.get();
+        if (result.isAccepted()) {
+            recoin$nativeUseAccepted = true;
+            if (controlled) module.recordUse(bottle);
+        }
+        return result;
+    }
+
     @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
     private void recoin$protectAutomatedItemTransaction(CallbackInfo ci) {
         if (ru.recoin.common.util.entity.PlayerInventoryComponent.isInventoryActionBusy()) ci.cancel();
@@ -110,8 +211,6 @@ public abstract class MinecraftClientMixin implements QuickImports {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void recoin$globalTick(CallbackInfo ci) {
-        ru.recoin.implement.features.modules.misc.Unhook.tick(mc);
-        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return;
         ru.recoin.common.util.session.SharedSession.tick();
         ru.recoin.implement.features.modules.render.TVScreens.globalTick();
         if (ru.recoin.core.Main.getInstance() != null) ru.recoin.core.Main.getInstance().getAttackPerpetrator().getAttackHandler().onClientTickStart();
@@ -189,10 +288,6 @@ public abstract class MinecraftClientMixin implements QuickImports {
 
     @Inject(method = "setScreen", at = @At(value = "HEAD"), cancellable = true)
     public void setScreenHook(Screen screen, CallbackInfo ci) {
-        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) {
-            if (ru.recoin.implement.features.modules.misc.Unhook.isClientScreen(screen)) ci.cancel();
-            return;
-        }
         if (currentScreen instanceof MenuScreen menuScreen && screen == null && !menuScreen.isClosing()) {
             ci.cancel();
             return;

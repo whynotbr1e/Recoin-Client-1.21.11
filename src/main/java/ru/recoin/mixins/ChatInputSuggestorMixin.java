@@ -15,7 +15,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.recoin.api.event.EventManager;
 import ru.recoin.implement.events.chat.TabCompleteEvent;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -38,16 +37,6 @@ public class ChatInputSuggestorMixin {
 
     @Inject(method = "refresh", at = @At("HEAD"), cancellable = true)
     private void preUpdateSuggestion(CallbackInfo ci) {
-        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return;
-        if (SelfDestruct.isLocked()) {
-            ci.cancel();
-            this.parse = null;
-            this.textField.setSuggestion(null);
-            this.window = null;
-            this.messages.clear();
-            this.pendingSuggestions = Suggestions.empty();
-            return;
-        }
 
         String prefix = this.textField.getText().substring(0, Math.min(this.textField.getText().length(), this.textField.getCursor()));
 

@@ -10,7 +10,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import org.slf4j.Logger;
 import ru.recoin.implement.features.draggables.Notifications;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 import ru.recoin.implement.features.modules.render.Hud;
 
 import javax.imageio.IIOImage;
@@ -87,7 +86,7 @@ public final class GameRecording {
     }
 
     public void capture(MinecraftClient client) {
-        if (state != State.RECORDING || closing || SelfDestruct.isLocked()) return;
+        if (state != State.RECORDING || closing) return;
         long now = System.nanoTime();
         if ((nextFrame != 0L && now - nextFrame < 0) || !framePending.compareAndSet(false, true)) return;
         nextFrame = nextFrame != 0L && now - nextFrame < FRAME_INTERVAL

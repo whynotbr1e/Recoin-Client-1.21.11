@@ -14,7 +14,6 @@ import ru.recoin.implement.events.chat.ChatEvent;
 import ru.recoin.implement.events.chat.ChatCommandEvent;
 import ru.recoin.implement.events.chat.TabCompleteEvent;
 import ru.recoin.common.QuickLogger;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 import ru.recoin.implement.features.commands.argument.ArgConsumer;
 import ru.recoin.implement.features.commands.argument.CommandArguments;
 import ru.recoin.implement.features.commands.manager.CommandRepository;
@@ -35,7 +34,7 @@ public class CommandDispatcher implements QuickLogger {
 
     @EventHandler
     public void onChat(ChatEvent event) {
-        if (event.isCancelled() || SelfDestruct.isLocked()) {
+        if (event.isCancelled()) {
             return;
         }
 
@@ -55,7 +54,6 @@ public class CommandDispatcher implements QuickLogger {
     }
 
     public boolean runCommand(String msg) {
-        if (SelfDestruct.isLocked()) return false;
         if (msg.isEmpty()) {
             return this.runCommand("help");
         }
@@ -72,17 +70,11 @@ public class CommandDispatcher implements QuickLogger {
         String command = event.getCommand();
         if (!command.startsWith("recoin:irc-tag ")) return;
         event.cancel();
-        if (!SelfDestruct.isLocked()) runCommand("irc tags " + command.substring("recoin:irc-tag ".length()).strip());
+        runCommand("irc tags " + command.substring("recoin:irc-tag ".length()).strip());
     }
 
     @EventHandler
     public void onTabComplete(TabCompleteEvent event) {
-        if (SelfDestruct.isLocked()) {
-            event.cancel();
-            event.completions = new String[0];
-            return;
-        }
-
         String eventPrefix = event.prefix;
         String commandPrefix = eventPrefix.startsWith(prefix)
                 ? prefix

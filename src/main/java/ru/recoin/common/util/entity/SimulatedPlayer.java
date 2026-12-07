@@ -220,7 +220,8 @@ public class SimulatedPlayer implements PlayerSimulation, QuickImports {
                 swimUpward(FluidTags.LAVA);
             } else if ((onGround || (inWater && fluidLevel <= swimHeight)) && jumpingCooldown == 0) {
                 jump();
-                if (player.equals(mc.player) && (!NoDelay.getInstance().isState() || !NoDelay.getInstance().ignoreSetting.isSelected("Jump"))) {
+                NoDelay delay = NoDelay.getInstance();
+                if (player.equals(mc.player) && (delay == null || !delay.controlsJump())) {
                     jumpingCooldown = 10;
                 }
             }

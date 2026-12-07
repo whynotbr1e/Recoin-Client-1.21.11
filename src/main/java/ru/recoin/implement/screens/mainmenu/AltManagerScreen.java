@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-final class AltManagerScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports, RecoinPostGuiScreen {
+final class AltManagerScreen extends Screen implements QuickImports, RecoinPostGuiScreen {
     private static final float FIELD_X = 711.0F;
     private static final float FIELD_WIDTH = 494.0F;
     private static final float FIELD_HEIGHT = 50.0F;

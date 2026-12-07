@@ -160,4 +160,10 @@ public class ClientPlayerInteractionManagerMixin {
     private void injectBreakBlock(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
         EventManager.callEvent(new BreakBlockEvent(pos));
     }
+
+    @Inject(method = "breakBlock", at = @At("HEAD"), cancellable = true)
+    private void recoin$protectBaseAssistantPickaxe(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        var assistant = ru.recoin.implement.features.modules.misc.BaseAssistant.getInstance();
+        if (assistant != null && assistant.shouldProtectPickaxe()) cir.setReturnValue(false);
+    }
 }

@@ -228,9 +228,10 @@ public class TargetHud extends AbstractDraggable {
         if (Hud.getInstance().targetWinLose.isValue() && mc.player != null
                 && lastTarget instanceof PlayerEntity && lastTarget != mc.player) {
             float ownHealth = PlayerIntersectionUtil.getHealth(mc.player);
-            if (ownHealth < 0.0F) ownHealth = mc.player.getHealth() + mc.player.getAbsorptionAmount();
-            advantage = feedback.advantage(lastTarget.getUuid(), ownHealth,
-                    PlayerIntersectionUtil.getHealth(lastTarget), System.currentTimeMillis());
+            if (ownHealth >= 0.0F) {
+                advantage = feedback.advantage(lastTarget.getUuid(), ownHealth,
+                        PlayerIntersectionUtil.getHealth(lastTarget), System.currentTimeMillis());
+            }
         }
         float blend = 1.0F - (float) Math.exp(-delta * 18.0F);
         resultAlpha += ((advantage == 0 ? 0.0F : 1.0F) - resultAlpha) * blend;
@@ -355,10 +356,6 @@ public class TargetHud extends AbstractDraggable {
 
     private void updateHealth() {
         float hp = PlayerIntersectionUtil.getHealth(lastTarget);
-        if (lastTarget == mc.player) {
-            hp = MathHelper.clamp(lastTarget.getHealth(), 0.0F, lastTarget.getMaxHealth())
-                    + lastTarget.getAbsorptionAmount();
-        }
         healthKnown = Float.isFinite(hp) && hp >= 0.0F;
         if (!healthKnown) {
             textHealth = -1.0F;
@@ -369,8 +366,8 @@ public class TargetHud extends AbstractDraggable {
         }
 
         HealthBypass healthBypass = HealthBypass.getInstance();
-        float absorption = healthBypass.enabled() && healthBypass.isScoreboardMode()
-                ? healthBypass.scoreboardAbsorption(lastTarget, hp) : lastTarget.getAbsorptionAmount();
+        boolean scoreboardMode = healthBypass != null && healthBypass.enabled() && healthBypass.isScoreboardMode();
+        float absorption = scoreboardMode ? 0.0F : lastTarget.getAbsorptionAmount();
         float targetAbsorption = Float.isFinite(absorption) ? MathHelper.clamp(absorption, 0.0F, hp) : 0.0F;
         float targetHealth = Math.max(0.0F, hp - targetAbsorption);
         long now = System.nanoTime();
@@ -382,7 +379,7 @@ public class TargetHud extends AbstractDraggable {
             float delta = MathHelper.clamp((now - lastHealthFrame) / 1.0E9F, 0.0F, 0.1F);
             float blend = 1.0F - (float) Math.exp(-delta * 12.0F);
             textHealth = MathHelper.lerp(blend, textHealth, targetHealth);
-            textAbsorption = MathHelper.lerp(blend, textAbsorption, targetAbsorption);
+            textAbsorption = scoreboardMode ? 0.0F : MathHelper.lerp(blend, textAbsorption, targetAbsorption);
             if (Math.abs(textHealth - targetHealth) < 0.01F) textHealth = targetHealth;
             if (Math.abs(textAbsorption - targetAbsorption) < 0.01F) textAbsorption = targetAbsorption;
         }

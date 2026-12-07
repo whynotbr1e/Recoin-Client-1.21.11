@@ -9,7 +9,7 @@ import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.text.Text;
 
-public class ReconnectScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen {
+public class ReconnectScreen extends Screen {
     private final ServerInfo serverInfo;
     private final long targetTime;
     private boolean connecting;

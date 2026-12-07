@@ -646,6 +646,7 @@ public final class HudEditorOverlay implements QuickImports {
         } else if (draggable instanceof Watermark) {
             result.add(bool(ru ? "По центру сверху" : "Top Center", hud.watermarkCentered));
             result.add(bool(ru ? "Надпись Recoin" : "Recoin Text", hud.watermarkRecoinText));
+            result.add(bool(ru ? "Шапка Санты" : "Santa Hat", hud.watermarkSantaHat));
             if (hud.hudStyleSetting.isSelected("Nursultan HUD")) {
                 result.add(part(ru ? "Логотип" : "Logo", hud.nursultanWatermarkParts, "Logo"));
                 result.add(part(ru ? "Надпись Release" : "Release Label", hud.nursultanWatermarkParts, "Release"));

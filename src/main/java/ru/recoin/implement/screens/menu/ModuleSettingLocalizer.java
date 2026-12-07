@@ -69,6 +69,7 @@ public final class ModuleSettingLocalizer {
         DESCRIPTIONS.add("Print wind charge timing and height to chat", "Показывать в чате время и высоту подброса");
         DESCRIPTIONS.add("Source of the health value", "Откуда считывать здоровье игроков");
         DESCRIPTIONS.add("Camera turn used for throwing a wind charge at your feet", "Как поворачивать камеру для броска заряда ветра под ноги");
+        DESCRIPTIONS.add("Rotation for an underfoot wind charge on FunTime", "Ротация броска заряда ветра под ноги на FunTime");
         LABELS.add("Banner Promo Code", "Промокод баннера");
         LABELS.add("Banner Discount", "Скидка баннера (%)");
         OPTIONS.add("Banner", "Баннер");
@@ -633,6 +634,7 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Bot Views Count", "Экранов ботов");
         LABELS.add("Bot Views FPS", "FPS экранов ботов");
         LABELS.add("Watermark Recoin Text", "Надпись Recoin в ватермарке");
+        LABELS.add("Watermark Santa Hat", "Шапка Санты на ватермарке");
         LABELS.add("Enable Sound", "Звук включения");
         LABELS.add("Disable Sound", "Звук выключения");
         LABELS.add("Enable Sound File", "Файл звука включения");
@@ -809,7 +811,6 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Spawn Below HP", "На спавн при HP ниже");
         LABELS.add("Saturation", "Насыщенность");
         LABELS.add("Lower Aurora Color", "Нижний цвет сияния");
-        LABELS.add("Second Client Nickname", "Ник второго клиента");
         LABELS.add("Nicknames", "Ники");
         LABELS.add("Knives", "Ножи");
         LABELS.add("Night Time", "Ночное время");
@@ -825,7 +826,6 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Shooting Stars", "Падающие звёзды");
         LABELS.add("Pause in Liquid", "Пауза в жидкости");
         LABELS.add("Pause While Sneaking", "Пауза в приседе");
-        LABELS.add("Switch by Window", "Переключать по окну");
         LABELS.add("Floating Tail", "Плавающий хвост");
         LABELS.add("Swing Smoothness", "Плавность взмаха");
         LABELS.add("Fog Density", "Плотность тумана");
@@ -915,7 +915,6 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Remove Background", "Удалять фон");
         LABELS.add("Hit Every N Ticks", "Удар раз в N тиков");
         LABELS.add("Improve Crits", "Улучшить криты");
-        LABELS.add("Second Client Control", "Управление вторым клиентом");
         LABELS.add("Match Item Names", "Учитывать названия");
         LABELS.add("Hitbox Shrink Fix", "Фикс усадки хитбокса");
         LABELS.add("Photo", "Фотография");

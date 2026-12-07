@@ -47,6 +47,10 @@ public class Hud extends Module {
     public MultiSelectSetting interfaceSettings = new MultiSelectSetting("Elements", "Customize the interface elements")
                 .value("Watermark", "Banner", "Hot Keys", ModuleArrayList.NAME, "ServerHelper Binds", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Inventory", "Notifications", "Media Player", "Totem Counter", "Bot Views");
 
+    public SelectSetting arrayListCategory = new SelectSetting("Категория Array List", "Какие включённые модули показывать в Array List")
+            .value("Все", "Combat", "Movement", "Render", "Player", "Misc", "Scripts")
+            .visible(() -> interfaceSettings.isSelected(ModuleArrayList.NAME));
+
     public ValueSetting botViewCount = new ValueSetting("Экранов ботов", "Количество мини-экранов в HUD")
             .range(1, 8).step(1).setValue(4).visible(() -> interfaceSettings.isSelected("Bot Views"));
     public ValueSetting botViewFps = new ValueSetting("FPS экранов ботов", "Частота обновления каждого мини-экрана")
@@ -98,6 +102,8 @@ public class Hud extends Module {
             .setValue(false).visible(() -> false);
     public BooleanSetting watermarkCentered = new BooleanSetting("Watermark Centered", "Place watermark at the top center").visible(() -> false);
     public BooleanSetting watermarkRecoinText = new BooleanSetting("Watermark Recoin Text", "Show Recoin title after watermark logo")
+            .setValue(true).visible(() -> false);
+    public BooleanSetting watermarkSantaHat = new BooleanSetting("Watermark Santa Hat", "Show Santa hat on the watermark")
             .setValue(true).visible(() -> false);
     public BooleanSetting watermarkSeparateElements = new BooleanSetting("Separate Watermark Elements",
             "Render watermark metrics as separate blocks").visible(() -> false);
@@ -223,14 +229,14 @@ public class Hud extends Module {
 
     public Hud() {
         super("Interface", ModuleCategory.RENDER);
-        setup(languageSetting, interfaceSettings, botViewCount, botViewFps, bannerPromoCode, bannerDiscount, openThemeEditor,
+        setup(languageSetting, interfaceSettings, arrayListCategory, botViewCount, botViewFps, bannerPromoCode, bannerDiscount, openThemeEditor,
                 guiScaleSetting, guiOpacitySetting, blurQualitySetting, hudStyleSetting, hudShimmer,
                 hudOpacitySetting, hudBlurStrengthSetting, hudBlurColorSetting, interface3DSetting, interfaceWorldSetting,
                 notificationSettings, cooldownReadyChat,
                 targetRedOnHit, targetHitParticles, targetShowOnHover, targetFunTimeDurability, targetEnemyCooldowns,
                 targetWinLose, targetEating, targetHealthStyle,
                 serverHelperBindsStyle, nursultanBindsStyle, mediaPlayerLyrics, mediaPlayerLyricsDelay, potionsSide, armorDurabilityMode, armorHudStyle, armorHudOrientation, armorHudSeparateSlots,
-                watermarkCentered, watermarkRecoinText, watermarkSeparateElements, watermarkMetrics, nursultanWatermarkParts,
+                watermarkCentered, watermarkRecoinText, watermarkSantaHat, watermarkSeparateElements, watermarkMetrics, nursultanWatermarkParts,
                 disableBlurSetting, disableBlurTargets,
                 disableShadowsSetting, disableShadowsTargets,
                 disableOutlineSetting, disableOutlineTargets,

@@ -268,7 +268,7 @@ public final class KTLeave extends Module {
          }
 
          int destination = offhandDestination;
-         boolean moved = armorSlots.isEmpty() && !equipmentInOffhand || Class_78df06d8.方廌(client, () -> {
+         boolean moved = armorSlots.isEmpty() && !equipmentInOffhand || Class_78df06d8.runImmediateInventoryAction(client, () -> {
             if (destination >= 0) {
                Class_78df06d8.方庯(client, 45, 0, SlotActionType.PICKUP);
                Class_78df06d8.方庯(client, destination, 0, SlotActionType.PICKUP);
@@ -310,7 +310,7 @@ public final class KTLeave extends Module {
          }
 
          if (hasSpace) {
-            Class_78df06d8.方廌(client, () -> {
+            Class_78df06d8.runImmediateInventoryAction(client, () -> {
                for (int armorSlot : armorSlots) {
                   Class_78df06d8.方庯(client, armorSlot, 0, SlotActionType.QUICK_MOVE);
                }
@@ -621,7 +621,7 @@ public final class KTLeave extends Module {
             if (inventoryPotionSlot >= 0) {
                int swapTarget = choosePotionHotbarSlot(inventory);
                int sourceSlot = inventoryPotionSlot;
-               Class_78df06d8.方廌(client, () -> Class_78df06d8.方庯(client, sourceSlot, swapTarget, SlotActionType.SWAP));
+               Class_78df06d8.runImmediateInventoryAction(client, () -> Class_78df06d8.方庯(client, sourceSlot, swapTarget, SlotActionType.SWAP));
             } else {
                this.unpackPotion(client, player);
             }
@@ -656,7 +656,7 @@ public final class KTLeave extends Module {
                         int bundleMenuSlot = Class_78df06d8.方庰(bundleSlot);
                         int destinationMenuSlot = Class_78df06d8.方庰(destinationSlot);
                         int selectedItem = itemIndex;
-                        Class_78df06d8.方廌(client, () -> {
+                        Class_78df06d8.runImmediateInventoryAction(client, () -> {
                            player.playerScreenHandler.selectBundleStack(bundleMenuSlot, selectedItem);
                            player.networkHandler.sendPacket(new BundleItemSelectedC2SPacket(bundleMenuSlot, selectedItem));
                            Class_78df06d8.方庯(client, bundleMenuSlot, 1, SlotActionType.PICKUP);

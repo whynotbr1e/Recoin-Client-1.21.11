@@ -23,6 +23,14 @@ import ru.recoin.implement.features.modules.movement.ScreenWalk;
 
 public final class Class_78df06d8 {
    public static boolean 方廌(MinecraftClient client, Runnable action) {
+      return runInventoryAction(client, action, true);
+   }
+
+   public static boolean runImmediateInventoryAction(MinecraftClient client, Runnable action) {
+      return runInventoryAction(client, action, false);
+   }
+
+   private static boolean runInventoryAction(MinecraftClient client, Runnable action, boolean queueWithScreenWalk) {
       ClientPlayerEntity player = client.player;
       ClientPlayNetworkHandler handler = client.getNetworkHandler();
       if (player == null || client.interactionManager == null || handler == null
@@ -35,6 +43,10 @@ public final class Class_78df06d8 {
       ScreenWalk screenWalk = ScreenWalk.getInstance();
       if (screenWalk != null && screenWalk.isInventorySyncBusy()) {
          return false;
+      }
+      if (queueWithScreenWalk && screenWalk != null && screenWalk.isState()
+         && screenWalk.getBypass().isSelected("Default")) {
+         return screenWalk.runWardenInventoryAction(action);
       }
 
       action.run();

@@ -34,7 +34,7 @@ public final class RecoinAudit {
     private static long screenFrames;
     private static Throwable failure;
     private static boolean creating;
-    private static final Set<String> isolated = Set.of("AnyDesk", "TelegramAPI", "SelfDestruct");
+    private static final Set<String> isolated = Set.of("AnyDesk", "TelegramAPI");
     private static final boolean UI_ONLY = Boolean.getBoolean("recoin.audit.ui");
     private static final boolean FOCUSED = Boolean.getBoolean("recoin.audit.focused");
     private static final boolean AUTO_TOTEM = Boolean.getBoolean("recoin.audit.autototem");
@@ -363,7 +363,7 @@ public final class RecoinAudit {
             String category=call(module,MODULE,"getCategory").toString();
             if(FOCUSED && !category.equals("RENDER") && !category.equals("COMBAT")) continue;
             if(isolated.contains(simple)) {
-                record("module:"+owner,"world-module",simple,"skipped",simple.equals("SelfDestruct")?"Locks the client and changes all module states; needs separate restore scenario":"External messaging/remote connection not activated in local audit");
+                record("module:"+owner,"world-module",simple,"skipped","External messaging/remote connection not activated in local audit");
                 continue;
             }
             moduleProbe(module," / default",null,null,null,null,20);
@@ -392,19 +392,6 @@ public final class RecoinAudit {
             Object pause=((List<?>)call(crystal,SETTINGS,"settings")).stream().filter(s->{try{return "Pause".equals(call(s,SETTING,"getName"));}catch(Exception e){throw new IllegalStateException(e);}}).findFirst().orElseThrow();
             Object initial=new ArrayList<>((List<?>)call(pause,IMPLEMENT+"MultiSelectSetting","getSelected"));
             moduleProbe(crystal," / pause-disabled active target",pause,new ArrayList<>(),initial,"setSelected",60);
-            add("isolated:SelfDestruct","isolated-lifecycle","SelfDestruct activate + restore",8,()->{
-                resetModules();
-                Object destruct=modules.stream().filter(m->original(m).endsWith(".SelfDestruct")).findFirst().orElseThrow();
-                Object hud=modules.stream().filter(m->original(m).endsWith(".Hud")).findFirst().orElseThrow();
-                String owner=original(destruct);
-                call(hud,MODULE,"setState",true);
-                try {
-                    call(destruct,MODULE,"setState",true);
-                    if(!(boolean)call(null,owner,"isLocked") || (boolean)call(hud,MODULE,"isState")) throw new IllegalStateException("SelfDestruct did not lock/hide HUD");
-                } finally { call(destruct,owner,"restoreState"); }
-                if((boolean)call(null,owner,"isLocked") || (boolean)call(destruct,MODULE,"isState") || !(boolean)call(hud,MODULE,"isState")) throw new IllegalStateException("SelfDestruct did not restore its state");
-                call(hud,MODULE,"setState",false);
-            },()->{});
         }
         report.addProperty("queuedWorldProbes",queue.size()); save();
     }

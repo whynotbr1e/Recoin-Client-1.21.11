@@ -8,7 +8,6 @@ import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import org.joml.Matrix3x2fStack;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.pipeline.MenuLogoPipeline;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 
 public final class LogoToy {
     public static final LogoToy INVENTORY = new LogoToy();
@@ -33,7 +32,7 @@ public final class LogoToy {
     private long lastFrame;
 
     public static boolean pressInventory(HandledScreen<?> screen, Click click) {
-        if (!(screen instanceof InventoryScreen) || click.buttonInfo().button() != 0 || SelfDestruct.isLocked()) return false;
+        if (!(screen instanceof InventoryScreen) || click.buttonInfo().button() != 0) return false;
         if (!screen.getScreenHandler().getCursorStack().isEmpty()) return false;
         return INVENTORY.press(click.x(), click.y(), inventoryX(screen), inventoryY(screen), INVENTORY_WIDTH, INVENTORY_HEIGHT);
     }

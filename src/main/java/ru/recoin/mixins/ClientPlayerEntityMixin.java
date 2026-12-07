@@ -47,7 +47,7 @@ import ru.recoin.implement.events.player.PostMotionEvent;
 import ru.recoin.implement.events.player.PostTickEvent;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
-import ru.recoin.implement.features.modules.misc.AutoWardenTest;
+import ru.recoin.implement.features.modules.misc.WardenFly;
 import ru.recoin.implement.features.modules.movement.AutoSprint;
 import ru.recoin.implement.features.modules.movement.NoSlow;
 
@@ -344,7 +344,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
         double oldZ = this.getZ();
 
         Vec3d appliedMovement = event.getMovement();
-        AutoWardenTest warden = AutoWardenTest.getInstance();
+        WardenFly warden = WardenFly.getInstance();
         if (warden != null && client.player == (Object) this) {
             appliedMovement = warden.movement(client, appliedMovement);
         }

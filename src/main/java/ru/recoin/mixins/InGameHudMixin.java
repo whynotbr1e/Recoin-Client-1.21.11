@@ -94,10 +94,6 @@ public abstract class InGameHudMixin implements QuickImports {
     private void recoin$animateTabVisibility(PlayerListHud tab, boolean visible, Operation<Void> original,
                                              @Local(argsOnly = true) DrawContext context) {
         original.call(tab, visible);
-        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) {
-            recoin$tabScale = 1.0F;
-            return;
-        }
         Animations animations = Animations.getInstance();
         recoin$tabScale = animations == null ? (visible ? 1.0F : 0.0F) : animations.tabScale(visible);
         if (visible || recoin$tabScale <= 0.001F) return;
@@ -133,7 +129,6 @@ public abstract class InGameHudMixin implements QuickImports {
     @Inject(method = "renderFood", at = @At("TAIL"))
     private void recoin$renderSaturation(DrawContext context, PlayerEntity player, int top, int right,
                                          CallbackInfo ci) {
-        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return;
         float saturation = MathHelper.clamp(player.getHungerManager().getSaturationLevel(), 0.0F, 20.0F);
         int y = top - 10;
         for (int i = 0; i < 10; i++) {
@@ -150,7 +145,6 @@ public abstract class InGameHudMixin implements QuickImports {
     @ModifyArgs(method = "renderStatusBars", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/hud/InGameHud;renderAirBubbles(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/entity/player/PlayerEntity;III)V"))
     private void recoin$makeRoomForSaturation(Args args) {
-        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return;
         if ((int) args.get(2) == 0) {
             args.set(3, (int) args.get(3) - 10);
         }
@@ -168,7 +162,6 @@ public abstract class InGameHudMixin implements QuickImports {
 
     @Inject(method = "render", at = @At("HEAD"))
     private void recoin$renderDrawEvent(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
-        if (ru.recoin.implement.features.modules.misc.Unhook.isHidden()) return;
         if (client.player == null || client.world == null) return;
         boolean previousQueuedShape = Render2DUtil.isQueuedShapeActive();
         Render2DUtil.setActiveContext(context);

@@ -18,7 +18,6 @@ import org.lwjgl.glfw.GLFW;
 import ru.recoin.common.util.render.ItemGuiAlpha;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.Render2DUtil;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 import ru.recoin.implement.features.modules.render.Hud;
 import ru.recoin.implement.screens.menu.components.AbstractComponent;
 import ru.recoin.implement.screens.menu.components.implement.other.*;
@@ -30,7 +29,7 @@ import java.util.List;
 
 @Setter
 @Getter
-public class MenuScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen, QuickImports {
+public class MenuScreen extends Screen implements QuickImports {
     private static final int BASE_WIDTH = 774;
     private static final int BASE_HEIGHT = 528;
     private static final float DESIGN_VIEWPORT_WIDTH = 1920.0F;
@@ -230,9 +229,6 @@ public class MenuScreen extends Screen implements ru.recoin.implement.screens.Re
     }
 
     public void openGui() {
-        if (SelfDestruct.isLocked()) {
-            return;
-        }
         closing = false;
         closing3D = false;
         closingWorld = false;

@@ -6,7 +6,6 @@ import ru.recoin.api.feature.draggable.AbstractDraggable;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.system.animation.Direction;
 import ru.recoin.api.system.font.FontRenderer;
-import ru.recoin.api.system.shape.ShapeProperties;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.entity.PlayerIntersectionUtil;
 import ru.recoin.common.util.render.MatrixStackCompat;
@@ -27,13 +26,13 @@ public final class ModuleArrayList extends AbstractDraggable {
     private static final float ROW_STEP = ROW_HEIGHT + ROW_GAP;
     private static final float PADDING = 6.0F;
     private static final float RADIUS = 3.5F;
-    private static final long WAVE_PERIOD_NS = 4_200_000_000L;
     private static final Comparator<Row> ROW_ORDER = Comparator.comparingDouble(Row::width).reversed()
             .thenComparing(Row::label);
     private static final List<String> PREVIEW = List.of("FullBright", "AutoSprint", "HUD");
 
     private final List<Module> modules = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
+    private final List<String> preview = new ArrayList<>(3);
 
     public ModuleArrayList() {
         super(NAME, AUTO_RIGHT, 18, 70, (int) ROW_HEIGHT, true);
@@ -50,7 +49,11 @@ public final class ModuleArrayList extends AbstractDraggable {
         if (!hud.isState() || !hud.interfaceSettings.isSelected(NAME)) return;
 
         modules.clear();
+        preview.clear();
+        boolean allCategories = hud.arrayListCategory.isSelected("Все");
         for (Module module : Main.getInstance().getModuleProvider().getModules()) {
+            if (!allCategories && !hud.arrayListCategory.isSelected(module.getCategory().getReadableName())) continue;
+            if (preview.size() < 3) preview.add(module.getVisibleName());
             if (module.isState() || !module.getAnimation().isFinished(Direction.BACKWARDS)) {
                 modules.add(module);
             }
@@ -85,7 +88,8 @@ public final class ModuleArrayList extends AbstractDraggable {
             }
         }
         if (rows.isEmpty() && PlayerIntersectionUtil.isChat(mc.currentScreen)) {
-            for (String label : PREVIEW) rows.add(createRow(font, label, maxLabelWidth, 1.0F));
+            List<String> labels = Hud.getInstance().arrayListCategory.isSelected("Все") ? PREVIEW : preview;
+            for (String label : labels) rows.add(createRow(font, label, maxLabelWidth, 1.0F));
         }
         rows.sort(ROW_ORDER);
 
@@ -119,44 +123,27 @@ public final class ModuleArrayList extends AbstractDraggable {
 
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
         FontRenderer font = HudKit.font(FONT_SIZE);
-        Hud hud = Hud.getInstance();
-        int start = hud.themeGradientStart();
-        int end = hud.themeGradientEnd();
-        double phase = Math.floorMod(System.nanoTime(), WAVE_PERIOD_NS) * (Math.TAU / WAVE_PERIOD_NS);
         float right = getX() + getWidth();
         float top = getY();
 
         for (Row row : rows) {
-            float wave = (float) (0.5D + 0.5D * Math.cos(phase - (top - getY()) * 0.10D));
-            int accent = ColorUtil.overCol(start, end, wave);
-            int highlight = ColorUtil.overCol(accent, HudKit.TEXT, 0.10F + 0.25F * wave);
-            drawRow(matrix, font, row, right, top, accent, highlight, wave);
+            drawRow(matrix, font, row, right, top);
             top += ROW_STEP * row.progress;
         }
     }
 
-    private static void drawRow(MatrixStack matrix, FontRenderer font, Row row, float right, float top,
-                                int accent, int highlight, float wave) {
+    private static void drawRow(MatrixStack matrix, FontRenderer font, Row row, float right, float top) {
         float width = row.width + PADDING * 2.0F;
         float height = ROW_HEIGHT * row.progress;
         float left = right - width;
         float radius = Math.min(RADIUS, height * 0.5F);
-        int base = HudStyle.background(ColorUtil.multAlpha(HudKit.PANEL_FILL, row.progress));
-        int tint = ColorUtil.replAlpha(ColorUtil.overCol(base, accent, 0.14F + 0.12F * wave), ColorUtil.alpha(base));
-        rectangle.render(ShapeProperties.create(matrix, left, top, width, height)
-                .round(radius).color(base, base, tint, tint).build());
+        HudStyle.withAlpha(row.progress, () -> HudKit.panel(matrix, left, top, width, height, radius, 0, 0.0F));
 
         if (height < 4.0F) return;
 
-        float gleam = ColorUtil.alpha(highlight) / 255.0F * row.progress;
-        int halo = ColorUtil.replAlpha(accent, 0.23F * gleam);
-        int edge = ColorUtil.replAlpha(highlight, 0.90F * gleam);
-        HudKit.rect(matrix, right - 4.0F, top + 1.0F, 3.0F, height - 2.0F, 1.5F, halo);
-        HudKit.rect(matrix, right - 3.0F, top + 1.5F, 1.0F, height - 3.0F, 0.5F, edge);
-
         float labelAlpha = HudStyle.clamp01((height - 4.0F) / 5.0F);
-        int text = ColorUtil.multAlpha(ColorUtil.overCol(HudKit.TEXT_SOFT, highlight, 0.25F), labelAlpha);
-        HudStyle.text(matrix, font, row.label, left + PADDING - 1.0F, top, height, text);
+        int text = ColorUtil.multAlpha(HudKit.TEXT, labelAlpha);
+        HudStyle.text(matrix, font, row.label, left + PADDING, top, height, text);
     }
 
     private record Row(String label, float width, float progress) {

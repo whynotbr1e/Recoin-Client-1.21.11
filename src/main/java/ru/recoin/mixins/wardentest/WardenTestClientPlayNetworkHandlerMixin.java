@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import ru.recoin.implement.features.modules.misc.AutoWardenTest;
+import ru.recoin.implement.features.modules.misc.WardenFly;
 
 @Mixin(ClientPlayNetworkHandler.class)
 public abstract class WardenTestClientPlayNetworkHandlerMixin {
@@ -88,7 +88,7 @@ public abstract class WardenTestClientPlayNetworkHandlerMixin {
    private void recoin$wtObserve(Packet<?> packet) {
       MinecraftClient mc = MinecraftClient.getInstance();
       if (mc.getNetworkHandler() == (Object) this) {
-         AutoWardenTest mod = AutoWardenTest.getInstance();
+         WardenFly mod = WardenFly.getInstance();
          if (mod != null && mod.isState()) {
             mod.packetApplied(mc, packet);
          }

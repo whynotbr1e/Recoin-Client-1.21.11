@@ -6,7 +6,6 @@ import ru.recoin.api.event.EventManager;
 import ru.recoin.common.QuickImports;
 import ru.recoin.implement.events.chat.ChatEvent;
 import ru.recoin.implement.events.chat.TabCompleteEvent;
-import ru.recoin.implement.features.modules.misc.SelfDestruct;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -37,7 +36,7 @@ public class NavCommandDispatcher implements QuickImports {
 
     @EventHandler
     public void onChat(ChatEvent event) {
-        if (event.isCancelled() || SelfDestruct.isLocked()) return;
+        if (event.isCancelled()) return;
         String msg = event.getMessage();
         if (!msg.startsWith(PREFIX)) return;
         event.cancel();
@@ -58,7 +57,7 @@ public class NavCommandDispatcher implements QuickImports {
 
     @EventHandler
     public void onTabComplete(TabCompleteEvent event) {
-        if (SelfDestruct.isLocked() || !event.prefix.startsWith(PREFIX)) return;
+        if (!event.prefix.startsWith(PREFIX)) return;
         String raw = event.prefix.substring(PREFIX.length()).stripLeading();
         List<String> parts = new ArrayList<>(List.of(raw.isEmpty() ? new String[0] : raw.split("\\s+")));
         if (raw.isEmpty() || Character.isWhitespace(raw.charAt(raw.length() - 1))) {

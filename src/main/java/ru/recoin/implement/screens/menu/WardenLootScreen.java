@@ -12,7 +12,7 @@ import ru.recoin.common.util.warden.luxury.WardenLootFilter;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class WardenLootScreen extends Screen implements ru.recoin.implement.screens.RecoinScreen {
+public final class WardenLootScreen extends Screen {
     private final Screen parent;
     private final WardenLootFilter filter = WardenLootFilter.getInstance();
     private int page;

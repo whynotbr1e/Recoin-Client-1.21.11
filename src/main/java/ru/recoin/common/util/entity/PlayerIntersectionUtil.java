@@ -114,11 +114,8 @@ public class PlayerIntersectionUtil implements QuickImports {
         ru.recoin.implement.features.modules.misc.HealthBypass healthBypass = ru.recoin.implement.features.modules.misc.HealthBypass.getInstance();
         if (healthBypass != null && healthBypass.enabled()) {
             float resolved = healthBypass.resolveHealth(entity);
-            if (resolved >= 0.0F) {
+            if (healthBypass.isScoreboardMode() || resolved >= 0.0F) {
                 return resolved;
-            }
-            if (healthBypass.isScoreboardMode()) {
-                return -1.0F;
             }
         }
         return MathHelper.clamp(entity.getHealth(), 0, entity.getMaxHealth()) + entity.getAbsorptionAmount();
