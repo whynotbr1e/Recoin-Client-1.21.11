@@ -32,7 +32,7 @@ import java.util.OptionalInt;
 
 public class DirectBlurPipeline {
     private static final Identifier PIPELINE_ID = Identifier.of("recoin", "pipeline/direct_blur");
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_direct_blur");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_direct_blur");
     private static final int BUFFER_SIZE = 128;
     private static final Vector4f COLOR_MODULATOR = new Vector4f(1F, 1F, 1F, 1F);
     private static final Vector3f MODEL_OFFSET = new Vector3f();

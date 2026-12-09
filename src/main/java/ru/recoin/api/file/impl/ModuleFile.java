@@ -255,6 +255,17 @@ public class ModuleFile extends ClientFile {
                 draggable.setElementScale(draggableObject.get("scale").getAsFloat());
             }
         }
+
+        if (!functionObject.has(ru.recoin.implement.features.draggables.WardenFlyHud.NAME.toLowerCase())) {
+            ru.recoin.implement.features.modules.misc.WardenFly wardenFly =
+                    ru.recoin.implement.features.modules.misc.WardenFly.getInstance();
+            ru.recoin.implement.features.modules.render.Hud hud =
+                    ru.recoin.implement.features.modules.render.Hud.getInstance();
+            if (wardenFly != null && wardenFly.isShowHud() && hud != null
+                    && !hud.interfaceSettings.isSelected(ru.recoin.implement.features.draggables.WardenFlyHud.NAME)) {
+                hud.interfaceSettings.getSelected().add(ru.recoin.implement.features.draggables.WardenFlyHud.NAME);
+            }
+        }
     }
 
     private JsonObject getModuleObject(JsonObject functionObject, Module module) {
@@ -376,9 +387,6 @@ public class ModuleFile extends ClientFile {
                 selected = "Вид 4";
             } else if ("Jump Mode".equals(setting.getName()) && "Debuda".equals(selected)) {
                 selected = "Instant";
-            } else if ("Wind Charge Type".equals(setting.getName()) && "Nightix".equalsIgnoreCase(selected)
-                    && selectSetting.getList().contains("Нейро")) {
-                selected = "Нейро";
             } else if ("Wind Charge Type".equals(setting.getName()) && "FunTime".equals(selected)
                     && selectSetting.getList().contains("WindHop")) {
                 selected = "WindHop";

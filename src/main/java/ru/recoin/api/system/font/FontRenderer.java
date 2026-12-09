@@ -55,6 +55,8 @@ public class FontRenderer {
     private final Map<String, TextBounds> boundsCache = new ConcurrentHashMap<>();
     private final Map<String, Float> heightCache = new ConcurrentHashMap<>();
     private final Map<String, FontAtlas> atlasCache = new ConcurrentHashMap<>();
+    private TextBounds cyrillicCapBounds;
+    private TextBounds latinCapBounds;
     @Getter
     private final Font font;
 
@@ -108,6 +110,10 @@ public class FontRenderer {
 
     public static void setMenuTextBatchActive(boolean active) {
         FontPipeline.setMenuTextBatchActive(active);
+    }
+
+    public static boolean isMenuTextBatchActive() {
+        return FontPipeline.isMenuTextBatchActive();
     }
 
     public void drawText(MatrixStack matrix, Text text, double x, double y) {
@@ -222,6 +228,14 @@ public class FontRenderer {
 
     public TextBounds getStringBounds(String text) {
         if (disabled || text == null || text.isEmpty()) return new TextBounds(0, 0, 0, 0);
+        if ("Н".equals(text)) {
+            if (cyrillicCapBounds == null) cyrillicCapBounds = PIPELINE.getTextBounds(selectAtlas("Н"), "Н", size);
+            return cyrillicCapBounds;
+        }
+        if ("H".equals(text)) {
+            if (latinCapBounds == null) latinCapBounds = PIPELINE.getTextBounds(selectAtlas("H"), "H", size);
+            return latinCapBounds;
+        }
         String processed = processText(text);
         TextBounds cached = boundsCache.get(processed);
         if (cached != null) return cached;
@@ -354,7 +368,7 @@ public class FontRenderer {
             return fixed != null ? fixed : TEXT_CACHE.computeIfAbsent(text, FontRenderer::fixMojibake);
         }
         long now = System.nanoTime();
-        if (now - protectedCacheReset > 250_000_000L || PROTECTED_CACHE.size() > 2048) {
+        if (now - protectedCacheReset > 1_000_000_000L || PROTECTED_CACHE.size() > 2048) {
             PROTECTED_CACHE.clear();
             protectedCacheReset = now;
         }

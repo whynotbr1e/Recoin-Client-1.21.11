@@ -15,6 +15,7 @@ import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.implement.features.draggables.ModuleArrayList;
+import ru.recoin.implement.features.draggables.WardenFlyHud;
 import ru.recoin.implement.screens.menu.MenuScreen;
 
 import java.awt.*;
@@ -45,7 +46,7 @@ public class Hud extends Module {
     private transient int appliedAccentColor = 0xFF6C9AFD;
 
     public MultiSelectSetting interfaceSettings = new MultiSelectSetting("Elements", "Customize the interface elements")
-                .value("Watermark", "Banner", "Hot Keys", ModuleArrayList.NAME, "ServerHelper Binds", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Inventory", "Notifications", "Media Player", "Totem Counter", "Bot Views");
+                .value("Watermark", "Banner", "Hot Keys", ModuleArrayList.NAME, "ServerHelper Binds", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Inventory", "Notifications", "Media Player", "Totem Counter", "Bot Views", WardenFlyHud.NAME);
 
     public SelectSetting arrayListCategory = new SelectSetting("Категория Array List", "Какие включённые модули показывать в Array List")
             .value("Все", "Combat", "Movement", "Render", "Player", "Misc", "Scripts")
@@ -139,7 +140,7 @@ public class Hud extends Module {
     public ValueSetting guiOpacitySetting = new ValueSetting("Прозрачность GUI", "Прозрачность фона меню")
             .range(0.1F, 1.0F).step(0.05F).setValue(1.0F).visible(() -> false);
     public ValueSetting shadowStrengthSetting = new ValueSetting("Сила теней", "Сила отображения теней интерфейса")
-            .range(0.0F, 1.0F).step(0.05F).setValue(1.0F).visible(() -> false);
+            .range(0.0F, 1.0F).step(0.05F).setValue(0.0F).visible(() -> false);
     public SelectSetting blurQualitySetting = new SelectSetting("Качество блюра", "Качество размытия в HUD и GUI")
             .value("Низкое", "Среднее", "Высокое").selected("Среднее").visible(() -> false);
     public BooleanSetting interface3DSetting = new BooleanSetting("3D Interface","Отдаление и распад GUI на частицы при закрытии")
@@ -150,6 +151,9 @@ public class Hud extends Module {
             .range(0.1F, 1.0F).step(0.05F).setValue(1.0F);
     public ValueSetting hudBlurStrengthSetting = new ValueSetting("Сила блюра HUD", "Сила размытия фона элементов HUD")
             .range(0.1F, 2.0F).step(0.05F).setValue(1.0F);
+    public ValueSetting hudRoundnessSetting = new ValueSetting("Закругленность худа",
+            "Закругление углов HUD (назад — закругленнее, прямо — квадратнее)")
+            .range(0.0F, 1.0F).step(0.05F).setValue(0.5F);
     public ColorSetting hudBlurColorSetting = new ColorSetting("HUD Blur Color", "Цвет блюра элементов HUD")
             .setColor(0xFF121212)
             .presets(0xFF121212, 0xFF000000, 0xFF111827, 0xFFFFFFFF, 0xFF6C9AFD, 0xFF8C7FFF,
@@ -163,8 +167,8 @@ public class Hud extends Module {
             .presets(0xFF6C9AFD, 0xFF8C7FFF, 0xFF45D5FF, 0xFF55E6B2, 0xFFFF6B9A, 0xFFFFFFFF)
             .visible(() -> false);
     public ColorSetting guiBackgroundColorSetting = new ColorSetting("GUI Background Color", "Цвет тонирования блюра GUI")
-            .setColor(0xFF111827)
-            .presets(0xFF111827, 0xFF182538, 0xFF17252B, 0xFF251A2B,
+            .setColor(0xFF000000)
+            .presets(0xFF000000, 0xFF111827, 0xFF182538, 0xFF17252B, 0xFF251A2B,
                     0xFF2B2020, 0xFF292718, 0xFF18291F, 0xFF20242C)
             .visible(() -> false);
 
@@ -231,7 +235,7 @@ public class Hud extends Module {
         super("Interface", ModuleCategory.RENDER);
         setup(languageSetting, interfaceSettings, arrayListCategory, botViewCount, botViewFps, bannerPromoCode, bannerDiscount, openThemeEditor,
                 guiScaleSetting, guiOpacitySetting, blurQualitySetting, hudStyleSetting, hudShimmer,
-                hudOpacitySetting, hudBlurStrengthSetting, hudBlurColorSetting, interface3DSetting, interfaceWorldSetting,
+                hudOpacitySetting, hudBlurStrengthSetting, hudRoundnessSetting, hudBlurColorSetting, interface3DSetting, interfaceWorldSetting,
                 notificationSettings, cooldownReadyChat,
                 targetRedOnHit, targetHitParticles, targetShowOnHover, targetFunTimeDurability, targetEnemyCooldowns,
                 targetWinLose, targetEating, targetHealthStyle,
@@ -254,6 +258,15 @@ public class Hud extends Module {
 
     public float getShadowStrength() {
         return shadowStrengthSetting != null ? shadowStrengthSetting.getValue() : 1.0F;
+    }
+
+    public float resolveHudRadius(float baseRadius, float width, float height) {
+        if (baseRadius <= 0.0F || width <= 0.0F || height <= 0.0F) return 0.0F;
+        float value = hudRoundnessSetting != null ? Math.clamp(hudRoundnessSetting.getValue(), 0.0F, 1.0F) : 0.5F;
+        // Left (0.0) increases rounding toward pill corners; default (0.5) = 1.0x; right (1.0) = 0.0 (square).
+        float scale = value <= 0.5F ? 2.2F - 2.4F * value : (1.0F - value) * 2.0F;
+        float maxRadius = Math.max(0.0F, Math.min(width, height) * 0.5F);
+        return Math.min(maxRadius, Math.max(0.0F, baseRadius * scale));
     }
 
     public float getBlurBufferScale() {

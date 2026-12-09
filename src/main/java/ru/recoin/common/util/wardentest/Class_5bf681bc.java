@@ -25,7 +25,7 @@ import org.slf4j.LoggerFactory;
 import ru.recoin.implement.features.modules.player.KTLeave;
 
 public final class Class_5bf681bc {
-   public static Logger 字慺 = LoggerFactory.getLogger("nightix/auto-warden");
+   public static Logger 字慺 = LoggerFactory.getLogger("recoin/auto-warden");
    public Class_b744de92 字慻 = new Class_b744de92();
    public Map<String, LootableContainerBlockEntity> 字慼 = new HashMap<>();
    public Class_214346eb 字慽 = new Class_214346eb();
@@ -42,6 +42,7 @@ public final class Class_5bf681bc {
    public BlockPos 字憈;
    public BlockPos 字憉;
    public String 字憊 = "Разгрузка на складе";
+   public String statusEn = "Unloading at storage";
 
    public Class_5bf681bc(Object var1, Class_99a94486 var2, Consumer<String> var3) {
       this.字憁 = var1;
@@ -101,7 +102,20 @@ public final class Class_5bf681bc {
    }
 
    public String 方崆() {
+      return WardenFlyText.tr(this.字憊, this.statusEn);
+   }
+
+   public String statusRu() {
       return this.字憊;
+   }
+
+   public String statusEn() {
+      return this.statusEn;
+   }
+
+   private void setStatus(String ru, String en) {
+      this.字憊 = ru;
+      this.statusEn = en;
    }
 
    public void 方崄(MinecraftClient var1, Packet<?> var2) {
@@ -125,13 +139,15 @@ public final class Class_5bf681bc {
             } else if (var3) {
                this.方峮(Class_4d1fce97.complete);
             } else if (this.字憃 != Class_4d1fce97.activate) {
-               this.字憊 = "Включаю полёт";
+               this.setStatus("Включаю полёт", "Enabling flight");
                if (this.字慿.方怃(1200L)) {
                   Class_21abd31a.方屦(var1, "fly");
                }
 
                if (this.字慽.方怄(5000L)) {
-                  this.字憀.accept("Сервер не подтвердил полёт после снабжения");
+                  this.字憀.accept(WardenFlyText.tr(
+                     "Сервер не подтвердил полёт после снабжения",
+                     "Server did not confirm flight after resupply"));
                }
             } else if (!this.字憂.方峒(Items.FEATHER)) {
                int var12 = 方崃(var1, Class_5bf681bc::方峺);
@@ -151,7 +167,9 @@ public final class Class_5bf681bc {
                   var1.player.networkHandler.sendPacket(new PlayerInputC2SPacket(var1.player.input.playerInput));
                   this.方峮(Class_4d1fce97.flight);
                } else {
-                  this.字憀.accept("В инвентаре нет модификатора полёта");
+                  this.字憀.accept(WardenFlyText.tr(
+                     "В инвентаре нет модификатора полёта",
+                     "No flight modifier in inventory"));
                }
             } else {
                this.方峮(Class_4d1fce97.flight);
@@ -159,7 +177,7 @@ public final class Class_5bf681bc {
          } else if (this.字憃 == Class_4d1fce97.deposit && !this.字慻.方徻() && !方崁(var1)) {
             this.方峮(Class_4d1fce97.supplies);
          } else if (this.字憃 == Class_4d1fce97.supplies && !this.字慻.方徻() && !this.字慽.方怄(150L)) {
-            this.字憊 = "Перехожу к снабжению";
+            this.setStatus("Перехожу к снабжению", "Moving to resupply");
          } else {
             if (this.字慾.方怃(200L)) {
                this.字慼.clear();
@@ -184,7 +202,9 @@ public final class Class_5bf681bc {
                   Vec3d var11 = Class_29e291c2.方徫(var10.contract(0.05), var1.player.getEyePos());
                   if (!this.字慻.方徻()) {
                      this.字憇 = Class_b8cd39f2.方徚(var1, this.字憈, var1.player.getEntityPos(), var7);
-                     this.字憊 = "Подлетаю к сундуку «".concat(String.valueOf(var5)).concat("»");
+                     this.setStatus(
+                        "Подлетаю к сундуку «" + var5 + "»",
+                        "Flying to chest \"" + var5 + "\"");
                      if (var1.player.getEyePos().squaredDistanceTo(var11) > var7 * var7) {
                         return;
                      }
@@ -206,12 +226,18 @@ public final class Class_5bf681bc {
                         this.方峲(var1);
                      }
                   } else {
-                     this.字憊 = "Жду ответ сундука «".concat(String.valueOf(var5)).concat("»");
+                     this.setStatus(
+                        "Жду ответ сундука «" + var5 + "»",
+                        "Waiting for chest \"" + var5 + "\" response");
                   }
                } else {
-                  this.字憊 = "Ищу сундук с табличкой «".concat(String.valueOf(var5)).concat("»");
+                  this.setStatus(
+                     "Ищу сундук с табличкой «" + var5 + "»",
+                     "Searching for chest with sign \"" + var5 + "\"");
                   if (this.字慽.方怄(5000L)) {
-                     this.字憀.accept("Не найден сундук с табличкой «".concat(String.valueOf(var5)).concat("»"));
+                     this.字憀.accept(WardenFlyText.tr(
+                        "Не найден сундук с табличкой «" + var5 + "»",
+                        "Chest with sign \"" + var5 + "\" not found"));
                   }
                }
             }
@@ -224,7 +250,7 @@ public final class Class_5bf681bc {
    public void 方峲(MinecraftClient var1) {
       ScreenHandler var2 = var1.player.currentScreenHandler;
       int var3 = this.字慻.方徾();
-      this.字憊 = "Складываю добычу в сундук";
+      this.setStatus("Складываю добычу в сундук", "Depositing loot into chest");
 
       for (int var4 = var3; var4 < var2.slots.size(); var4++) {
          ItemStack var5 = var2.getSlot(var4).getStack();
@@ -234,7 +260,9 @@ public final class Class_5bf681bc {
                return;
             }
 
-            this.字憀.accept("Сундук для добычи заполнен; предметы оставлены в инвентаре");
+            this.字憀.accept(WardenFlyText.tr(
+               "Сундук для добычи заполнен; предметы оставлены в инвентаре",
+               "Loot chest is full; items left in inventory"));
             return;
          }
       }
@@ -261,12 +289,14 @@ public final class Class_5bf681bc {
       int var3 = this.字慻.方徾();
       int var4 = 方峽(var1, var2, var3, var2.slots.size());
       if (var4 >= 0) {
-         this.字憊 = "Складываю элитры и модификаторы в снабжение";
+         this.setStatus("Складываю элитры и модификаторы в снабжение", "Storing elytra and modifiers in supply");
          if (方峻(var2, var3, var2.getSlot(var4).getStack())) {
             this.字慻.方忂(var1, var4);
             return true;
          } else {
-            this.字憀.accept("Сундук снабжения заполнен; лишние элитры и модификаторы оставлены в инвентаре");
+            this.字憀.accept(WardenFlyText.tr(
+               "Сундук снабжения заполнен; лишние элитры и модификаторы оставлены в инвентаре",
+               "Supply chest is full; extra elytra and modifiers left in inventory"));
             return true;
          }
       } else {
@@ -278,16 +308,20 @@ public final class Class_5bf681bc {
       boolean var2 = 方峿(var1);
       Predicate<ItemStack> var3 = !var2 ? Class_5bf681bc::方峺 : Class_5bf681bc::方崂;
       int var4 = 方峼(var1.player.currentScreenHandler, 0, this.字慻.方徾(), var3);
-      this.字憊 = !var2 ? "Беру модификатор полёта" : "Беру элитры из снабжения";
+      this.setStatus(
+         !var2 ? "Беру модификатор полёта" : "Беру элитры из снабжения",
+         !var2 ? "Taking flight modifier" : "Taking elytra from supply");
       if (var4 >= 0) {
          this.字慻.方忂(var1, var4);
       } else {
-         this.字憀.accept(!var2 ? "В сундуке снабжения нет модификатора полёта" : "В сундуке снабжения нет исправных элитр");
+         this.字憀.accept(!var2
+            ? WardenFlyText.tr("В сундуке снабжения нет модификатора полёта", "No flight modifier in supply chest")
+            : WardenFlyText.tr("В сундуке снабжения нет исправных элитр", "No usable elytra in supply chest"));
       }
    }
 
    public void 方峴(MinecraftClient var1) {
-      this.字憊 = "Надеваю элитры";
+      this.setStatus("Надеваю элитры", "Equipping elytra");
       if (方峷(var1)) {
          if (!this.字憅) {
             if (this.字慽.方怄(this.字憆 != 0 ? 400L : 0L)) {
@@ -314,12 +348,14 @@ public final class Class_5bf681bc {
                      this.字慽.方怈();
                   }
                } else {
-                  this.字憀.accept("В инвентаре нет исправных элитр для экипировки");
+                  this.字憀.accept(WardenFlyText.tr(
+                     "В инвентаре нет исправных элитр для экипировки",
+                     "No usable elytra in inventory to equip"));
                }
             }
          } else {
             if (this.字慽.方怄(1500L)) {
-               this.方峸(var1, "элитры не появились в слоте нагрудника");
+               this.方峸(var1, WardenFlyText.tr("элитры не появились в слоте нагрудника", "elytra did not appear in chestplate slot"));
             }
          }
       } else {
@@ -335,7 +371,9 @@ public final class Class_5bf681bc {
          this.字憅 = false;
          this.字慽.方怈();
       } else {
-         this.字憀.accept("Сервер не подтвердил надевание элитр (".concat(String.valueOf(var2)).concat(")"));
+         this.字憀.accept(WardenFlyText.tr(
+            "Сервер не подтвердил надевание элитр (" + var2 + ")",
+            "Server did not confirm equipping elytra (" + var2 + ")"));
       }
    }
 

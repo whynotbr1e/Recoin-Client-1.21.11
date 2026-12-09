@@ -65,7 +65,7 @@ public final class Class_1f7ad3e8 {
    }
 
    public static int 方帤() {
-      Text var0 = ((WardenTestPlayerListHudAccessor)MinecraftClient.getInstance().inGameHud.getPlayerListHud()).nightix$header();
+      Text var0 = ((WardenTestPlayerListHudAccessor)MinecraftClient.getInstance().inGameHud.getPlayerListHud()).warden$header();
       if (var0 != null) {
          String[] var1 = 方带(var0.getString()).split("-");
          if (var1.length >= 2) {

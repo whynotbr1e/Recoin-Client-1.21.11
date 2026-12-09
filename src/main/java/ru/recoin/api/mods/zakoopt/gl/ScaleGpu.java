@@ -19,8 +19,8 @@ import java.util.OptionalInt;
 public class ScaleGpu {
 	private final RenderPipeline UPSCALE = RenderPipeline.builder()
 			.withLocation(Identifier.of("zakoopt", "pipeline/render_scale"))
-			.withVertexShader(Identifier.of("minecraft", "core/render_scale"))
-			.withFragmentShader(Identifier.of("minecraft", "core/render_scale"))
+			.withVertexShader(Identifier.of("recoin", "core/render_scale"))
+			.withFragmentShader(Identifier.of("recoin", "core/render_scale"))
 			.withUniform("Globals", UniformType.UNIFORM_BUFFER)
 			.withSampler("InSampler")
 			.withDepthWrite(false)

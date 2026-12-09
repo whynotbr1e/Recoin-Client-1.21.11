@@ -9,11 +9,11 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(ClientPlayerEntity.class)
 public interface WardenTestClientPlayerEntityAccessor {
    @Accessor("lastYawClient")
-   float nightix$lastSentYaw();
+   float warden$lastSentYaw();
 
    @Accessor("lastPitchClient")
-   float nightix$lastSentPitch();
+   float warden$lastSentPitch();
 
    @Invoker("applyMovementSpeedFactors")
-   Vec2f nightix$modifyInput(Vec2f input);
+   Vec2f warden$modifyInput(Vec2f input);
 }

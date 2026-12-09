@@ -1,10 +1,17 @@
 package ru.recoin.implement.screens.menu.casino;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.ScreenRect;
+import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.texture.TextureSetup;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.MathHelper;
+import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 import ru.recoin.api.system.font.FontRenderer;
 import ru.recoin.api.system.shape.ShapeProperties;
@@ -15,8 +22,10 @@ import ru.recoin.core.Main;
 import ru.recoin.implement.screens.menu.MenuDescriptionLocalizer;
 import ru.recoin.implement.screens.menu.MenuKit;
 import ru.recoin.implement.screens.menu.MenuStyle;
+import ru.recoin.mixins.DrawContextAccessor;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.time.LocalDate;
 import java.util.List;
@@ -71,9 +80,19 @@ public final class CasinoPanel {
     private static final float SPIN_SECONDS = 5.2F;
     private static final int CASES_PER_PAGE = 4;
 
+    private static final String[] TAB_KEYS = buildKeys("tab:", GAMES_RU.length);
+    private static final String[] HORSE_KEYS = buildKeys("horse:", HORSE_NAMES.length);
+    private static final String[] MULT_KEYS = buildKeys("mult:", MULTIPLIERS.length);
+    private static final String[] CASE_KEYS = buildKeys("case:", CasinoItems.CASES.size());
+    private static final String[] MULT_LABELS = buildMultLabels();
+    private static final List<String> INV_KEYS = new ArrayList<>();
+    private static final List<String> TGT_KEYS = new ArrayList<>();
+
     private final Random random = new Random();
     private final Map<String, Rect> buttons = new LinkedHashMap<>();
     private final Map<String, Float> hover = new LinkedHashMap<>();
+    private long cachedAboveFrom = -1L;
+    private List<CasinoItems.CasinoItem> cachedAbove = List.of();
     private Rect panel;
     private final MenuStyle.PageFade pageFade = new MenuStyle.PageFade();
     private int game;
@@ -175,10 +194,11 @@ public final class CasinoPanel {
         float tabW = (tabs.width - 4) / games.length;
         for (int i = 0; i < games.length; i++) {
             Rect tab = new Rect(tabs.x + 2 + i * tabW, tabs.y + 2, tabW, tabs.height - 4);
-            buttons.put("tab:" + i, tab);
+            String tabKey = TAB_KEYS[i];
+            buttons.put(tabKey, tab);
             boolean selected = game == i;
             if (selected) MenuStyle.fill(matrix, tab.x, tab.y, tab.width, tab.height, 11, YELLOW);
-            else drawHover(matrix, "tab:" + i, tab, mouseX, mouseY, 11);
+            else drawHover(matrix, tabKey, tab, mouseX, mouseY, 11);
             String label = games[i] + (i == NEW_YEAR_TAB || i == ECLIPSE_TAB ? " " + CasinoWallet.spinsLeft() + "/" + CasinoWallet.DAILY_SPINS
                     : i == STORE && !CasinoWallet.inventory().isEmpty() ? " " + CasinoWallet.inventory().size() : "");
             centered(matrix, medium(9.0F), fit(label, tab.width - 6, 9.0F), tab.x + tab.width / 2, tab.y + tab.height / 2,
@@ -255,11 +275,12 @@ public final class CasinoPanel {
         for (int i = 0; i < 5; i++) {
             float ly = top + i * (laneH + laneGap);
             Rect lane = new Rect(area.x + 10, ly, area.width - 20, laneH);
-            buttons.put("horse:" + i, lane);
+            String horseKey = HORSE_KEYS[i];
+            buttons.put(horseKey, lane);
             boolean picked = horse == i;
             MenuStyle.fill(matrix, lane.x, lane.y, lane.width, lane.height, 6, picked ? ColorUtil.multAlpha(HORSE_COLORS[i], 0.14F) : CELL_BG);
             if (picked) MenuStyle.outline(matrix, lane.x, lane.y, lane.width, lane.height, 6, 0.9F, YELLOW);
-            else if (!busy()) drawHover(matrix, "horse:" + i, lane, mouseX, mouseY, 6);
+            else if (!busy()) drawHover(matrix, horseKey, lane, mouseX, mouseY, 6);
             float cy = ly + laneH / 2;
             MenuStyle.fill(matrix, lane.x + 6, cy - 7, 14, 14, 4, ColorUtil.multAlpha(HORSE_COLORS[i], 0.22F));
             centered(matrix, medium(8), String.valueOf(i + 1), lane.x + 13, cy, HORSE_COLORS[i]);
@@ -394,12 +415,13 @@ public final class CasinoPanel {
             CasinoItems.Case box = CasinoItems.CASES.get(i);
             int tone = box.items().get(box.items().size() - 1).color();
             Rect r = new Rect(rowX + slot * (tileW + 6), tileY, tileW, tileH);
-            buttons.put("case:" + i, r);
+            String caseKey = CASE_KEYS[i];
+            buttons.put(caseKey, r);
             boolean picked = selectedCase == i;
             MenuStyle.fill(matrix, r.x, r.y, r.width, r.height, 6, CELL_BG);
             MenuStyle.gradient(matrix, r.x, r.y, r.width, r.height, 6, ColorUtil.multAlpha(tone, 0.0F), ColorUtil.multAlpha(tone, picked ? 0.2F : 0.09F));
             MenuStyle.outline(matrix, r.x, r.y, r.width, r.height, 6, picked ? 1.0F : 0.6F, picked ? YELLOW : LINE);
-            if (!picked && !busy()) drawHover(matrix, "case:" + i, r, mouseX, mouseY, 6);
+            if (!picked && !busy()) drawHover(matrix, caseKey, r, mouseX, mouseY, 6);
             float iconCy = r.y + 24;
             glow(matrix, r.x + r.width / 2, iconCy, 20, tone);
             bigItem(context, box.icon(), r.x + r.width / 2, iconCy, 2.0F);
@@ -489,7 +511,7 @@ public final class CasinoPanel {
             if (index >= inv.size()) break;
             Rect r = new Rect(grid.x + (slot % cols) * (cellW + gap), grid.y + (slot / cols) * (cellH + gap), cellW, cellH);
             CasinoItems.CasinoItem item = CasinoItems.byId(inv.get(index));
-            itemCell(context, matrix, "inv:" + index, item, r, index == selectedInv, mouseX, mouseY, shortFormat(item.value()));
+            itemCell(context, matrix, indexedKey(INV_KEYS, "inv:", index), item, r, index == selectedInv, mouseX, mouseY, shortFormat(item.value()));
         }
 
         sectionTitle(matrix, area.x + 10, area.y + 13, hovered != null ? hoverText(hovered)
@@ -530,7 +552,7 @@ public final class CasinoPanel {
         CasinoItems.CasinoItem from = upgrading ? upgradeFrom
                 : !balanceMode && selectedInv >= 0 ? CasinoItems.byId(inv.get(selectedInv)) : null;
         long fromValue = upgradeSourceValue(from);
-        targets = fromValue > 0 ? CasinoItems.above(fromValue) : List.of();
+        targets = fromValue > 0 ? aboveCached(fromValue) : List.of();
         CasinoItems.CasinoItem to = upgradeTarget;
         if (to == null) for (CasinoItems.CasinoItem t : targets) if (t.id().equals(targetId)) to = t;
         if (to == null) targetId = null;
@@ -579,15 +601,11 @@ public final class CasinoPanel {
         } else {
             placeholder(matrix, rcx, iconCy, true, fromValue > 0 ? MenuKit.tr("Выбери цель или множитель", "Pick a target or multiplier") : MenuKit.tr("Сначала выбери, что ставить", "Choose what to bet first"));
         }
-        String[] multKeys = new String[MULTIPLIERS.length];
-        String[] multLabels = new String[MULTIPLIERS.length];
         int activeMult = -1;
         for (int i = 0; i < MULTIPLIERS.length; i++) {
-            multKeys[i] = "mult:" + i;
-            multLabels[i] = "×" + trim(MULTIPLIERS[i]);
             if (to != null && fromValue > 0 && to == pickByMultiplier(fromValue, MULTIPLIERS[i])) activeMult = i;
         }
-        segment(matrix, multKeys, multLabels, activeMult,
+        segment(matrix, MULT_KEYS, MULT_LABELS, activeMult,
                 new Rect(rightCard.x + 10, rightCard.y + topH - 21, rightCard.width - 20, 14), !busy() && fromValue > 0, mouseX, mouseY);
 
         drawGauge(matrix, area.x + area.width / 2, area.y + topH / 2, topH / 2 - 1, chance, done);
@@ -634,22 +652,28 @@ public final class CasinoPanel {
             arc(matrix, cx, cy, ring, 180.0F, 180.0F + half, 7.0F, FLAME, YELLOW);
         }
         int ticks = 60;
+        DrawContext context = Render2DUtil.getActiveContext();
+        Matrix4f m = matrix.peek().getPositionMatrix();
+        QuadMesh ticksMesh = new QuadMesh(ticks);
         for (int k = 0; k < ticks; k++) {
             float a = k / (float) ticks * MathHelper.TAU;
             float d = ring - 11;
             float s = k % 5 == 0 ? 1.6F : 1.0F;
-            MenuStyle.fill(matrix, cx + MathHelper.cos(a) * d - s / 2, cy + MathHelper.sin(a) * d - s / 2, s, s, s / 2, 0x2AFFFFFF);
+            ticksMesh.rect(m, cx + MathHelper.cos(a) * d - s / 2, cy + MathHelper.sin(a) * d - s / 2, s, s, 0x2AFFFFFF);
         }
+        ticksMesh.submit(context);
         float inner = ring - 16;
         MenuStyle.fill(matrix, cx - inner, cy - inner, inner * 2, inner * 2, inner, WELL);
 
         int arrowColor = done ? (upgradeWin ? GREEN : RED) : YELLOW;
         float rad = (90.0F + upgradeAngle()) * MathHelper.RADIANS_PER_DEGREE;
         float cos = MathHelper.cos(rad), sin = MathHelper.sin(rad);
-        for (float d = ring - 15; d < ring + 2; d += 1.0F) {
-            float w = 1.4F + (ring + 2 - d) * 0.1F;
-            MenuStyle.fill(matrix, cx + cos * d - w / 2, cy + sin * d - w / 2, w, w, w / 2, arrowColor);
-        }
+        float d0 = ring - 15.0F;
+        float d1 = ring + 2.0F;
+        QuadMesh arrowMesh = new QuadMesh(3);
+        arrowMesh.segmentAA(m, cx + cos * d0, cy + sin * d0, cx + cos * d1, cy + sin * d1,
+                (1.4F + 17.0F * 0.1F) * 0.5F, 0.7F, arrowColor, 0.75F);
+        arrowMesh.submit(context);
 
         if (done) {
             centered(matrix, medium(11), upgradeWin ? MenuKit.tr("УСПЕХ", "WIN") : MenuKit.tr("МИМО", "MISS"), cx, cy - 4, upgradeWin ? GREEN : RED);
@@ -661,8 +685,16 @@ public final class CasinoPanel {
         centered(matrix, font(6.5F), MenuKit.tr("шанс", "chance"), cx, cy + 13, MenuStyle.MUTED);
     }
 
+    private List<CasinoItems.CasinoItem> aboveCached(long fromValue) {
+        if (fromValue != cachedAboveFrom) {
+            cachedAboveFrom = fromValue;
+            cachedAbove = CasinoItems.above(fromValue);
+        }
+        return cachedAbove;
+    }
+
     private CasinoItems.CasinoItem pickByMultiplier(long fromValue, float multiplier) {
-        List<CasinoItems.CasinoItem> list = CasinoItems.above(fromValue);
+        List<CasinoItems.CasinoItem> list = aboveCached(fromValue);
         if (list.isEmpty()) return null;
         double want = fromValue * (double) multiplier;
         for (CasinoItems.CasinoItem item : list) if (item.value() >= want) return item;
@@ -788,12 +820,14 @@ public final class CasinoPanel {
         int pages = Math.max(1, (items.size() + perPage - 1) / perPage);
         page = MathHelper.clamp(page, 0, pages - 1);
         pager(matrix, prefix, page, pages, box.x + box.width - 6, box.y + 11, mouseX, mouseY);
+        List<String> keyPool = prefix.equals("inv:") ? INV_KEYS : prefix.equals("tgt:") ? TGT_KEYS : null;
         for (int slot = 0; slot < perPage; slot++) {
             int index = page * perPage + slot;
             if (index >= items.size()) break;
             Rect r = new Rect(grid.x + (slot % cols) * (cellW + gap), grid.y + (slot / cols) * (cellH + gap), cellW, cellH);
             CasinoItems.CasinoItem item = items.get(index);
-            itemCell(context, matrix, prefix + index, item, r, index == selected, mouseX, mouseY, shortFormat(item.value()));
+            String key = keyPool != null ? indexedKey(keyPool, prefix, index) : prefix + index;
+            itemCell(context, matrix, key, item, r, index == selected, mouseX, mouseY, shortFormat(item.value()));
         }
         return page;
     }
@@ -975,11 +1009,12 @@ public final class CasinoPanel {
             context.disableScissor();
             scissor.pop();
         }
-        for (int k = 0; k < 10; k++) {
-            float a = 0.6F * (1.0F - k / 10.0F);
-            MenuStyle.fill(matrix, window.x + k * 2, window.y, 2, window.height, 0, ColorUtil.multAlpha(WELL, a));
-            MenuStyle.fill(matrix, window.x + window.width - (k + 1) * 2, window.y, 2, window.height, 0, ColorUtil.multAlpha(WELL, a));
-        }
+        int edgeFade = ColorUtil.multAlpha(WELL, 0.6F);
+        int clearFade = WELL & 0x00FFFFFF;
+        ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, window.x, window.y, 20.0F, window.height)
+                .color(edgeFade, edgeFade, clearFade, clearFade).build());
+        ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, window.x + window.width - 20.0F, window.y, 20.0F, window.height)
+                .color(clearFade, clearFade, edgeFade, edgeFade).build());
         MenuStyle.fill(matrix, centerX - 0.75F, stripY + 2, 1.5F, stripH - 4, 0.75F, YELLOW);
         chevron(matrix, centerX, stripY + 3, 8, 4, 2.0F, false, YELLOW);
         chevron(matrix, centerX, stripY + stripH - 3, 8, 4, 2.0F, true, YELLOW);
@@ -1009,11 +1044,13 @@ public final class CasinoPanel {
         float scroll = rocketRunning ? (System.nanoTime() - rocketStart) / 1.0E9F * 26.0F : duration * 26.0F;
         var scissor = Main.getInstance().getScissorManager();
         scissor.push(matrix.peek().getPositionMatrix(), graph.x, graph.y, graph.width, graph.height);
+        Matrix4f m = matrix.peek().getPositionMatrix();
+        QuadMesh bgMesh = new QuadMesh(29);
         float spacing = graph.height / 4.0F;
         for (int i = 0; i < 5; i++) {
             float gy = graph.y + (i * spacing + scroll) % (spacing * 5) - spacing * 0.5F;
             if (gy > graph.y + 2 && gy < graph.y + graph.height - 2) {
-                MenuStyle.fill(matrix, graph.x + 6, gy, graph.width - 12, 0.6F, 0.3F, 0x10FFFFFF);
+                bgMesh.rect(m, graph.x + 6, gy, graph.width - 12, 0.6F, 0x10FFFFFF);
             }
         }
         for (int k = 0; k < 24; k++) {
@@ -1021,8 +1058,9 @@ public final class CasinoPanel {
             float speed = 0.6F + (k * 0.37F) % 1.0F;
             float sy = graph.y + (k * 53.7F + scroll * speed * 1.6F) % graph.height;
             float size = speed > 1.2F ? 1.4F : 0.9F;
-            MenuStyle.fill(matrix, sx, sy, size, size, size / 2, ColorUtil.multAlpha(0xFFFFFFFF, 0.08F + speed * 0.08F));
+            bgMesh.rect(m, sx, sy, size, size, ColorUtil.multAlpha(0xFFFFFFFF, 0.08F + speed * 0.08F));
         }
+        bgMesh.submit(context);
         scissor.pop();
         float top = Math.max(2.0F, shown * 1.15F);
         boolean lost = rocketCrashed && rocketCashed <= 0.0F;
@@ -1032,20 +1070,21 @@ public final class CasinoPanel {
         float innerW = graph.width - 30, innerH = graph.height - 26;
         float lastX = headX, lastY = headY;
         int steps = 90;
-        for (int s = 1; s <= steps && duration > 0.01F; s++) {
-            float tt = duration * s / steps;
-            float m = (float) Math.exp(tt * 0.18F);
-            float px = graph.x + 8 + innerW * tt / span;
-            float py = graph.y + graph.height - 8 - (m - 1.0F) / (top - 1.0F) * innerH;
-            float dx = px - lastX, dy = py - lastY;
-            int pieces = Math.max(1, (int) (Math.sqrt(dx * dx + dy * dy) / 1.4F));
-            for (int k = 0; k < pieces; k++) {
-                float ix = lastX + dx * k / pieces, iy = lastY + dy * k / pieces;
-                MenuStyle.fill(matrix, ix - 1.1F, iy - 1.1F, 2.2F, 2.2F, 1.1F, lineColor);
-                MenuStyle.fill(matrix, ix - 0.5F, iy, 1.0F, graph.y + graph.height - 8 - iy, 0, ColorUtil.multAlpha(lineColor, 0.05F));
+        if (duration > 0.01F) {
+            QuadMesh curveMesh = new QuadMesh(steps * 4);
+            int fillTop = ColorUtil.multAlpha(lineColor, 0.07F);
+            int fillBottom = ColorUtil.multAlpha(lineColor, 0.01F);
+            for (int s = 1; s <= steps; s++) {
+                float tt = duration * s / steps;
+                float mVal = (float) Math.exp(tt * 0.18F);
+                float px = graph.x + 8 + innerW * tt / span;
+                float py = graph.y + graph.height - 8 - (mVal - 1.0F) / (top - 1.0F) * innerH;
+                curveMesh.quad(m, lastX, lastY, lastX, headY, px, headY, px, py, fillTop, fillBottom, fillBottom, fillTop);
+                curveMesh.segmentAA(m, lastX, lastY, px, py, 1.1F, 1.1F, lineColor, 0.7F);
+                lastX = px;
+                lastY = py;
             }
-            lastX = px;
-            lastY = py;
+            curveMesh.submit(context);
         }
         if (!lost) {
             if (rocketRunning) {
@@ -1055,11 +1094,13 @@ public final class CasinoPanel {
             }
             Render2DUtil.onRender(context);
             context.drawItem(new ItemStack(Items.FIREWORK_ROCKET), Math.round(lastX - 4), Math.round(lastY - 14));
-        } else if (lost) {
+        } else {
+            QuadMesh burstMesh = new QuadMesh(8);
             for (int k = 0; k < 8; k++) {
                 float a = k * MathHelper.TAU / 8;
-                MenuStyle.fill(matrix, lastX + MathHelper.cos(a) * 7 - 1.5F, lastY + MathHelper.sin(a) * 7 - 1.5F, 3, 3, 1.5F, RED);
+                burstMesh.rect(m, lastX + MathHelper.cos(a) * 7 - 1.5F, lastY + MathHelper.sin(a) * 7 - 1.5F, 3, 3, RED);
             }
+            burstMesh.submit(context);
         }
 
         centered(matrix, medium(24), "×" + two(shown), graph.x + graph.width / 2, graph.y + graph.height / 2 - 6, lineColor);
@@ -1158,7 +1199,7 @@ public final class CasinoPanel {
                     CasinoItems.CasinoItem pick = fromValue > 0 ? pickByMultiplier(fromValue, MULTIPLIERS[Integer.parseInt(key.substring(5))]) : null;
                     if (pick != null) {
                         targetId = pick.id();
-                        int index = CasinoItems.above(fromValue).indexOf(pick);
+                        int index = aboveCached(fromValue).indexOf(pick);
                         targetPage = Math.max(0, index) / Math.max(1, targetPerPage);
                     }
                 }
@@ -1242,17 +1283,45 @@ public final class CasinoPanel {
     }
 
     private void chevron(MatrixStack matrix, float cx, float cy, float w, float h, float t, boolean up, int color) {
+        DrawContext context = Render2DUtil.getActiveContext();
+        if (context == null) return;
         float tipY = up ? cy - h / 2 : cy + h / 2;
         float baseY = up ? cy + h / 2 : cy - h / 2;
-        float length = (float) Math.hypot(w / 2, h);
-        int steps = Math.max(2, (int) (length / (t * 0.3F)));
-        for (int i = 0; i <= steps; i++) {
-            float k = i / (float) steps;
-            float py = tipY + (baseY - tipY) * k;
-            float dx = w / 2 * k;
-            MenuStyle.fill(matrix, cx - dx - t / 2, py - t / 2, t, t, t * 0.25F, color);
-            MenuStyle.fill(matrix, cx + dx - t / 2, py - t / 2, t, t, t * 0.25F, color);
-        }
+        float dx = w * 0.5F;
+        float dy = baseY - tipY;
+        float len = (float) Math.hypot(dx, dy);
+        if (len < 0.001F || dx < 0.001F) return;
+        float ht = t * 0.5F;
+        float sign = dy >= 0.0F ? 1.0F : -1.0F;
+        float tipOffset = ht * (len / dx);
+        float apexOutY = tipY - sign * tipOffset;
+        float apexInY = tipY + sign * tipOffset;
+        float nx = -sign * (dy / len);
+        float ny = sign * (-dx / len);
+        float leftOutX = cx - dx + nx * ht, leftOutY = baseY + ny * ht;
+        float leftInX = cx - dx - nx * ht, leftInY = baseY - ny * ht;
+        float rightOutX = cx + dx - nx * ht, rightOutY = baseY + ny * ht;
+        float rightInX = cx + dx + nx * ht, rightInY = baseY - ny * ht;
+        int solid = Render2DUtil.applyRenderAlpha(color);
+        if ((solid >>> 24) == 0) return;
+        int clear = solid & 0x00FFFFFF;
+        float aa = 0.75F;
+        Matrix4f m = matrix.peek().getPositionMatrix();
+        QuadMesh mesh = new QuadMesh(6);
+        mesh.quad(m, cx, apexOutY, leftOutX, leftOutY, leftInX, leftInY, cx, apexInY, solid, solid, solid, solid);
+        mesh.quad(m, cx, apexOutY, cx, apexInY, rightInX, rightInY, rightOutX, rightOutY, solid, solid, solid, solid);
+        float aaTipOffset = (ht + aa) * (len / dx);
+        float apexOutAaY = tipY - sign * aaTipOffset;
+        float apexInAaY = tipY + sign * aaTipOffset;
+        mesh.quad(m, cx, apexOutAaY, leftOutX + nx * aa, leftOutY + ny * aa, leftOutX, leftOutY, cx, apexOutY,
+                clear, clear, solid, solid);
+        mesh.quad(m, cx, apexInY, leftInX, leftInY, leftInX - nx * aa, leftInY - ny * aa, cx, apexInAaY,
+                solid, solid, clear, clear);
+        mesh.quad(m, cx, apexOutY, rightOutX, rightOutY, rightOutX - nx * aa, rightOutY + ny * aa, cx, apexOutAaY,
+                solid, solid, clear, clear);
+        mesh.quad(m, cx, apexInAaY, rightInX + nx * aa, rightInY - ny * aa, rightInX, rightInY, cx, apexInY,
+                clear, clear, solid, solid);
+        mesh.submit(context);
     }
 
     private void arc(MatrixStack matrix, float cx, float cy, float r, float start, float end, float thickness, int from, int to) {
@@ -1494,6 +1563,142 @@ public final class CasinoPanel {
                 return true;
             }
             return false;
+        }
+    }
+
+    private static String[] buildKeys(String prefix, int count) {
+        String[] keys = new String[count];
+        for (int i = 0; i < count; i++) keys[i] = prefix + i;
+        return keys;
+    }
+
+    private static String[] buildMultLabels() {
+        String[] labels = new String[MULTIPLIERS.length];
+        for (int i = 0; i < MULTIPLIERS.length; i++) labels[i] = "×" + trim(MULTIPLIERS[i]);
+        return labels;
+    }
+
+    private static String indexedKey(List<String> cache, String prefix, int index) {
+        while (cache.size() <= index) cache.add(prefix + cache.size());
+        return cache.get(index);
+    }
+
+    private static final class QuadMesh implements SimpleGuiElementRenderState {
+        private float[] coords;
+        private int[] colors;
+        private int count;
+        private float minX = Float.MAX_VALUE;
+        private float minY = Float.MAX_VALUE;
+        private float maxX = -Float.MAX_VALUE;
+        private float maxY = -Float.MAX_VALUE;
+        private ScreenRect scissor;
+
+        QuadMesh(int initialCapacity) {
+            int cap = Math.max(4, initialCapacity);
+            this.coords = new float[cap * 8];
+            this.colors = new int[cap * 4];
+        }
+
+        void rect(Matrix4f m, float x, float y, float w, float h, int color) {
+            int alphaColor = Render2DUtil.applyRenderAlpha(color);
+            if ((alphaColor >>> 24) == 0) return;
+            quad(m, x, y, x, y + h, x + w, y + h, x + w, y, alphaColor, alphaColor, alphaColor, alphaColor);
+        }
+
+        void quad(Matrix4f m, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
+                  int c0, int c1, int c2, int c3) {
+            ensure(1);
+            float sx0 = m.m00() * x0 + m.m10() * y0 + m.m30();
+            float sy0 = m.m01() * x0 + m.m11() * y0 + m.m31();
+            float sx1 = m.m00() * x1 + m.m10() * y1 + m.m30();
+            float sy1 = m.m01() * x1 + m.m11() * y1 + m.m31();
+            float sx2 = m.m00() * x2 + m.m10() * y2 + m.m30();
+            float sy2 = m.m01() * x2 + m.m11() * y2 + m.m31();
+            float sx3 = m.m00() * x3 + m.m10() * y3 + m.m30();
+            float sy3 = m.m01() * x3 + m.m11() * y3 + m.m31();
+            int base = count * 8;
+            coords[base] = sx0; coords[base + 1] = sy0;
+            coords[base + 2] = sx1; coords[base + 3] = sy1;
+            coords[base + 4] = sx2; coords[base + 5] = sy2;
+            coords[base + 6] = sx3; coords[base + 7] = sy3;
+            int cb = count * 4;
+            colors[cb] = c0; colors[cb + 1] = c1; colors[cb + 2] = c2; colors[cb + 3] = c3;
+            count++;
+            minX = Math.min(minX, Math.min(Math.min(sx0, sx1), Math.min(sx2, sx3)));
+            minY = Math.min(minY, Math.min(Math.min(sy0, sy1), Math.min(sy2, sy3)));
+            maxX = Math.max(maxX, Math.max(Math.max(sx0, sx1), Math.max(sx2, sx3)));
+            maxY = Math.max(maxY, Math.max(Math.max(sy0, sy1), Math.max(sy2, sy3)));
+        }
+
+        void segmentAA(Matrix4f m, float x0, float y0, float x1, float y1, float hw0, float hw1, int color, float aa) {
+            int solid = Render2DUtil.applyRenderAlpha(color);
+            if ((solid >>> 24) == 0) return;
+            float dx = x1 - x0;
+            float dy = y1 - y0;
+            float len = (float) Math.hypot(dx, dy);
+            if (len < 1.0E-4F) return;
+            float nx = -dy / len;
+            float ny = dx / len;
+            int clear = solid & 0x00FFFFFF;
+            float ax0 = x0 + nx * hw0, ay0 = y0 + ny * hw0;
+            float bx0 = x0 - nx * hw0, by0 = y0 - ny * hw0;
+            float ax1 = x1 + nx * hw1, ay1 = y1 + ny * hw1;
+            float bx1 = x1 - nx * hw1, by1 = y1 - ny * hw1;
+            quad(m, ax0, ay0, bx0, by0, bx1, by1, ax1, ay1, solid, solid, solid, solid);
+            quad(m, ax0 + nx * aa, ay0 + ny * aa, ax0, ay0, ax1, ay1, ax1 + nx * aa, ay1 + ny * aa, clear, solid, solid, clear);
+            quad(m, bx0, by0, bx0 - nx * aa, by0 - ny * aa, bx1 - nx * aa, by1 - ny * aa, bx1, by1, solid, clear, clear, solid);
+        }
+
+        void submit(DrawContext context) {
+            if (count == 0 || context == null) return;
+            Main main = Main.getInstance();
+            this.scissor = main == null ? null : main.getScissorManager().currentScreenRect();
+            ((DrawContextAccessor) context).recoin$getState().addSimpleElement(this);
+        }
+
+        private void ensure(int extra) {
+            int need = count + extra;
+            int cap = colors.length / 4;
+            if (need <= cap) return;
+            int next = Math.max(need, cap * 2);
+            coords = Arrays.copyOf(coords, next * 8);
+            colors = Arrays.copyOf(colors, next * 4);
+        }
+
+        @Override
+        public void setupVertices(VertexConsumer vc) {
+            for (int i = 0; i < count; i++) {
+                int b = i * 8;
+                int c = i * 4;
+                vc.vertex(coords[b], coords[b + 1], 0.0F).color(colors[c]);
+                vc.vertex(coords[b + 2], coords[b + 3], 0.0F).color(colors[c + 1]);
+                vc.vertex(coords[b + 4], coords[b + 5], 0.0F).color(colors[c + 2]);
+                vc.vertex(coords[b + 6], coords[b + 7], 0.0F).color(colors[c + 3]);
+            }
+        }
+
+        @Override
+        public RenderPipeline pipeline() {
+            return RenderPipelines.GUI;
+        }
+
+        @Override
+        public TextureSetup textureSetup() {
+            return TextureSetup.empty();
+        }
+
+        @Override
+        public ScreenRect scissorArea() {
+            return scissor;
+        }
+
+        @Override
+        public ScreenRect bounds() {
+            int left = (int) Math.floor(minX - 0.75F);
+            int top = (int) Math.floor(minY - 0.75F);
+            return new ScreenRect(left, top,
+                    Math.max(1, (int) Math.ceil(maxX + 0.75F) - left),
+                    Math.max(1, (int) Math.ceil(maxY + 0.75F) - top));
         }
     }
 

@@ -35,8 +35,8 @@ public final class TVGlassPipeline {
     private static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/tv_glass"))
-                    .withVertexShader(Identifier.of("minecraft", "core/recoin_jump_glass"))
-                    .withFragmentShader(Identifier.of("minecraft", "core/recoin_tv_glass"))
+                    .withVertexShader(Identifier.of("recoin", "core/recoin_jump_glass"))
+                    .withFragmentShader(Identifier.of("recoin", "core/recoin_tv_glass"))
                     .withVertexFormat(VertexFormats.POSITION, VertexFormat.DrawMode.QUADS)
                     .withUniform("TVGlassData", UniformType.UNIFORM_BUFFER)
                     .withSampler("SceneSampler")

@@ -16,6 +16,15 @@ public final class HudFinalPass implements QuickImports {
     private static float tickDelta;
     private static boolean rendering;
     private static final List<AbstractDraggable> dragOrder = new ArrayList<>();
+    private static final List<float[]> pendingRects = new ArrayList<>();
+
+    private static boolean overlapsPending(float left, float top, float right, float bottom) {
+        for (int i = 0; i < pendingRects.size(); i++) {
+            float[] r = pendingRects.get(i);
+            if (left < r[2] && right > r[0] && top < r[3] && bottom > r[1]) return true;
+        }
+        return false;
+    }
 
     private HudFinalPass() {
     }
@@ -82,6 +91,7 @@ public final class HudFinalPass implements QuickImports {
             }
 
             int draggablesSize = draggables.size();
+            pendingRects.clear();
             for (int i = 0; i < draggablesSize; i++) {
                 AbstractDraggable draggable = draggables.get(i);
                 boolean canDraw = false;
@@ -102,6 +112,21 @@ public final class HudFinalPass implements QuickImports {
                 float scale = (float) draggable.getScaleAnimation().getOutputValue();
                 draggable.validPosition();
                 try {
+                    float elementScale = draggable.getRenderedScale();
+                    float preWidth = draggable.getWidth() * elementScale;
+                    float preHeight = draggable.getHeight() * elementScale;
+                    float preCenterX = draggable.getX() + draggable.getWidth() / 2.0F;
+                    float preCenterY = draggable.getY() + draggable.getHeight() / 2.0F;
+                    float preLeft = preCenterX - preWidth * 0.5F - 20.0F;
+                    float preTop = preCenterY - preHeight * 0.5F - 20.0F;
+                    float preRight = preLeft + preWidth + 40.0F;
+                    float preBottom = preTop + preHeight + 40.0F;
+                    if (!pendingRects.isEmpty() && (draggable instanceof ru.recoin.implement.features.draggables.BotViews
+                            || overlapsPending(preLeft, preTop, preRight, preBottom))) {
+                        GuiRenderFlusher.flush();
+                        pendingRects.clear();
+                    }
+
                     float centerX = draggable.getX() + draggable.getWidth() / 2.0F;
                     float centerY = draggable.getY() + draggable.getHeight() / 2.0F;
                     boolean isNotification = draggable instanceof Notifications;
@@ -120,7 +145,6 @@ public final class HudFinalPass implements QuickImports {
 
                     context.getMatrices().pushMatrix();
                     context.getMatrices().translate(centerX, centerY);
-                    float elementScale = draggable.getRenderedScale();
                     context.getMatrices().scale(elementScale, elementScale);
                     context.getMatrices().translate(-centerX, -centerY);
                     Render2DUtil.setRenderAlpha(previousAlpha * scale);
@@ -134,7 +158,6 @@ public final class HudFinalPass implements QuickImports {
                         ru.recoin.api.system.font.FontRenderer.flushQueuedText(context);
                         ru.recoin.api.system.shape.implement.Rectangle.endBatch();
                         if (showShimmer) HudEditorOverlay.renderShimmer(context, draggable, false);
-                        GuiRenderFlusher.flush();
                     } finally {
                         ShapeShaderRenderer.endHudShimmer();
                         try {
@@ -147,8 +170,19 @@ public final class HudFinalPass implements QuickImports {
                             }
                         }
                     }
+                    float postWidth = draggable.getWidth() * elementScale;
+                    float postHeight = draggable.getHeight() * elementScale;
+                    float postCenterX = draggable.getX() + draggable.getWidth() / 2.0F;
+                    float postCenterY = draggable.getY() + draggable.getHeight() / 2.0F;
+                    float postLeft = postCenterX - postWidth * 0.5F - 20.0F;
+                    float postTop = postCenterY - postHeight * 0.5F - 20.0F;
+                    pendingRects.add(new float[]{postLeft, postTop, postLeft + postWidth + 40.0F, postTop + postHeight + 40.0F});
                 } catch (RuntimeException ignored) {
                 }
+            }
+            if (!pendingRects.isEmpty()) {
+                GuiRenderFlusher.flush();
+                pendingRects.clear();
             }
         } finally {
             dragOrder.clear();

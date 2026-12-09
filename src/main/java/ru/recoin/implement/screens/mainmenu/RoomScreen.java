@@ -307,7 +307,7 @@ final class RoomScreen extends Screen implements QuickImports, RecoinPostGuiScre
             case NewYearCollection.SANTA -> "model_santa";
             default -> null;
         };
-        return path == null ? null : Identifier.ofVanilla("textures/cosmetics/" + path + ".png");
+        return path == null ? null : Identifier.of("recoin", "textures/cosmetics/" + path + ".png");
     }
 
     private ItemStack stack(String id) {
@@ -956,9 +956,11 @@ final class RoomScreen extends Screen implements QuickImports, RecoinPostGuiScre
     }
 
     private Identifier entryTexture(Entry entry) {
-        if (entry.id().startsWith(PET_PREFIX)) return Identifier.ofVanilla("textures/cosmetics/pet_" + entry.id().substring(PET_PREFIX.length()) + ".png");
+        if (entry.id().startsWith(PET_PREFIX)) return Identifier.of("recoin", "textures/cosmetics/pet_" + entry.id().substring(PET_PREFIX.length()) + ".png");
         RoomDecor.Scene scene = RoomDecor.WINDOWS.get(entry.id());
-        if (scene != null) return Identifier.ofVanilla((scene.painting() ? "textures/painting/" : "textures/room/") + scene.texture() + ".png");
+        if (scene != null) return scene.painting()
+                ? Identifier.ofVanilla("textures/painting/" + scene.texture() + ".png")
+                : Identifier.of("recoin", "textures/room/" + scene.texture() + ".png");
         return frameIcon(entry.id());
     }
 

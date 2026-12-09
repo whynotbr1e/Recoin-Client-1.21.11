@@ -5,6 +5,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import ru.recoin.common.util.render.Render2DUtil;
+import ru.recoin.common.util.render.ShapeShaderRenderer;
 import ru.recoin.core.Main;
 
 /** Alpha masks from the 2x design artwork. Coordinates are texels in the shared atlas. */
@@ -37,8 +38,23 @@ public enum MenuIcon {
     }
 
     public void draw(MatrixStack matrix, float cx, float cy, int color) {
+        draw(matrix, cx, cy, 1.0F, color);
+    }
+
+    public void draw(MatrixStack matrix, float cx, float cy, float scale, int color) {
         if (glyph != null) {
-            MenuKit.icon(matrix, glyph, cx, cy, 8, color);
+            MenuKit.icon(matrix, glyph, cx, cy, 8.0F * scale, color);
+            return;
+        }
+        float drawW = width * 0.5F * scale;
+        float drawH = height * 0.5F * scale;
+        float drawX = cx - drawW * 0.5F;
+        float drawY = cy - drawH * 0.5F;
+        float u0 = x / 256.0F;
+        float v0 = y / 64.0F;
+        float u1 = (x + width) / 256.0F;
+        float v1 = (y + height) / 64.0F;
+        if (ShapeShaderRenderer.renderTexturedRect(matrix, ATLAS, drawX, drawY, drawW, drawH, u0, v0, u1, v1, color)) {
             return;
         }
         DrawContext context = Render2DUtil.getActiveContext();
@@ -52,8 +68,8 @@ public enum MenuIcon {
                 context.enableScissor(clip.getLeft(), clip.getTop(), clip.getRight(), clip.getBottom());
             }
             pose.set(transform.m00(), transform.m01(), transform.m10(), transform.m11(), transform.m30(), transform.m31());
-            pose.translate(cx - width / 4.0F, cy - height / 4.0F);
-            pose.scale(0.5F, 0.5F);
+            pose.translate(drawX, drawY);
+            pose.scale(0.5F * scale, 0.5F * scale);
             context.drawTexture(RenderPipelines.GUI_TEXTURED, ATLAS, 0, 0, x, y, width, height,
                     256, 64, Render2DUtil.applyRenderAlpha(color));
         } finally {

@@ -10,7 +10,7 @@ import java.net.URI;
 final class MenuFooter {
     private static final String DISCORD_ICON = "";
     private static final String TELEGRAM_ICON = "";
-    private static final Identifier FUNPAY_ICON = Identifier.of("minecraft", "textures/gui/menu/funpay_small.png");
+    private static final Identifier FUNPAY_ICON = Identifier.of("recoin", "textures/gui/menu/funpay_small.png");
     private static final String[] URLS = {
             "https://discord.gg/TQdJqS5w3C",
             "https://t.me/RecoinDLC",

@@ -12,12 +12,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
+import ru.recoin.mixins.wardentest.WardenTestClientCommandSourceAccessor;
 
 public final class Class_2d5260f7 {
-   public static ScheduledExecutorService 字摻 = Executors.newSingleThreadScheduledExecutor(var0 -> {
-      Thread var1 = new Thread(var0, "Nightix command typing");
-      var1.setDaemon(true);
-      return var1;
+   public static ScheduledExecutorService 字摻 = Executors.newSingleThreadScheduledExecutor(r -> {
+      Thread t = new Thread(r, "Warden command typing");
+      t.setDaemon(true);
+      return t;
    });
    public static Deque<Class_2d5260f7Support_0affd616> 字摼 = new ArrayDeque<>();
    public static long 字摽;
@@ -133,7 +135,7 @@ public final class Class_2d5260f7 {
                   char var2 = 字摿.charAt(字撁 - 1);
                   方快(var2 != ' ' ? var1.nextLong(30L, 95L) : var1.nextLong(70L, 160L));
                } else {
-                  Class_de28357d.方忥(字撀, 字摿.substring(0, 字撁));
+                  方忥(字撀, 字摿.substring(0, 字撁));
                   方快(var1.nextLong(16L, 29L));
                }
             }
@@ -153,7 +155,15 @@ public final class Class_2d5260f7 {
          var5.skip();
          ParseResults var6 = var4.parse(var5, var0.getCommandSource());
          var4.getCompletionSuggestions(var6, var3.length() + 1).thenAccept(s -> {});
-      } catch (RuntimeException var7) {
+      } catch (RuntimeException ignored) {
       }
+   }
+
+   public static int 方忥(ClientPlayNetworkHandler handler, String command) {
+      WardenTestClientCommandSourceAccessor accessor = (WardenTestClientCommandSourceAccessor) handler.getCommandSource();
+      int seq = Math.max(0, accessor.sequence());
+      accessor.sequence(seq + 1);
+      handler.sendPacket(new RequestCommandCompletionsC2SPacket(seq, "/" + command));
+      return seq;
    }
 }

@@ -1,6 +1,6 @@
 package ru.recoin.implement.features.modules.misc;
 
-import ru.recoin.common.util.britva.*;
+import ru.recoin.common.util.mining.*;
 
 import java.util.Arrays;
 import java.util.Random;

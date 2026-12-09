@@ -33,7 +33,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
 public final class JumpGlassPipeline {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_jump_glass");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_jump_glass");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/jump_glass"))

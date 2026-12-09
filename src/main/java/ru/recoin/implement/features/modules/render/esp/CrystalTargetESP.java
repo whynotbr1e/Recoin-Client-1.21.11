@@ -22,7 +22,7 @@ import ru.recoin.compat.render.GlStateManager;
 import ru.recoin.compat.render.ShaderProgramKeys;
 
 public final class CrystalTargetESP implements QuickImports {
-    private static final net.minecraft.util.Identifier NEON_GLOW = net.minecraft.util.Identifier.of("textures/neon_glow.png");
+    private static final net.minecraft.util.Identifier NEON_GLOW = net.minecraft.util.Identifier.of("recoin", "textures/neon_glow.png");
     private final HitBubblePipeline hazePipeline = new HitBubblePipeline(true);
     private static final Vector3f[] CRYSTAL_VERTICES = {
             new Vector3f(0.0F, 1.5F, 0.0F), new Vector3f(0.0F, -1.5F, 0.0F),

@@ -18,7 +18,7 @@ import ru.recoin.compat.render.GlStateManager;
 import ru.recoin.compat.render.ShaderProgramKeys;
 
 public final class Fx3D {
-    public static final Identifier GLOW = Identifier.of("minecraft", "textures/bloom.png");
+    public static final Identifier GLOW = Identifier.of("recoin", "textures/bloom.png");
     private static final Matrix4f WORK = new Matrix4f();
     private static final Quaternionf CAMERA_ROTATION = new Quaternionf();
     private static final float[][] CORNER_UV = {{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}};

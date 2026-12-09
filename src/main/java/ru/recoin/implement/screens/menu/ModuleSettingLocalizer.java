@@ -175,6 +175,7 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Anchor Cover", "Прикрытие якоря");
         LABELS.add("GUI Opacity", "Прозрачность GUI");
         LABELS.add("HUD Opacity", "Прозрачность HUD");
+        LABELS.add("HUD Roundness", "Закругленность худа");
         LABELS.add("Tag Opacity", "Прозрачность тегов");
         LABELS.add("Tag Style", "Стиль тегов");
         OPTIONS.add("Rounded Dark", "Тёмный");
@@ -678,6 +679,20 @@ public final class ModuleSettingLocalizer {
         LABELS.add("EmoteSlots", "Слоты эмоций");
         LABELS.add("Factor", "Множитель");
         LABELS.add("Farm Anarchy", "Анархия фарма");
+        LABELS.addEnOnly("Клановый склад", "Clan Storage");
+        LABELS.addEnOnly("Дом Вардена", "Warden Home");
+        LABELS.addEnOnly("Табличка припасов", "Supply Sign");
+        LABELS.addEnOnly("Табличка добычи", "Loot Sign");
+        LABELS.addEnOnly("Статус в HUD", "HUD Status");
+        LABELS.addEnOnly("Метки сундуков", "Chest Highlights");
+        DESCRIPTIONS.add("FunTime anarchy number", "Номер анархии на FunTime");
+        DESCRIPTIONS.add("Clan storage point name for /clan home", "Название точки склада для /clan home");
+        DESCRIPTIONS.add("Warden return point name for /home", "Название точки возврата для /home");
+        DESCRIPTIONS.add("Sign text on supply chest", "Текст на сундуке с экипировкой");
+        DESCRIPTIONS.add("Sign text on loot chest", "Текст на сундуке для сдачи добычи");
+        DESCRIPTIONS.add("Show chest progress and timer", "Показывать прогресс и таймер сундуков");
+        DESCRIPTIONS.add("Highlight chests with matching signs", "Подсвечивать сундуки с подходящими табличками");
+        OPTIONS.add("Warden Fly", "Warden Fly");
         LABELS.add("Frame Distortion", "Искажение кадра");
         LABELS.add("Frame Width", "Ширина рамки");
         LABELS.add("FreeLook", "Свободный обзор");
@@ -993,7 +1008,6 @@ public final class ModuleSettingLocalizer {
         OPTIONS.add("Static", "Статичный");
         OPTIONS.add("Chest", "Сундук");
         OPTIONS.add("Dance", "Танец");
-        OPTIONS.add("Ultra", "Ультра");
         OPTIONS.add("Theme Color", "Цвет темы");
         OPTIONS.add("Chains", "Цепи");
         OPTIONS.add("Quarter", "Четверть");
@@ -1186,7 +1200,7 @@ public final class ModuleSettingLocalizer {
         OPTIONS.addRuOnly("Cin", "Цин");
         OPTIONS.addRuOnly("Tutu", "Туту");
         OPTIONS.addRuOnly("Bubbles", "Пузырьки");
-        OPTIONS.addRuOnly("Celestial", "Целестиал");
+        OPTIONS.addRuOnly("Classic", "Классик");
         OPTIONS.addRuOnly("Slide", "Скольжение");
         OPTIONS.addRuOnly("Droplet", "Капля");
         OPTIONS.addRuOnly("Heavy", "Тяжёлый");

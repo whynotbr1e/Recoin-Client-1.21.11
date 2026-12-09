@@ -47,7 +47,7 @@ import ru.recoin.implement.events.packet.PacketEvent;
 import ru.recoin.implement.events.player.AttackEvent;
 
 public class TargetHud extends AbstractDraggable {
-    public static final Identifier BLOOM_TEXTURE =Identifier.of("textures/particles/bloom/bloom_small.png");
+    public static final Identifier BLOOM_TEXTURE =Identifier.of("recoin", "textures/particles/bloom/bloom_small.png");
     public static final RenderPipeline BLOOM_PIPELINE =RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.POSITION_TEX_COLOR_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/target_hud_bloom"))

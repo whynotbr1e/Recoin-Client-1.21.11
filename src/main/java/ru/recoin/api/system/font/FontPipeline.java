@@ -48,9 +48,9 @@ import ru.recoin.implement.screens.menu.MenuScreen;
 
 public class FontPipeline {
     private static final Identifier PIPELINE_ID = Identifier.of("recoin", "pipeline/msdf");
-    private static final Identifier SHADER_ID = Identifier.of("minecraft", "core/msdf");
+    private static final Identifier SHADER_ID = Identifier.of("recoin", "core/msdf");
     private static final Identifier GUI_PIPELINE_ID = Identifier.of("recoin", "pipeline/msdf_gui");
-    private static final Identifier GUI_SHADER_ID = Identifier.of("minecraft", "core/msdf_gui");
+    private static final Identifier GUI_SHADER_ID = Identifier.of("recoin", "core/msdf_gui");
     private static final float FIXED_GUI_SCALE = 2.0F;
     private static final int MAX_CHARS = 256;
     private static final int BUFFER_SIZE = 64 + MAX_CHARS * 64;
@@ -131,7 +131,8 @@ public class FontPipeline {
     }
 
     private static String readLoadingShader(String path) throws IOException {
-        try (InputStream stream = FontPipeline.class.getResourceAsStream("/assets/minecraft/shaders/" + path)) {
+        String namespace = path.startsWith("include/") ? "minecraft" : "recoin";
+        try (InputStream stream = FontPipeline.class.getResourceAsStream("/assets/" + namespace + "/shaders/" + path)) {
             if (stream == null) throw new IOException("Missing loading font shader: " + path);
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
@@ -153,28 +154,41 @@ public class FontPipeline {
     private float currentOutlineWidth;
     private int currentOutlineColor;
     private final List<GuiTextBatch> guiTextBatches = new ArrayList<>();
+    private final List<GuiTextBatch> guiTextBatchPool = new ArrayList<>();
     private final GuiGlyphBuffer queuedCharScratch = new GuiGlyphBuffer();
     private final Vector2f queuedGlyphP0 = new Vector2f();
     private final Vector2f queuedGlyphP1 = new Vector2f();
     private final Vector2f queuedGlyphP2 = new Vector2f();
     private final Vector2f queuedGlyphP3 = new Vector2f();
+    private final FormatResult formatScratch = new FormatResult();
 
     private record CharData(float x, float y, float width, float height, float u0, float v0, float u1, float v1,
                             int color, float rotation, float pivotX, float pivotY, float glyphScale) {
     }
 
     private static final class GuiTextBatch {
-        private final Identifier texture;
-        private final ScreenRect scissor;
-        private final GuiGlyphBuffer chars = new GuiGlyphBuffer();
+        private Identifier texture;
+        private ScreenRect scissor;
+        private final GuiGlyphBuffer chars = new GuiGlyphBuffer(256);
         private float minX = Float.MAX_VALUE;
         private float minY = Float.MAX_VALUE;
         private float maxX = -Float.MAX_VALUE;
         private float maxY = -Float.MAX_VALUE;
 
-        private GuiTextBatch(Identifier texture, ScreenRect scissor) {
+        private void reset(Identifier texture, ScreenRect scissor) {
             this.texture = texture;
             this.scissor = scissor;
+            this.chars.clear();
+            this.minX = Float.MAX_VALUE;
+            this.minY = Float.MAX_VALUE;
+            this.maxX = -Float.MAX_VALUE;
+            this.maxY = -Float.MAX_VALUE;
+        }
+
+        private void release() {
+            this.texture = null;
+            this.scissor = null;
+            this.chars.clear();
         }
 
         private void add(GuiGlyphBuffer newChars, float minX, float minY, float maxX, float maxY) {
@@ -263,6 +277,7 @@ public class FontPipeline {
     void close() {
         charBatch.clear();
         guiTextBatches.clear();
+        guiTextBatchPool.clear();
         currentAtlas = null;
         if (uniformBuffer != null) {
             uniformBuffer.close();
@@ -304,19 +319,34 @@ public class FontPipeline {
         int currentColor = color;
         int prevCodePoint = -1;
         var matrices = context.getMatrices();
+        boolean affine = matrices.m01() == 0.0F && matrices.m10() == 0.0F;
+        float m00 = matrices.m00(), m11 = matrices.m11(), m20 = matrices.m20(), m21 = matrices.m21();
+        boolean hasFormatting = text.indexOf('\u00A7') >= 0 || text.indexOf('&') >= 0
+                || text.indexOf('\uFFFD') >= 0 || text.indexOf('\u23CF') >= 0 || text.indexOf('\u0412') >= 0;
         float minX = Float.MAX_VALUE;
         float minY = Float.MAX_VALUE;
         float maxX = -Float.MAX_VALUE;
         float maxY = -Float.MAX_VALUE;
 
-        for (int i = 0; i < text.length(); ) {
-            int codePoint = text.codePointAt(i);
-            int charCount = Character.charCount(codePoint);
-            FormatResult format = readFormat(text, i, charCount, color);
-            if (format.consumed > 0) {
-                if (format.hasColor) currentColor = format.color;
-                i += format.consumed;
-                continue;
+        int len = text.length();
+        for (int i = 0; i < len; ) {
+            char ch = text.charAt(i);
+            int codePoint;
+            int charCount;
+            if (!Character.isHighSurrogate(ch)) {
+                codePoint = ch;
+                charCount = 1;
+            } else {
+                codePoint = text.codePointAt(i);
+                charCount = Character.charCount(codePoint);
+            }
+            if (hasFormatting) {
+                FormatResult format = readFormat(text, i, charCount, color);
+                if (format.consumed > 0) {
+                    if (format.hasColor) currentColor = format.color;
+                    i += format.consumed;
+                    continue;
+                }
             }
 
             if (codePoint == '\n') {
@@ -343,34 +373,49 @@ public class FontPipeline {
             cursorX += atlas.getKerning(prevCodePoint, codePoint) * scale;
             prevCodePoint = codePoint;
             float yOffset = glyph.yOffset * scale + (syntheticUnderscore ? size * 0.35F : 0.0F);
-            Vector2f p0 = matrices.transformPosition(cursorX + glyph.xOffset * scale,
-                    cursorY + yOffset, queuedGlyphP0);
-            Vector2f p1 = matrices.transformPosition(cursorX + glyph.xOffset * scale,
-                    cursorY + yOffset + glyph.height * scale, queuedGlyphP1);
-            Vector2f p2 = matrices.transformPosition(cursorX + glyph.xOffset * scale + glyph.width * scale,
-                    cursorY + yOffset + glyph.height * scale, queuedGlyphP2);
-            Vector2f p3 = matrices.transformPosition(cursorX + glyph.xOffset * scale + glyph.width * scale,
-                    cursorY + yOffset, queuedGlyphP3);
             if (glyph.width > 0 && glyph.height > 0) {
-                chars.add(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y,
-                        glyph.u0, glyph.v0, glyph.u1, glyph.v1, currentColor, pxRange);
-                minX = Math.min(minX, Math.min(Math.min(p0.x, p1.x), Math.min(p2.x, p3.x)));
-                minY = Math.min(minY, Math.min(Math.min(p0.y, p1.y), Math.min(p2.y, p3.y)));
-                maxX = Math.max(maxX, Math.max(Math.max(p0.x, p1.x), Math.max(p2.x, p3.x)));
-                maxY = Math.max(maxY, Math.max(Math.max(p0.y, p1.y), Math.max(p2.y, p3.y)));
+                float gx0 = cursorX + glyph.xOffset * scale;
+                float gy0 = cursorY + yOffset;
+                float gx1 = gx0 + glyph.width * scale;
+                float gy1 = gy0 + glyph.height * scale;
+                if (affine) {
+                    float ax = gx0 * m00 + m20;
+                    float ay = gy0 * m11 + m21;
+                    float bx = gx1 * m00 + m20;
+                    float by = gy1 * m11 + m21;
+                    chars.add(ax, ay, ax, by, bx, by, bx, ay,
+                            glyph.u0, glyph.v0, glyph.u1, glyph.v1, currentColor, pxRange);
+                    float loX = Math.min(ax, bx), hiX = Math.max(ax, bx);
+                    float loY = Math.min(ay, by), hiY = Math.max(ay, by);
+                    if (loX < minX) minX = loX;
+                    if (loY < minY) minY = loY;
+                    if (hiX > maxX) maxX = hiX;
+                    if (hiY > maxY) maxY = hiY;
+                } else {
+                    Vector2f p0 = matrices.transformPosition(gx0, gy0, queuedGlyphP0);
+                    Vector2f p1 = matrices.transformPosition(gx0, gy1, queuedGlyphP1);
+                    Vector2f p2 = matrices.transformPosition(gx1, gy1, queuedGlyphP2);
+                    Vector2f p3 = matrices.transformPosition(gx1, gy0, queuedGlyphP3);
+                    chars.add(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y,
+                            glyph.u0, glyph.v0, glyph.u1, glyph.v1, currentColor, pxRange);
+                    minX = Math.min(minX, Math.min(Math.min(p0.x, p1.x), Math.min(p2.x, p3.x)));
+                    minY = Math.min(minY, Math.min(Math.min(p0.y, p1.y), Math.min(p2.y, p3.y)));
+                    maxX = Math.max(maxX, Math.max(Math.max(p0.x, p1.x), Math.max(p2.x, p3.x)));
+                    maxY = Math.max(maxY, Math.max(Math.max(p0.y, p1.y), Math.max(p2.y, p3.y)));
+                }
             }
             cursorX += glyph.xAdvance * scale;
             i += charCount;
         }
 
         if (!chars.isEmpty()) {
-            ScreenRect bounds = new ScreenRect((int) Math.floor(minX), (int) Math.floor(minY),
-                    Math.max(1, (int) Math.ceil(maxX) - (int) Math.floor(minX)),
-                    Math.max(1, (int) Math.ceil(maxY) - (int) Math.floor(minY)));
             ScreenRect scissor = Main.getInstance().getScissorManager().currentScreenRect();
             if (menuTextBatchActive && !glow) {
                 queueGuiText(atlas.getTextureId(), scissor, chars, minX, minY, maxX, maxY);
             } else {
+                ScreenRect bounds = new ScreenRect((int) Math.floor(minX), (int) Math.floor(minY),
+                        Math.max(1, (int) Math.ceil(maxX) - (int) Math.floor(minX)),
+                        Math.max(1, (int) Math.ceil(maxY) - (int) Math.floor(minY)));
                 ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new MsdfGuiElement(new GuiGlyphBuffer(chars), atlas.getTextureId(), bounds, scissor, glow));
             }
         }
@@ -383,22 +428,36 @@ public class FontPipeline {
 
     public void flushQueuedText(DrawContext context, List<FontRenderer.TextOcclusion> occlusions) {
         if (context == null || guiTextBatches.isEmpty()) {
-            guiTextBatches.clear();
+            releaseQueuedBatches();
             return;
         }
 
         for (GuiTextBatch batch : guiTextBatches) {
-            GuiGlyphBuffer visible = batch.chars;
-            for (FontRenderer.TextOcclusion occlusion : occlusions) {
-                GuiGlyphBuffer clipped = new GuiGlyphBuffer(visible.size());
-                for (int i = 0; i < visible.size(); i++) clipped.addOutside(visible, i, occlusion.x(), occlusion.y(), occlusion.width(), occlusion.height());
-                visible = clipped;
-                if (visible.isEmpty()) break;
+            GuiGlyphBuffer visible;
+            if (occlusions.isEmpty()) {
+                visible = new GuiGlyphBuffer(batch.chars);
+            } else {
+                visible = batch.chars;
+                for (FontRenderer.TextOcclusion occlusion : occlusions) {
+                    GuiGlyphBuffer clipped = new GuiGlyphBuffer(visible.size());
+                    for (int i = 0; i < visible.size(); i++) clipped.addOutside(visible, i, occlusion.x(), occlusion.y(), occlusion.width(), occlusion.height());
+                    visible = clipped;
+                    if (visible.isEmpty()) break;
+                }
             }
             if (!visible.isEmpty()) {
                 ((DrawContextAccessor) context).recoin$getState().addSimpleElement(
                         new MsdfGuiElement(visible, batch.texture, batch.bounds(), batch.scissor));
             }
+        }
+        releaseQueuedBatches();
+    }
+
+    private void releaseQueuedBatches() {
+        for (int i = 0; i < guiTextBatches.size(); i++) {
+            GuiTextBatch batch = guiTextBatches.get(i);
+            batch.release();
+            if (guiTextBatchPool.size() < 64) guiTextBatchPool.add(batch);
         }
         guiTextBatches.clear();
     }
@@ -412,7 +471,10 @@ public class FontPipeline {
             }
         }
 
-        GuiTextBatch batch = new GuiTextBatch(texture, scissor);
+        GuiTextBatch batch = guiTextBatchPool.isEmpty()
+                ? new GuiTextBatch()
+                : guiTextBatchPool.remove(guiTextBatchPool.size() - 1);
+        batch.reset(texture, scissor);
         batch.add(chars, minX, minY, maxX, maxY);
         guiTextBatches.add(batch);
     }
@@ -696,7 +758,8 @@ public class FontPipeline {
     private FormatResult readFormat(String text, int index, int charCount, int defaultColor) {
         int codePoint = text.codePointAt(index);
         if (codePoint != '\u00A7' && codePoint != '&' && codePoint != '\uFFFD' && codePoint != '\u23CF' && codePoint != '\u0412') {
-            return FormatResult.NONE;
+            formatScratch.clear();
+            return formatScratch;
         }
 
         if (codePoint == '\u0412' && index + charCount < text.length() && text.codePointAt(index + charCount) == '\u00A7') {
@@ -709,16 +772,24 @@ public class FontPipeline {
             if (next == '#' && index + charCount + 7 <= text.length()) {
                 try {
                     String hex = text.substring(index + charCount + 1, index + charCount + 7);
-                    return new FormatResult(charCount + 7, true, inheritAlpha((0xFF << 24) | Integer.parseInt(hex, 16), defaultColor));
+                    formatScratch.set(charCount + 7, true, inheritAlpha((0xFF << 24) | Integer.parseInt(hex, 16), defaultColor));
+                    return formatScratch;
                 } catch (Exception ignored) {
                 }
             }
             int code = "0123456789abcdefklmnor".indexOf(Character.toLowerCase((char) next));
             if (code >= 0) {
                 int consumed = charCount + Character.charCount(next);
-                if (code < 16) return new FormatResult(consumed, true, inheritAlpha(LEGACY_COLORS[code], defaultColor));
-                if (code == 21) return new FormatResult(consumed, true, defaultColor);
-                return new FormatResult(consumed, false, 0);
+                if (code < 16) {
+                    formatScratch.set(consumed, true, inheritAlpha(LEGACY_COLORS[code], defaultColor));
+                    return formatScratch;
+                }
+                if (code == 21) {
+                    formatScratch.set(consumed, true, defaultColor);
+                    return formatScratch;
+                }
+                formatScratch.set(consumed, false, 0);
+                return formatScratch;
             }
         }
 
@@ -726,14 +797,17 @@ public class FontPipeline {
             int end = text.indexOf('\u23CF', index + charCount);
             if (end > index) {
                 try {
-                    return new FormatResult(end - index + 1, true, inheritAlpha(Integer.parseInt(text.substring(index + charCount, end)), defaultColor));
+                    formatScratch.set(end - index + 1, true, inheritAlpha(Integer.parseInt(text.substring(index + charCount, end)), defaultColor));
+                    return formatScratch;
                 } catch (NumberFormatException ignored) {
-                    return new FormatResult(end - index + 1, false, 0);
+                    formatScratch.set(end - index + 1, false, 0);
+                    return formatScratch;
                 }
             }
         }
 
-        return FormatResult.NONE;
+        formatScratch.clear();
+        return formatScratch;
     }
 
     private int inheritAlpha(int color, int defaultColor) {
@@ -743,7 +817,21 @@ public class FontPipeline {
         return (color & 0x00FFFFFF) | (alpha << 24);
     }
 
-    private record FormatResult(int consumed, boolean hasColor, int color) {
-        private static final FormatResult NONE = new FormatResult(0, false, 0);
+    private static final class FormatResult {
+        int consumed;
+        boolean hasColor;
+        int color;
+
+        void set(int consumed, boolean hasColor, int color) {
+            this.consumed = consumed;
+            this.hasColor = hasColor;
+            this.color = color;
+        }
+
+        void clear() {
+            this.consumed = 0;
+            this.hasColor = false;
+            this.color = 0;
+        }
     }
 }

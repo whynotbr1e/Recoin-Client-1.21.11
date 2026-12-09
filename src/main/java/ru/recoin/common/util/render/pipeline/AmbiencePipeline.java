@@ -25,7 +25,7 @@ import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 
 public final class AmbiencePipeline {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_ambience");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_ambience");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder()
                     .withLocation(Identifier.of("recoin", "pipeline/ambience"))

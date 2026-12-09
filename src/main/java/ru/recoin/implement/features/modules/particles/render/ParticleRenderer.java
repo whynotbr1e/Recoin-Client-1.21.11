@@ -9,21 +9,21 @@ import net.minecraft.util.Identifier;
 import java.awt.*;
 
 public class ParticleRenderer {
-    private static final Identifier GLOW_TEXTURE = Identifier.of("textures/bloom.png");
+    private static final Identifier GLOW_TEXTURE = Identifier.of("recoin", "textures/bloom.png");
     private static final float WIDE_HALO = 1.6F;
     private static final float WIDE_ALPHA = 0.09F;
     private static final float TIGHT_HALO = 1.1F;
     private static final float TIGHT_ALPHA = 0.25F;
-    private static final Identifier STAR_TEXTURE = Identifier.of("textures/particles/star.png");
-    private static final Identifier HEART_TEXTURE = Identifier.of("textures/particles/heart.png");
-    private static final Identifier FIREFLY_TEXTURE = Identifier.of("textures/particles/firefly.png");
-    private static final Identifier BLINK_TEXTURE = Identifier.of("textures/particles/blink.png");
-    private static final Identifier CORON_TEXTURE = Identifier.of("textures/particles/coron.png");
-    private static final Identifier DOLLAR_TEXTURE = Identifier.of("textures/particles/dollar.png");
-    private static final Identifier FLAME_TEXTURE = Identifier.of("textures/particles/flame.png");
-    private static final Identifier SNOWFLAKE_TEXTURE = Identifier.of("textures/particles/snowflake.png");
-    private static final Identifier VIRUS_TEXTURE = Identifier.of("textures/particles/virus.png");
-    private static final Identifier SWORD_TEXTURE = Identifier.of("textures/vanilla/sword.png");
+    private static final Identifier STAR_TEXTURE = Identifier.of("recoin", "textures/particles/star.png");
+    private static final Identifier HEART_TEXTURE = Identifier.of("recoin", "textures/particles/heart.png");
+    private static final Identifier FIREFLY_TEXTURE = Identifier.of("recoin", "textures/particles/firefly.png");
+    private static final Identifier BLINK_TEXTURE = Identifier.of("recoin", "textures/particles/blink.png");
+    private static final Identifier CORON_TEXTURE = Identifier.of("recoin", "textures/particles/coron.png");
+    private static final Identifier DOLLAR_TEXTURE = Identifier.of("recoin", "textures/particles/dollar.png");
+    private static final Identifier FLAME_TEXTURE = Identifier.of("recoin", "textures/particles/flame.png");
+    private static final Identifier SNOWFLAKE_TEXTURE = Identifier.of("recoin", "textures/particles/snowflake.png");
+    private static final Identifier VIRUS_TEXTURE = Identifier.of("recoin", "textures/particles/virus.png");
+    private static final Identifier SWORD_TEXTURE = Identifier.of("recoin", "textures/vanilla/sword.png");
     private static final java.util.concurrent.ConcurrentHashMap<Float, String> HEALTH_TEXT = new java.util.concurrent.ConcurrentHashMap<>();
     private static volatile java.util.Locale healthTextLocale;
 

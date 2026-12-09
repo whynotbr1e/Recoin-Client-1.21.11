@@ -96,7 +96,7 @@ public class PlayerEntityRendererMixin {
 
     @Unique
     private static final AssetInfo.TextureAssetInfo RECOIN_CAPE =
-            new AssetInfo.TextureAssetInfo(Identifier.of("minecraft", "capes/recoin"));
+            new AssetInfo.TextureAssetInfo(Identifier.of("recoin", "capes/recoin"));
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void recoin$addChinaHatFeature(EntityRendererFactory.Context ctx, boolean slim, CallbackInfo ci) {

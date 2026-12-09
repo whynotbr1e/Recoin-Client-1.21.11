@@ -136,8 +136,7 @@ public final class ModuleArrayList extends AbstractDraggable {
         float width = row.width + PADDING * 2.0F;
         float height = ROW_HEIGHT * row.progress;
         float left = right - width;
-        float radius = Math.min(RADIUS, height * 0.5F);
-        HudStyle.withAlpha(row.progress, () -> HudKit.panel(matrix, left, top, width, height, radius, 0, 0.0F));
+        HudStyle.withAlpha(row.progress, () -> HudKit.panel(matrix, left, top, width, height, RADIUS, 0, 0.0F));
 
         if (height < 4.0F) return;
 

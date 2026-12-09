@@ -66,7 +66,7 @@ import java.util.concurrent.ThreadLocalRandom;
 @Getter
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class KillEffect extends Module {
-    private static final Identifier BLOOM_TEXTURE = Identifier.of("minecraft", "textures/bloom.png");
+    private static final Identifier BLOOM_TEXTURE = Identifier.of("recoin", "textures/bloom.png");
     private static final long RECENT_ATTACK_MS = 4000L;
     private static final float STRIKE_TIME = 0.16F;
     private static final float[] GLOW_WIDTHS = {30.0F, 20.0F, 13.0F, 8.0F};

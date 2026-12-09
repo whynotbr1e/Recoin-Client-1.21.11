@@ -9,7 +9,7 @@ import ru.recoin.api.feature.module.setting.implement.SelectSetting;
 import ru.recoin.common.util.other.Instance;
 
 /**
- * Port of Celestial Beta 1.16.5 KeepSprint:
+ * KeepSprint bypass modes:
  * - Vanilla: cancels both the 0.6x attack velocity slowdown and sprint reset.
  * - SpookyTime: keeps vanilla 0.6x slowdown on hit, but prevents resetting sprint.
  */

@@ -21,7 +21,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
 public final class BloodRenderPipeline implements AutoCloseable {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_blood");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_blood");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/blood"))
             .withVertexShader(SHADER).withFragmentShader(SHADER)

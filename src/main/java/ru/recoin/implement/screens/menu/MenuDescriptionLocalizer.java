@@ -423,6 +423,8 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_EN.put("При закрытии меню остаётся панелью в мире и плавно исчезает", "Keeps menu as a fading world panel on close");
         DESCRIPTIONS_EN.put("Прозрачность фона элементов HUD", "HUD element background opacity");
         DESCRIPTIONS_EN.put("Сила размытия фона элементов HUD", "HUD element blur strength");
+        DESCRIPTIONS_EN.put("Закругление углов HUD (назад — закругленнее, прямо — квадратнее)",
+                "HUD corner roundness (left — rounder, right — squarer)");
         DESCRIPTIONS_EN.put("Цвет блюра элементов HUD", "HUD element blur color");
         DESCRIPTIONS_EN.put("Оформление элементов HUD", "HUD element visual style");
         DESCRIPTIONS_EN.put("Цвет иконок и элементов управления GUI", "GUI icon and control accent color");

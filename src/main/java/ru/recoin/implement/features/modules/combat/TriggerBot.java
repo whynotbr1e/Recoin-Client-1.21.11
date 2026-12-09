@@ -50,7 +50,7 @@ public class TriggerBot extends Module {
             .setValue(false);
 
     private final SelectSetting sprintResetMode = new SelectSetting("Sprint Reset", "Selects sprint reset behavior before attack")
-            .value("Off", "Legit", "FunTime", "Packet", "Ультра").selected("Legit");
+            .value("Off", "Legit", "FunTime", "Packet").selected("Legit");
 
     private final SelectSetting swingMode = new SelectSetting("Swing", "Sword swing animation on attack")
             .value("Default", "Smooth").selected("Smooth");

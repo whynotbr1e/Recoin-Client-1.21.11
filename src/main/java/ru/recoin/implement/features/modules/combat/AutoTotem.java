@@ -126,7 +126,7 @@ public class AutoTotem extends Module {
 
     private boolean hasPlainTotem() {
         if (isPlainTotem(mc.player.getOffHandStack())) return true;
-        return PlayerInventoryUtil.getSlot(s -> s.id != 46 && s.id != 45 && isPlainTotem(s.getStack())) != null;
+        return PlayerInventoryUtil.getSlot(s -> isPlayerInventorySlot(s) && isPlainTotem(s.getStack())) != null;
     }
 
     public static boolean isPlainTotem(ItemStack stack) {
@@ -289,7 +289,7 @@ public class AutoTotem extends Module {
                     ? Comparator.comparing((Slot s) -> isEnchantedTotem(s.getStack())).reversed()
                     : Comparator.comparingInt(s -> 0);
             Slot slot = PlayerInventoryUtil.getSlot(
-                    s -> s.id != 46 && s.id != 45 && isTotem(s.getStack()) && !isCooldown(s.getStack()),
+                    s -> isPlayerInventorySlot(s) && isTotem(s.getStack()) && !isCooldown(s.getStack()),
                     totemComparator
             );
             if (slot == null) return;
@@ -328,7 +328,7 @@ public class AutoTotem extends Module {
                     previousOffhand = ItemStack.EMPTY;
                     return;
                 }
-                Slot original = PlayerInventoryUtil.getSlot(s -> s.id != 45 && s.id != 46
+                Slot original = PlayerInventoryUtil.getSlot(s -> isPlayerInventorySlot(s)
                         && ItemStack.areItemsAndComponentsEqual(s.getStack(), previousOffhand));
                 if (original == null || !player.currentScreenHandler.getCursorStack().isEmpty()) return;
                 PlayerInventoryUtil.swap(original, 40, true);
@@ -347,10 +347,17 @@ public class AutoTotem extends Module {
         return manager.isCoolingDown(stack) || manager.isCoolingDown(Items.TOTEM_OF_UNDYING.getDefaultStack());
     }
 
+    private static boolean isPlayerInventorySlot(Slot slot) {
+        return slot != null && mc.player != null
+                && slot.inventory == mc.player.getInventory()
+                && slot.getIndex() >= 0
+                && slot.getIndex() < 36;
+    }
+
     private boolean hasReadyTotem() {
         if (mc.player == null) return false;
         return PlayerInventoryUtil.getSlot(
-                s -> s.id != 46 && s.id != 45 && isTotem(s.getStack()) && !isCooldown(s.getStack())
+                s -> isPlayerInventorySlot(s) && isTotem(s.getStack()) && !isCooldown(s.getStack())
         ) != null;
     }
 

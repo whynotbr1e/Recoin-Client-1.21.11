@@ -30,7 +30,7 @@ public class TrailRenderer implements QuickImports {
     private static final ConcurrentLinkedQueue<List<Trails.Trail>> TAIL_QUEUE = new ConcurrentLinkedQueue<>();
     private static final ConcurrentLinkedQueue<TrailData> THREAD_QUEUE = new ConcurrentLinkedQueue<>();
     private static final int MAX_THREAD_SAMPLES = 160;
-    private static final Identifier FIREFLY = Identifier.of("textures/particles/firefly.png");
+    private static final Identifier FIREFLY = Identifier.of("recoin", "textures/particles/firefly.png");
     private static final Matrix4f TAIL_MATRIX = new Matrix4f();
 
     public void queueTrails(MatrixStack stack, List<Trails.Trail> trails, Trails module) {

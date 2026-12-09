@@ -45,7 +45,7 @@ public final class Class_182ebe02 {
       }
 
       字摒 = var1;
-      float var6 = ((WardenTestClientPlayerEntityAccessor)var1).nightix$lastSentYaw();
+      float var6 = ((WardenTestClientPlayerEntityAccessor)var1).warden$lastSentYaw();
       字摔 = var6 + MathHelper.wrapDegrees(var2 - var6);
       字摕 = MathHelper.clamp(var3, -90.0F, 90.0F);
       if (!var5) {
@@ -99,8 +99,8 @@ public final class Class_182ebe02 {
       boolean var6 = 字摒 == var0 && 字摡 > 0 && 字摘;
       boolean var7 = var6 && !字摙 && Math.abs(MathHelper.wrapDegrees(var1 - 字摖)) < 0.5F && Math.abs(var2 - 字摗) < 0.5F;
       if (!var6) {
-         字摔 = var5.nightix$lastSentYaw();
-         字摕 = var5.nightix$lastSentPitch();
+         字摔 = var5.warden$lastSentYaw();
+         字摕 = var5.warden$lastSentPitch();
          字摟[0] = 0.0F;
       }
 
@@ -222,7 +222,7 @@ public final class Class_182ebe02 {
 
    public static void 方彷(ClientPlayerEntity var0) {
       if (方彸(var0)) {
-         float var1 = ((WardenTestClientPlayerEntityAccessor)var0).nightix$lastSentYaw();
+         float var1 = ((WardenTestClientPlayerEntityAccessor)var0).warden$lastSentYaw();
          float var2 = var1 + MathHelper.wrapDegrees(字摔 - var1);
          字摖 = 字摖 + (var2 - 字摔);
          字摜 = 字摜 + (var2 - 字摔);

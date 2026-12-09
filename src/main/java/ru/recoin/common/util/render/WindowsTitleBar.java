@@ -8,11 +8,13 @@ import java.lang.reflect.Method;
 
 public final class WindowsTitleBar {
     private static boolean applied = false;
+    private static long attemptedHandle = 0L;
 
     private WindowsTitleBar() {}
 
     public static void applyDarkTitleBar(long windowHandle) {
-        if (windowHandle == 0L) return;
+        if (windowHandle == 0L || attemptedHandle == windowHandle) return;
+        attemptedHandle = windowHandle;
         if (!System.getProperty("os.name", "").toLowerCase().contains("win")) return;
 
         try {

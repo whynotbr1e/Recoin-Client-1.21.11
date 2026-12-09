@@ -19,7 +19,7 @@ import ru.recoin.common.util.render.Render2DUtil;
 import ru.recoin.mixins.DrawContextAccessor;
 
 public final class MenuGlowPipeline {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_menu_glow");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_menu_glow");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/menu_glow"))

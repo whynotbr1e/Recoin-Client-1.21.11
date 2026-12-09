@@ -40,7 +40,7 @@ import java.util.function.IntToDoubleFunction;
 
 public class StyledBlurPipeline {
     private static final Identifier PIPELINE_ID = Identifier.of("recoin", "pipeline/styled_blur");
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_styled_blur");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_styled_blur");
     private static final int BUFFER_SIZE = 128;
     private static final float BLUR_BUFFER_SCALE = 0.35F;
     private static final int BLUR_TILE_SIZE = 32;
@@ -51,7 +51,7 @@ public class StyledBlurPipeline {
     private static final RenderPipeline PIPELINE = createBlurPipeline(PIPELINE_ID, SHADER);
     private static final RenderPipeline HUD_PIPELINE = createBlurPipeline(
             Identifier.of("recoin", "pipeline/blurred_round_rectangle"),
-            Identifier.of("minecraft", "core/blurred_round_rectangle"));
+            Identifier.of("recoin", "core/blurred_round_rectangle"));
 
     private static RenderPipeline createBlurPipeline(Identifier location, Identifier fragment) {
         return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
@@ -68,7 +68,7 @@ public class StyledBlurPipeline {
                     .build());
     }
 
-    private static final Identifier GLASS_SHADER = Identifier.of("minecraft", "core/recoin_liquid_glass_hud");
+    private static final Identifier GLASS_SHADER = Identifier.of("recoin", "core/recoin_liquid_glass_hud");
     private static final RenderPipeline GLASS_PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/liquid_glass_hud"))
@@ -405,7 +405,7 @@ public class StyledBlurPipeline {
         int endColumn = columns;
         int firstRow = 0;
         int endRow = rows;
-        if (Render2DUtil.isHudDecorationActive() && !Render2DUtil.isGuiDecorationActive()) {
+        if (Render2DUtil.isHudDecorationActive() || Render2DUtil.isGuiDecorationActive()) {
             double lower = (1.0 - (y + height) * (double) guiScale / fbHeight) * lastBlurHeight;
             double upper = (1.0 - y * (double) guiScale / fbHeight) * lastBlurHeight;
             firstRow = Math.max(0, Math.min(rows, (int) Math.floor((lower - 2.0) / BLUR_TILE_SIZE)));

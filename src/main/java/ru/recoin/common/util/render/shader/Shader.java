@@ -21,7 +21,7 @@ public class Shader {
     private final Map<String, Integer> uniformLocations = new HashMap<>();
 
     public Shader(String folder, String name) {
-        String path = "/assets/minecraft/shaders/" + folder + "/" + name;
+        String path = "/assets/recoin/shaders/" + folder + "/" + name;
         int vertexId = createShader(path + ".vsh", GL20.GL_VERTEX_SHADER);
         int fragmentId = 0;
         int program = 0;

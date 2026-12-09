@@ -71,7 +71,7 @@ public final class ImportedModelLoader {
     }
 
     public static ImportedModel loadWardrobe(String name) throws IOException {
-        String base = "/assets/minecraft/cosmetics/wardrobe/" + name;
+        String base = "/assets/recoin/cosmetics/wardrobe/" + name;
         JsonObject root;
         byte[] texture;
         try (InputStream model = ImportedModelLoader.class.getResourceAsStream(base + ".json");

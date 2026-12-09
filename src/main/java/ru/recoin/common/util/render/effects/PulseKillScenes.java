@@ -37,7 +37,7 @@ final class PulseKillScenes implements AutoCloseable {
     private static final float SHAHED_PROP_SPEED = 82.0F;
     private static final float SHAHED_DEBRIS_DURATION = 2.8F;
     private static final int VOLUME_SCALE = 2;
-    private static final Identifier NOISE = Identifier.of("pulse", "textures/kill/noise_atlas.png");
+    private static final Identifier NOISE = Identifier.of("recoin", "textures/kill/noise_atlas.png");
     private static final int[] PRISON_PIPS = {2, 5, 3, 4, 1, 6};
     private final PulseKillRenderer renderer;
     private final PulseKillMesh drone = new PulseKillMesh();

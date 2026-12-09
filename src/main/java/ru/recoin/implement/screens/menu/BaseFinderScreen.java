@@ -5,8 +5,8 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
-import ru.recoin.common.util.britva.BaseFinderBaseStore;
-import ru.recoin.common.util.britva.BaseFinderTarget;
+import ru.recoin.common.util.mining.BaseFinderBaseStore;
+import ru.recoin.common.util.mining.BaseFinderTarget;
 import ru.recoin.implement.features.modules.misc.BaseFinder;
 
 import java.util.List;

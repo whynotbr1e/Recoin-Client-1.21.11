@@ -1,5 +1,6 @@
 package ru.recoin.implement.features.modules.render;
 
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -41,10 +42,12 @@ public final class BlockESP extends Module {
     private RegionScan regionScan;
     private int lastRegionRadius;
     private int lastBlockMask;
+    private final Int2IntOpenHashMap regionColorCache = new Int2IntOpenHashMap();
 
     public BlockESP() {
         super("BlockESP", "Block ESP", ModuleCategory.RENDER);
         setup(blockTypes, regionRadius);
+        regionColorCache.defaultReturnValue(0);
     }
 
     @Override
@@ -125,9 +128,16 @@ public final class BlockESP extends Module {
         if (blockTypes.isSelected("Приваты")) {
             long now = System.currentTimeMillis();
             int playerY = mc.player.getBlockY();
+            regionColorCache.clear();
             for (Box box : regionBlocks) {
                 if (frustum == null || frustum.isVisible(box)) {
-                    Render3DUtil.drawBox(box, regionColor((int) box.minY, playerY, now), 1.5F, true, false, false);
+                    int y = (int) box.minY;
+                    int color = regionColorCache.get(y);
+                    if (color == 0) {
+                        color = regionColor(y, playerY, now);
+                        regionColorCache.put(y, color);
+                    }
+                    Render3DUtil.drawBox(box, color, 1.5F, true, false, false);
                 }
             }
         }

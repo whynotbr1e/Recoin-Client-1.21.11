@@ -63,6 +63,7 @@ public final class SiteService {
     public void start(Main main) {
         if (connection != null) return;
         this.main = main;
+        SiteCredentials.captureLauncherSessionToken();
         ircTagFile = main.getClientInfoProvider().clientDir().toPath().resolve("irc-tag.json");
         connection = new SiteConnection(main.getClientInfoProvider().clientDir().toPath());
         main.getEventManager().register(this);
@@ -235,7 +236,9 @@ public final class SiteService {
     private void handleFailure(Throwable error) {
         if (error instanceof InterruptedException) Thread.currentThread().interrupt();
         int code = statusCode(error);
-        status = describe(error);
+        String source = connection == null ? "" : connection.lastTokenSource();
+        status = describe(error, source);
+        System.out.println("[Recoin-Site] Request failed status=" + code + " source=" + source + " error=" + error.getClass().getSimpleName());
         if (code == 401) {
             connection.reset();
             senderRoles.clear();
@@ -253,10 +256,18 @@ public final class SiteService {
     }
 
     public static String describe(Throwable error) {
+        return describe(error, INSTANCE.connection == null ? "" : INSTANCE.connection.lastTokenSource());
+    }
+
+    private static String describe(Throwable error, String source) {
         while ((error instanceof java.util.concurrent.CompletionException || error instanceof java.util.concurrent.ExecutionException)
                 && error.getCause() != null) error = error.getCause();
         int code = statusCode(error);
-        if (code == 401) return "Сессия сайта истекла. Обнови токен и нажми «Подключить»";
+        if (code == 401) {
+            return source == null || source.isBlank()
+                    ? "Сессия сайта истекла. Обнови токен и нажми «Подключить»"
+                    : "Сессия сайта истекла (" + clean(source) + "). Обнови токен и нажми «Подключить»";
+        }
         if (code == 403) return "Нет доступа. Проверь подписку или приобрети конфиг на сайте";
         if (code == 404) return "Объект не найден на сайте";
         if (code == 429) return "Слишком много запросов. Попробуй позже";

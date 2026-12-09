@@ -19,7 +19,7 @@ import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 public final class Sounds extends Module {
     public final SelectSetting type = new SelectSetting("Type", "Module toggle sound pack")
             .value("Type 1", "Type 2", "Type 3", "Default", "Puk", "Pum",
-                    "DeltaPuk", "Cin", "Tutu", "Bubbles", "Celestial",
+                    "DeltaPuk", "Cin", "Tutu", "Bubbles", "Classic",
                     "Slide", "Droplet", "Heavy", "Pop", "VL",
                     "On-Off", "Client", "Custom").selected("Type 1");
     public final TextSetting enableSound = new TextSetting("Enable Sound File", "Selected audio file for module enable")
@@ -103,7 +103,7 @@ public final class Sounds extends Module {
             case "Cin" -> enabled ? "enable3.wav" : "disable3.wav";
             case "Tutu" -> enabled ? "enable4.wav" : "disable4.wav";
             case "Bubbles" -> enabled ? "enableBubbles.wav" : "disableBubbles.wav";
-            case "Celestial" -> enabled ? "celestial_off.wav" : "celestial_on.wav";
+            case "Classic" -> enabled ? "classic_off.wav" : "classic_on.wav";
             case "Slide" -> enabled ? "slideenable.wav" : "slidedisable.wav";
             case "Droplet" -> enabled ? "dropletenable.wav" : "dropletdisable.wav";
             case "Heavy" -> enabled ? "heavyenable.wav" : "heavydisable.wav";

@@ -4,7 +4,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
@@ -71,8 +70,9 @@ public final class MineHelper extends Module {
 
     @EventHandler
     public void onRender(WorldRenderEvent event) {
-        found.forEach((pos, color) -> Render3DUtil.drawBox(new Box(pos), color, 1.5F,
-                true, true, false));
+        for (Map.Entry<BlockPos, Integer> entry : found.entrySet()) {
+            Render3DUtil.drawBlockBox(entry.getKey(), entry.getValue(), 1.5F, true, true, false);
+        }
     }
 
     private int color(BlockState state) {

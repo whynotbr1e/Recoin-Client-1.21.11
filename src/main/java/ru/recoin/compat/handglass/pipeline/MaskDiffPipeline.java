@@ -28,9 +28,9 @@ import java.util.OptionalInt;
 
 public class MaskDiffPipeline {
 
-    private static final Identifier PIPELINE_ID = Identifier.of("minecraft", "pipeline/mask_diff");
-    private static final Identifier VERTEX_SHADER = Identifier.of("minecraft", "core/mask_diff");
-    private static final Identifier FRAGMENT_SHADER = Identifier.of("minecraft", "core/mask_diff");
+    private static final Identifier PIPELINE_ID = Identifier.of("recoin", "pipeline/mask_diff");
+    private static final Identifier VERTEX_SHADER = Identifier.of("recoin", "core/mask_diff");
+    private static final Identifier FRAGMENT_SHADER = Identifier.of("recoin", "core/mask_diff");
 
     private static final BlendFunction REPLACE_BLEND = new BlendFunction(
             SourceFactor.ONE, DestFactor.ZERO,

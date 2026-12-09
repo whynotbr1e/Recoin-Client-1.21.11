@@ -9,14 +9,15 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
+import ru.recoin.core.Main;
 import ru.recoin.implement.features.modules.combat.Aura;
 import ru.recoin.implement.features.modules.combat.BackTrack;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.AngleUtil;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.RaytracingUtil;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeRotationModel;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeSensitivity;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeReturn;
-import ru.recoin.implement.features.modules.combat.killaura.rotation.funtime.FunTimeCombat;
 
 import java.util.Random;
 
@@ -61,7 +62,7 @@ public final class FunTimeSmoothMode extends AngleSmoothMode {
         aimPoint = new Vec3d(box.minX + box.getLengthX() * point.x(), box.minY + box.getLengthY() * point.y(),
                 box.minZ + box.getLengthZ() * point.z());
         if (!ignoreWalls && !visible(eye, aimPoint, RaycastContext.ShapeType.OUTLINE)) {
-            Vec3d fallback = FunTimeCombat.visiblePoint(eye, box);
+            Vec3d fallback = visiblePoint(eye, box);
             if (fallback != null) aimPoint = fallback;
         }
         return aimPoint;
@@ -83,14 +84,15 @@ public final class FunTimeSmoothMode extends AngleSmoothMode {
             return new Angle(returned.yaw(), returned.pitch());
         }
         Aura aura = Aura.getInstance();
-        boolean ignoreWalls = aura.getAttackSetting().isSelected("Ignore The Walls") || aura.getAttackSetting().isSelected("Wall Bypass");
+        boolean ignoreWalls = aura.getAttackSetting().isSelected("Ignore The Walls");
         Box box = BackTrack.boundingBox(living);
         Vec3d point = aimPoint(living, box, ignoreWalls);
         if (lastRotation != null && rotationTick == player.age) return lastRotation;
         var config = aura.getConfig();
-        var combat = aura.getFunTimeCombat();
-        boolean ready = combat.canPrepareAttack(config, 0);
-        boolean preparing = ready || combat.canPrepareAim(config, 4);
+        var attackHandler = Main.getInstance().getAttackPerpetrator().getAttackHandler();
+        boolean inRange = attackHandler.isWithinAttackRange(config);
+        boolean ready = inRange && attackHandler.canAttack(config, 0);
+        boolean preparing = ready || (inRange && attackHandler.canAttack(config, 4));
         Angle desired = AngleUtil.fromVec3d(point.subtract(player.getEyePos()));
         double distance = Math.max(0.1, box.getCenter().distanceTo(player.getEyePos()));
         float yawRadius = (float) Math.toDegrees(Math.atan2(Math.hypot(box.getLengthX(), box.getLengthZ()) * 0.5, distance));
@@ -100,7 +102,9 @@ public final class FunTimeSmoothMode extends AngleSmoothMode {
         float gcd = FunTimeSensitivity.step();
         var rotated = model.rotate(player.age, current.getYaw(), current.getPitch(), gaze.yaw(), gaze.pitch(), gcd, motion);
         lastRotation = new Angle(rotated.yaw(), MathHelper.clamp(rotated.pitch(), -90, 90));
-        if (ready && !combat.intersects(config, lastRotation) && combat.intersects(config, current)) {
+        if (ready
+                && !RaytracingUtil.rayTrace(lastRotation.toVector(), config.getMaximumRange(), config.getBox(), config.isPartialBlocksOnly())
+                && RaytracingUtil.rayTrace(current.toVector(), config.getMaximumRange(), config.getBox(), config.isPartialBlocksOnly())) {
             lastRotation = current;
         }
         rotationTick = player.age;
@@ -124,6 +128,8 @@ public final class FunTimeSmoothMode extends AngleSmoothMode {
     }
 
     public boolean canCompleteReset() {
+        Aura aura = Aura.getInstance();
+        if (aura != null && !aura.otvodka.isValue()) return true;
         return returning && returnAnimation.finished(System.nanoTime());
     }
 
@@ -145,6 +151,30 @@ public final class FunTimeSmoothMode extends AngleSmoothMode {
     private boolean visible(Vec3d eye, Vec3d point, RaycastContext.ShapeType shape) {
         return mc.world.raycast(new RaycastContext(eye, point, shape, RaycastContext.FluidHandling.NONE, player))
                 .getType() == HitResult.Type.MISS;
+    }
+
+    private Vec3d visiblePoint(Vec3d eye, Box box) {
+        Vec3d center = box.getCenter();
+        Vec3d best = null;
+        double distance = Double.MAX_VALUE;
+        for (double y : new double[]{0.75, 0.55, 0.9, 0.35, 0.15}) {
+            for (double x : new double[]{0.5, 0.15, 0.85}) {
+                for (double z : new double[]{0.5, 0.15, 0.85}) {
+                    Vec3d point = new Vec3d(
+                            box.minX + box.getLengthX() * x,
+                            box.minY + box.getLengthY() * y,
+                            box.minZ + box.getLengthZ() * z
+                    );
+                    double nextDistance = point.squaredDistanceTo(center);
+                    if (nextDistance < distance && visible(eye, point, RaycastContext.ShapeType.COLLIDER)) {
+                        best = point;
+                        distance = nextDistance;
+                    }
+                }
+            }
+            if (best != null) return best;
+        }
+        return null;
     }
 
 }

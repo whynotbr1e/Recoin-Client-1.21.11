@@ -118,7 +118,7 @@ public class AutoSprint extends Module {
             var attackHandler = Main.getInstance().getAttackPerpetrator().getAttackHandler();
             if (attackHandler.isWithinAttackRange(aura.getConfig())
                     && (attackHandler.shouldPauseSprint(aura.getConfig()) || attackHandler.isAdaptiveAttackPending()
-                    || attackHandler.isPacketSprintResetActive() || attackHandler.isUltraSprintResetActive())) {
+                    || attackHandler.isPacketSprintResetActive())) {
                 mc.player.setSprinting(false);
                 mc.options.sprintKey.setPressed(false);
                 return;

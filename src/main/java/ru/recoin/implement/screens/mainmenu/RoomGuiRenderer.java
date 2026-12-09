@@ -38,7 +38,7 @@ public final class RoomGuiRenderer extends SpecialGuiElementRenderer<RoomRenderS
     private static final Identifier WHITE = Identifier.ofVanilla("textures/block/white_concrete.png");
     private static final Identifier RAIN = Identifier.ofVanilla("textures/environment/rain.png");
     private static final Identifier SNOW = Identifier.ofVanilla("textures/environment/snow.png");
-    private static final Identifier TV = Identifier.ofVanilla("textures/room/tv.png");
+    private static final Identifier TV = Identifier.of("recoin", "textures/room/tv.png");
     private static final Identifier DOOR_TOP = Identifier.ofVanilla("textures/block/dark_oak_door_top.png");
     private static final Identifier DOOR_BOTTOM = Identifier.ofVanilla("textures/block/dark_oak_door_bottom.png");
     private static final float FRAME_MARGIN = 0.08F;
@@ -47,9 +47,9 @@ public final class RoomGuiRenderer extends SpecialGuiElementRenderer<RoomRenderS
     private final Map<String, ItemRenderState> items = new HashMap<>();
     private final Map<String, Identifier> blockTextures = new HashMap<>();
     private static final Identifier[] OUTFITS = {
-            Identifier.ofVanilla("textures/room/altukha_home.png"),
-            Identifier.ofVanilla("textures/room/altukha_beach.png"),
-            Identifier.ofVanilla("textures/room/altukha.png")
+            Identifier.of("recoin", "textures/room/altukha_home.png"),
+            Identifier.of("recoin", "textures/room/altukha_beach.png"),
+            Identifier.of("recoin", "textures/room/altukha.png")
     };
     private PlayerEntityModel playerModel;
     private PlayerEntityModel slimModel;
@@ -275,7 +275,7 @@ public final class RoomGuiRenderer extends SpecialGuiElementRenderer<RoomRenderS
         float shade = 1.0F - view.night * (scene.id().endsWith("space") || scene.id().endsWith("night") ? 0.0F : 0.65F);
         int value = (int) (255 * shade);
         int color = 0xFF000000 | value << 16 | value << 8 | Math.min(255, value + 26);
-        Identifier texture = Identifier.ofVanilla("textures/room/" + scene.texture() + ".png");
+        Identifier texture = Identifier.of("recoin", "textures/room/" + scene.texture() + ".png");
         wallQuad(this.vertexConsumers.getBuffer(RenderLayers.entityCutoutNoCull(texture)), entry, frame.side, size, frame.along, frame.row, 0.1F, 0.035F, color);
         float time = System.nanoTime() / 1.0E9F;
         if (scene.rain() || scene.snow()) {

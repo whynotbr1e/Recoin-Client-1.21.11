@@ -59,6 +59,10 @@ public class Render3DUtil implements QuickImports {
     public final List<Quad> QUAD = new ArrayList<>();
     public final List<GradientQuad> GRADIENT_QUAD_DEPTH = new ArrayList<>();
     public final List<GradientQuad> GRADIENT_QUAD = new ArrayList<>();
+    private final BoxBatch BOX_LINES = new BoxBatch();
+    private final BoxBatch BOX_LINES_DEPTH = new BoxBatch();
+    private final BoxBatch BOX_FILLS = new BoxBatch();
+    private final BoxBatch BOX_FILLS_DEPTH = new BoxBatch();
     public final Matrix4f lastProjMat = new Matrix4f();
     public final MatrixStack.Entry lastWorldSpaceMatrix = new MatrixStack().peek();
     private final Matrix4f worldViewMat = new Matrix4f();
@@ -102,7 +106,7 @@ public class Render3DUtil implements QuickImports {
     }
 
     private final Identifier targetCube = Identifier.of("recoin", "textures/target/cube.png");
-    private final Identifier bloom = Identifier.of("textures/bloom.png"), glow = Identifier.of("textures/glow.png");
+    private final Identifier bloom = Identifier.of("recoin", "textures/bloom.png"), glow = Identifier.of("recoin", "textures/glow.png");
     private final double[] GHOST_RADII = {0.62D, 0.58D, 0.56D};
     private final double[] GHOST_PHASES = {0.0D, 0.33D, 0.66D};
     private final int GHOST_SEGMENTS = 47;
@@ -165,6 +169,10 @@ public class Render3DUtil implements QuickImports {
         ADDITIVE_LINE_DEPTH.clear();
         LIGHTNING.clear();
         LIGHTNING_DEPTH.clear();
+        BOX_LINES.clear();
+        BOX_LINES_DEPTH.clear();
+        BOX_FILLS.clear();
+        BOX_FILLS_DEPTH.clear();
         ParticleBatchRenderer.clearFrameBatches();
     }
 
@@ -201,13 +209,13 @@ public class Render3DUtil implements QuickImports {
             LegacyRenderSystem.enableCull();
             LegacyRenderSystem.disableBlend();
         }
-        if (!LINE.isEmpty()) {
+        if (!LINE.isEmpty() || !BOX_LINES.isEmpty()) {
             LegacyRenderSystem.enableBlend();
             LegacyRenderSystem.disableCull();
             LegacyRenderSystem.disableDepthTest();
             LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA);
             LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-            renderLineBatches(LINE);
+            renderLineBatches(LINE, BOX_LINES);
             LegacyRenderSystem.enableDepthTest();
             LegacyRenderSystem.enableCull();
             LegacyRenderSystem.disableBlend();
@@ -224,7 +232,7 @@ public class Render3DUtil implements QuickImports {
             LegacyRenderSystem.disableBlend();
         }
         renderLightningSegments(LIGHTNING, false);
-        if (!QUAD.isEmpty()) {
+        if (!QUAD.isEmpty() || !BOX_FILLS.isEmpty()) {
             LegacyRenderSystem.enableBlend();
             LegacyRenderSystem.disableCull();
             LegacyRenderSystem.disableDepthTest();
@@ -232,12 +240,15 @@ public class Render3DUtil implements QuickImports {
             LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
             BufferBuilder buffer = tessellator.get().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
             QUAD.forEach(quad -> vertexQuad(quad.entry, buffer, quad.x, quad.y, quad.w, quad.z, quad.color));
+            if (!BOX_FILLS.isEmpty()) {
+                BOX_FILLS.writeFills(lastWorldSpaceMatrix, buffer, mc.gameRenderer.getCamera().getCameraPos());
+            }
             BufferRenderer.drawWithGlobalProgram(buffer.end());
             LegacyRenderSystem.enableDepthTest();
             LegacyRenderSystem.enableCull();
             LegacyRenderSystem.disableBlend();
         }
-        if (!LINE_DEPTH.isEmpty()) {
+        if (!LINE_DEPTH.isEmpty() || !BOX_LINES_DEPTH.isEmpty()) {
             LegacyRenderSystem.enableBlend();
             LegacyRenderSystem.disableCull();
             LegacyRenderSystem.enableDepthTest();
@@ -245,7 +256,7 @@ public class Render3DUtil implements QuickImports {
             LegacyRenderSystem.depthMask(false);
             LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA);
             LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-            renderLineBatches(LINE_DEPTH);
+            renderLineBatches(LINE_DEPTH, BOX_LINES_DEPTH);
             LegacyRenderSystem.depthMask(true);
             LegacyRenderSystem.depthFunc(GL11.GL_LESS);
             LegacyRenderSystem.enableCull();
@@ -282,7 +293,7 @@ public class Render3DUtil implements QuickImports {
             LegacyRenderSystem.enableCull();
             LegacyRenderSystem.disableBlend();
         }
-        if (!QUAD_DEPTH.isEmpty()) {
+        if (!QUAD_DEPTH.isEmpty() || !BOX_FILLS_DEPTH.isEmpty()) {
             LegacyRenderSystem.enableBlend();
             LegacyRenderSystem.disableCull();
             LegacyRenderSystem.enableDepthTest();
@@ -290,6 +301,9 @@ public class Render3DUtil implements QuickImports {
             LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
             BufferBuilder buffer = tessellator.get().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
             QUAD_DEPTH.forEach(quad -> vertexQuad(quad.entry, buffer, quad.x, quad.y, quad.w, quad.z, quad.color));
+            if (!BOX_FILLS_DEPTH.isEmpty()) {
+                BOX_FILLS_DEPTH.writeFills(lastWorldSpaceMatrix, buffer, mc.gameRenderer.getCamera().getCameraPos());
+            }
             BufferRenderer.drawWithGlobalProgram(buffer.end());
             LegacyRenderSystem.enableCull();
             LegacyRenderSystem.disableBlend();
@@ -331,22 +345,31 @@ public class Render3DUtil implements QuickImports {
     }
 
     private void renderLineBatches(List<Line> lines) {
-        BATCH_ORDER.reset();
-        try {
-            for (Line line : lines) {
-                int nextGroup = BATCH_ORDER.groupCount();
-                int group = LINE_BATCHES.putIfAbsent(lineWidthBits(line.width), nextGroup);
-                BATCH_ORDER.append(group < 0 ? nextGroup : group);
-            }
-        } finally {
-            LINE_BATCHES.clear();
-        }
+        renderLineBatches(lines, null);
+    }
+
+    private void renderLineBatches(List<Line> lines, BoxBatch boxes) {
         BufferBuilder buffer = tessellator.get().begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
-        for (int group = 0; group < BATCH_ORDER.groupCount(); group++) {
-            for (int i = BATCH_ORDER.first(group); i >= 0; i = BATCH_ORDER.next(i)) {
-                Line line = lines.get(i);
-                vertexDebugLine(line.entry, buffer, line.start, line.end, line.colorStart, line.colorEnd);
+        if (!lines.isEmpty()) {
+            BATCH_ORDER.reset();
+            try {
+                for (Line line : lines) {
+                    int nextGroup = BATCH_ORDER.groupCount();
+                    int group = LINE_BATCHES.putIfAbsent(lineWidthBits(line.width), nextGroup);
+                    BATCH_ORDER.append(group < 0 ? nextGroup : group);
+                }
+            } finally {
+                LINE_BATCHES.clear();
             }
+            for (int group = 0; group < BATCH_ORDER.groupCount(); group++) {
+                for (int i = BATCH_ORDER.first(group); i >= 0; i = BATCH_ORDER.next(i)) {
+                    Line line = lines.get(i);
+                    vertexDebugLine(line.entry, buffer, line.start, line.end, line.colorStart, line.colorEnd);
+                }
+            }
+        }
+        if (boxes != null && !boxes.isEmpty()) {
+            boxes.writeOutlines(lastWorldSpaceMatrix, buffer, mc.gameRenderer.getCamera().getCameraPos());
         }
         BufferRenderer.drawWithGlobalProgram(buffer.end());
     }
@@ -414,8 +437,41 @@ public class Render3DUtil implements QuickImports {
         drawBox(entry, box, color, width, line, fill, depth, 0.3F);
     }
 
+    public void drawBlockBox(BlockPos pos, int color, float width) {
+        drawBlockBox(pos, color, width, true, true, false);
+    }
+
+    public void drawBlockBox(BlockPos pos, int color, float width, boolean line, boolean fill, boolean depth) {
+        int x = pos.getX();
+        int y = pos.getY();
+        int z = pos.getZ();
+        drawBox(x, y, z, x + 1.0D, y + 1.0D, z + 1.0D, color, width, line, fill, depth, 0.3F);
+    }
+
+    public void drawBox(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+                        int color, float width, boolean line, boolean fill, boolean depth, float fillAlpha) {
+        double x1 = minX - 1e-3;
+        double y1 = minY - 1e-3;
+        double z1 = minZ - 1e-3;
+        double x2 = maxX + 1e-3;
+        double y2 = maxY + 1e-3;
+        double z2 = maxZ + 1e-3;
+        if (fill) {
+            int fillColor = ColorUtil.multAlpha(color, fillAlpha);
+            (depth ? BOX_FILLS_DEPTH : BOX_FILLS).add(x1, y1, z1, x2, y2, z2, fillColor);
+        }
+        if (line) {
+            (depth ? BOX_LINES_DEPTH : BOX_LINES).add(x1, y1, z1, x2, y2, z2, color);
+        }
+    }
+
     public void drawBox(MatrixStack.Entry entry, Box box, int color, float width, boolean line, boolean fill, boolean depth,
                         float fillAlpha) {
+        if (entry == null) {
+            drawBox(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ,
+                    color, width, line, fill, depth, fillAlpha);
+            return;
+        }
         box = box.expand(1e-3);
 
         double x1 = box.minX;
@@ -546,11 +602,11 @@ public class Render3DUtil implements QuickImports {
         return normal.div(sqrt);
     }
 
-    private final Identifier SKULL_GLOW = Identifier.of("minecraft", "textures/targetesp/glow.png");
-    private final Identifier[] SKULL_FILLS = {Identifier.of("minecraft", "textures/targetesp/skull_0_fill.png"),
-            Identifier.of("minecraft", "textures/targetesp/skull_1_fill.png"), Identifier.of("minecraft", "textures/targetesp/skull_2_fill.png")};
-    private final Identifier[] SKULL_LINES = {Identifier.of("minecraft", "textures/targetesp/skull_0_line.png"),
-            Identifier.of("minecraft", "textures/targetesp/skull_1_line.png"), Identifier.of("minecraft", "textures/targetesp/skull_2_line.png")};
+    private final Identifier SKULL_GLOW = Identifier.of("recoin", "textures/targetesp/glow.png");
+    private final Identifier[] SKULL_FILLS = {Identifier.of("recoin", "textures/targetesp/skull_0_fill.png"),
+            Identifier.of("recoin", "textures/targetesp/skull_1_fill.png"), Identifier.of("recoin", "textures/targetesp/skull_2_fill.png")};
+    private final Identifier[] SKULL_LINES = {Identifier.of("recoin", "textures/targetesp/skull_0_line.png"),
+            Identifier.of("recoin", "textures/targetesp/skull_1_line.png"), Identifier.of("recoin", "textures/targetesp/skull_2_line.png")};
     private final float[] skullStages = new float[3];
     private long skullStageTime;
 
@@ -2072,6 +2128,103 @@ public class Render3DUtil implements QuickImports {
     }
 
     public record Texture(MatrixStack.Entry entry, Identifier id, float x, float y, float width, float height, Vector4i color, boolean additiveBlend) {}
+    private static final class BoxBatch {
+        private double[] coords = new double[64 * 6];
+        private int[] colors = new int[64];
+        private int count;
+
+        boolean isEmpty() {
+            return count == 0;
+        }
+
+        void clear() {
+            count = 0;
+        }
+
+        void add(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, int color) {
+            int index = count;
+            if (index == colors.length) {
+                int next = colors.length * 2;
+                coords = Arrays.copyOf(coords, next * 6);
+                colors = Arrays.copyOf(colors, next);
+            }
+            int base = index * 6;
+            coords[base] = minX;
+            coords[base + 1] = minY;
+            coords[base + 2] = minZ;
+            coords[base + 3] = maxX;
+            coords[base + 4] = maxY;
+            coords[base + 5] = maxZ;
+            colors[index] = color;
+            count = index + 1;
+        }
+
+        void writeFills(MatrixStack.Entry entry, BufferBuilder buffer, Vec3d cam) {
+            double camX = cam.x;
+            double camY = cam.y;
+            double camZ = cam.z;
+            for (int i = 0; i < count; i++) {
+                int b = i * 6;
+                float x1 = (float) (coords[b] - camX);
+                float y1 = (float) (coords[b + 1] - camY);
+                float z1 = (float) (coords[b + 2] - camZ);
+                float x2 = (float) (coords[b + 3] - camX);
+                float y2 = (float) (coords[b + 4] - camY);
+                float z2 = (float) (coords[b + 5] - camZ);
+                int c = colors[i];
+                quad(entry, buffer, x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2, c);
+                quad(entry, buffer, x1, y1, z1, x1, y2, z1, x2, y2, z1, x2, y1, z1, c);
+                quad(entry, buffer, x2, y1, z1, x2, y2, z1, x2, y2, z2, x2, y1, z2, c);
+                quad(entry, buffer, x1, y1, z2, x2, y1, z2, x2, y2, z2, x1, y2, z2, c);
+                quad(entry, buffer, x1, y1, z1, x1, y1, z2, x1, y2, z2, x1, y2, z1, c);
+                quad(entry, buffer, x1, y2, z1, x1, y2, z2, x2, y2, z2, x2, y2, z1, c);
+            }
+        }
+
+        void writeOutlines(MatrixStack.Entry entry, BufferBuilder buffer, Vec3d cam) {
+            double camX = cam.x;
+            double camY = cam.y;
+            double camZ = cam.z;
+            for (int i = 0; i < count; i++) {
+                int b = i * 6;
+                float x1 = (float) (coords[b] - camX);
+                float y1 = (float) (coords[b + 1] - camY);
+                float z1 = (float) (coords[b + 2] - camZ);
+                float x2 = (float) (coords[b + 3] - camX);
+                float y2 = (float) (coords[b + 4] - camY);
+                float z2 = (float) (coords[b + 5] - camZ);
+                int c = colors[i];
+                edge(entry, buffer, x1, y1, z1, x2, y1, z1, c);
+                edge(entry, buffer, x2, y1, z1, x2, y1, z2, c);
+                edge(entry, buffer, x2, y1, z2, x1, y1, z2, c);
+                edge(entry, buffer, x1, y1, z2, x1, y1, z1, c);
+                edge(entry, buffer, x1, y1, z2, x1, y2, z2, c);
+                edge(entry, buffer, x1, y1, z1, x1, y2, z1, c);
+                edge(entry, buffer, x2, y1, z2, x2, y2, z2, c);
+                edge(entry, buffer, x2, y1, z1, x2, y2, z1, c);
+                edge(entry, buffer, x1, y2, z1, x2, y2, z1, c);
+                edge(entry, buffer, x2, y2, z1, x2, y2, z2, c);
+                edge(entry, buffer, x2, y2, z2, x1, y2, z2, c);
+                edge(entry, buffer, x1, y2, z2, x1, y2, z1, c);
+            }
+        }
+
+        private static void quad(MatrixStack.Entry entry, BufferBuilder buffer,
+                                 float ax, float ay, float az, float bx, float by, float bz,
+                                 float cx, float cy, float cz, float dx, float dy, float dz, int color) {
+            buffer.vertex(entry, ax, ay, az).color(color);
+            buffer.vertex(entry, bx, by, bz).color(color);
+            buffer.vertex(entry, cx, cy, cz).color(color);
+            buffer.vertex(entry, dx, dy, dz).color(color);
+        }
+
+        private static void edge(MatrixStack.Entry entry, BufferBuilder buffer,
+                                 float x1, float y1, float z1, float x2, float y2, float z2, int color) {
+            buffer.vertex(entry, x1, y1, z1).color(color);
+            buffer.vertex(entry, x2, y2, z2).color(color);
+        }
+    }
+
     public record Line(MatrixStack.Entry entry, Vec3d start, Vec3d end, int colorStart, int colorEnd, float width) {}
     public record LightningSegment(Vec3d start, Vec3d end, int color, float width, float coreStrength) {}
     public record Quad(MatrixStack.Entry entry, Vec3d x, Vec3d y, Vec3d w, Vec3d z, int color) {}

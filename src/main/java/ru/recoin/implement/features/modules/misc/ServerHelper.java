@@ -102,6 +102,18 @@ import java.nio.charset.StandardCharsets;
 
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ServerHelper extends Module {
+    private static final int RADIUS_SEGMENTS = 90;
+    private static final double[] RADIUS_COS = new double[RADIUS_SEGMENTS + 2];
+    private static final double[] RADIUS_SIN = new double[RADIUS_SEGMENTS + 2];
+
+    static {
+        for (int i = 0; i <= RADIUS_SEGMENTS + 1; i++) {
+            double angle = i * Math.PI * 2.0D / RADIUS_SEGMENTS;
+            RADIUS_COS[i] = Math.cos(angle);
+            RADIUS_SIN[i] = Math.sin(angle);
+        }
+    }
+
     public static ServerHelper getInstance() {
         return Instance.get(ServerHelper.class);
     }
@@ -1230,15 +1242,21 @@ public class ServerHelper extends Module {
         LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA);
         LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
         BufferBuilder buffer = tessellator.get().begin(VertexFormat.DrawMode.TRIANGLE_STRIP, VertexFormats.POSITION_COLOR);
-        for (int i = 0, size = 90; i <= size; i++) {
-            Vec3d cosSin = MathUtil.cosSin(i, size, distance);
-            Vec3d nextCosSin = MathUtil.cosSin(i + 1, size, distance);
-            Render3DUtil.vertexLine(matrix, buffer, pos.add(cosSin), pos.add(cosSin.x, cosSin.y + 2, cosSin.z), ColorUtil.multAlpha(color, 0.2F), ColorUtil.multAlpha(color, 0));
-            Render3DUtil.drawLine(pos.add(cosSin), pos.add(nextCosSin), color, 2, true);
+        int topColor = ColorUtil.multAlpha(color, 0.2F);
+        int bottomColor = ColorUtil.multAlpha(color, 0);
+        for (int i = 0; i <= RADIUS_SEGMENTS; i++) {
+            double cx = RADIUS_COS[i] * distance;
+            double cz = RADIUS_SIN[i] * distance;
+            double nx = RADIUS_COS[i + 1] * distance;
+            double nz = RADIUS_SIN[i + 1] * distance;
+            Vec3d base = pos.add(cx, 0.0D, cz);
+            Render3DUtil.vertexLine(matrix, buffer, base, pos.add(cx, 2.0D, cz), topColor, bottomColor);
+            Render3DUtil.drawLine(base, pos.add(nx, 0.0D, nz), color, 2, true);
         }
-        for (int i = 0, size = 90; i <= size; i++) {
-            Vec3d cosSin = MathUtil.cosSin(i, size, distance);
-            Render3DUtil.vertexLine(matrix, buffer, pos.add(cosSin), pos.add(cosSin.x, cosSin.y - 2, cosSin.z), ColorUtil.multAlpha(color, 0.2F), ColorUtil.multAlpha(color, 0));
+        for (int i = 0; i <= RADIUS_SEGMENTS; i++) {
+            double cx = RADIUS_COS[i] * distance;
+            double cz = RADIUS_SIN[i] * distance;
+            Render3DUtil.vertexLine(matrix, buffer, pos.add(cx, 0.0D, cz), pos.add(cx, -2.0D, cz), topColor, bottomColor);
         }
         BufferRenderer.drawWithGlobalProgram(buffer.end());
         LegacyRenderSystem.disableDepthTest();

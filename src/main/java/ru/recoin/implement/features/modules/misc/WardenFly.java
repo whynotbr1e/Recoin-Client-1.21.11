@@ -30,8 +30,6 @@ import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.api.feature.module.setting.implement.TextSetting;
-import ru.recoin.api.system.font.Fonts;
-import ru.recoin.common.util.render.MatrixStackCompat;
 import ru.recoin.common.util.wardentest.Class_12f95fa3;
 import ru.recoin.common.util.wardentest.Class_1f7ad3e8;
 import ru.recoin.common.util.wardentest.Class_27db0e65;
@@ -42,11 +40,10 @@ import ru.recoin.common.util.wardentest.Class_a12e00f9;
 import ru.recoin.common.util.wardentest.Class_af401e0f;
 import ru.recoin.common.util.wardentest.Class_ee6601c2;
 import ru.recoin.common.util.wardentest.Class_f53982dd;
+import ru.recoin.common.util.wardentest.WardenFlyText;
+import ru.recoin.common.util.wardentest.WardenTestPaths;
 import ru.recoin.implement.features.modules.player.KTLeave;
-import ru.recoin.implement.events.render.DrawEvent;
 import ru.recoin.implement.events.render.WorldRenderEvent;
-import ru.recoin.implement.features.draggables.HudKit;
-import ru.recoin.implement.features.draggables.HudStyle;
 
 public final class WardenFly extends Module {
    private static final Logger LOGGER = LoggerFactory.getLogger("recoin/warden-fly");
@@ -90,6 +87,7 @@ public final class WardenFly extends Module {
          showHudSetting,
          showChestsSetting
       );
+      WardenTestPaths.cleanupLegacyFiles();
       registerClientHooks();
    }
 
@@ -138,55 +136,47 @@ public final class WardenFly extends Module {
       this.chestEsp.方属();
    }
 
+   private boolean isActiveInWorld(MinecraftClient mc) {
+      return this.isState() && mc.player != null && mc.world != null && Class_1f7ad3e8.方帣();
+   }
+
    public void beforeTick(MinecraftClient mc) {
-      if (this.isState() && mc.player != null && mc.world != null && Class_1f7ad3e8.方帣()) {
-         this.controller.字惛.方忲(mc);
-         this.chestStore.方履(mc, this.controller.字惙);
-         Class_78640d19 cfg = this.resolveSettings();
-         if (cfg != null) {
-            int anarchy = Class_1f7ad3e8.方帢();
-            long now = System.currentTimeMillis();
-            if (mc.world != this.lastWorld) {
-               this.lastWorld = mc.world;
-               this.worldJoinTime = now;
-            }
-
-            this.worldReady = anarchy == cfg.anarchy() || now - this.worldJoinTime >= 250L;
-            if (this.worldReady) {
-               this.entityScanner.方崎(mc, this.controller.字惙, anarchy);
-               this.controller.字惙.方崛();
-               this.currentTargetAnarchy = cfg.anarchy();
-               this.updateNearestTimer(this.currentTargetAnarchy);
-               this.controller.方屩(mc, cfg, FLIGHT_SPEED);
-               if (this.isState()) {
-                  String pattern = this.controller.方岔().replaceAll("[0-9]+", "#");
-                  if (!pattern.equals(this.lastStatusPattern)) {
-                     this.lastStatusPattern = pattern;
-                     Vec3d pos = mc.player.getEntityPos();
-                     LOGGER.info(
-                        "Статус: {} (анархия {}, позиция {} {} {})",
-                        this.controller.方岔(),
-                        anarchy,
-                        Math.round(pos.x * 10.0) / 10.0,
-                        Math.round(pos.y * 10.0) / 10.0,
-                        Math.round(pos.z * 10.0) / 10.0
-                     );
-                  }
-
-                  this.controller.方岗(mc);
-                  if (this.showChestsSetting.isValue()) {
-                     this.chestEsp.方屠(mc);
-                  }
-               }
-            } else {
-               this.controller.方屯("Загрузка мира");
-            }
-         }
+      if (!isActiveInWorld(mc)) return;
+      this.controller.字惛.方忲(mc);
+      this.chestStore.方履(mc, this.controller.字惙);
+      Class_78640d19 cfg = this.resolveSettings();
+      if (cfg == null) return;
+      int anarchy = Class_1f7ad3e8.方帢();
+      long now = System.currentTimeMillis();
+      if (mc.world != this.lastWorld) {
+         this.lastWorld = mc.world;
+         this.worldJoinTime = now;
       }
+      this.worldReady = anarchy == cfg.anarchy() || now - this.worldJoinTime >= 250L;
+      if (!this.worldReady) {
+         this.controller.方屯("Загрузка мира", "Loading world");
+         return;
+      }
+      this.entityScanner.方崎(mc, this.controller.字惙, anarchy);
+      this.controller.字惙.方崛();
+      this.currentTargetAnarchy = cfg.anarchy();
+      this.updateNearestTimer(this.currentTargetAnarchy);
+      this.controller.方屩(mc, cfg, FLIGHT_SPEED);
+      if (!this.isState()) return;
+      String status = this.controller.方岔();
+      String pattern = status.replaceAll("[0-9]+", "#");
+      if (!pattern.equals(this.lastStatusPattern)) {
+         this.lastStatusPattern = pattern;
+         Vec3d pos = mc.player.getEntityPos();
+         LOGGER.info("Статус: {} (анархия {}, позиция {} {} {})", status, anarchy,
+            Math.round(pos.x * 10.0) / 10.0, Math.round(pos.y * 10.0) / 10.0, Math.round(pos.z * 10.0) / 10.0);
+      }
+      this.controller.方岗(mc);
+      if (this.showChestsSetting.isValue()) this.chestEsp.方屠(mc);
    }
 
    public void afterTick(MinecraftClient mc) {
-      if (this.isState() && mc.player != null && mc.world != null && mc.player.isAlive() && Class_1f7ad3e8.方帣()) {
+      if (isActiveInWorld(mc) && mc.player.isAlive()) {
          this.controller.字惛.方念(mc);
          this.controller.方屨(mc);
       }
@@ -199,26 +189,20 @@ public final class WardenFly extends Module {
    }
 
    public void outgoing(MinecraftClient mc, Packet<?> packet) {
-      if (this.isState() && mc.player != null && Class_1f7ad3e8.方帣()) {
-         if (packet instanceof CommandExecutionC2SPacket cmd) {
-            this.runOnClient(mc, () -> this.controller.字惙.方崖(cmd.command(), mc.player.getEntityPos(), Class_1f7ad3e8.方帢()));
-         }
+      if (this.isState() && mc.player != null && Class_1f7ad3e8.方帣() && packet instanceof CommandExecutionC2SPacket cmd) {
+         this.runOnClient(mc, () -> this.controller.字惙.方崖(cmd.command(), mc.player.getEntityPos(), Class_1f7ad3e8.方帢()));
       }
    }
 
    public boolean incoming(MinecraftClient mc, Packet<?> packet) {
-      if (!this.isState() || mc.player == null || mc.world == null || !Class_1f7ad3e8.方帣()) {
-         return false;
-      }
-
-      if (!(packet instanceof OpenScreenS2CPacket)) {
-         if (packet instanceof ScreenHandlerSlotUpdateS2CPacket slotPacket) {
-            this.runOnClient(mc, () -> this.handleSlotUpdate(mc, slotPacket));
-         }
-         return false;
-      } else {
+      if (!isActiveInWorld(mc)) return false;
+      if (packet instanceof OpenScreenS2CPacket) {
          return !KTLeave.isActive() && !this.controller.字惝.方岽() && !this.controller.字惠.方峬();
       }
+      if (packet instanceof ScreenHandlerSlotUpdateS2CPacket slotPacket) {
+         this.runOnClient(mc, () -> this.handleSlotUpdate(mc, slotPacket));
+      }
+      return false;
    }
 
    public boolean requiresInventoryUpdates() {
@@ -230,26 +214,25 @@ public final class WardenFly extends Module {
    }
 
    public void packetApplied(MinecraftClient mc, Packet<?> packet) {
-      if (this.isState() && mc.player != null && mc.world != null && Class_1f7ad3e8.方帣()) {
-         this.controller.字惝.方峊(mc, packet);
-         this.controller.字惠.方崄(mc, packet);
-         this.controller.字惞.方岢(mc, packet);
-         if (packet instanceof HealthUpdateS2CPacket health && health.getHealth() <= 0.0F
-            || packet instanceof DeathMessageS2CPacket kill && kill.playerId() == mc.player.getId()) {
-            this.controller.方屫(mc);
-         } else if (packet instanceof CommandSuggestionsS2CPacket suggestions) {
-            this.controller.字惜.方岮(mc, suggestions);
-         } else if (packet instanceof PlayerAbilitiesS2CPacket abilities) {
-            this.controller.字惢 = abilities.allowFlying();
-         } else if (packet instanceof PlayerRespawnS2CPacket) {
-            this.entityScanner.方崍();
-            this.chestEsp.方属();
-            this.controller.方岒(mc);
-         } else if (packet instanceof EntityTrackerUpdateS2CPacket) {
-            this.entityScanner.方崉();
-         } else if (packet instanceof PlayerPositionLookS2CPacket && mc.player.isAlive() && !this.controller.字惜.方岯(mc)) {
-            this.controller.方岖(mc.player.getEntityPos(), Class_1f7ad3e8.方帢());
-         }
+      if (!isActiveInWorld(mc)) return;
+      this.controller.字惝.方峊(mc, packet);
+      this.controller.字惠.方崄(mc, packet);
+      this.controller.字惞.方岢(mc, packet);
+      if (packet instanceof HealthUpdateS2CPacket health && health.getHealth() <= 0.0F
+         || packet instanceof DeathMessageS2CPacket kill && kill.playerId() == mc.player.getId()) {
+         this.controller.方屫(mc);
+      } else if (packet instanceof CommandSuggestionsS2CPacket suggestions) {
+         this.controller.字惜.方岮(mc, suggestions);
+      } else if (packet instanceof PlayerAbilitiesS2CPacket abilities) {
+         this.controller.字惢 = abilities.allowFlying();
+      } else if (packet instanceof PlayerRespawnS2CPacket) {
+         this.entityScanner.方崍();
+         this.chestEsp.方属();
+         this.controller.方岒(mc);
+      } else if (packet instanceof EntityTrackerUpdateS2CPacket) {
+         this.entityScanner.方崉();
+      } else if (packet instanceof PlayerPositionLookS2CPacket && mc.player.isAlive() && !this.controller.字惜.方岯(mc)) {
+         this.controller.方岖(mc.player.getEntityPos(), Class_1f7ad3e8.方帢());
       }
    }
 
@@ -260,9 +243,7 @@ public final class WardenFly extends Module {
    }
 
    public void frame(MinecraftClient mc) {
-      if (this.isState() && mc.player != null && mc.world != null && mc.player.isAlive() && Class_1f7ad3e8.方帣()) {
-         this.controller.方屮(mc);
-      }
+      if (isActiveInWorld(mc) && mc.player.isAlive()) this.controller.方屮(mc);
    }
 
    @EventHandler
@@ -273,53 +254,48 @@ public final class WardenFly extends Module {
       }
    }
 
-   @EventHandler
-   public void onHudRender(DrawEvent event) {
-      MinecraftClient mc = MinecraftClient.getInstance();
-      if (!this.isState() || !this.showHudSetting.isValue() || mc.player == null || mc.world == null
-         || mc.options.hudHidden || !Class_1f7ad3e8.方帣()) {
-         return;
-      }
+   public boolean isShowHud() {
+      return this.showHudSetting.isValue();
+   }
 
-      var context = event.getDrawContext();
-      var matrices = MatrixStackCompat.from(context.getMatrices());
-      var titleFont = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
-      var font = Fonts.getSize(10);
-      int target = this.currentTargetAnarchy;
-      String[] lines = {
-         this.controller.方岔(),
-         "Собрано: " + this.controller.字惙.字憔,
-         "Найдено: " + this.controller.字惙.方崒(target).size() + " · Таймеры: " + this.controller.字惙.方崜(target),
-         "Обход: " + this.controller.字惟.方峝(target) + "/" + Class_af401e0f.字慰.size(),
-         "Ближайший: " + this.timerText
-      };
+   public boolean isReadyForHud() {
+      return this.isState() && this.showHudSetting.isValue() && Class_1f7ad3e8.方帣();
+   }
 
-      String title = getName();
-      float x = 6.0F;
-      float y = 6.0F;
-      float padding = 5.0F;
-      float headerHeight = 14.0F;
-      float rowHeight = 11.0F;
-      float contentWidth = HudStyle.DIVIDER_GAP + HudStyle.ICON + HudStyle.textWidth(titleFont, title);
-      for (String line : lines) {
-         contentWidth = Math.max(contentWidth, HudStyle.textWidth(font, line));
-      }
+   public String getStatusText() {
+      return this.controller.方岔();
+   }
 
-      float width = contentWidth + padding * 2.0F;
-      float height = headerHeight + 1.0F + rowHeight * lines.length + padding;
-      HudStyle.rect(matrices, x, y, width, height, HudStyle.RADIUS, 0xE6000000);
-      float textX = x + padding;
-      HudKit.iconCenter(context, HudKit.FEATHER, textX + HudStyle.ICON * 0.5F,
-         y + headerHeight * 0.5F, HudStyle.ICON, HudStyle.accent());
-      float titleOffset = HudStyle.divider(matrices, textX, y + 2.0F, headerHeight - 4.0F);
-      HudStyle.text(matrices, titleFont, title, textX + titleOffset, y, headerHeight, HudStyle.TEXT);
-      HudStyle.rect(matrices, textX, y + headerHeight, contentWidth, 1.0F, 0.0F, HudStyle.BORDER);
+   public int getTargetAnarchy() {
+      return this.currentTargetAnarchy;
+   }
 
-      float rowY = y + headerHeight + 1.0F;
-      for (String line : lines) {
-         HudStyle.text(matrices, font, line, textX, rowY, rowHeight, HudStyle.TEXT);
-         rowY += rowHeight;
-      }
+   public int getLastTimerSec() {
+      return this.lastTimerSec;
+   }
+
+   public int getCollectedCount() {
+      return this.controller.字惙.字憔;
+   }
+
+   public int getFoundCount() {
+      return this.controller.字惙.方崒(this.currentTargetAnarchy).size();
+   }
+
+   public int getTimersCount() {
+      return this.controller.字惙.方崜(this.currentTargetAnarchy);
+   }
+
+   public int getRouteVisitedCount() {
+      return this.controller.字惟.方峝(this.currentTargetAnarchy);
+   }
+
+   public int getRouteTotalCount() {
+      return Class_af401e0f.字慰.size();
+   }
+
+   public String getNearestTimerText() {
+      return this.lastTimerSec == 0 ? WardenFlyText.tr("Готов", "Ready") : this.timerText;
    }
 
    public static void onChat(String msg) {
@@ -331,7 +307,10 @@ public final class WardenFly extends Module {
          if (rejected == 0) {
             mod.controller.方岐(msg);
          } else {
-            mod.stop("Сервер отклонил переход на анархию " + rejected + ". Проверь её номер");
+            mod.stop(WardenFlyText.tr(
+               "Сервер отклонил переход на анархию " + rejected + ". Проверь её номер",
+               "Server rejected switching to anarchy " + rejected + ". Check its number"
+            ));
          }
       }
    }
@@ -353,29 +332,27 @@ public final class WardenFly extends Module {
 
       try {
          int anarchyNum = Integer.parseInt(anarchyStr);
-         if (Class_ee6601c2.字慦.contains(anarchyNum)) {
-            if (storageHome.isEmpty() || storageHome.chars().anyMatch(Character::isWhitespace) || storageHome.contains("/")) {
-               this.stop("Укажи имя клан хома без /clan home и пробелов");
-               return null;
-            } else if (wardenHome.isEmpty() || wardenHome.chars().anyMatch(Character::isWhitespace) || wardenHome.contains("/")) {
-               this.stop("Укажи имя дома без /home и пробелов");
-               return null;
-            } else if (!lootSign.isEmpty() && !supplySign.isEmpty() && !lootSign.equals(supplySign)) {
-               this.cachedSettings = new Class_78640d19(anarchyNum, storageHome, wardenHome, supplySign, lootSign);
-               this.cachedAnarchyText = anarchyStr;
-               return this.cachedSettings;
-            } else {
-               this.stop("Укажи разные подписи для сундука снабжения и сундука добычи");
-               return null;
-            }
-         } else {
-            this.stop("Этой анархии нет в списке WardenFly");
-            return null;
+         if (!Class_ee6601c2.字慦.contains(anarchyNum)) return stopNull("Этой анархии нет в списке WardenFly", "This anarchy is not in the WardenFly list");
+         if (invalidPoint(storageHome)) return stopNull("Укажи имя клан хома без /clan home и пробелов", "Enter the clan home name without /clan home or spaces");
+         if (invalidPoint(wardenHome)) return stopNull("Укажи имя дома без /home и пробелов", "Enter the home name without /home or spaces");
+         if (lootSign.isEmpty() || supplySign.isEmpty() || lootSign.equals(supplySign)) {
+            return stopNull("Укажи разные подписи для сундука снабжения и сундука добычи", "Specify different sign labels for supply and loot chests");
          }
+         this.cachedSettings = new Class_78640d19(anarchyNum, storageHome, wardenHome, supplySign, lootSign);
+         this.cachedAnarchyText = anarchyStr;
+         return this.cachedSettings;
       } catch (NumberFormatException e) {
-         this.stop("Укажи номер анархии");
-         return null;
+         return stopNull("Укажи номер анархии", "Enter the anarchy number");
       }
+   }
+
+   private static boolean invalidPoint(String value) {
+      return value.isEmpty() || value.contains("/") || value.chars().anyMatch(Character::isWhitespace);
+   }
+
+   private Class_78640d19 stopNull(String ru, String en) {
+      this.stop(WardenFlyText.tr(ru, en));
+      return null;
    }
 
    private static String safeStrip(String s) {

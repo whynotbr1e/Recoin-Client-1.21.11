@@ -43,6 +43,7 @@ public final class WheelKit {
     private static final long OPEN_MS = 190L;
     private static final long CLOSE_MS = 165L;
     private static final Map<Object, float[]> HOVERS = new HashMap<>();
+    private static final Map<FitKey, String> FIT_CACHE = new HashMap<>();
     private static float previousAlpha = 1.0F;
     private static Consumer<DrawContext> overlay;
     private static long overlayClosedAt;
@@ -440,9 +441,18 @@ public final class WheelKit {
 
     public static String fit(FontRenderer font, String text, float width) {
         if (font.getStringWidth(text) <= width) return text;
+        FitKey key = new FitKey(font, text, width);
+        String cached = FIT_CACHE.get(key);
+        if (cached != null) return cached;
         int end = text.length();
         while (end > 0 && font.getStringWidth(text.substring(0, end) + "…") > width) end--;
-        return text.substring(0, end) + "…";
+        String result = text.substring(0, end) + "…";
+        if (FIT_CACHE.size() >= 512) FIT_CACHE.clear();
+        FIT_CACHE.put(key, result);
+        return result;
+    }
+
+    private record FitKey(FontRenderer font, String text, float width) {
     }
 
     private static final class Mesh {

@@ -19,7 +19,7 @@ import java.util.OptionalInt;
 public final class SkyLightningPipeline {
     public static final int MAX_BOLTS = 4;
     private static final int SIZE = (6 + MAX_BOLTS * 2) * 16;
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/sky_lightning");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/sky_lightning");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/sky_lightning"))
             .withVertexShader(SHADER).withFragmentShader(SHADER)

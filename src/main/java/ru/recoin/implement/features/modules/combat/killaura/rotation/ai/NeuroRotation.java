@@ -269,7 +269,7 @@ public final class NeuroRotation {
             Path scripts = rootDirectory().resolve("trainer");
             Files.createDirectories(scripts);
             for (String name : List.of("common.py", "train_aura.py")) {
-                try (InputStream input = NeuroRotation.class.getClassLoader().getResourceAsStream("assets/minecraft/neuro/trainer/" + name)) {
+                try (InputStream input = NeuroRotation.class.getClassLoader().getResourceAsStream("assets/recoin/neuro/trainer/" + name)) {
                     if (input == null) throw new IllegalStateException("Отсутствует " + name);
                     Files.copy(input, scripts.resolve(name), StandardCopyOption.REPLACE_EXISTING);
                 }

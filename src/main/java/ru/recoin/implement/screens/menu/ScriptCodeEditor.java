@@ -35,9 +35,11 @@ public final class ScriptCodeEditor {
     );
 
     private final List<StringBuilder> lines = new ArrayList<>();
+    private final List<CachedLine> lineCache = new ArrayList<>();
     private final Deque<Snapshot> undo = new ArrayDeque<>();
     private final Deque<Snapshot> redo = new ArrayDeque<>();
     private final Map<Integer, String> problems = new HashMap<>();
+    private static final List<String> LINE_NUMBERS = new ArrayList<>();
     private int caretLine;
     private int caretColumn;
     private int anchorLine = -1;
@@ -67,6 +69,7 @@ public final class ScriptCodeEditor {
 
     public void setText(String text) {
         lines.clear();
+        lineCache.clear();
         for (String line : (text == null ? "" : text.replace("\r", "").replace("\t", "    ")).split("\n", -1)) lines.add(new StringBuilder(line));
         if (lines.isEmpty()) lines.add(new StringBuilder());
         caretLine = 0;
@@ -171,11 +174,11 @@ public final class ScriptCodeEditor {
                 } else if (i == caretLine) {
                     MenuStyle.fill(matrix, x + GUTTER + 1, lineY - 1, width - GUTTER - 2, LINE_HEIGHT, 0, 0x0AFFFFFF);
                 }
-                String number = String.valueOf(i + 1);
+                String number = lineNumber(i + 1);
                 int numberColor = problems.containsKey(i) ? MenuKit.RED : i == caretLine ? MenuStyle.TEXT : ColorUtil.multAlpha(MenuStyle.MUTED, 0.45F);
                 font.drawString(matrix, number, x + GUTTER - 4 - font.getStringWidth(number), lineY, numberColor);
                 drawSelection(matrix, font, i, textX - scrollX, lineY);
-                comment = drawLine(matrix, font, lines.get(i).toString(), textX - scrollX, lineY, comment, x + GUTTER + 2, x + width);
+                comment = drawLine(matrix, font, i, textX - scrollX, lineY, comment, x + GUTTER + 2, x + width);
             }
             if (focused && (System.currentTimeMillis() - caretMoved < 500 || System.currentTimeMillis() % 1000 < 520)) {
                 float caretX = textX - scrollX + font.getStringWidth(lines.get(caretLine).substring(0, Math.min(caretColumn, lines.get(caretLine).length())));
@@ -236,7 +239,7 @@ public final class ScriptCodeEditor {
     private boolean commentState(int untilLine) {
         boolean inside = false;
         for (int i = 0; i < untilLine && i < lines.size(); i++) {
-            String line = lines.get(i).toString();
+            StringBuilder line = lines.get(i);
             int index = 0;
             while (index < line.length()) {
                 if (inside) {
@@ -248,9 +251,9 @@ public final class ScriptCodeEditor {
                     char c = line.charAt(index);
                     if (c == '"' || c == '\'') {
                         index = skipString(line, index);
-                    } else if (line.startsWith("//", index)) {
+                    } else if (startsWith(line, "//", index)) {
                         break;
-                    } else if (line.startsWith("/*", index)) {
+                    } else if (startsWith(line, "/*", index)) {
                         inside = true;
                         index += 2;
                     } else {
@@ -262,7 +265,16 @@ public final class ScriptCodeEditor {
         return inside;
     }
 
-    private int skipString(String line, int start) {
+    private static boolean startsWith(CharSequence text, String prefix, int offset) {
+        int len = prefix.length();
+        if (offset + len > text.length()) return false;
+        for (int i = 0; i < len; i++) {
+            if (text.charAt(offset + i) != prefix.charAt(i)) return false;
+        }
+        return true;
+    }
+
+    private int skipString(CharSequence line, int start) {
         char quote = line.charAt(start);
         int index = start + 1;
         while (index < line.length()) {
@@ -274,8 +286,26 @@ public final class ScriptCodeEditor {
         return line.length();
     }
 
-    private boolean drawLine(MatrixStack matrix, FontRenderer font, String line, float x, float y, boolean comment, float left, float right) {
+    private boolean drawLine(MatrixStack matrix, FontRenderer font, int lineIndex, float x, float y, boolean comment, float left, float right) {
+        CachedLine cached = lineIndex < lineCache.size() ? lineCache.get(lineIndex) : null;
+        StringBuilder sb = lines.get(lineIndex);
+        if (cached == null || cached.commentIn != comment || cached.font != font || !matches(sb, cached.text)) {
+            cached = tokenizeLine(sb.toString(), comment, font);
+            while (lineCache.size() <= lineIndex) lineCache.add(null);
+            lineCache.set(lineIndex, cached);
+        }
         float cursor = x;
+        for (Token token : cached.tokens) {
+            if (cursor + token.width >= left && cursor <= right) font.drawString(matrix, token.text, cursor, y, token.color);
+            cursor += token.width;
+            if (cursor > right) break;
+        }
+        return cached.commentOut;
+    }
+
+    private CachedLine tokenizeLine(String line, boolean comment, FontRenderer font) {
+        boolean commentIn = comment;
+        List<Token> tokens = new ArrayList<>();
         int index = 0;
         while (index < line.length()) {
             int start = index;
@@ -321,12 +351,28 @@ public final class ScriptCodeEditor {
                 }
             }
             String token = line.substring(start, index);
-            float width = font.getStringWidth(token);
-            if (cursor + width >= left && cursor <= right) font.drawString(matrix, token, cursor, y, color);
-            cursor += width;
-            if (cursor > right) break;
+            tokens.add(new Token(token, color, font.getStringWidth(token)));
         }
-        return comment;
+        return new CachedLine(line, commentIn, comment, font, tokens.toArray(new Token[0]));
+    }
+
+    private static boolean matches(StringBuilder sb, String text) {
+        if (sb.length() != text.length()) return false;
+        for (int i = 0; i < sb.length(); i++) {
+            if (sb.charAt(i) != text.charAt(i)) return false;
+        }
+        return true;
+    }
+
+    private static String lineNumber(int number) {
+        while (LINE_NUMBERS.size() <= number) LINE_NUMBERS.add(Integer.toString(LINE_NUMBERS.size()));
+        return LINE_NUMBERS.get(number);
+    }
+
+    private record Token(String text, int color, float width) {
+    }
+
+    private record CachedLine(String text, boolean commentIn, boolean commentOut, FontRenderer font, Token[] tokens) {
     }
 
     private void drawSelection(MatrixStack matrix, FontRenderer font, int line, float x, float y) {

@@ -1,32 +1,46 @@
 package ru.recoin.implement.features.modules.render;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.ScreenRect;
+import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.gui.render.state.ItemGuiElementRenderState;
+import net.minecraft.client.item.ItemModelManager;
+import net.minecraft.client.render.item.KeyedItemRenderState;
+import net.minecraft.client.world.ClientWorld;
+import ru.recoin.common.util.render.LegacyRenderSystem;
 import ru.recoin.common.util.render.MatrixStackCompat;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BundleContentsComponent;
 import net.minecraft.component.type.ContainerComponent;
+import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.TntEntity;
+import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.entity.player.ItemCooldownManager;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.ItemTags;
+import ru.recoin.core.Main;
+import ru.recoin.mixins.DrawContextAccessor;
 
 import net.minecraft.scoreboard.Team;
 import net.minecraft.text.MutableText;
@@ -100,6 +114,7 @@ public class EntityESP extends Module {
     }
 
     transient List<ItemStack> armorItems = new ArrayList<>();
+    transient ItemTagEntry[] armorEntries = new ItemTagEntry[6];
     transient ProjectionUtil.EntityProjection projection = new ProjectionUtil.EntityProjection();
     transient List<ProjectedTag> projectedTags = new ArrayList<>();
     transient List<ProjectedTag> tagPool = new ArrayList<>();
@@ -113,23 +128,44 @@ public class EntityESP extends Module {
     transient boolean useTagLayers;
     @lombok.experimental.NonFinal
     transient boolean hasTagLayers;
+    @lombok.experimental.NonFinal
+    transient boolean prevTextBatchActive;
+    private static final Map<FontRenderer, TagFontMetrics> TAG_FONT_METRICS = new IdentityHashMap<>();
 
-    static long NAMETAG_REFRESH_MS = 150L;
+    static long NAMETAG_REFRESH_MS = 350L;
+    @lombok.experimental.NonFinal
+    transient long drawFrameCounter;
+    @lombok.experimental.NonFinal
+    transient int frameSlotBackgroundColor;
+    @lombok.experimental.NonFinal
+    transient boolean frameDarkTags;
     transient Map<Integer, NametagEntry> nametagCache = new HashMap<>();
     transient Map<Integer, NametagEntry> livingTagCache = new HashMap<>();
+    transient Map<Integer, TntTagEntry> tntTagCache = new HashMap<>();
     transient List<EffectTracker> effectTrackers = new ArrayList<>();
     transient List<StatusEffectInstance> mergedEffects = new ArrayList<>();
     transient Reference2ObjectLinkedOpenHashMap<ItemStack, ItemTagEntry> itemTagCache = new Reference2ObjectLinkedOpenHashMap<>();
     transient Map<NbtComponent, String> accessoryMetadataCache = new IdentityHashMap<>();
     transient Long2ObjectLinkedOpenHashMap<DroppedItemColumn> itemColumns = new Long2ObjectLinkedOpenHashMap<>();
     transient List<DroppedItemColumn> itemColumnPool = new ArrayList<>();
-    transient Map<EffectLabelKey, String> effectLabelCache = new HashMap<>();
+    transient Map<StatusEffect, Int2ObjectOpenHashMap<EffectVisual>> effectVisualCache = new IdentityHashMap<>();
     @lombok.experimental.NonFinal
-    transient String effectLabelLanguage;
+    transient Language effectVisualLanguage;
+    @lombok.experimental.NonFinal
+    transient FontRenderer effectVisualFont;
+    transient Int2ObjectOpenHashMap<EffectDurationVisual> effectDurationCache = new Int2ObjectOpenHashMap<>();
+    @lombok.experimental.NonFinal
+    transient FontRenderer effectDurationFont;
     @lombok.experimental.NonFinal
     transient net.minecraft.client.world.ClientWorld cachedWorld;
     @lombok.experimental.NonFinal
     transient boolean cachedSpecialSymbols = true;
+    @lombok.experimental.NonFinal
+    transient float cachedDarkOpacityValue = -1.0F;
+    @lombok.experimental.NonFinal
+    transient int cachedDarkBackground;
+    @lombok.experimental.NonFinal
+    transient double frameShimmerCycle = -1.0D;
 
     public MultiSelectSetting entityType = new MultiSelectSetting("Entity Type", "Entity that will be displayed")
             .value("Self", "Player", "Naked Player", "Mob", "Animal", "Villager", "Item", "TNT")
@@ -176,6 +212,8 @@ public class EntityESP extends Module {
     public void drawPlayerPreview(DrawContext context, PlayerEntity player, Vector4d bounds, float tagLift) {
         if (!entityType.isSelected("Self") && !entityType.isSelected("Player")
                 && !entityType.isSelected("Naked Player")) return;
+        frameDarkTags = isDarkTagStyle();
+        frameSlotBackgroundColor = ColorUtil.getColor(0, tagOpacity.getValue());
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
         FontRenderer font = Fonts.getSize(TAG_FONT_SIZE);
         NametagEntry tag = new NametagEntry();
@@ -206,12 +244,18 @@ public class EntityESP extends Module {
         clearItemColumns();
         nametagCache.clear();
         livingTagCache.clear();
+        tntTagCache.clear();
         itemTagCache.clear();
         accessoryMetadataCache.clear();
-        effectLabelCache.clear();
+        effectVisualCache.clear();
+        effectVisualLanguage = null;
+        effectVisualFont = null;
+        effectDurationCache.clear();
+        effectDurationFont = null;
         effectTrackers.clear();
         mergedEffects.clear();
         cachedWorld = null;
+        frameShimmerCycle = -1.0D;
     }
 
     @EventHandler
@@ -313,15 +357,18 @@ public class EntityESP extends Module {
         }
         if (nametagCache.size() > 512) nametagCache.clear();
         if (livingTagCache.size() > 1024) livingTagCache.clear();
+        if (tntTagCache.size() > 512) tntTagCache.clear();
         if (cachedSpecialSymbols != specialSymbols.isValue()) {
             nametagCache.clear();
             livingTagCache.clear();
+            tntTagCache.clear();
             itemTagCache.clear();
             cachedSpecialSymbols = specialSymbols.isValue();
         }
         if (cachedWorld != mc.world) {
             nametagCache.clear();
             livingTagCache.clear();
+            tntTagCache.clear();
             effectTrackers.clear();
             itemTagCache.clear();
             accessoryMetadataCache.clear();
@@ -329,15 +376,22 @@ public class EntityESP extends Module {
         }
         DrawContext context = e.getDrawContext();
         MatrixStack matrix = ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices());
+        drawFrameCounter++;
+        frameSlotBackgroundColor = ColorUtil.getColor(0, tagOpacity.getValue());
+        frameDarkTags = isDarkTagStyle();
         projection.begin(e.getPartialTicks());
+        frameShimmerCycle = computeShimmerCycle();
         beginTagBatch(context, Render2DUtil.isQueuedShapeActive());
         try {
             renderTags(context, matrix);
         } finally {
+            frameShimmerCycle = -1.0D;
             try {
                 if (hasTagLayers) {
                     submitTagElements();
                     GuiRenderFlusher.flush();
+                } else if (tagContext != null) {
+                    FontRenderer.flushQueuedText(tagContext);
                 }
             } finally {
                 clearItemColumns();
@@ -356,9 +410,12 @@ public class EntityESP extends Module {
         useTagLayers = useLayers;
         hasTagLayers = false;
         pendingTagCount = 0;
+        prevTextBatchActive = FontRenderer.isMenuTextBatchActive();
+        FontRenderer.setMenuTextBatchActive(true);
     }
 
     public void endTagBatch() {
+        FontRenderer.setMenuTextBatchActive(prevTextBatchActive);
         tagContext = null;
         useTagLayers = false;
         hasTagLayers = false;
@@ -398,13 +455,20 @@ public class EntityESP extends Module {
             }
             projectedTags.sort(FAR_FIRST);
 
+            if (flatBox) {
+                for (ProjectedTag projected : projectedTags) {
+                    PlayerEntity player = (PlayerEntity) projected.entity;
+                    boolean friend = FriendUtils.isFriend(player);
+                    drawFlatBox(matrix, friend ? friendColor : clientColor, projected.bounds);
+                }
+            }
+
             for (ProjectedTag projected : projectedTags) {
                 PlayerEntity player = (PlayerEntity) projected.entity;
                 Vector4d vec4d = projected.bounds;
                 boolean friend = FriendUtils.isFriend(player);
                 NametagEntry tag = getCachedTag(player, friend, now);
 
-                if (flatBox) drawFlatBox(matrix, friend ? friendColor : clientColor, vec4d);
                 double handsBottom = handItems ? drawHands(matrix, player, vec4d) : vec4d.w;
                 float tagCenter = (float) ProjectionUtil.centerX(vec4d);
                 float tagBottom = (float) vec4d.y - 5.0F;
@@ -421,18 +485,30 @@ public class EntityESP extends Module {
 
         if (!showItems && !showTnt && !showMobs && !showAnimals && !showVillagers) return;
 
+        boolean hasLiving = false;
         for (Entity entity : mc.world.getEntities()) {
-            boolean selected = entity instanceof ItemEntity && showItems
-                    || entity instanceof TntEntity && showTnt
-                    || entity instanceof LivingEntity living
+            boolean livingSelected = entity instanceof LivingEntity living
                     && !(living instanceof PlayerEntity)
                     && shouldShowLiving(living, showMobs, showAnimals, showVillagers);
-            if (selected) addProjectedTag(entity, cameraPos);
+            boolean selected = livingSelected
+                    || entity instanceof ItemEntity && showItems
+                    || entity instanceof TntEntity && showTnt;
+            if (selected && addProjectedTag(entity, cameraPos) && livingSelected) {
+                hasLiving = true;
+            }
         }
         projectedTags.sort(FAR_FIRST);
         long livingNow = System.currentTimeMillis();
         boolean itemTagPanels = usesItemColumns();
         boolean stackItemTags = itemTagPanels && stackDroppedItems.isValue();
+
+        if (hasLiving) {
+            for (ProjectedTag projected : projectedTags) {
+                if (projected.entity instanceof LivingEntity living) {
+                    drawFlatBox(matrix, getLivingColor(living), projected.bounds);
+                }
+            }
+        }
 
         for (ProjectedTag projected : projectedTags) {
             Entity entity = projected.entity;
@@ -441,9 +517,8 @@ public class EntityESP extends Module {
                 if (itemTagPanels) collectItemColumn(item, projected, stackItemTags);
                 else drawDroppedItemTag(matrix, item.getStack(), (float) ProjectionUtil.centerX(vec4d), (float) vec4d.y);
             } else if (entity instanceof TntEntity tnt) {
-                drawText(matrix, tnt.getStyledDisplayName(), ProjectionUtil.centerX(vec4d), vec4d.y);
+                drawTntText(matrix, tnt, ProjectionUtil.centerX(vec4d), vec4d.y);
             } else if (entity instanceof LivingEntity living) {
-                drawFlatBox(matrix, getLivingColor(living), vec4d);
                 NametagEntry tag = getCachedLivingTag(living, livingNow);
                 drawHealthTag(matrix, tag, (float) ProjectionUtil.centerX(vec4d), (float) vec4d.y - 5.0F, false);
             }
@@ -451,16 +526,17 @@ public class EntityESP extends Module {
         if (itemTagPanels) drawItemColumns(context, matrix);
     }
 
-    private void addProjectedTag(Entity entity, Vec3d cameraPos) {
+    private boolean addProjectedTag(Entity entity, Vec3d cameraPos) {
         double distance = cameraPos.squaredDistanceTo(entity.getX(), entity.getY(), entity.getZ());
-        if (distance < 1.0D) return;
+        if (distance < 1.0D) return false;
         int index = projectedTags.size();
         if (index == tagPool.size()) tagPool.add(new ProjectedTag());
         ProjectedTag tag = tagPool.get(index);
-        if (!projection.project(entity, tag.bounds) || ProjectionUtil.cantSee(tag.bounds)) return;
+        if (!projection.project(entity, tag.bounds) || ProjectionUtil.cantSee(tag.bounds)) return false;
         tag.entity = entity;
         tag.distance = distance;
         projectedTags.add(tag);
+        return true;
     }
 
     private void clearProjectedTags() {
@@ -482,12 +558,24 @@ public class EntityESP extends Module {
     public void reserveTagArea(MatrixStack matrix, float x, float y, float width, float height) {
         if (tagContext == null) return;
         Matrix4f position = matrix.peek().getPositionMatrix();
-        position.transformPosition(x, y, 0.0F, tagCorner);
-        float x1 = tagCorner.x;
-        float y1 = tagCorner.y;
-        position.transformPosition(x + width, y + height, 0.0F, tagCorner);
-        float left = java.lang.Math.min(x1, tagCorner.x), top = java.lang.Math.min(y1, tagCorner.y);
-        float right = java.lang.Math.max(x1, tagCorner.x), bottom = java.lang.Math.max(y1, tagCorner.y);
+        float left, top, right, bottom;
+        if (position.m01() == 0.0F && position.m10() == 0.0F && position.m00() > 0.0F && position.m11() > 0.0F) {
+            float sx = position.m00();
+            float sy = position.m11();
+            left = x * sx + position.m30();
+            top = y * sy + position.m31();
+            right = left + width * sx;
+            bottom = top + height * sy;
+        } else {
+            position.transformPosition(x, y, 0.0F, tagCorner);
+            float x1 = tagCorner.x;
+            float y1 = tagCorner.y;
+            position.transformPosition(x + width, y + height, 0.0F, tagCorner);
+            left = java.lang.Math.min(x1, tagCorner.x);
+            top = java.lang.Math.min(y1, tagCorner.y);
+            right = java.lang.Math.max(x1, tagCorner.x);
+            bottom = java.lang.Math.max(y1, tagCorner.y);
+        }
         for (int i = 0; i < pendingTagCount; i++) {
             Vector4f pending = pendingTagRects.get(i);
             if (left < pending.z && right > pending.x && top < pending.w && bottom > pending.y) {
@@ -512,7 +600,6 @@ public class EntityESP extends Module {
 
     private void submitTagElements() {
         Render2DUtil.onRender(tagContext);
-        tagContext.drawDeferredElements();
         FontRenderer.flushQueuedText(tagContext);
     }
 
@@ -560,6 +647,11 @@ public class EntityESP extends Module {
         float endPosX = (float) vec.z;
         float endPosY = (float) vec.w;
         float size = (endPosX - posX) / 3;
+
+        if (Render2DUtil.isQueuedShapeActive()
+                && ShapeShaderRenderer.renderFlatBox(matrix, posX, posY, endPosX, endPosY, size, client, black)) {
+            return;
+        }
 
         ru.recoin.api.system.shape.implement.Rectangle.beginBatch();
         try {
@@ -623,9 +715,8 @@ public class EntityESP extends Module {
         }
     }
 
-    private boolean isCrusher(ItemStack stack) {
+    private boolean isCrusher(ItemStack stack, ItemTagEntry entry) {
         if (stack.isEmpty()) return false;
-        ItemTagEntry entry = getItemEntry(stack);
         Language language = Language.getInstance();
         if (entry.crusherLanguage != language) {
             String name = stack.getName().getString().toLowerCase(Locale.ROOT);
@@ -652,7 +743,7 @@ public class EntityESP extends Module {
         float width = armorItems.size() * step - gap;
         float startX = centerX - width * 0.5F;
         float top = tagBottom - blockSize * 2.0F - 1.0F;
-        boolean darkTags = drawBackground && isDarkTagStyle();
+        boolean darkTags = drawBackground && frameDarkTags;
         boolean highlightArmor = drawBackground && highlightCrusher.isValue();
         if (darkTags) {
             top -= DARK_ARMOR_PADDING;
@@ -664,17 +755,94 @@ public class EntityESP extends Module {
         // defaultDrawStack adds a one-pixel inset before drawing its 16-pixel icon.
         float itemInset = (blockSize - 16.0F * itemScale) * 0.5F - 1.0F;
         boolean funTimeDurability = durabilityMode.isSelected("FunTime");
-        for (int i = 0; i < armorItems.size(); i++) {
-            ItemStack stack = armorItems.get(i);
-            float slotX = startX + i * step;
-            if (drawBackground && !darkTags) drawTagBackground(matrix, slotX, top, blockSize, blockSize);
-            if (highlightArmor && isCrusher(stack)) {
-                rectangle.render(ShapeProperties.create(matrix, slotX, top, blockSize, blockSize)
-                        .round(darkTags ? 2.0F : 0.0F).color(CRUSHER_SLOT).build());
-            }
-            Render2DUtil.defaultDrawStack(context, funTimeDurability ? getDurabilityStack(stack) : stack,
-                    slotX + itemInset, top + itemInset, false, true, itemScale);
+        boolean drawSlotBackgrounds = drawBackground && !darkTags;
+        int slotBackground = drawSlotBackgrounds ? frameSlotBackgroundColor : 0;
+        if (drawSlotBackgrounds) {
+            reserveTagArea(matrix, startX, top, width, blockSize);
         }
+        int count = armorItems.size();
+        for (int i = 0; i < count; i++) {
+            armorEntries[i] = getItemEntry(armorItems.get(i));
+        }
+        if (drawSlotBackgrounds || highlightArmor) {
+            for (int i = 0; i < count; i++) {
+                float slotX = startX + i * step;
+                if (drawSlotBackgrounds) drawTagPanelUnreserved(matrix, slotX, top, blockSize, blockSize, 2.0F, slotBackground);
+                if (highlightArmor && isCrusher(armorItems.get(i), armorEntries[i])) {
+                    drawRoundRect(matrix, slotX, top, blockSize, blockSize, darkTags ? 2.0F : 0.0F, CRUSHER_SLOT);
+                }
+            }
+        }
+        float[] shaderColor = LegacyRenderSystem.getShaderColor();
+        ClientWorld world = mc.world;
+        boolean fastItemSubmit = drawBackground
+                && world != null
+                && Render2DUtil.getRenderAlpha() >= 0.999F
+                && shaderColor[3] >= 0.999F
+                && shaderColor[0] == 1.0F && shaderColor[1] == 1.0F && shaderColor[2] == 1.0F;
+        if (fastItemSubmit) {
+            GuiRenderState guiState = ((DrawContextAccessor) context).recoin$getState();
+            Main main = Main.getInstance();
+            ScreenRect scissor = main == null ? null : main.getScissorManager().currentScreenRect();
+            ItemModelManager itemModelManager = mc.getItemModelManager();
+            ItemCooldownManager cooldownManager = mc.player != null ? mc.player.getItemCooldownManager() : null;
+            Matrix3x2fStack matrices = context.getMatrices();
+            for (int i = 0; i < count; i++) {
+                ItemTagEntry entry = armorEntries[i];
+                armorEntries[i] = null;
+                float slotX = startX + i * step;
+                submitArmorIcon(context, guiState, scissor, entry, funTimeDurability, itemModelManager, world,
+                        cooldownManager, matrices, slotX + itemInset, top + itemInset, itemScale);
+            }
+        } else {
+            for (int i = 0; i < count; i++) {
+                ItemTagEntry entry = armorEntries[i];
+                armorEntries[i] = null;
+                float slotX = startX + i * step;
+                Render2DUtil.defaultDrawStack(context, getArmorIconStack(entry, funTimeDurability),
+                        slotX + itemInset, top + itemInset, false, true, itemScale);
+            }
+        }
+    }
+
+    private void submitArmorIcon(DrawContext context, GuiRenderState guiState, ScreenRect scissor, ItemTagEntry entry,
+                                 boolean funTimeDurability, ItemModelManager itemModelManager, ClientWorld world,
+                                 ItemCooldownManager cooldownManager, Matrix3x2fStack matrices,
+                                 float x, float y, float scale) {
+        ItemStack armorStack = getArmorIconStack(entry, funTimeDurability);
+        if (entry.armorRenderState == null
+                || entry.armorRenderWorld != world
+                || entry.armorRenderFunTime != funTimeDurability
+                || (entry.armorRenderFrame != drawFrameCounter
+                && (entry.armorRenderState.isAnimated() || (drawFrameCounter - entry.armorRenderFrame) >= 120L))) {
+            if (entry.armorRenderState == null) {
+                entry.armorRenderState = new KeyedItemRenderState();
+            }
+            itemModelManager.clearAndUpdate(entry.armorRenderState, armorStack, ItemDisplayContext.GUI, world, null, 0);
+            entry.armorRenderWorld = world;
+            entry.armorRenderFunTime = funTimeDurability;
+            entry.armorRenderFrame = drawFrameCounter;
+            if (entry.armorRenderName == null) {
+                entry.armorRenderName = armorStack.getItem().getName().toString();
+            }
+        }
+        matrices.pushMatrix();
+        matrices.translate(x + 1.0F, y + 1.0F);
+        matrices.scale(scale, scale);
+        guiState.addItem(new ItemGuiElementRenderState(
+                entry.armorRenderName,
+                new Matrix3x2f(matrices),
+                entry.armorRenderState,
+                0,
+                0,
+                scissor
+        ));
+        if (armorStack.getCount() != 1
+                || armorStack.isItemBarVisible()
+                || (cooldownManager != null && cooldownManager.isCoolingDown(armorStack))) {
+            context.drawStackOverlay(mc.textRenderer, armorStack, 0, 0);
+        }
+        matrices.popMatrix();
     }
 
     private double drawHands(MatrixStack matrix, PlayerEntity player, Vector4d vec) {
@@ -687,6 +855,9 @@ public class EntityESP extends Module {
 
     private ItemTagEntry getItemEntry(ItemStack stack) {
         ItemTagEntry entry = itemTagCache.getAndMoveToLast(stack);
+        if (entry != null && entry.verifiedFrame == drawFrameCounter) {
+            return entry;
+        }
         if (entry == null || entry.snapshot.getCount() != stack.getCount()
                 || !ItemStack.areItemsAndComponentsEqual(entry.snapshot, stack)) {
             if (entry == null && itemTagCache.size() >= ITEM_TAG_CACHE_LIMIT) itemTagCache.removeFirst();
@@ -694,15 +865,43 @@ public class EntityESP extends Module {
             entry.snapshot = stack.copy();
             itemTagCache.put(stack, entry);
         }
+        entry.verifiedFrame = drawFrameCounter;
         return entry;
     }
 
-    private ItemStack getDurabilityStack(ItemStack stack) {
-        ItemTagEntry entry = getItemEntry(stack);
-        if (entry.durabilityStack == null) {
-            entry.durabilityStack = FunTimeDurabilityUtil.forVanillaBar(entry.snapshot);
+    private static boolean shouldStripArmorGlint(ItemStack stack) {
+        EquippableComponent equippable = stack.get(DataComponentTypes.EQUIPPABLE);
+        if (equippable != null && equippable.slot().isArmorSlot()) return true;
+        return stack.isIn(ItemTags.SWORDS)
+                || stack.isIn(ItemTags.AXES)
+                || stack.isOf(Items.BOW)
+                || stack.isOf(Items.CROSSBOW)
+                || stack.isOf(Items.TRIDENT)
+                || stack.isOf(Items.SHIELD)
+                || stack.isOf(Items.MACE);
+    }
+
+    private static ItemStack getArmorIconStack(ItemTagEntry entry, boolean funTimeDurability) {
+        if (funTimeDurability) {
+            if (entry.armorDurabilityStack == null) {
+                entry.armorDurabilityStack = prepareArmorIconStack(
+                        entry.snapshot, FunTimeDurabilityUtil.forVanillaBar(entry.snapshot));
+            }
+            return entry.armorDurabilityStack;
         }
-        return entry.durabilityStack;
+        if (entry.armorPlainStack == null) {
+            entry.armorPlainStack = prepareArmorIconStack(entry.snapshot, entry.snapshot);
+        }
+        return entry.armorPlainStack;
+    }
+
+    private static ItemStack prepareArmorIconStack(ItemStack snapshot, ItemStack base) {
+        if (base.hasGlint() && shouldStripArmorGlint(base)) {
+            ItemStack copy = base == snapshot ? base.copy() : base;
+            copy.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, false);
+            return copy;
+        }
+        return base;
     }
 
     private ItemTagEntry getItemTag(ItemStack stack) {
@@ -770,20 +969,20 @@ public class EntityESP extends Module {
         // A server font can use any code point, including ASCII, for a bitmap or spacing glyph.
         if (!StyleSpriteSource.DEFAULT.equals(style.getFont()) || style.isObfuscated()) return true;
         if (Character.isWhitespace(codePoint)) return false;
-        if (Character.isLetterOrDigit(codePoint)) return !font.hasGlyph(codePoint);
-        int type = Character.getType(codePoint);
-        return codePoint > 0x7F || type == Character.MATH_SYMBOL || type == Character.CURRENCY_SYMBOL
-                || type == Character.MODIFIER_SYMBOL || type == Character.OTHER_SYMBOL
-                || !font.hasGlyph(codePoint);
+        return !font.hasGlyph(codePoint);
     }
 
     private TagLabel layoutTagText(FontRenderer font, Text text) {
         List<TagTextRun> runs = new ArrayList<>();
-        StringBuilder part = new StringBuilder();
-        Style[] previousStyle = {null};
-        boolean[] previousVanilla = {false};
+        StringBuilder customPart = new StringBuilder();
+        boolean[] customBold = {false};
+        int[] customColor = {Integer.MIN_VALUE};
+        List<OrderedText> vanillaParts = new ArrayList<>(4);
+        StringBuilder vanillaPart = new StringBuilder();
+        Style[] vanillaStyle = {null};
         boolean plain = !specialSymbols.isValue();
         boolean[] previousWhitespace = {true};
+        float vanillaScale = vanillaTagScale(font);
         text.asOrderedText().accept((index, style, codePoint) -> {
             if (plain) {
                 boolean whitespace = Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
@@ -794,39 +993,97 @@ public class EntityESP extends Module {
                 if (whitespace) codePoint = ' ';
                 style = style.withFont(StyleSpriteSource.DEFAULT).withObfuscated(false);
             }
-            boolean vanilla = usesVanillaTagFont(tagRunFont(font, style), style, codePoint);
-            if (!part.isEmpty() && (!style.equals(previousStyle[0]) || vanilla != previousVanilla[0])) {
-                runs.add(tagTextRun(font, previousStyle[0], part.toString(), previousVanilla[0]));
-                part.setLength(0);
+            boolean bold = style.isBold();
+            boolean vanilla = usesVanillaTagFont(bold ? Fonts.getSize(font.getFont().getSize(), Fonts.Type.INTER_BOLD) : font, style, codePoint);
+            if (vanilla) {
+                if (!customPart.isEmpty()) {
+                    runs.add(customTagTextRun(font, customBold[0], customPart.toString()));
+                    customPart.setLength(0);
+                    customColor[0] = Integer.MIN_VALUE;
+                }
+                if (!vanillaPart.isEmpty() && !style.equals(vanillaStyle[0])) {
+                    vanillaParts.add(OrderedText.styledForwardsVisitedString(vanillaPart.toString(), vanillaStyle[0]));
+                    vanillaPart.setLength(0);
+                }
+                vanillaPart.appendCodePoint(codePoint);
+                vanillaStyle[0] = style;
+            } else {
+                if (!vanillaPart.isEmpty() || !vanillaParts.isEmpty()) {
+                    flushVanillaRuns(runs, vanillaParts, vanillaPart, vanillaStyle[0], vanillaScale);
+                    vanillaStyle[0] = null;
+                }
+                int argb = style.getColor() == null ? -1 : (0xFF000000 | style.getColor().getRgb());
+                if (!customPart.isEmpty() && bold != customBold[0]) {
+                    runs.add(customTagTextRun(font, customBold[0], customPart.toString()));
+                    customPart.setLength(0);
+                    customColor[0] = Integer.MIN_VALUE;
+                }
+                if (customPart.isEmpty()) {
+                    customBold[0] = bold;
+                    if (argb != -1) {
+                        customPart.append('\u23CF').append(argb).append('\u23CF');
+                    }
+                    customColor[0] = argb;
+                } else if (argb != customColor[0]) {
+                    customPart.append('\u23CF').append(argb).append('\u23CF');
+                    customColor[0] = argb;
+                }
+                customPart.appendCodePoint(codePoint);
             }
-            part.appendCodePoint(codePoint);
-            previousStyle[0] = style;
-            previousVanilla[0] = vanilla;
             return true;
         });
-        if (!part.isEmpty()) runs.add(tagTextRun(font, previousStyle[0], part.toString(), previousVanilla[0]));
+        if (!customPart.isEmpty()) runs.add(customTagTextRun(font, customBold[0], customPart.toString()));
+        if (!vanillaPart.isEmpty() || !vanillaParts.isEmpty()) {
+            flushVanillaRuns(runs, vanillaParts, vanillaPart, vanillaStyle[0], vanillaScale);
+        }
         float width = 0.0F;
         for (TagTextRun run : runs) width += run.width();
         return new TagLabel(runs, width);
     }
 
-    private static TagTextRun tagTextRun(FontRenderer font, Style style, String text, boolean vanilla) {
-        OrderedText glyphs = vanilla ? OrderedText.styledForwardsVisitedString(text, style) : null;
-        float width = vanilla ? mc.textRenderer.getWidth(glyphs) * vanillaTagScale(font)
-                : tagRunFont(font, style).getStringWidth(text);
-        return new TagTextRun(style, text, glyphs, width);
+    private static TagTextRun customTagTextRun(FontRenderer font, boolean bold, String text) {
+        Style style = bold ? Style.EMPTY.withBold(true) : Style.EMPTY;
+        float width = tagRunFont(font, style).getStringWidth(text);
+        return new TagTextRun(style, text, null, width);
+    }
+
+    private static void flushVanillaRuns(List<TagTextRun> runs, List<OrderedText> vanillaParts,
+                                         StringBuilder vanillaPart, Style lastStyle, float scale) {
+        if (!vanillaPart.isEmpty() && lastStyle != null) {
+            vanillaParts.add(OrderedText.styledForwardsVisitedString(vanillaPart.toString(), lastStyle));
+            vanillaPart.setLength(0);
+        }
+        if (vanillaParts.isEmpty()) return;
+        OrderedText merged = vanillaParts.size() == 1 ? vanillaParts.get(0) : OrderedText.concat(List.copyOf(vanillaParts));
+        vanillaParts.clear();
+        runs.add(new TagTextRun(Style.EMPTY, "", merged, mc.textRenderer.getWidth(merged) * scale));
     }
 
     private record TagLabel(List<TagTextRun> runs, float width) {}
 
     private record TagTextRun(Style style, String text, OrderedText glyphs, float width) {}
 
+    private static TagFontMetrics tagFontMetrics(FontRenderer font) {
+        TagFontMetrics metrics = TAG_FONT_METRICS.get(font);
+        if (metrics == null) {
+            FontRenderer.TextBounds bounds = font.getStringBounds("НруAg");
+            float height = bounds.height();
+            float centerY = bounds.y() + height * 0.5F;
+            float vanillaScale = java.lang.Math.min(1.0F, (height + 2.0F) / mc.textRenderer.fontHeight);
+            metrics = new TagFontMetrics(height, centerY, vanillaScale, mc.textRenderer.fontHeight * vanillaScale);
+            TAG_FONT_METRICS.put(font, metrics);
+        }
+        return metrics;
+    }
+
+    private record TagFontMetrics(float height, float centerY, float vanillaScale, float vanillaBoxHeight) {}
+
     private static float vanillaTagScale(FontRenderer font) {
-        return java.lang.Math.min(1.0F, (tagTextHeight(font) + 2.0F) / mc.textRenderer.fontHeight);
+        return tagFontMetrics(font).vanillaScale();
     }
 
     private static float tagTextHeight(FontRenderer font) {
-        return font.getStringBounds("НруAg").height();
+        return tagFontMetrics(font).height();
     }
 
     private static void drawTagText(MatrixStack matrix, FontRenderer font, String text, float x, float top,
@@ -836,8 +1093,7 @@ public class EntityESP extends Module {
     }
 
     private static float tagFontCenterY(FontRenderer font) {
-        FontRenderer.TextBounds bounds = font.getStringBounds("НруAg");
-        return bounds.y() + bounds.height() * 0.5F;
+        return tagFontMetrics(font).centerY();
     }
 
     private static FontRenderer.TextBounds centeredTagBounds(FontRenderer font, String text) {
@@ -851,7 +1107,7 @@ public class EntityESP extends Module {
         for (TagTextRun run : label.runs()) {
             FontRenderer.TextBounds runBounds;
             if (run.glyphs() != null) {
-                float height = mc.textRenderer.fontHeight * vanillaTagScale(font);
+                float height = tagFontMetrics(font).vanillaBoxHeight();
                 runBounds = new FontRenderer.TextBounds(0.0F, -height * 0.5F, run.width(), height);
             } else {
                 runBounds = centeredTagBounds(tagRunFont(font, run.style()), run.text());
@@ -977,9 +1233,8 @@ public class EntityESP extends Module {
                 if (y > viewportHeight + 2.0F) break;
                 DroppedItemTag tag = row.itemTag;
                 float dividerHeight = 4.0F;
-                rectangle.render(ShapeProperties.create(matrix, x + ITEM_DIVIDER_X,
-                                y + (tag.height() - dividerHeight) * 0.5F, 0.5F, dividerHeight)
-                        .round(0.25F).color(0x48FFFFFF).build());
+                drawRoundRect(matrix, x + ITEM_DIVIDER_X, y + (tag.height() - dividerHeight) * 0.5F,
+                        0.5F, dividerHeight, 0.25F, 0x48FFFFFF);
                 Render2DUtil.defaultDrawStack(context, ((ItemEntity) row.entity).getStack(), x + ITEM_COLUMN_PADDING - 1.0F,
                         y + (tag.height() - ITEM_ICON_SIZE) * 0.5F - 1.0F,
                         false, true, ITEM_ICON_SIZE / 16.0F);
@@ -1073,8 +1328,15 @@ public class EntityESP extends Module {
 
 
     private static final class ItemTagEntry {
+        long verifiedFrame = -1L;
         ItemStack snapshot;
-        ItemStack durabilityStack;
+        ItemStack armorPlainStack;
+        ItemStack armorDurabilityStack;
+        KeyedItemRenderState armorRenderState;
+        ClientWorld armorRenderWorld;
+        boolean armorRenderFunTime;
+        long armorRenderFrame = -1L;
+        String armorRenderName;
         DroppedItemTag dropped;
         Language language;
         Language accessoryLanguage;
@@ -1087,6 +1349,37 @@ public class EntityESP extends Module {
         boolean empty;
         List<TagLabel> contentLines;
         float contentWidth;
+    }
+
+    private void drawTntText(MatrixStack matrix, TntEntity tnt, double startX, double startY) {
+        Text text = tnt.getStyledDisplayName();
+        FontRenderer font = Fonts.getSize(TAG_FONT_SIZE);
+        Language language = Language.getInstance();
+        TntTagEntry entry = tntTagCache.get(tnt.getId());
+        if (entry == null || entry.language != language
+                || (entry.sourceName != text && !text.equals(entry.sourceName))) {
+            if (entry == null) {
+                entry = new TntTagEntry();
+                tntTagCache.put(tnt.getId(), entry);
+            }
+            entry.sourceName = text;
+            entry.language = language;
+            entry.label = layoutTagText(font, text);
+            entry.width = entry.label.width();
+            entry.height = tagTextHeight(font) + 3.0F;
+        }
+        float left = (float) startX - entry.width * 0.5F;
+        float top = (float) startY - entry.height;
+        drawEntityTagBackground(matrix, left - 2.0F, top, entry.width + 4.0F, entry.height);
+        drawTagText(matrix, font, entry.label, left, top, entry.height, 0xFFFFFFFF);
+    }
+
+    private static final class TntTagEntry {
+        Text sourceName;
+        Language language;
+        TagLabel label;
+        float width;
+        float height;
     }
 
     private void drawText(MatrixStack matrix, Text text, double startX, double startY) {
@@ -1115,42 +1408,116 @@ public class EntityESP extends Module {
     }
 
     private void drawEffects(MatrixStack matrix, PlayerEntity player, FontRenderer font, double centerX, float top) {
+        Collection<StatusEffectInstance> effects = trackedEffects(player);
+        if (effects.isEmpty()) return;
         float paddingX = 2.0F;
         float paddingY = 2.0F;
-        for (StatusEffectInstance effect : trackedEffects(player)) {
-            String label = effectLabel(effect);
-            String duration = effect.isInfinite() ? "" : " " + StringUtil.getDuration(java.lang.Math.max(1, effect.getDuration() / 20));
-            float labelWidth = font.getStringWidth(label);
-            float width = labelWidth + font.getStringWidth(duration);
-            float height = font.getStringHeight(label) / 2.15F + paddingY * 2.0F;
-            float posX = (float) (centerX - width / 2.0F);
-
-            drawEntityTagBackground(matrix, posX - paddingX, top, width + paddingX * 2.0F, height);
-            font.drawString(matrix, label, posX, top + paddingY + 0.5F, effectColor(effect));
-            if (!duration.isEmpty()) {
-                font.drawString(matrix, duration, posX + labelWidth, top + paddingY + 0.5F, 0xFFB4B8C4);
+        Language language = Language.getInstance();
+        if (effectVisualLanguage != language || effectVisualFont != font) {
+            effectVisualCache.clear();
+            effectVisualLanguage = language;
+            effectVisualFont = font;
+        }
+        if (effectDurationFont != font) {
+            effectDurationCache.clear();
+            effectDurationFont = font;
+        } else if (effectDurationCache.size() > 1024) {
+            effectDurationCache.clear();
+        }
+        float rowTop = top;
+        int rowCount = 0;
+        for (StatusEffectInstance effect : effects) {
+            StatusEffect type = effect.getEffectType().value();
+            int amplifier = effect.getAmplifier();
+            Int2ObjectOpenHashMap<EffectVisual> byAmp = effectVisualCache.get(type);
+            if (byAmp == null) {
+                byAmp = new Int2ObjectOpenHashMap<>(4);
+                effectVisualCache.put(type, byAmp);
             }
-            top += height + 1.0F;
+            EffectVisual visual = byAmp.get(amplifier);
+            if (visual == null) {
+                String label = type.getName().getString() + (amplifier > 0 ? " " + roman(amplifier + 1) : "");
+                float labelWidth = font.getStringWidth(label);
+                float height = font.getStringHeight(label) / 2.15F + paddingY * 2.0F;
+                visual = new EffectVisual(label, labelWidth, height, effectColor(effect));
+                byAmp.put(amplifier, visual);
+            }
+            String duration;
+            float durationWidth;
+            if (effect.isInfinite()) {
+                duration = "";
+                durationWidth = 0.0F;
+            } else {
+                int seconds = java.lang.Math.max(1, effect.getDuration() / 20);
+                EffectDurationVisual cachedDuration = effectDurationCache.get(seconds);
+                if (cachedDuration == null) {
+                    String text = " " + StringUtil.getDuration(seconds);
+                    cachedDuration = new EffectDurationVisual(text, font.getStringWidth(text));
+                    effectDurationCache.put(seconds, cachedDuration);
+                }
+                duration = cachedDuration.text();
+                durationWidth = cachedDuration.width();
+            }
+            float width = visual.labelWidth() + durationWidth;
+            float height = visual.height();
+            float posX = (float) (centerX - width / 2.0F);
+            EffectRow row;
+            if (rowCount == pendingEffectRows.size()) {
+                row = new EffectRow();
+                pendingEffectRows.add(row);
+            } else {
+                row = pendingEffectRows.get(rowCount);
+            }
+            row.x = posX;
+            row.y = rowTop;
+            row.width = width;
+            row.height = height;
+            row.visual = visual;
+            row.duration = duration;
+            rowCount++;
+            rowTop += height + 1.0F;
+        }
+        float minX = Float.POSITIVE_INFINITY;
+        float maxX = Float.NEGATIVE_INFINITY;
+        for (int i = 0; i < rowCount; i++) {
+            EffectRow row = pendingEffectRows.get(i);
+            minX = java.lang.Math.min(minX, row.x - paddingX);
+            maxX = java.lang.Math.max(maxX, row.x + row.width + paddingX);
+        }
+        if (maxX > minX && rowTop - 1.0F > top) {
+            reserveTagArea(matrix, minX, top, maxX - minX, (rowTop - 1.0F) - top);
+        }
+        for (int i = 0; i < rowCount; i++) {
+            EffectRow row = pendingEffectRows.get(i);
+            drawEntityTagBackground(matrix, row.x - paddingX, row.y, row.width + paddingX * 2.0F, row.height, false, false);
+        }
+        for (int i = 0; i < rowCount; i++) {
+            EffectRow row = pendingEffectRows.get(i);
+            float textY = row.y + paddingY + 0.5F;
+            font.drawString(matrix, row.visual.label(), row.x, textY, row.visual.color());
+            if (!row.duration.isEmpty()) {
+                font.drawString(matrix, row.duration, row.x + row.visual.labelWidth(), textY, 0xFFB4B8C4);
+            }
+            row.visual = null;
+            row.duration = null;
         }
     }
 
-    private String effectLabel(StatusEffectInstance effect) {
-        String language = mc.getLanguageManager().getLanguage();
-        if (!language.equals(effectLabelLanguage)) {
-            effectLabelCache.clear();
-            effectLabelLanguage = language;
-        }
-        EffectLabelKey key = new EffectLabelKey(effect.getEffectType(), effect.getAmplifier());
-        String label = effectLabelCache.get(key);
-        if (label == null) {
-            label = effect.getEffectType().value().getName().getString()
-                    + (effect.getAmplifier() > 0 ? " " + roman(effect.getAmplifier() + 1) : "");
-            effectLabelCache.put(key, label);
-        }
-        return label;
+    private final List<EffectRow> pendingEffectRows = new ArrayList<>(8);
+
+    private static final class EffectRow {
+        float x;
+        float y;
+        float width;
+        float height;
+        EffectVisual visual;
+        String duration;
     }
 
-    private record EffectLabelKey(net.minecraft.registry.entry.RegistryEntry<net.minecraft.entity.effect.StatusEffect> effect, int amplifier) {
+    private record EffectVisual(String label, float labelWidth, float height, int color) {
+    }
+
+    private record EffectDurationVisual(String text, float width) {
     }
 
     private static int effectColor(StatusEffectInstance effect) {
@@ -1200,34 +1567,70 @@ public class EntityESP extends Module {
         drawEntityTagBackground(matrix, x, y, width, height, false);
     }
 
+    private static double computeShimmerCycle() {
+        return (double) java.lang.Math.floorMod(System.nanoTime(), TAG_SHIMMER_PERIOD) / TAG_SHIMMER_PERIOD;
+    }
+
+    private int darkTagBackgroundColor() {
+        float settingOpacity = tagOpacity.getValue();
+        if (cachedDarkOpacityValue != settingOpacity) {
+            float opacity = 1.0F - (float) java.lang.Math.pow(1.0F - settingOpacity, 5.0D);
+            cachedDarkBackground = ColorUtil.multAlpha(0xF20C0C0D, opacity);
+            cachedDarkOpacityValue = settingOpacity;
+        }
+        return cachedDarkBackground;
+    }
+
     private void drawEntityTagBackground(MatrixStack matrix, float x, float y, float width, float height, boolean friend) {
-        if (!isDarkTagStyle()) {
-            drawTagBackground(matrix, x, y, width, height, friend);
+        drawEntityTagBackground(matrix, x, y, width, height, friend, true);
+    }
+
+    private void drawEntityTagBackground(MatrixStack matrix, float x, float y, float width, float height, boolean friend, boolean reserve) {
+        if (!frameDarkTags) {
+            int background = frameSlotBackgroundColor;
+            if (friend) background = (background & 0xFF000000) | FRIEND_TAG_RGB;
+            if (reserve) drawTagPanel(matrix, x, y, width, height, 2.0F, background);
+            else drawTagPanelUnreserved(matrix, x, y, width, height, 2.0F, background);
             return;
         }
-        float opacity = 1.0F - (float) java.lang.Math.pow(1.0F - tagOpacity.getValue(), 5.0D);
-        int background = ColorUtil.multAlpha(0xF20C0C0D, opacity);
+        int background = darkTagBackgroundColor();
         float radius = java.lang.Math.min(6.0F, height * 0.31F);
-        reserveTagArea(matrix, x, y, width, height);
-        ShapeProperties shape = ShapeProperties.create(matrix, x, y, width, height)
-                .round(radius).color(background).build();
-        double shimmerCycle = (double) java.lang.Math.floorMod(System.nanoTime(), TAG_SHIMMER_PERIOD) / TAG_SHIMMER_PERIOD;
-        if (!ShapeShaderRenderer.renderDarkTag(shape, shimmerCycle)) rectangle.render(shape);
+        if (reserve) reserveTagArea(matrix, x, y, width, height);
+        double shimmerCycle = frameShimmerCycle >= 0.0D ? frameShimmerCycle : computeShimmerCycle();
+        if (!ShapeShaderRenderer.renderDarkTag(matrix, x, y, width, height, radius, background, shimmerCycle)) {
+            rectangle.render(ShapeProperties.create(matrix, x, y, width, height).round(radius).color(background).build());
+        }
     }
 
     private void drawTagPanel(MatrixStack matrix, float x, float y, float width, float height, float radius, int background) {
         reserveTagArea(matrix, x, y, width, height);
-        rectangle.render(ShapeProperties.create(matrix, x, y, width, height)
-                .round(radius)
-                .color(background)
-                .build());
+        drawTagPanelUnreserved(matrix, x, y, width, height, radius, background);
+    }
+
+    private void drawTagPanelUnreserved(MatrixStack matrix, float x, float y, float width, float height, float radius, int background) {
+        drawRoundRect(matrix, x, y, width, height, radius, background);
+    }
+
+    private void drawRoundRect(MatrixStack matrix, float x, float y, float width, float height, float radius, int color) {
+        if (!ShapeShaderRenderer.renderRoundRect(matrix, x, y, width, height, radius, radius, radius, radius, 0.0F,
+                color, color, color, color)) {
+            rectangle.render(ShapeProperties.create(matrix, x, y, width, height).round(radius).color(color).build());
+        }
     }
 
     private NametagEntry getCachedTag(PlayerEntity player, boolean friend, long now) {
         NametagEntry entry = nametagCache.get(player.getId());
         boolean accessoryVisible = showAccessory.isValue();
+        boolean prefixVisible = playerSetting.isSelected("Prefix");
+        boolean bot = AntiBot.getInstance().isBot(player);
+        net.minecraft.scoreboard.AbstractTeam team = player.getScoreboardTeam();
+        ItemStack mainHand = player.getMainHandStack();
+        ItemStack offHand = player.getOffHandStack();
         if (entry != null && entry.friend == friend && entry.accessoryVisible == accessoryVisible
+                && entry.prefixVisible == prefixVisible && entry.bot == bot && entry.team == team
+                && entry.lastMainHand == mainHand && entry.lastOffHand == offHand
                 && now - entry.time < NAMETAG_REFRESH_MS) {
+            updateTagHealth(entry, Fonts.getSize(TAG_FONT_SIZE), player);
             return entry;
         }
         if (entry == null) {
@@ -1235,16 +1638,22 @@ public class EntityESP extends Module {
             nametagCache.put(player.getId(), entry);
         }
         FontRenderer font = Fonts.getSize(TAG_FONT_SIZE);
-        updateTag(entry, font, getTextPlayer(player, friend), player);
+        updateTag(entry, font, getTextPlayer(player, friend, entry), player);
         entry.friend = friend;
         entry.accessoryVisible = accessoryVisible;
-        entry.time = now;
+        entry.prefixVisible = prefixVisible;
+        entry.bot = bot;
+        entry.team = team;
+        entry.lastMainHand = mainHand;
+        entry.lastOffHand = offHand;
+        entry.time = now + ((player.getId() & 7) * 25L);
         return entry;
     }
 
     private NametagEntry getCachedLivingTag(LivingEntity living, long now) {
         NametagEntry entry = livingTagCache.get(living.getId());
         if (entry != null && now - entry.time < NAMETAG_REFRESH_MS) {
+            updateTagHealth(entry, Fonts.getSize(TAG_FONT_SIZE), living);
             return entry;
         }
         if (entry == null) {
@@ -1259,17 +1668,31 @@ public class EntityESP extends Module {
 
     private void updateTag(NametagEntry entry, FontRenderer font, Text name, LivingEntity living) {
         Language language = Language.getInstance();
-        if (entry.language != language || !name.equals(entry.sourceName)) {
+        boolean nameChanged = entry.language != language || !name.equals(entry.sourceName);
+        if (nameChanged) {
             entry.sourceName = name;
             entry.language = language;
             entry.text = layoutTagText(font, name);
             entry.nameBounds = measureTagLabel(font, entry.text);
         }
-        entry.healthText = tagHealth(living);
-        FontRenderer.TextBounds healthBounds = centeredTagBounds(font, entry.healthText);
-        entry.healthX = entry.nameBounds.x() + entry.nameBounds.width() + HEALTH_GAP - healthBounds.x();
-        entry.bounds = mergeTagBounds(entry.nameBounds, healthBounds, entry.healthX);
-        entry.boxHeight = java.lang.Math.max(tagTextHeight(font), entry.bounds.height()) + 3.0F;
+        updateTagHealth(entry, font, living, nameChanged);
+    }
+
+    private static void updateTagHealth(NametagEntry entry, FontRenderer font, LivingEntity living) {
+        updateTagHealth(entry, font, living, false);
+    }
+
+    private static void updateTagHealth(NametagEntry entry, FontRenderer font, LivingEntity living, boolean force) {
+        float health = PlayerIntersectionUtil.getHealth(living);
+        int encodedHealth = (!Float.isFinite(health) || health < 0.0F) ? -1 : (int) health;
+        if (force || entry.lastHealth != encodedHealth) {
+            entry.lastHealth = encodedHealth;
+            entry.healthText = encodedHealth < 0 ? "Неизвестно" : "[" + encodedHealth + "]";
+            FontRenderer.TextBounds healthBounds = centeredTagBounds(font, entry.healthText);
+            entry.healthX = entry.nameBounds.x() + entry.nameBounds.width() + HEALTH_GAP - healthBounds.x();
+            entry.bounds = mergeTagBounds(entry.nameBounds, healthBounds, entry.healthX);
+            entry.boxHeight = java.lang.Math.max(tagTextHeight(font), entry.bounds.height()) + 3.0F;
+        }
     }
 
     private static final class NametagEntry {
@@ -1279,14 +1702,27 @@ public class EntityESP extends Module {
         FontRenderer.TextBounds nameBounds;
         FontRenderer.TextBounds bounds;
         String healthText = "";
+        int lastHealth = Integer.MIN_VALUE;
         float healthX;
         float boxHeight;
         boolean friend;
         boolean accessoryVisible;
+        boolean prefixVisible;
+        boolean bot;
+        net.minecraft.scoreboard.AbstractTeam team;
+        ItemStack lastMainHand;
+        ItemStack lastOffHand;
+        String rawProfileName;
+        String sanitizedProfileName;
+        String sanitizedProfileNameLower;
         long time;
     }
 
     private MutableText getTextPlayer(PlayerEntity player, boolean friend) {
+        return getTextPlayer(player, friend, null);
+    }
+
+    private MutableText getTextPlayer(PlayerEntity player, boolean friend, NametagEntry cache) {
 
         MutableText text = Text.empty();
         if (friend) text.append(Text.literal("[F]").formatted(Formatting.GREEN)).append(" ");
@@ -1294,14 +1730,30 @@ public class EntityESP extends Module {
             text.append(Text.literal("[BOT]").formatted(Formatting.DARK_RED)).append(" ");
         }
 
+        String rawName = player.getName().getString();
+        String profileName;
+        String profileNameLower;
+        if (cache != null && rawName.equals(cache.rawProfileName) && cache.sanitizedProfileName != null) {
+            profileName = cache.sanitizedProfileName;
+            profileNameLower = cache.sanitizedProfileNameLower;
+        } else {
+            profileName = sanitizeNametagText(rawName).trim();
+            profileNameLower = profileName.toLowerCase(Locale.ROOT);
+            if (cache != null) {
+                cache.rawProfileName = rawName;
+                cache.sanitizedProfileName = profileName;
+                cache.sanitizedProfileNameLower = profileNameLower;
+            }
+        }
+
         if (playerSetting.isSelected("Prefix")) {
-            text.append(getVanillaNametag(player));
+            text.append(getVanillaNametag(player, profileName, profileNameLower));
         } else {
             Formatting nameColor = player.getScoreboardTeam() != null
                     && player.getScoreboardTeam().getColor() != Formatting.RESET
                     ? player.getScoreboardTeam().getColor()
                     : Formatting.WHITE;
-            text.append(Text.literal(sanitizeNametagText(player.getName().getString())).formatted(nameColor));
+            text.append(Text.literal(profileName).formatted(nameColor));
         }
 
         if (showAccessory.isValue()) {
@@ -1333,7 +1785,7 @@ public class EntityESP extends Module {
         return null;
     }
 
-    private Text getVanillaNametag(PlayerEntity player) {
+    private Text getVanillaNametag(PlayerEntity player, String profileName, String profileNameLower) {
         Text vanillaName = player.getDisplayName();
         MutableText result;
 
@@ -1343,10 +1795,9 @@ public class EntityESP extends Module {
             result = Team.decorateName(player.getScoreboardTeam(), player.getName().copy());
         }
 
-        String profileName = sanitizeNametagText(player.getName().getString()).trim();
         String visibleNametag = sanitizeNametagText(result.getString()).trim();
         if (!profileName.isEmpty()
-                && !visibleNametag.toLowerCase(Locale.ROOT).contains(profileName.toLowerCase(Locale.ROOT))) {
+                && !visibleNametag.toLowerCase(Locale.ROOT).contains(profileNameLower)) {
             Formatting nameColor = player.getScoreboardTeam() != null
                     && player.getScoreboardTeam().getColor() != Formatting.RESET
                     ? player.getScoreboardTeam().getColor()

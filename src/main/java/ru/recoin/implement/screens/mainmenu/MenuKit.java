@@ -31,8 +31,8 @@ final class MenuKit implements QuickImports {
     static final int OVERLAY = 0xE0121212;
     static final int DANGER = 0xFFFF5F5F;
     static final int GOLD = 0xFFFFED87;
-    static final Identifier RECOIN_SCRIPT = Identifier.ofVanilla("textures/gui/menu/recoin_script.png");
-    static final Identifier LIMITS_SCRIPT = Identifier.ofVanilla("textures/gui/menu/limits_script.png");
+    static final Identifier RECOIN_SCRIPT = Identifier.of("recoin", "textures/gui/menu/recoin_script.png");
+    static final Identifier LIMITS_SCRIPT = Identifier.of("recoin", "textures/gui/menu/limits_script.png");
     static final String[] DISCLAIMER = {
             "Recoin is an independent third-party software project and is not affiliated with, endorsed by, or sponsored by Mojang Studios or Microsoft",
             "Minecraft is a trademark of Mojang Studios",

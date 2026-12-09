@@ -25,10 +25,10 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 public final class CosmeticWeaponModels {
-    private static final Identifier SWORD = Identifier.of("minecraft", "cosmetics/sword");
-    private static final Identifier MACE = Identifier.of("minecraft", "cosmetics/mace");
-    private static final Identifier CROSSBOW = Identifier.of("minecraft", "cosmetics/crossbow");
-    private static final Identifier TOTEM = Identifier.of("minecraft", "cosmetics/totem");
+    private static final Identifier SWORD = Identifier.of("recoin", "cosmetics/sword");
+    private static final Identifier MACE = Identifier.of("recoin", "cosmetics/mace");
+    private static final Identifier CROSSBOW = Identifier.of("recoin", "cosmetics/crossbow");
+    private static final Identifier TOTEM = Identifier.of("recoin", "cosmetics/totem");
     private static final Map<String, CustomModelDataComponent> SWORDS = load(SWORD);
     private static final Map<String, CustomModelDataComponent> MACES = load(MACE);
     private static final Map<String, CustomModelDataComponent> CROSSBOWS = load(CROSSBOW);

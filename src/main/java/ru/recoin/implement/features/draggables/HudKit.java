@@ -153,12 +153,14 @@ public final class HudKit implements QuickImports {
             NursultanHud.panel(matrix, x, y, width, height, Math.min(radius, 3.5F));
             return;
         }
+        float resolvedRadius = ru.recoin.implement.features.modules.render.Hud.getInstance()
+                .resolveHudRadius(radius, width, height);
         blur.render(ShapeProperties.create(matrix, x, y, width, height)
-                .round(radius).softness(5).thickness(0.0F).quality(50)
+                .round(resolvedRadius).softness(5).thickness(0.0F).quality(50)
                 .outlineColor(0x00000000).color(BACKGROUND).build());
-        rect(matrix, x, y, width, height, radius, HudStyle.background(PANEL_FILL));
+        rect(matrix, x, y, width, height, resolvedRadius, HudStyle.background(PANEL_FILL));
         if (outline != 0) {
-            HudStyle.outlined(matrix, x, y, width, height, radius, 0x00000000, outline, thickness);
+            HudStyle.outlined(matrix, x, y, width, height, resolvedRadius, 0x00000000, outline, thickness);
         }
     }
 

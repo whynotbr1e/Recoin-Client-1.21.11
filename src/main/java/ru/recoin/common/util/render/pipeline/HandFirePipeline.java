@@ -137,7 +137,7 @@ public final class HandFirePipeline implements AutoCloseable {
     }
 
     private static Identifier shader(String name) {
-        return Identifier.of("minecraft", "core/recoin_hand_" + name);
+        return Identifier.of("recoin", "core/recoin_hand_" + name);
     }
 
     private static RenderPipeline.Builder pipeline(String name, Identifier fragment) {

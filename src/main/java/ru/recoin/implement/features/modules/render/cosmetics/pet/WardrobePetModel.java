@@ -41,7 +41,7 @@ public final class WardrobePetModel {
     private final Matrix4f[] world;
 
     private WardrobePetModel(String id, JsonObject root) throws IOException {
-        texture = Identifier.of("minecraft", "cosmetics/wardrobe/pets/" + id + ".png");
+        texture = Identifier.of("recoin", "cosmetics/wardrobe/pets/" + id + ".png");
         JsonObject pet = root.has("pet") ? root.getAsJsonObject("pet") : new JsonObject();
         kind = pet.has("kind") ? pet.get("kind").getAsString() : "walker";
         scale = pet.has("scale") ? pet.get("scale").getAsFloat() : 1.0F;
@@ -75,7 +75,7 @@ public final class WardrobePetModel {
     public static WardrobePetModel get(String id) {
         if (CACHE.containsKey(id)) return CACHE.get(id);
         WardrobePetModel model = null;
-        try (InputStream stream = WardrobePetModel.class.getResourceAsStream("/assets/minecraft/cosmetics/wardrobe/pets/" + id + ".json")) {
+        try (InputStream stream = WardrobePetModel.class.getResourceAsStream("/assets/recoin/cosmetics/wardrobe/pets/" + id + ".json")) {
             if (stream != null) {
                 try (InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                     model = new WardrobePetModel(id, JsonParser.parseReader(reader).getAsJsonObject());

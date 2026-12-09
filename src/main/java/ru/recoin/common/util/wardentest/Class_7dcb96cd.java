@@ -85,7 +85,9 @@ public final class Class_7dcb96cd {
 
          this.方岠(var1);
       } else {
-         this.字愧 = "Инвентарь занят другим окном; выход через /hub отменён";
+         this.字愧 = WardenFlyText.tr(
+            "Инвентарь занят другим окном; выход через /hub отменён",
+            "Inventory busy with another screen; /hub leave cancelled");
       }
    }
 
@@ -105,7 +107,9 @@ public final class Class_7dcb96cd {
 
             return false;
          } else {
-            this.字愧 = "Сервер не подтвердил выход через /hub";
+            this.字愧 = WardenFlyText.tr(
+               "Сервер не подтвердил выход через /hub",
+               "Server did not confirm /hub leave");
             return false;
          }
       } else {
@@ -178,7 +182,9 @@ public final class Class_7dcb96cd {
                      return Class_0013925c.waiting;
                   }
 
-                  this.字愧 = "Не удалось подобрать оставшиеся ресурсы на точке дома";
+                  this.字愧 = WardenFlyText.tr(
+                     "Не удалось подобрать оставшиеся ресурсы на точке дома",
+                     "Failed to pick up remaining items at home point");
                   return Class_0013925c.failed;
                } else {
                   this.方岣();

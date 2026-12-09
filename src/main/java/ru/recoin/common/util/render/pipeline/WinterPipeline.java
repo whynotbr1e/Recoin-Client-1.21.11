@@ -24,7 +24,7 @@ import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 
 public final class WinterPipeline {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/winter");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/winter");
     private static final BlendFunction REPLACE_BLEND = new BlendFunction(
             SourceFactor.ONE, DestFactor.ZERO,
             SourceFactor.ONE, DestFactor.ZERO

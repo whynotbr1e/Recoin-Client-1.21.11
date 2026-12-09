@@ -4,14 +4,15 @@
 
 ## Вход
 
-Приоритет имеют переменные окружения лаунчера:
+Приоритет имеют данные лаунчера и переменные окружения / JVM-свойства:
 
-| Переменная | Назначение |
+| Переменная / источник | Назначение |
 | --- | --- |
-| `PROTECTION_TOKEN` / `RECOIN_SITE_TOKEN` | Сессионный токен аккаунта для API сайта |
-| `PROTECTION_ACCESS_TOKEN` / `RECOIN_SITE_ACCESS_TOKEN` | Bearer-токен для маркета |
+| `PROTECTION_TOKEN` / `RECOIN_SITE_TOKEN` / `FLEET_TOKEN` / `LAUNCHER_TOKEN` | Сессионный токен аккаунта для API сайта |
+| `PROTECTION_ACCESS_TOKEN` / `RECOIN_SITE_ACCESS_TOKEN` / `FLEET_ACCESS_TOKEN` / `LAUNCHER_ACCESS_TOKEN` | Bearer-токен для маркета (также используется как токен сессии, если `token` не задан отдельно) |
+| `--accessToken` (`MinecraftClient.getSession().getAccessToken()`, захватывается при старте) | Токен лаунчера (`launcherAccessToken`) при отсутствии явных токенов и `developerCode` |
 | `FLEET_DEV_CODE` / `RECOIN_DEV_CODE` | Девкод для разработки |
-| `PROTECTION_HWID` / `RECOIN_SITE_HWID` | HWID, полученный от лаунчера |
+| `PROTECTION_HWID` / `RECOIN_SITE_HWID` / `FLEET_HWID` | HWID, полученный от лаунчера |
 
 Также поддерживается `<папка игры>/recoin/site.properties`:
 

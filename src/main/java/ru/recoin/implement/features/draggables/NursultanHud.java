@@ -34,8 +34,9 @@ final class NursultanHud implements QuickImports {
 
     static void panel(MatrixStack matrix, float x, float y, float width, float height, float radius) {
         if (width <= 0.0F || height <= 0.0F) return;
+        float resolvedRadius = Hud.getInstance().resolveHudRadius(radius, width, height);
         blur.renderClassicHudBackdrop(ShapeProperties.create(matrix, x, y, width, height)
-                .round(radius).color(HudStyle.background(PANEL_COLOR)).build());
+                .round(resolvedRadius).color(HudStyle.background(PANEL_COLOR)).build());
     }
 
     static int themeAccent() {
@@ -49,9 +50,12 @@ final class NursultanHud implements QuickImports {
 
     static void rowsHeader(DrawContext context, MatrixStack matrix, float x, float y, float width, String icon,
                            String title, int rowCount, IntToDoubleFunction rowAlpha) {
+        Hud hud = Hud.getInstance();
+        float headerRadius = hud.resolveHudRadius(1.8F, width, LIST_HEADER);
+        float rowRadius = hud.resolveHudRadius(1.6F, width, ROW_HEIGHT);
         blur.renderClassicHudRows(ShapeProperties.create(matrix, x, y, width, LIST_HEADER)
-                .round(1.8F).color(HudStyle.background(PANEL_COLOR)).build(),
-                ROW_OFFSET, ROW_HEIGHT, ROW_STEP, 1.6F, rowCount, rowAlpha);
+                .round(headerRadius).color(HudStyle.background(PANEL_COLOR)).build(),
+                ROW_OFFSET, ROW_HEIGHT, ROW_STEP, rowRadius, rowCount, rowAlpha);
         headerContents(context, matrix, x, y, icon, title, LIST_HEADER);
     }
 

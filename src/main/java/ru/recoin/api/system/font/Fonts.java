@@ -40,8 +40,8 @@ public class Fonts {
 
     static FontAtlas getAtlas(String name) {
         return ATLAS_CACHE.computeIfAbsent(name, path -> new FontAtlas(
-                Identifier.of("minecraft", "fonts/" + path + ".json"),
-                Identifier.of("minecraft", "fonts/" + path + ".png")
+                Identifier.of("recoin", "fonts/" + path + ".json"),
+                Identifier.of("recoin", "fonts/" + path + ".png")
         ));
     }
 

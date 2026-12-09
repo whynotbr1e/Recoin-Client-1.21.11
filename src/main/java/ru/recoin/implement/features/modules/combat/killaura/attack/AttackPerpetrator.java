@@ -97,10 +97,6 @@ public class AttackPerpetrator implements QuickImports {
             return sprintReset && sprintResetMode.isSelected("Новый");
         }
 
-        public boolean isUltraSprintReset() {
-            return sprintReset && sprintResetMode.isSelected("Ультра");
-        }
-
         public boolean isRandomizeHits() {
             return randomizeHits;
         }

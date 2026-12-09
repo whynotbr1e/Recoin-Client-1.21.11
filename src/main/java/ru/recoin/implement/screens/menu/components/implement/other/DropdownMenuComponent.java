@@ -94,6 +94,13 @@ public class DropdownMenuComponent extends AbstractComponent {
     private static final Map<String, String> TRANSLATION_CACHE = new HashMap<>();
     private static final Map<String, String> MIXED_TRANSLATION_CACHE = new HashMap<>();
     private static final Map<String, Identifier> COSMETIC_TEXTURES = new HashMap<>();
+    private final Map<String, ItemStack> cosmeticPreviewStacks = new HashMap<>();
+    private int favoritesGeneration;
+    private ModuleCategory filteredCacheCategory;
+    private String filteredCacheSection;
+    private String filteredCacheQuery;
+    private int filteredCacheFavoritesGen = -1;
+    private List<Module> filteredCache = List.of();
 
     private final SearchComponent search;
     private final Map<ModuleCategory, List<Module>> modules = new EnumMap<>(ModuleCategory.class);
@@ -196,6 +203,15 @@ public class DropdownMenuComponent extends AbstractComponent {
     private float themePageScrollTarget;
     private String transitionPage = "";
     private long transitionStartNanos;
+    private long frameNowNanos;
+    private boolean deferPanelIcons;
+    private final List<DeferredIcon> deferredPanelIcons = new ArrayList<>(32);
+    private int deferredPanelIconCount;
+    private final Map<ValueSetting, CachedValueText> valueTextCache = new IdentityHashMap<>();
+    private final Map<Setting, CachedChoiceSummary> choiceSummaryCache = new IdentityHashMap<>();
+    private final List<FontRenderer.TextOcclusion> panelOcclusionsScratch = new ArrayList<>();
+    private static final Map<String, String> SETTING_NAME_RU_CACHE = new HashMap<>();
+    private static final Map<String, String> SETTING_NAME_EN_CACHE = new HashMap<>();
 
     public DropdownMenuComponent(SearchComponent search) {
         this.search = search;
@@ -214,6 +230,8 @@ public class DropdownMenuComponent extends AbstractComponent {
         moduleLayoutView = "";
         raisedFavoriteModule = null;
         profileColorClicks.clear();
+        filteredCacheFavoritesGen = -1;
+        filteredCache = List.of();
         modules.clear();
         for (ModuleCategory category : ModuleCategory.values()) {
             modules.put(category, new ArrayList<>());
@@ -335,6 +353,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         boolean russian = MenuDescriptionLocalizer.isRussian();
         List<ModuleCategory> categories = MAIN_CATEGORIES;
         long now = System.nanoTime();
+        frameNowNanos = now;
         float frameSeconds = navigationFrameNanos == 0L ? 1.0F / 60.0F
                 : Math.min(0.05F, (now - navigationFrameNanos) / 1_000_000_000.0F);
         navigationFrameNanos = now;
@@ -471,21 +490,57 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private void drawAnimatedStar(MatrixStack matrix, Object key, float sx, float sy, boolean selected) {
-        float color = starColors.getOrDefault(key, selected ? 1.0F : 0.0F);
-        float t = MathHelper.clamp((System.nanoTime() - starClicks.getOrDefault(key, 0L)) / 280_000_000.0F, 0.0F, 1.0F);
-        float colorT = MathHelper.clamp(t * 280.0F / 160.0F, 0, 1);
-        colorT = colorT * colorT * (3.0F - 2.0F * colorT);
-        color = MathHelper.lerp(colorT, starColorStarts.getOrDefault(key, color), selected ? 1.0F : 0.0F);
-        starColors.put(key, color);
-        float scale = clickBounce(starClicks.getOrDefault(key, 0L), System.nanoTime());
-        matrix.push();
-        try {
-            matrix.translate(sx + 5.5F, sy + 5.5F, 0);
-            matrix.scale(scale, scale, 1);
-            MenuIcon.STAR.draw(matrix, 0, 0, ColorUtil.overCol(0xFF696969, 0xFFFFD000, color));
-        } finally {
-            matrix.pop();
+        long now = frameNowNanos != 0L ? frameNowNanos : System.nanoTime();
+        Long startedObj = starClicks.get(key);
+        float color;
+        float scale;
+        if (startedObj == null) {
+            color = starColors.getOrDefault(key, selected ? 1.0F : 0.0F);
+            scale = 1.0F;
+        } else {
+            float t = MathHelper.clamp((now - startedObj) / 280_000_000.0F, 0.0F, 1.0F);
+            float colorT = MathHelper.clamp(t * 280.0F / 160.0F, 0.0F, 1.0F);
+            colorT = colorT * colorT * (3.0F - 2.0F * colorT);
+            color = MathHelper.lerp(colorT, starColorStarts.getOrDefault(key, selected ? 1.0F : 0.0F), selected ? 1.0F : 0.0F);
+            starColors.put(key, color);
+            scale = clickBounce(startedObj, now);
+            if (t >= 1.0F) {
+                starClicks.remove(key);
+                starColorStarts.remove(key);
+                scale = 1.0F;
+            }
         }
+        int starColor = ColorUtil.overCol(0xFF696969, 0xFFFFD000, color);
+        if (deferPanelIcons) {
+            queuePanelIcon(MenuIcon.STAR, sx + 5.5F, sy + 5.5F, scale, starColor);
+        } else {
+            MenuIcon.STAR.draw(matrix, sx + 5.5F, sy + 5.5F, scale, starColor);
+        }
+    }
+
+    private void queuePanelIcon(MenuIcon icon, float cx, float cy, float scale, int color) {
+        DeferredIcon slot;
+        if (deferredPanelIconCount == deferredPanelIcons.size()) {
+            slot = new DeferredIcon();
+            deferredPanelIcons.add(slot);
+        } else {
+            slot = deferredPanelIcons.get(deferredPanelIconCount);
+        }
+        slot.icon = icon;
+        slot.cx = cx;
+        slot.cy = cy;
+        slot.scale = scale;
+        slot.color = color;
+        deferredPanelIconCount++;
+    }
+
+    private void flushPanelIcons(MatrixStack matrix) {
+        for (int i = 0; i < deferredPanelIconCount; i++) {
+            DeferredIcon item = deferredPanelIcons.get(i);
+            item.icon.draw(matrix, item.cx, item.cy, item.scale, item.color);
+            item.icon = null;
+        }
+        deferredPanelIconCount = 0;
     }
 
     private void drawNavigationHeading(MatrixStack matrix, String label, float cy) {
@@ -609,6 +664,10 @@ public class DropdownMenuComponent extends AbstractComponent {
         } else {
             Render2DUtil.drawRoundedTexture(context, texture, px, py, size, round, 0xFFFFFFFF);
         }
+    }
+
+    public boolean hasProfileSettingsOverlay() {
+        return profileOpen || profileOpenAnimation > 0.001F;
     }
 
     public boolean renderProfileSettingsOverlay(DrawContext context, int mouseX, int mouseY) {
@@ -766,6 +825,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         }
         list.sort(Comparator.comparing(module -> module.getVisibleName().toLowerCase(Locale.ROOT)));
         modules.put(ModuleCategory.SCRIPTS, list);
+        filteredCacheFavoritesGen = -1;
         expanded.removeIf(module -> module.getCategory() == ModuleCategory.SCRIPTS && !list.contains(module));
         expandAnimation.keySet().removeIf(module -> module.getCategory() == ModuleCategory.SCRIPTS && !list.contains(module));
     }
@@ -940,7 +1000,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         MenuKit.leftCentered(matrix, MenuStyle.font(11.5F), cosmeticLabel("Enable cosmetics", "Включить косметику"),
                 pane.x + 9, cosmeticMasterBounds.y + 14, TEXT);
         MenuControls.toggle(matrix, pane.x + pane.width - 30, cosmeticMasterBounds.y + 7,
-                module.getAnimation().getOutput().floatValue());
+                (float) module.getAnimation().getOutputValue());
     }
 
     private void renderCosmeticCollection(DrawContext context, MatrixStack matrix, List<CosmeticEntry> entries,
@@ -1128,7 +1188,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private static Identifier cosmeticTexture(String path) {
-        return COSMETIC_TEXTURES.computeIfAbsent(path, value -> Identifier.of("minecraft", value));
+        return COSMETIC_TEXTURES.computeIfAbsent(path, value -> Identifier.of("recoin", value));
     }
 
     private Identifier getCosmeticCustomIcon(SelectSetting select, String value, int index) {
@@ -1191,6 +1251,15 @@ public class DropdownMenuComponent extends AbstractComponent {
 
     private ItemStack cosmeticPreviewStack(SelectSetting select, String value, int index) {
         String name = select.getName();
+        String cacheKey = name + '\0' + value + '\0' + index;
+        ItemStack cached = cosmeticPreviewStacks.get(cacheKey);
+        if (cached != null) return cached;
+        ItemStack created = buildCosmeticPreviewStack(name, value, index);
+        cosmeticPreviewStacks.put(cacheKey, created);
+        return created;
+    }
+
+    private ItemStack buildCosmeticPreviewStack(String name, String value, int index) {
         if (name.equals("Модель меча")) {
             return CosmeticWeaponModels.preview(new ItemStack(Items.NETHERITE_SWORD), value, false);
         }
@@ -1308,29 +1377,47 @@ public class DropdownMenuComponent extends AbstractComponent {
         scissor.push(matrix.peek().getPositionMatrix(), px, py, pw, Math.max(0, clipBottom - py));
         ModuleMotion raised = moduleMotions.get(raisedFavoriteModule);
         if (raised == null || !raised.isMoving()) raisedFavoriteModule = null;
-        boolean layered = moduleMotions.values().stream().anyMatch(ModuleMotion::isMoving);
+        boolean layered = false;
+        for (ModuleMotion motion : moduleMotions.values()) {
+            if (motion.isMoving()) {
+                layered = true;
+                break;
+            }
+        }
         List<Module> paintOrder = list;
         if (raisedFavoriteModule != null) {
             paintOrder = new ArrayList<>(list);
             paintOrder.remove(raisedFavoriteModule);
             paintOrder.add(raisedFavoriteModule);
         }
-        List<FontRenderer.TextOcclusion> occlusions = new ArrayList<>();
+        panelOcclusionsScratch.clear();
         if (layered) {
             for (Module module : paintOrder) {
                 ModuleMotion motion = moduleMotions.get(module);
                 float expand = expandAnimation.getOrDefault(module, 0.0F);
                 float moduleHeight = moduleHeight(module, cardWidth, expand);
-                occlusions.add(moduleTextOcclusion(context, px + motion.x,
+                panelOcclusionsScratch.add(moduleTextOcclusion(context, px + motion.x,
                         viewY + smooth + entranceOffset + motion.y, cardWidth, moduleHeight));
             }
         }
-        for (int i = 0; i < paintOrder.size(); i++) {
-            Module module = paintOrder.get(i);
-            ModuleMotion motion = moduleMotions.get(module);
-            drawModule(context, matrix, module, px + motion.x, viewY + smooth + entranceOffset + motion.y, cardWidth,
-                    mouseX, mouseY, delta, viewY, clipBottom, layered,
-                    layered ? occlusions.subList(i + 1, occlusions.size()) : List.of());
+        boolean prevDefer = deferPanelIcons;
+        deferPanelIcons = !layered;
+        deferredPanelIconCount = 0;
+        try {
+            for (int i = 0; i < paintOrder.size(); i++) {
+                Module module = paintOrder.get(i);
+                ModuleMotion motion = moduleMotions.get(module);
+                drawModule(context, matrix, module, px + motion.x, viewY + smooth + entranceOffset + motion.y, cardWidth,
+                        mouseX, mouseY, delta, viewY, clipBottom, layered,
+                        layered ? panelOcclusionsScratch.subList(i + 1, panelOcclusionsScratch.size()) : List.of());
+            }
+            if (deferPanelIcons && deferredPanelIconCount > 0) {
+                flushPanelIcons(matrix);
+            }
+        } finally {
+            deferredPanelIconCount = 0;
+            deferPanelIcons = prevDefer;
+            panelOcclusionsScratch.clear();
         }
         if (list.isEmpty()) {
             MenuStyle.medium(11.5F).drawCenteredString(matrix,
@@ -1357,7 +1444,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         } else {
             moduleHoverStart.remove(module);
         }
-        float active = module.getAnimation().getOutput().floatValue();
+        float active = (float) module.getAnimation().getOutputValue();
         float settingsVisibleH = expand > 0.002F ? settingsHeight(module, mw) * expand : 0.0F;
         float moduleH = moduleHeight(module, mw, expand);
 
@@ -1380,6 +1467,9 @@ public class DropdownMenuComponent extends AbstractComponent {
         float targetWidth = MenuStyle.font(9).getStringWidth(bind) + 12.0F;
         float chipWidth = (float) MathUtil.interpolateSmooth(1.0D,
                 moduleBindWidthAnimation.getOrDefault(module, targetWidth), targetWidth);
+        if (Math.abs(chipWidth - targetWidth) < 0.05F) {
+            chipWidth = targetWidth;
+        }
         moduleBindWidthAnimation.put(module, chipWidth);
         float bindRight = mx + mw - 69.0F;
         float chipX = bindRight - chipWidth;
@@ -1456,14 +1546,22 @@ public class DropdownMenuComponent extends AbstractComponent {
         if (settingsBottom <= settingsTop) {
             return sy + visibleH + 6.0F * expand;
         }
-        ScissorManager scissor = Main.getInstance().getScissorManager();
-        scissor.push(matrix.peek().getPositionMatrix(), sx - 4.0F, settingsTop, sw + 8.0F,
-                settingsBottom - settingsTop);
-        try {
+        if (expand < 0.999F) {
+            ScissorManager scissor = Main.getInstance().getScissorManager();
+            scissor.push(matrix.peek().getPositionMatrix(), sx - 4.0F, settingsTop, sw + 8.0F,
+                    settingsBottom - settingsTop);
+            boolean prevDefer = deferPanelIcons;
+            deferPanelIcons = false;
+            try {
+                drawSettingList(context, matrix, module.settings(), sx, sy, sw, mouseX, mouseY,
+                        settingsTop, settingsBottom);
+            } finally {
+                deferPanelIcons = prevDefer;
+                scissor.pop();
+            }
+        } else {
             drawSettingList(context, matrix, module.settings(), sx, sy, sw, mouseX, mouseY,
                     settingsTop, settingsBottom);
-        } finally {
-            scissor.pop();
         }
         return sy + visibleH + 6.0F * expand;
     }
@@ -1528,8 +1626,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private void drawValue(MatrixStack matrix, ValueSetting value, float sx, float sy, float sw, int mouseX, int mouseY) {
-        String text = value.isInteger() ? String.valueOf((int) value.getValue()) : BigDecimal.valueOf(value.getValue())
-                .setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+        String text = formatValueText(value);
         String name = displayName(value);
         FontRenderer font = MenuStyle.font(12);
         float labelW = Math.min(sw * 0.46F, font.getStringWidth(name));
@@ -1567,10 +1664,29 @@ public class DropdownMenuComponent extends AbstractComponent {
         return MenuStyle.toggleProgress(choiceAnimations, setting, inlineChoices == setting);
     }
 
+    private String formatValueText(ValueSetting value) {
+        float raw = value.getValue();
+        int bits = Float.floatToRawIntBits(raw);
+        boolean integer = value.isInteger();
+        CachedValueText cached = valueTextCache.get(value);
+        if (cached != null && cached.bits == bits && cached.integer == integer) {
+            return cached.text;
+        }
+        String formatted = integer ? String.valueOf((int) raw) : BigDecimal.valueOf(raw)
+                .setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+        if (cached == null) {
+            cached = new CachedValueText();
+            valueTextCache.put(value, cached);
+        }
+        cached.bits = bits;
+        cached.integer = integer;
+        cached.text = formatted;
+        return formatted;
+    }
+
     private void drawChoice(MatrixStack matrix, Setting setting, List<String> values, List<String> selected,
                             float sx, float sy, float sw, int mouseX, int mouseY, float visibleTop, float visibleBottom) {
-        String summary = selected.stream().map(value -> optionName(setting.getName(), value))
-                .collect(java.util.stream.Collectors.joining(", "));
+        String summary = choiceSummary(setting, selected);
         drawSettingField(matrix, setting, summary, MenuIcon.CARET, inlineChoices == setting, sx, sy, sw);
         float top = Math.max(visibleTop, sy + FIELD_ROW_H);
         float bottom = Math.min(visibleBottom, sy + FIELD_ROW_H + choiceProgress(setting) * values.size() * CHOICE_ROW_H);
@@ -1581,6 +1697,8 @@ public class DropdownMenuComponent extends AbstractComponent {
         Map<String, Float> colors = choiceHover.computeIfAbsent(setting, key -> new HashMap<>());
         var scissor = Main.getInstance().getScissorManager();
         scissor.push(matrix.peek().getPositionMatrix(), sx, top, sw, bottom - top);
+        boolean prevDefer = deferPanelIcons;
+        deferPanelIcons = false;
         try {
             List<ChipBounds> choices = new ArrayList<>();
             float cy = sy + FIELD_ROW_H;
@@ -1605,8 +1723,33 @@ public class DropdownMenuComponent extends AbstractComponent {
             }
             if (inlineChoices == setting) chipBounds.put(setting, choices);
         } finally {
+            deferPanelIcons = prevDefer;
             scissor.pop();
         }
+    }
+
+    private String choiceSummary(Setting setting, List<String> selected) {
+        if (selected.isEmpty()) return "";
+        boolean russian = MenuDescriptionLocalizer.isRussian();
+        CachedChoiceSummary cached = choiceSummaryCache.get(setting);
+        if (cached != null && cached.russian == russian && cached.selected.equals(selected)) {
+            return cached.summary;
+        }
+        StringBuilder builder = new StringBuilder();
+        String settingName = setting.getName();
+        for (int i = 0; i < selected.size(); i++) {
+            if (i > 0) builder.append(", ");
+            builder.append(optionName(settingName, selected.get(i)));
+        }
+        String summary = builder.toString();
+        if (cached == null) {
+            cached = new CachedChoiceSummary();
+            choiceSummaryCache.put(setting, cached);
+        }
+        cached.russian = russian;
+        cached.selected = List.copyOf(selected);
+        cached.summary = summary;
+        return summary;
     }
 
     private void drawBind(MatrixStack matrix, BindSetting bind, float sx, float sy, float sw) {
@@ -1626,13 +1769,19 @@ public class DropdownMenuComponent extends AbstractComponent {
         if (focus > 0.001F) MenuStyle.outline(matrix, sx, top, sw, FIELD_HEIGHT, 8, 1, ColorUtil.multAlpha(accent(), 0.5F * focus));
         MenuKit.leftCentered(matrix, MenuStyle.font(10.5F), MenuStyle.fit(value, sw - 32, 10.5F), sx + 9, center,
                 ColorUtil.overCol(NAV_MUTED, TEXT, focus));
-        icon.draw(matrix, sx + sw - 12, center, NAV_MUTED);
+        if (deferPanelIcons && !renderingProfile) {
+            queuePanelIcon(icon, sx + sw - 12, center, 1.0F, NAV_MUTED);
+        } else {
+            icon.draw(matrix, sx + sw - 12, center, NAV_MUTED);
+        }
     }
 
     private void drawColor(MatrixStack matrix, ColorSetting color, float sx, float sy, float sw) {
         MenuKit.leftCentered(matrix, MenuStyle.font(12), MenuStyle.fit(displayName(color), sw - 27, 12), sx, sy + 12.5F, TEXT);
+        long now = frameNowNanos != 0L ? frameNowNanos : System.nanoTime();
+        Long clicked = profileColorClicks.get(color);
         MenuControls.color(matrix, sx + sw - 18, sy + 3.5F, color.getColor(),
-                clickBounce(profileColorClicks.getOrDefault(color, 0L), System.nanoTime()));
+                clicked == null ? 1.0F : clickBounce(clicked, now));
     }
 
     private void drawMultiColor(MatrixStack matrix, MultiColorSetting multiColor, float sx, float sy, float sw,
@@ -1655,18 +1804,27 @@ public class DropdownMenuComponent extends AbstractComponent {
     private void drawGroup(DrawContext context, MatrixStack matrix, GroupSetting group, float sx, float sy, float sw,
                            int mouseX, int mouseY, float visibleTop, float visibleBottom) {
         MenuKit.leftCentered(matrix, MenuStyle.font(12), MenuStyle.fit(displayName(group), sw - 27, 12), sx, sy + 12.5F, TEXT);
+        float progress = 1.0F;
         if (group.isCheckbox()) {
-            drawSettingToggle(matrix, group, group.isValue(), sx + sw - 20, sy + 5.5F);
+            progress = MenuStyle.toggleProgress(profileToggleAnimation, group, group.isValue());
+            MenuControls.toggle(matrix, sx + sw - 20, sy + 5.5F, 20, 14, progress);
         }
         float top = Math.max(visibleTop, sy + 25);
         float bottom = Math.min(visibleBottom, sy + settingHeight(group, sw));
         if (bottom <= top) return;
-        var clip = Main.getInstance().getScissorManager();
-        clip.push(matrix.peek().getPositionMatrix(), sx, top, sw, bottom - top);
-        try {
+        if (progress < 0.999F) {
+            var clip = Main.getInstance().getScissorManager();
+            clip.push(matrix.peek().getPositionMatrix(), sx, top, sw, bottom - top);
+            boolean prevDefer = deferPanelIcons;
+            deferPanelIcons = false;
+            try {
+                drawSettingList(context, matrix, group.getSubSettings(), sx + 6, sy + 25, sw - 6, mouseX, mouseY, top, bottom);
+            } finally {
+                deferPanelIcons = prevDefer;
+                clip.pop();
+            }
+        } else {
             drawSettingList(context, matrix, group.getSubSettings(), sx + 6, sy + 25, sw - 6, mouseX, mouseY, top, bottom);
-        } finally {
-            clip.pop();
         }
     }
 
@@ -1805,6 +1963,7 @@ public class DropdownMenuComponent extends AbstractComponent {
                 if (coveredByRaisedModule(entry.getKey(), mouseX, mouseY)) continue;
                 if (entry.getValue().hover(mouseX, mouseY)) {
                     if (!favorites.add(entry.getKey())) favorites.remove(entry.getKey());
+                    favoritesGeneration++;
                     raisedFavoriteModule = entry.getKey();
                     starColorStarts.put(entry.getKey(), starColors.getOrDefault(entry.getKey(), favorites.contains(entry.getKey()) ? 0.0F : 1.0F));
                     starClicks.put(entry.getKey(), System.nanoTime());
@@ -2378,26 +2537,40 @@ public class DropdownMenuComponent extends AbstractComponent {
 
     private List<Module> filtered(ModuleCategory category) {
         String q = search.getText().trim().toLowerCase(Locale.ROOT);
+        if (filteredCacheFavoritesGen == favoritesGeneration
+                && filteredCacheCategory == category
+                && Objects.equals(filteredCacheSection, section)
+                && Objects.equals(filteredCacheQuery, q)) {
+            return filteredCache;
+        }
+        List<Module> result;
         if (!q.isEmpty()) {
             var stream = modules.values().stream().flatMap(List::stream).distinct()
                     .filter(module -> !module.getName().equalsIgnoreCase("Cosmetics"));
             if ("Favorites".equals(section)) stream = stream.filter(favorites::contains);
-            return stream.filter(module -> MenuSearch.matches(module.getVisibleName() + " " + module.getName(), q))
+            result = stream.filter(module -> MenuSearch.matches(module.getVisibleName() + " " + module.getName(), q))
                     .sorted(Comparator.<Module, Boolean>comparing(module -> !favorites.contains(module))
                             .thenComparing(module -> module.getVisibleName().toLowerCase(Locale.ROOT)))
                     .toList();
+        } else {
+            List<Module> list = section.isEmpty() ? modules.getOrDefault(category, List.of()).stream()
+                    .filter(module -> !module.getName().equalsIgnoreCase("Cosmetics")).toList()
+                    : modules.values().stream().flatMap(List::stream).filter(module -> switch (section) {
+                        case "AutoBuy" -> module.getName().toLowerCase(Locale.ROOT).contains("autobuy");
+                        case "Cosmetics" -> module.getName().equalsIgnoreCase("Cosmetics");
+                        case "Favorites" -> favorites.contains(module);
+                        case "Scripts" -> module.getCategory() == ModuleCategory.SCRIPTS;
+                        default -> false;
+                    }).toList();
+            result = list.stream().sorted(Comparator.comparing(module -> !favorites.contains(module)))
+                    .toList();
         }
-        List<Module> list = section.isEmpty() ? modules.getOrDefault(category, List.of()).stream()
-                .filter(module -> !module.getName().equalsIgnoreCase("Cosmetics")).toList()
-                : modules.values().stream().flatMap(List::stream).filter(module -> switch (section) {
-                    case "AutoBuy" -> module.getName().toLowerCase(Locale.ROOT).contains("autobuy");
-                    case "Cosmetics" -> module.getName().equalsIgnoreCase("Cosmetics");
-                    case "Favorites" -> favorites.contains(module);
-                    case "Scripts" -> module.getCategory() == ModuleCategory.SCRIPTS;
-                    default -> false;
-                }).toList();
-        return list.stream().sorted(Comparator.comparing(module -> !favorites.contains(module)))
-                .toList();
+        filteredCacheCategory = category;
+        filteredCacheSection = section;
+        filteredCacheQuery = q;
+        filteredCacheFavoritesGen = favoritesGeneration;
+        filteredCache = result;
+        return result;
     }
 
     private String scrollKey(ModuleCategory category) {
@@ -2421,15 +2594,27 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     public static String settingName(String name) {
+        if (name == null) return null;
+        boolean ru = MenuDescriptionLocalizer.isRussian();
+        Map<String, String> cache = ru ? SETTING_NAME_RU_CACHE : SETTING_NAME_EN_CACHE;
+        String cached = cache.get(name);
+        if (cached != null) return cached;
+        String resolved = resolveSettingName(name, ru);
+        cache.put(name, resolved);
+        return resolved;
+    }
+
+    private static String resolveSettingName(String name, boolean ru) {
         String additional = ModuleSettingLocalizer.label(name);
         if (additional != null) return additional;
-        if (MenuDescriptionLocalizer.isRussian()) {
+        if (ru) {
             String translated = CrystalSettingsLocalizer.settingName(name);
             if (translated != null) return translated;
         }
-        if (!MenuDescriptionLocalizer.isRussian()) {
+        if (!ru) {
             return switch (name) {
             case "Сила блюра HUD" -> "HUD Blur Strength";
+            case "Закругленность худа" -> "HUD Roundness";
             case "Режим использования" -> "Action Mode";
             case "Действия в чат" -> "Actions in Chat";
             case "Анти спам" -> "Anti Spam";
@@ -3748,6 +3933,26 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private record CosmeticTabBounds(String name, Bounds bounds) {
+    }
+
+    private static final class DeferredIcon {
+        private MenuIcon icon;
+        private float cx;
+        private float cy;
+        private float scale;
+        private int color;
+    }
+
+    private static final class CachedValueText {
+        private int bits;
+        private boolean integer;
+        private String text;
+    }
+
+    private static final class CachedChoiceSummary {
+        private boolean russian;
+        private List<String> selected;
+        private String summary;
     }
 
 }

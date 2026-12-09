@@ -25,7 +25,7 @@ import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 
 public final class MotionBlurPipeline {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_motion_blur");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_motion_blur");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/motion_blur"))

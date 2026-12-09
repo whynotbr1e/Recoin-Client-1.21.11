@@ -282,7 +282,7 @@ public class ItemSearcher extends Module {
                 continue;
             }
 
-            Render3DUtil.drawBox(new Box(pos), FOUND_COLOR, 2.0F, true, true, true);
+            Render3DUtil.drawBlockBox(pos, FOUND_COLOR, 2.0F, true, true, true);
         }
     }
 

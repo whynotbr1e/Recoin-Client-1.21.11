@@ -42,7 +42,7 @@ final class FiguraModel {
     }
 
     static FiguraModel load(String id) throws IOException {
-        String base = "/assets/minecraft/cosmetics/figura/" + id + "/";
+        String base = "/assets/recoin/cosmetics/figura/" + id + "/";
         List<Texture> textures = new ArrayList<>();
         for (JsonElement element : json(base + "files.json").getAsJsonObject().getAsJsonArray("textures")) {
             JsonObject texture = element.getAsJsonObject();

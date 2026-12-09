@@ -10,7 +10,7 @@ import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.Fx3D;
 
 public final class ButterflyTargetESP extends TargetFx {
-    private static final Identifier WING = Identifier.of("minecraft", "textures/fx/fx_butterfly_wing.png");
+    private static final Identifier WING = Identifier.of("recoin", "textures/fx/fx_butterfly_wing.png");
     private static final int COUNT = 7;
     private final Butterfly[] butterflies = new Butterfly[COUNT];
 

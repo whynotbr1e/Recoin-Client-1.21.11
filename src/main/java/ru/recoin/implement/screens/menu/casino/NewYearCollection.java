@@ -6,7 +6,9 @@ import ru.recoin.implement.features.modules.render.cosmetics.CosmeticWeaponModel
 import ru.recoin.implement.features.modules.render.cosmetics.Cosmetics;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class NewYearCollection {
     public static final String SWORD = "Леденцовый меч";
@@ -15,6 +17,7 @@ public final class NewYearCollection {
     public static final String SANTA = Cosmetics.SANTA;
     public static final List<String> ITEMS = List.of(SWORD, MACE, WINGS, SANTA);
     private static final Set<String> SET = Set.copyOf(ITEMS);
+    private static final Map<String, ItemStack> ICONS = new ConcurrentHashMap<>();
 
     private NewYearCollection() {
     }
@@ -30,11 +33,12 @@ public final class NewYearCollection {
     }
 
     public static ItemStack icon(String item) {
-        return switch (item) {
+        if (item == null) return new ItemStack(Items.PLAYER_HEAD);
+        return ICONS.computeIfAbsent(item, key -> switch (key) {
             case SWORD -> CosmeticWeaponModels.preview(new ItemStack(Items.NETHERITE_SWORD), SWORD, false);
             case MACE -> CosmeticWeaponModels.preview(new ItemStack(Items.MACE), MACE, true);
             case WINGS -> new ItemStack(Items.ELYTRA);
             default -> new ItemStack(Items.PLAYER_HEAD);
-        };
+        });
     }
 }

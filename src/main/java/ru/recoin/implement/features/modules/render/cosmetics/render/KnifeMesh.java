@@ -18,7 +18,7 @@ final class KnifeMesh {
     private final Vector3f normal = new Vector3f();
 
     static KnifeMesh load(String name) throws IOException {
-        InputStream resource = KnifeMesh.class.getResourceAsStream("/assets/minecraft/cosmetics/knives/" + name + ".mesh");
+        InputStream resource = KnifeMesh.class.getResourceAsStream("/assets/recoin/cosmetics/knives/" + name + ".mesh");
         if (resource == null) return null;
         KnifeMesh mesh = new KnifeMesh();
         try (DataInputStream input = new DataInputStream(new BufferedInputStream(resource))) {

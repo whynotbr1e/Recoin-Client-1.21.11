@@ -1,0 +1,489 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "cases": [
+      {
+        "when": "Pheonix Grace",
+        "model": { "type": "minecraft:model", "model": "recoin:item/pheonixgrace" }
+	  },
+	  {
+        "when": "Abominable Great Saber",
+        "model": { "type": "minecraft:model", "model": "recoin:item/abominablegreatsaber" }
+	  },
+	  {
+        "when": "Abominable Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/abominableblade" }
+	  },
+	  {
+        "when": "Abominable Scythe",
+        "model": { "type": "minecraft:model", "model": "recoin:item/abominablescythe" }
+	  },
+	  {
+        "when": "Acidic Cleaver",
+        "model": { "type": "minecraft:model", "model": "recoin:item/aciddemon" }
+	  },
+	  {
+        "when": "Amethyst Shuriken",
+        "model": { "type": "minecraft:model", "model": "recoin:item/amethyst_shuriken" }
+	  },
+	  {
+        "when": "Ancient Royal Great Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/ancient_royal_great_sword" }    
+	  },
+	  {
+        "when": "Aquatic Sacred Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/aquantic_sacred_blade" }    
+	  },
+	  {
+        "when": "Ocean's Rage",
+        "model": { "type": "minecraft:model", "model": "recoin:item/aquantictrident" }    
+	  },
+	  {
+        "when": "Ashura's Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/ashura_blade" }    
+	  },
+	  {
+        "when": "Blood Edge",
+        "model": { "type": "minecraft:model", "model": "recoin:item/bloodedge" }    
+	  },
+	  {
+        "when": "Bloody Death",
+        "model": { "type": "minecraft:model", "model": "recoin:item/bloodydeath" }    
+	  },
+	  {
+        "when": "Carian Knight's Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/cariansword" }    
+	  },
+	  {
+        "when": "Chrono Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/chrono_blade" }    
+	  },
+	  {
+        "when": "Corrupted Mythic Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/corruptedmythicblade" }    
+	  },
+	  {
+        "when": "Creation Splitter",
+        "model": { "type": "minecraft:model", "model": "recoin:item/creationsplitter" }    
+	  },
+	  {
+        "when": "Crescent Rose",
+        "model": { "type": "minecraft:model", "model": "recoin:item/crescentrose" }    
+	  },
+	  {
+        "when": "Cyber Katana",
+        "model": { "type": "minecraft:model", "model": "recoin:item/cyberkatana" }    
+	  },
+	  {
+        "when": "Cyber Mantis Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/cybermantisblade" }    
+	  },
+	  {
+        "when": "Cybernetic Katana",
+        "model": { "type": "minecraft:model", "model": "recoin:item/cybernetickatana" }    
+	  },
+	  {
+        "when": "Cybernetic Knife",
+        "model": { "type": "minecraft:model", "model": "recoin:item/cyberneticknife" }    
+	  },
+	  {
+        "when": "Cybernetic Chainsaw Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/cyberneticsawblade" }    
+	  },
+	  {
+        "when": "Cyber Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/cybersword" }    
+	  },
+	  {
+        "when": "Dainsleif",
+        "model": { "type": "minecraft:model", "model": "recoin:item/dainsleif" }    
+	  },
+	  {
+        "when": "Dark Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/dark_blade" }    
+	  },
+	  {
+        "when": "Dark Cleaver",
+        "model": { "type": "minecraft:model", "model": "recoin:item/dark_cleaver" }    
+	  },
+	  {
+        "when": "Death Knight's Dagger",
+        "model": { "type": "minecraft:model", "model": "recoin:item/death_knight_dagger" }    
+	  },
+	  {
+        "when": "Death Knight's Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/death_knight_sword" }    
+	  },
+	  {
+        "when": "Demigod's Unholy Halberd",
+        "model": { "type": "minecraft:model", "model": "recoin:item/demigodsunholyhalberd" }    
+	  },
+	  {
+        "when": "Demigod's Unholy Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/demigodsunholyblade" }    
+	  },
+	  {
+        "when": "Demonic Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/demonicblade" }    
+	  },
+	  {
+        "when": "Demonic Cleaver",
+        "model": { "type": "minecraft:model", "model": "recoin:item/demoniccleaver" }    
+	  },
+	  {
+        "when": "Demon Lord's Great Axe",
+        "model": { "type": "minecraft:model", "model": "recoin:item/demonlordsgreataxe" }    
+	  },
+	  {
+        "when": "Demon Lord's Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/demonlordsword" }    
+	  },
+	  {
+        "when": "Divine Justice",
+        "model": { "type": "minecraft:model", "model": "recoin:item/divine_justice" }    
+	  },
+	  {
+        "when": "Divine Reaper",
+        "model": { "type": "minecraft:model", "model": "recoin:item/divine_reaper" }    
+	  },
+	  {
+        "when": "Divine Punisher",
+        "model": { "type": "minecraft:model", "model": "recoin:item/divinepunisher" }    
+	  },
+	  {
+        "when": "Divine Axe Rhitta",
+        "model": { "type": "minecraft:model", "model": "recoin:item/divineaxerhitta" }    
+	  },
+	  {
+        "when": "Dragon Slaying blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/dragonslayingblade" }    
+	  },
+	  {
+        "when": "Edge Of The Astral Plane",
+        "model": { "type": "minecraft:model", "model": "recoin:item/edgeoftheastralplane" }    
+	  },
+	  {
+        "when": "Epic Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/epicsword" }    
+	  },
+	  {
+        "when": "Estoc",
+        "model": { "type": "minecraft:model", "model": "recoin:item/estoc" }    
+	  },
+	  {
+        "when": "Fallen God's Spear",
+        "model": { "type": "minecraft:model", "model": "recoin:item/fallengodspear" }    
+	  },
+	  {
+        "when": "Fallen God's Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/fallengodsword" }    
+	  },
+	  {
+        "when": "Floral Longsword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/floral_longsword" }    
+	  },
+	  {
+        "when": "Floral Sabre",
+        "model": { "type": "minecraft:model", "model": "recoin:item/floral_sabre" }    
+	  },
+	  {
+        "when": "Forest Guardian's Glaive",
+        "model": { "type": "minecraft:model", "model": "recoin:item/forest_guardian_glaive" }    
+	  },
+	  {
+        "when": "Frost Axe",
+        "model": { "type": "minecraft:model", "model": "recoin:item/frostaxe" }    
+	  },
+	  {
+        "when": "Frost Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/frostblade" }    
+	  },
+	  {
+        "when": "Frost Scythe",
+        "model": { "type": "minecraft:model", "model": "recoin:item/frostscythe" }    
+	  },
+	  {
+        "when": "Wraith Scythe",
+        "model": { "type": "minecraft:model", "model": "recoin:item/greenscythe" }    
+	  },
+	  {
+        "when": "Hero Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/herosword" }    
+	  },
+	  {
+        "when": "Holy Moonlight Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/holymoonlightsword" }    
+	  },
+	  {
+        "when": "Hornet's Needle",
+        "model": { "type": "minecraft:model", "model": "recoin:item/hornetsneedle" }    
+	  },
+	  {
+        "when": "Jade Halberd",
+        "model": { "type": "minecraft:model", "model": "recoin:item/jadehalberd" }    
+	  },
+	  {
+        "when": "Katana",
+        "model": { "type": "minecraft:model", "model": "recoin:item/katana" }    
+	  },
+	  {
+        "when": "Legendary Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/legendarysword" }    
+	  },
+	  {
+        "when": "Longsword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/longsword" }    
+	  },
+	  {
+        "when": "Masamune",
+        "model": { "type": "minecraft:model", "model": "recoin:item/masamune" }    
+	  },
+	  {
+        "when": "Mjolnir",
+        "model": { "type": "minecraft:model", "model": "recoin:item/mjolnir" }    
+	  },
+	  {
+        "when": "Molten Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/moltenblade" }    
+	  },
+	  {
+        "when": "Molten Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/moltensword" }    
+	  },
+	  {
+        "when": "Muramasa",
+        "model": { "type": "minecraft:model", "model": "recoin:item/muramasa" }    
+	  },
+	  {
+        "when": "Mystical Spellblade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/mysticalspellblade" }    
+	  },
+	  {
+        "when": "Mythic Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/mythicblade" }    
+	  },
+	  {
+        "when": "Partisan",
+        "model": { "type": "minecraft:model", "model": "recoin:item/partisan" }    
+	  },
+	  {
+        "when": "Pharaoh's Treasure",
+        "model": { "type": "minecraft:model", "model": "recoin:item/pharaohs_treasure" }    
+	  },
+	  {
+        "when": "Power Fuse Hammer",
+        "model": { "type": "minecraft:model", "model": "recoin:item/powerfusehammer" }    
+	  },
+	  {
+        "when": "Power Fuse Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/powerfusesword" }    
+	  },
+	  {
+        "when": "Rivers Of Blood",
+        "model": { "type": "minecraft:model", "model": "recoin:item/riversofblood" }    
+	  },
+	  {
+        "when": "Royal Chakram",
+        "model": { "type": "minecraft:model", "model": "recoin:item/royalchakram" }    
+	  },
+	  {
+        "when": "Royal Rapier",
+        "model": { "type": "minecraft:model", "model": "recoin:item/royalrapier" }    
+	  },
+	  {
+        "when": "Sabre",
+        "model": { "type": "minecraft:model", "model": "recoin:item/sabre" }    
+	  },
+	  {
+        "when": "Sculk Cleaver",
+        "model": { "type": "minecraft:model", "model": "recoin:item/sculkcleaver" }    
+	  },
+	  {
+        "when": "Scissor Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/scissorblade" }    
+	  },
+	  {
+        "when": "Sculk Scythe",
+        "model": { "type": "minecraft:model", "model": "recoin:item/sculkscythe" }    
+	  },
+	  {
+        "when": "Sculk Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/sculksword" }    
+	  },
+	  {
+        "when": "Silverine Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/silverine_blade" }    
+	  },
+	  {
+        "when": "Sentinel's Will",
+        "model": { "type": "minecraft:model", "model": "recoin:item/sentinels_will" }    
+	  },
+	  {
+        "when": "Soul Devourer",
+        "model": { "type": "minecraft:model", "model": "recoin:item/soul_devourer" }    
+	  },
+	  {
+        "when": "Soul Collector",
+        "model": { "type": "minecraft:model", "model": "recoin:item/soul_collector" }    
+	  },
+	  {
+        "when": "Soul Edge",
+        "model": { "type": "minecraft:model", "model": "recoin:item/souledge" }    
+	  },
+	  {
+        "when": "Soul Claws",
+        "model": { "type": "minecraft:model", "model": "recoin:item/soulclaws" }    
+	  },
+	  {
+        "when": "Steel Sword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/steelsword" }    
+	  },
+	  {
+        "when": "Soul Harvester",
+        "model": { "type": "minecraft:model", "model": "recoin:item/soulharvester" }    
+	  },
+	  {
+        "when": "Tengen's Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/tengensblade" }    
+	  },
+	  {
+        "when": "Stop Sign",
+        "model": { "type": "minecraft:model", "model": "recoin:item/stop_sign" }    
+	  },
+	  {
+        "when": "Sunbreak",
+        "model": { "type": "minecraft:model", "model": "recoin:item/sunbreak" }    
+	  },
+	  {
+        "when": "Thunder Bringer",
+        "model": { "type": "minecraft:model", "model": "recoin:item/thunderbringer" }    
+	  },
+	  {
+        "when": "Terra Blade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/terrablade" }    
+	  },
+	  {
+        "when": "Thousand Demon Daggers",
+        "model": { "type": "minecraft:model", "model": "recoin:item/thousanddemondaggers" }    
+	  },
+	  {
+        "when": "Yoru",
+        "model": { "type": "minecraft:model", "model": "recoin:item/yoru" }    
+	  },
+	  {
+        "when": "Plague Longsword",
+        "model": { "type": "minecraft:model", "model": "recoin:item/toxic_longsword" }    
+	  },
+	  {
+        "when": "Vampiric Needle",
+        "model": { "type": "minecraft:model", "model": "recoin:item/vampiricneedle" }    
+	  },
+	  {
+        "when": "Wakizashi",
+        "model": { "type": "minecraft:model", "model": "recoin:item/wakizashi" }    
+	  },
+	  {
+        "when": "Whisperwind",
+        "model": { "type": "minecraft:model", "model": "recoin:item/whisperwind" }    
+	  },
+	  {
+        "when": "Wickpiercer",
+        "model": { "type": "minecraft:model", "model": "recoin:item/wickpiercer" }    
+	  },
+	  {
+        "when": "Thunderbrand",
+        "model": { "type": "minecraft:model", "model": "recoin:item/thunderbrand" }    
+	  },
+	  {
+        "when": "Watcher Claymore",
+        "model": { "type": "minecraft:model", "model": "recoin:item/watcher_claymore" }    
+	  },
+	  {
+        "when": "Watching Warglaive",
+        "model": { "type": "minecraft:model", "model": "recoin:item/watching_warglaive" }    
+	  },
+	  {
+        "when": "Waxweaver",
+        "model": { "type": "minecraft:model", "model": "recoin:item/waxweaver" }    
+	  },
+	  {
+        "when": "Star's Edge",
+        "model": { "type": "minecraft:model", "model": "recoin:item/stars_edge" }    
+	  },
+	  {
+        "when": "Storm Bringer",
+        "model": { "type": "minecraft:model", "model": "recoin:item/stormbringer" }    
+	  },
+	  {
+        "when": "Storm's Edge",
+        "model": { "type": "minecraft:model", "model": "recoin:item/storms_edge" }    
+	  },
+	  {
+        "when": "Ribbon Cleaver",
+        "model": { "type": "minecraft:model", "model": "recoin:item/ribboncleaver" }    
+	  },
+	  {
+        "when": "Righteous Relic",
+        "model": { "type": "minecraft:model", "model": "recoin:item/righteous_relic" }    
+	  },
+	  {
+        "when": "Soulrender",
+        "model": { "type": "minecraft:model", "model": "recoin:item/soulrender" }    
+	  },
+	  {
+        "when": "Soul Stealer",
+        "model": { "type": "minecraft:model", "model": "recoin:item/soulstealer" }    
+	  },
+	  {
+        "when": "Enigma",
+        "model": { "type": "minecraft:model", "model": "recoin:item/enigma" }    
+	  },
+	  {
+        "when": "Hearthflame",
+        "model": { "type": "minecraft:model", "model": "recoin:item/hearthflame" }    
+	  },
+	  {
+        "when": "Icewhisper",
+        "model": { "type": "minecraft:model", "model": "recoin:item/icewhisper" }    
+	  },
+	  {
+        "when": "Magi Scythe",
+        "model": { "type": "minecraft:model", "model": "recoin:item/magiscythe" }    
+	  },
+	  {
+        "when": "Arcanethyst",
+        "model": { "type": "minecraft:model", "model": "recoin:item/arcanethyst" }    
+	  },
+	  {
+        "when": "Awakened Lichblade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/awakened_lichblade" }    
+	  },
+	  {
+        "when": "Bramblethorn",
+        "model": { "type": "minecraft:model", "model": "recoin:item/bramblethorn" }    
+	  },
+	  {
+        "when": "Brimstone Claymore",
+        "model": { "type": "minecraft:model", "model": "recoin:item/brimstone_claymore" }    
+	  },
+	  {
+        "when": "Emberblade",
+        "model": { "type": "minecraft:model", "model": "recoin:item/emberblade" }    
+	  },
+	  {
+        "when": "True Excalibur",
+        "model": { "type": "minecraft:model", "model": "recoin:item/excalibur" }    
+	  },
+          {
+        "when": "Requiem of the Ninth Abyss",
+        "model": { "type": "minecraft:model", "model": "recoin:item/requiem_of_hell" }    
+	  }
+    ],
+    "fallback": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/copper_sword"
+    }
+  }
+}

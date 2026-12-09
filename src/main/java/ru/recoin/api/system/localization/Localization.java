@@ -22,7 +22,7 @@ public class Localization implements QuickImports {
 
     @SneakyThrows
     private static Map<String, String> loadTranslations(Language language) {
-        Identifier identifier = Identifier.of("translations/" + language.getFile() + ".json");
+        Identifier identifier = Identifier.of("recoin", "translations/" + language.getFile() + ".json");
 
         InputStream stream = mc.getResourceManager()
                 .getResource(identifier)

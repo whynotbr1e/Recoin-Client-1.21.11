@@ -9,7 +9,7 @@ import org.joml.Matrix4f;
 import ru.recoin.common.util.render.Fx3D;
 
 public final class SnowflakeTargetESP extends TargetFx {
-    private static final Identifier FLAKE = Identifier.of("minecraft", "textures/fx/fx_snowflake.png");
+    private static final Identifier FLAKE = Identifier.of("recoin", "textures/fx/fx_snowflake.png");
     private static final int PER_RING = 7;
     private static final int SPARKLES = 22;
     private final Flake[] flakes = new Flake[PER_RING * 2];

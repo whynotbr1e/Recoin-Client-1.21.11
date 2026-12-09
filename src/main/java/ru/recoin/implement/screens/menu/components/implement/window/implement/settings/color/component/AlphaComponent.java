@@ -30,7 +30,7 @@ public class AlphaComponent extends AbstractComponent {
         float clampedX = X + (W - 3.5F) * setting.getAlpha();
         float min = clamp((mouseX - X) / W, 0, 1);
 
-        image.setTexture("textures/alpha.png").render(ShapeProperties.create(matrix, X, Y, W, H).build());
+        image.setTexture("recoin:textures/alpha.png").render(ShapeProperties.create(matrix, X, Y, W, H).build());
 
         rectangle.render(ShapeProperties.create(matrix, X, Y - 0.2, W + 0.5, H)
                 .round(1.5F).color(0x00000000, 0x00000000, setting.getColorWithAlpha(), setting.getColorWithAlpha()).build());

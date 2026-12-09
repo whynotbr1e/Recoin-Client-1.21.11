@@ -68,19 +68,30 @@ public class ProjectionUtil implements QuickImports {
 
     public static final class EntityProjection {
         private final Quaternionf rotation = new Quaternionf();
-        private final Vector3f view = new Vector3f();
-        private final Vector4f clip = new Vector4f();
-        private final Matrix4f projection = new Matrix4f();
-        private Vec3d cameraPos;
+        private final Matrix4f viewProj = new Matrix4f();
+        private double camX;
+        private double camY;
+        private double camZ;
+        private float m00, m01, m02, m03;
+        private float m10, m11, m12, m13;
+        private float m20, m21, m22, m23;
+        private float m30, m31, m32, m33;
         private int scaledWidth;
         private int scaledHeight;
         private float tickProgress;
 
         public void begin(float tickProgress) {
             Camera camera = mc.gameRenderer.getCamera();
-            cameraPos = camera.getCameraPos();
+            Vec3d cameraPos = camera.getCameraPos();
+            camX = cameraPos.x;
+            camY = cameraPos.y;
+            camZ = cameraPos.z;
             rotation.set(camera.getRotation()).conjugate();
-            projection.set(Render3DUtil.lastProjMat);
+            viewProj.set(Render3DUtil.lastProjMat).rotate(rotation);
+            m00 = viewProj.m00(); m01 = viewProj.m01(); m02 = viewProj.m02(); m03 = viewProj.m03();
+            m10 = viewProj.m10(); m11 = viewProj.m11(); m12 = viewProj.m12(); m13 = viewProj.m13();
+            m20 = viewProj.m20(); m21 = viewProj.m21(); m22 = viewProj.m22(); m23 = viewProj.m23();
+            m30 = viewProj.m30(); m31 = viewProj.m31(); m32 = viewProj.m32(); m33 = viewProj.m33();
             scaledWidth = mc.getWindow().getScaledWidth();
             scaledHeight = mc.getWindow().getScaledHeight();
             this.tickProgress = tickProgress;
@@ -92,32 +103,40 @@ public class ProjectionUtil implements QuickImports {
             double lerpedX = MathHelper.lerp(tickProgress, entity.lastX, x);
             double lerpedY = MathHelper.lerp(tickProgress, entity.lastY, y);
             double lerpedZ = MathHelper.lerp(tickProgress, entity.lastZ, z);
-            double minX = box.minX - x + lerpedX - 0.1F, maxX = box.maxX - x + lerpedX + 0.1F;
-            double minY = box.minY - y + lerpedY - 0.1F, maxY = box.maxY - y + lerpedY + 0.1F;
-            double minZ = box.minZ - z + lerpedZ - 0.1F, maxZ = box.maxZ - z + lerpedZ + 0.1F;
+            float minX = (float) (box.minX - x + lerpedX - 0.1F - camX);
+            float maxX = (float) (box.maxX - x + lerpedX + 0.1F - camX);
+            float minY = (float) (box.minY - y + lerpedY - 0.1F - camY);
+            float maxY = (float) (box.maxY - y + lerpedY + 0.1F - camY);
+            float minZ = (float) (box.minZ - z + lerpedZ - 0.1F - camZ);
+            float maxZ = (float) (box.maxZ - z + lerpedZ + 0.1F - camZ);
 
             boolean projected = false;
+            float halfW = scaledWidth * 0.5F;
+            float halfH = scaledHeight * 0.5F;
             for (int i = 0; i < 8; i++) {
-                double cornerX = (i & 2) != 0 ? maxX : minX;
-                double cornerY = (i & 1) != 0 ? maxY : minY;
-                double cornerZ = (i & 4) != 0 ? maxZ : minZ;
-                view.set((float) (cornerX - cameraPos.x), (float) (cornerY - cameraPos.y), (float) (cornerZ - cameraPos.z)).rotate(rotation);
-                projection.transform(clip.set(view.x, view.y, view.z, 1.0F));
-                if (clip.w <= 0.0F) continue;
+                float vx = (i & 2) != 0 ? maxX : minX;
+                float vy = (i & 1) != 0 ? maxY : minY;
+                float vz = (i & 4) != 0 ? maxZ : minZ;
+                float clipW = m03 * vx + m13 * vy + m23 * vz + m33;
+                if (clipW <= 0.0F) continue;
 
-                float invW = 1.0F / clip.w;
-                double screenZ = clip.z * invW;
-                if (!(screenZ > 0 && screenZ < 1)) continue;
-                double screenX = (clip.x * invW * 0.5F + 0.5F) * scaledWidth;
-                double screenY = (0.5F - clip.y * invW * 0.5F) * scaledHeight;
+                float invW = 1.0F / clipW;
+                float clipZ = m02 * vx + m12 * vy + m22 * vz + m32;
+                double screenZ = clipZ * invW;
+                if (!(screenZ > 0.0D && screenZ < 1.0D)) continue;
+
+                float clipX = m00 * vx + m10 * vy + m20 * vz + m30;
+                float clipY = m01 * vx + m11 * vy + m21 * vz + m31;
+                double screenX = (clipX * invW + 1.0F) * halfW;
+                double screenY = (1.0F - clipY * invW) * halfH;
                 if (!projected) {
                     bounds.set(screenX, screenY, screenZ, 0.0D);
                     projected = true;
                 }
-                bounds.x = Math.min(screenX, bounds.x);
-                bounds.y = Math.min(screenY, bounds.y);
-                bounds.z = Math.max(screenX, bounds.z);
-                bounds.w = Math.max(screenY, bounds.w);
+                if (screenX < bounds.x) bounds.x = screenX;
+                if (screenY < bounds.y) bounds.y = screenY;
+                if (screenX > bounds.z) bounds.z = screenX;
+                if (screenY > bounds.w) bounds.w = screenY;
             }
             return projected;
         }

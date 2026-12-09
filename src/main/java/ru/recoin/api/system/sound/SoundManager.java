@@ -42,12 +42,12 @@ public class SoundManager implements QuickImports {
         return thread;
     });
     long[] LAST_SEARCH_SOUND = {0L};
-    public SoundEvent ENABLE_MODULE_1 = SoundEvent.of(Identifier.of("minecraft:function_on1"));
-    public SoundEvent DISABLE_MODULE_1 = SoundEvent.of(Identifier.of("minecraft:function_off1"));
-    public SoundEvent ENABLE_MODULE_2 = SoundEvent.of(Identifier.of("minecraft:function_on2"));
-    public SoundEvent DISABLE_MODULE_2 = SoundEvent.of(Identifier.of("minecraft:function_off2"));
-    public SoundEvent APPLE_PAY = SoundEvent.of(Identifier.of("minecraft:applepay"));
-    public SoundEvent EVENT = SoundEvent.of(Identifier.of("minecraft:event"));
+    public SoundEvent ENABLE_MODULE_1 = SoundEvent.of(Identifier.of("recoin", "function_on1"));
+    public SoundEvent DISABLE_MODULE_1 = SoundEvent.of(Identifier.of("recoin", "function_off1"));
+    public SoundEvent ENABLE_MODULE_2 = SoundEvent.of(Identifier.of("recoin", "function_on2"));
+    public SoundEvent DISABLE_MODULE_2 = SoundEvent.of(Identifier.of("recoin", "function_off2"));
+    public SoundEvent APPLE_PAY = SoundEvent.of(Identifier.of("recoin", "applepay"));
+    public SoundEvent EVENT = SoundEvent.of(Identifier.of("recoin", "event"));
     public SoundEvent UI_CLICK = SoundEvent.of(Identifier.of("minecraft:ui.button.click"));
     public void init() {
         try {
@@ -85,7 +85,7 @@ public class SoundManager implements QuickImports {
         }
         String file = sounds.toggleWaveFile(enabled);
         if (file == null) return;
-        playBundledWave("/assets/minecraft/sounds/" + file, sounds.volume());
+        playBundledWave("/assets/recoin/sounds/" + file, sounds.volume());
     }
 
     private boolean hasCustomToggleSound(Sounds sounds, boolean enabled) {
@@ -101,7 +101,7 @@ public class SoundManager implements QuickImports {
         LAST_SEARCH_SOUND[0] = now;
         float volume = (sounds == null ? 1.0F : sounds.volume())
                 * (sounds == null ? 0.2F : sounds.interfaceVolume.getValue() / 100.0F);
-        playBundledWave("/assets/minecraft/sounds/searchtyping.wav", volume);
+        playBundledWave("/assets/recoin/sounds/searchtyping.wav", volume);
     }
 
     private void playBundledWave(String resource, float volume) {

@@ -26,7 +26,7 @@ import java.util.ArrayDeque;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class HitEffect extends Module {
-    private static final Identifier GLOW = Identifier.of("textures/glow.png");
+    private static final Identifier GLOW = Identifier.of("recoin", "textures/glow.png");
     private final SelectSetting mode = new SelectSetting("Mode", "Hit effect")
             .value("Ring", "Ripple", "Slash", "Sparks").selected("Ring");
     private final ValueSetting duration = new ValueSetting("Duration", "Effect lifetime in seconds")

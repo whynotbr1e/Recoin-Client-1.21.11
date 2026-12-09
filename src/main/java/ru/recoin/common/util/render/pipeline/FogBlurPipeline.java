@@ -24,7 +24,7 @@ import java.util.OptionalInt;
 
 public final class FogBlurPipeline implements AutoCloseable {
     private static final float BUFFER_SCALE = 0.35F;
-    private static final Identifier VERTEX = Identifier.of("minecraft", "core/recoin_fog_blur");
+    private static final Identifier VERTEX = Identifier.of("recoin", "core/recoin_fog_blur");
     private static final RenderPipeline PREPARE = pipeline("fog_blur_prepare", "FogBlurData", "MainSampler", "DepthSampler");
     private static final RenderPipeline GAUSSIAN = pipeline("fog_gaussian", "FogBlurPass", "MainSampler");
     private static final RenderPipeline COMPOSITE = pipeline("fog_blur", "FogBlurData", "MainSampler", "BlurSampler", "DepthSampler");
@@ -43,7 +43,7 @@ public final class FogBlurPipeline implements AutoCloseable {
 
     private static RenderPipeline pipeline(String name, String uniform, String... samplers) {
         var builder = RenderPipeline.builder().withLocation(Identifier.of("recoin", "pipeline/" + name))
-                .withVertexShader(VERTEX).withFragmentShader(Identifier.of("minecraft", "core/recoin_" + name))
+                .withVertexShader(VERTEX).withFragmentShader(Identifier.of("recoin", "core/recoin_" + name))
                 .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                 .withUniform(uniform, UniformType.UNIFORM_BUFFER)
                 .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false);

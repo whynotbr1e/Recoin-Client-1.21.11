@@ -57,8 +57,8 @@ public final class ShapeShaderRenderer {
     private static RenderPipeline.Builder roundPipeline(String name) {
         return RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/" + name))
-            .withVertexShader(Identifier.of("minecraft", "core/recoin_round"))
-            .withFragmentShader(Identifier.of("minecraft", "core/recoin_round"))
+            .withVertexShader(Identifier.of("recoin", "core/recoin_round"))
+            .withFragmentShader(Identifier.of("recoin", "core/recoin_round"))
             .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
             .withUniform("Projection", UniformType.UNIFORM_BUFFER)
             .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, VertexFormat.DrawMode.QUADS)
@@ -70,8 +70,8 @@ public final class ShapeShaderRenderer {
 
     private static final RenderPipeline RING_PATH_PIPELINE = RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/ring_path_gui"))
-            .withVertexShader(Identifier.of("minecraft", "core/recoin_ring_path"))
-            .withFragmentShader(Identifier.of("minecraft", "core/recoin_ring_path"))
+            .withVertexShader(Identifier.of("recoin", "core/recoin_ring_path"))
+            .withFragmentShader(Identifier.of("recoin", "core/recoin_ring_path"))
             .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
             .withUniform("Projection", UniformType.UNIFORM_BUFFER)
             .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, VertexFormat.DrawMode.QUADS)
@@ -83,8 +83,8 @@ public final class ShapeShaderRenderer {
 
     private static final RenderPipeline ROUND_TEXTURE_PIPELINE = RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/round_gui_texture"))
-            .withVertexShader(Identifier.of("minecraft", "core/recoin_round_tex"))
-            .withFragmentShader(Identifier.of("minecraft", "core/recoin_round_tex"))
+            .withVertexShader(Identifier.of("recoin", "core/recoin_round_tex"))
+            .withFragmentShader(Identifier.of("recoin", "core/recoin_round_tex"))
             .withSampler("Sampler0")
             .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
             .withUniform("Projection", UniformType.UNIFORM_BUFFER)
@@ -97,8 +97,8 @@ public final class ShapeShaderRenderer {
 
     private static final RenderPipeline BLUR_PIPELINE = RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/blur_gui"))
-            .withVertexShader(Identifier.of("minecraft", "core/recoin_blur"))
-            .withFragmentShader(Identifier.of("minecraft", "core/recoin_blur"))
+            .withVertexShader(Identifier.of("recoin", "core/recoin_blur"))
+            .withFragmentShader(Identifier.of("recoin", "core/recoin_blur"))
             .withSampler("Sampler0")
             .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
             .withUniform("Projection", UniformType.UNIFORM_BUFFER)
@@ -111,8 +111,8 @@ public final class ShapeShaderRenderer {
 
     private static final RenderPipeline LIQUID_GLASS_PIPELINE = RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/liquid_glass_gui"))
-            .withVertexShader(Identifier.of("minecraft", "core/recoin_liquid_glass"))
-            .withFragmentShader(Identifier.of("minecraft", "core/recoin_liquid_glass"))
+            .withVertexShader(Identifier.of("recoin", "core/recoin_liquid_glass"))
+            .withFragmentShader(Identifier.of("recoin", "core/recoin_liquid_glass"))
             .withSampler("Sampler0")
             .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
             .withUniform("Projection", UniformType.UNIFORM_BUFFER)
@@ -131,11 +131,21 @@ public final class ShapeShaderRenderer {
         if (context == null) return false;
         if (!hasVisibleRoundColor(shape)) return true;
 
-        Bounds bounds = bounds(shape);
-        if (bounds.width() <= 0.0F || bounds.height() <= 0.0F) return true;
+        Matrix4f matrix = shape.getMatrix().peek().getPositionMatrix();
+        matrix.transformPosition(shape.getX(), shape.getY(), 0.0F, BOUNDS_P1);
+        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY(), 0.0F, BOUNDS_P2);
+        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY() + shape.getHeight(), 0.0F, BOUNDS_P3);
+        matrix.transformPosition(shape.getX(), shape.getY() + shape.getHeight(), 0.0F, BOUNDS_P4);
+        float minX = Math.min(Math.min(BOUNDS_P1.x, BOUNDS_P2.x), Math.min(BOUNDS_P3.x, BOUNDS_P4.x));
+        float maxX = Math.max(Math.max(BOUNDS_P1.x, BOUNDS_P2.x), Math.max(BOUNDS_P3.x, BOUNDS_P4.x));
+        float minY = Math.min(Math.min(BOUNDS_P1.y, BOUNDS_P2.y), Math.min(BOUNDS_P3.y, BOUNDS_P4.y));
+        float maxY = Math.max(Math.max(BOUNDS_P1.y, BOUNDS_P2.y), Math.max(BOUNDS_P3.y, BOUNDS_P4.y));
+        float bw = maxX - minX;
+        float bh = maxY - minY;
+        if (bw <= 0.0F || bh <= 0.0F) return true;
 
-        float shapeScale = shapeScale(shape, bounds);
-        float maxCornerRadius = Math.min(bounds.width(), bounds.height()) / 2.0F;
+        float shapeScale = shapeScale(shape, bw, bh);
+        float maxCornerRadius = Math.min(bw, bh) / 2.0F;
         float rTR = Math.min(Math.max(0.0F, shape.getRound().x * shapeScale), maxCornerRadius);
         float rBR = Math.min(Math.max(0.0F, shape.getRound().y * shapeScale), maxCornerRadius);
         float rTL = Math.min(Math.max(0.0F, shape.getRound().z * shapeScale), maxCornerRadius);
@@ -143,7 +153,10 @@ public final class ShapeShaderRenderer {
 
         ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new RoundGuiElement(
                 ROUND_PIPELINE,
-                bounds,
+                minX,
+                minY,
+                bw,
+                bh,
                 rTL,
                 rTR,
                 rBL,
@@ -160,22 +173,164 @@ public final class ShapeShaderRenderer {
         return true;
     }
 
+    public static boolean renderRoundRect(net.minecraft.client.util.math.MatrixStack matrix,
+                                          float x, float y, float w, float h,
+                                          float rTL, float rTR, float rBL, float rBR,
+                                          float thickness,
+                                          int cTL, int cBL, int cTR, int cBR) {
+        DrawContext context = Render2DUtil.getActiveContext();
+        if (context == null || matrix == null) return false;
+        if (Render2DUtil.getRenderAlpha() <= 0.0F || w <= 0.0F || h <= 0.0F) return true;
+
+        int tl = Render2DUtil.applyRenderAlpha(cTL);
+        int bl = Render2DUtil.applyRenderAlpha(cBL);
+        int tr = Render2DUtil.applyRenderAlpha(cTR);
+        int br = Render2DUtil.applyRenderAlpha(cBR);
+        if (ColorUtil.alpha(tl) <= 0 && ColorUtil.alpha(bl) <= 0
+                && ColorUtil.alpha(tr) <= 0 && ColorUtil.alpha(br) <= 0) {
+            return true;
+        }
+
+        Matrix4f m = matrix.peek().getPositionMatrix();
+        if (m.m01() != 0.0F || m.m10() != 0.0F || m.m00() <= 0.0F || m.m11() <= 0.0F) {
+            return false;
+        }
+
+        float sx = m.m00();
+        float sy = m.m11();
+        float bw = w * sx;
+        float bh = h * sy;
+        if (bw <= 0.0F || bh <= 0.0F) return true;
+
+        float shapeScale = Math.max(0.01F, Math.min(sx, sy));
+        float maxCornerRadius = Math.min(bw, bh) * 0.5F;
+        ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new RoundGuiElement(
+                ROUND_PIPELINE,
+                x * sx + m.m30(),
+                y * sy + m.m31(),
+                bw,
+                bh,
+                Math.min(Math.max(0.0F, rTL * shapeScale), maxCornerRadius),
+                Math.min(Math.max(0.0F, rTR * shapeScale), maxCornerRadius),
+                Math.min(Math.max(0.0F, rBL * shapeScale), maxCornerRadius),
+                Math.min(Math.max(0.0F, rBR * shapeScale), maxCornerRadius),
+                thickness,
+                0.0F,
+                -1,
+                tl,
+                bl,
+                tr,
+                br,
+                currentScissor()
+        ));
+        return true;
+    }
+
+    public static boolean renderFlatBox(net.minecraft.client.util.math.MatrixStack matrix,
+                                        float posX, float posY, float endPosX, float endPosY, float size,
+                                        int clientColor, int outlineColor) {
+        DrawContext context = Render2DUtil.getActiveContext();
+        if (context == null || matrix == null) return false;
+        if (Render2DUtil.getRenderAlpha() <= 0.0F) return true;
+
+        int client = Render2DUtil.applyRenderAlpha(clientColor);
+        int outline = Render2DUtil.applyRenderAlpha(outlineColor);
+        if (ColorUtil.alpha(client) <= 0 && ColorUtil.alpha(outline) <= 0) return true;
+
+        Matrix4f m = matrix.peek().getPositionMatrix();
+        if (m.m01() != 0.0F || m.m10() != 0.0F || m.m00() <= 0.0F || m.m11() <= 0.0F) return false;
+
+        float sx = m.m00();
+        float sy = m.m11();
+        float tx = m.m30();
+        float ty = m.m31();
+
+        float minLocalX = Math.min(posX - 1.0F, endPosX - size + 0.5F);
+        float maxLocalX = Math.max(endPosX + 1.5F, posX + size);
+        float minLocalY = Math.min(posY - 1.0F, endPosY - size - 1.0F);
+        float maxLocalY = Math.max(endPosY + 0.5F, posY + size + 1.0F);
+
+        float minX = minLocalX * sx + tx;
+        float maxX = maxLocalX * sx + tx;
+        float minY = minLocalY * sy + ty;
+        float maxY = maxLocalY * sy + ty;
+
+        int left = (int) Math.floor(minX - 0.75F);
+        int top = (int) Math.floor(minY - 0.75F);
+        ScreenRect bounds = new ScreenRect(
+                left,
+                top,
+                Math.max(1, (int) Math.ceil(maxX + 0.75F) - left),
+                Math.max(1, (int) Math.ceil(maxY + 0.75F) - top)
+        );
+
+        ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new FlatBoxGuiElement(
+                posX, posY, endPosX, endPosY, size, sx, sy, tx, ty, client, outline, bounds, currentScissor()
+        ));
+        return true;
+    }
+
     public static boolean renderDarkTag(ShapeProperties shape, double shimmerCycle) {
         DrawContext context = Render2DUtil.getActiveContext();
         if (context == null) return false;
-        Bounds rect = bounds(shape);
-        if (rect.width() <= 0.0F || rect.height() <= 0.0F) return true;
+        Matrix4f matrix = shape.getMatrix().peek().getPositionMatrix();
+        matrix.transformPosition(shape.getX(), shape.getY(), 0.0F, BOUNDS_P1);
+        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY(), 0.0F, BOUNDS_P2);
+        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY() + shape.getHeight(), 0.0F, BOUNDS_P3);
+        matrix.transformPosition(shape.getX(), shape.getY() + shape.getHeight(), 0.0F, BOUNDS_P4);
+        float minX = Math.min(Math.min(BOUNDS_P1.x, BOUNDS_P2.x), Math.min(BOUNDS_P3.x, BOUNDS_P4.x));
+        float maxX = Math.max(Math.max(BOUNDS_P1.x, BOUNDS_P2.x), Math.max(BOUNDS_P3.x, BOUNDS_P4.x));
+        float minY = Math.min(Math.min(BOUNDS_P1.y, BOUNDS_P2.y), Math.min(BOUNDS_P3.y, BOUNDS_P4.y));
+        float maxY = Math.max(Math.max(BOUNDS_P1.y, BOUNDS_P2.y), Math.max(BOUNDS_P3.y, BOUNDS_P4.y));
+        float width = maxX - minX;
+        float height = maxY - minY;
+        if (width <= 0.0F || height <= 0.0F) return true;
 
-        float phase = (float) (shimmerCycle - rect.x() / Math.max(1, context.getScaledWindowWidth()) * 0.18);
+        float radius = shape.getRound().x * shapeScale(shape, width, height);
+        int color = Render2DUtil.applyRenderAlpha(shape.getColor().x);
+        return submitDarkTag(context, minX, minY, width, height, radius, color, shimmerCycle);
+    }
+
+    public static boolean renderDarkTag(net.minecraft.client.util.math.MatrixStack matrix,
+                                        float x, float y, float width, float height,
+                                        float radius, int argb, double shimmerCycle) {
+        DrawContext context = Render2DUtil.getActiveContext();
+        if (context == null || matrix == null) return false;
+        int color = Render2DUtil.applyRenderAlpha(argb);
+        if (ColorUtil.alpha(color) <= 0 || width <= 0.0F || height <= 0.0F) return true;
+        Matrix4f m = matrix.peek().getPositionMatrix();
+        if (m.m01() == 0.0F && m.m10() == 0.0F && m.m00() > 0.0F && m.m11() > 0.0F) {
+            float sx = m.m00();
+            float sy = m.m11();
+            float scaledRadius = radius * Math.max(0.01F, Math.min(sx, sy));
+            return submitDarkTag(context, x * sx + m.m30(), y * sy + m.m31(), width * sx, height * sy,
+                    scaledRadius, color, shimmerCycle);
+        }
+        m.transformPosition(x, y, 0.0F, BOUNDS_P1);
+        m.transformPosition(x + width, y, 0.0F, BOUNDS_P2);
+        m.transformPosition(x + width, y + height, 0.0F, BOUNDS_P3);
+        m.transformPosition(x, y + height, 0.0F, BOUNDS_P4);
+        float minX = Math.min(Math.min(BOUNDS_P1.x, BOUNDS_P2.x), Math.min(BOUNDS_P3.x, BOUNDS_P4.x));
+        float maxX = Math.max(Math.max(BOUNDS_P1.x, BOUNDS_P2.x), Math.max(BOUNDS_P3.x, BOUNDS_P4.x));
+        float minY = Math.min(Math.min(BOUNDS_P1.y, BOUNDS_P2.y), Math.min(BOUNDS_P3.y, BOUNDS_P4.y));
+        float maxY = Math.max(Math.max(BOUNDS_P1.y, BOUNDS_P2.y), Math.max(BOUNDS_P3.y, BOUNDS_P4.y));
+        float bw = maxX - minX;
+        float bh = maxY - minY;
+        if (bw <= 0.0F || bh <= 0.0F) return true;
+        float scale = Math.max(0.01F, Math.min(bw / Math.max(0.001F, width), bh / Math.max(0.001F, height)));
+        return submitDarkTag(context, minX, minY, bw, bh, radius * scale, color, shimmerCycle);
+    }
+
+    private static boolean submitDarkTag(DrawContext context, float minX, float minY, float width, float height,
+                                         float radius, int color, double shimmerCycle) {
+        float phase = (float) (shimmerCycle - minX / Math.max(1, context.getScaledWindowWidth()) * 0.18);
         phase -= (float) Math.floor(phase);
-        float extent = (rect.width() * SHIMMER_X - rect.height() * SHIMMER_Y) * 0.5F;
+        float extent = (width * SHIMMER_X - height * SHIMMER_Y) * 0.5F;
         float span = extent + SHIMMER_HALF_WIDTH;
         float progress = Math.min(1.0F, phase * (2.6F / 1.8F));
         float offset = (progress * 2.0F - 1.0F) * span;
-        float radius = shape.getRound().x * shapeScale(shape, rect);
-        int color = Render2DUtil.applyRenderAlpha(shape.getColor().x);
         ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new RoundGuiElement(
-                DARK_TAG_PIPELINE, rect, radius, radius, radius, radius,
+                DARK_TAG_PIPELINE, minX, minY, width, height, radius, radius, radius, radius,
                 offset, 0.0F, 0, color, color, color, color, currentScissor()));
         return true;
     }
@@ -224,7 +379,8 @@ public final class ShapeShaderRenderer {
             float offset = beam - surface.center();
             if (Math.abs(offset) >= surface.extent() + SHIMMER_HALF_WIDTH) continue;
             int color = ColorUtil.multAlpha(tint, surface.opacity());
-            state.addSimpleElement(new RoundGuiElement(HUD_SHIMMER_PIPELINE, surface.rect(),
+            Bounds r = surface.rect();
+            state.addSimpleElement(new RoundGuiElement(HUD_SHIMMER_PIPELINE, r.x(), r.y(), r.width(), r.height(),
                     surface.radiusTL(), surface.radiusTR(), surface.radiusBL(), surface.radiusBR(),
                     offset, 0.0F, 0, color, color, color, color, surface.scissor()));
         }
@@ -456,6 +612,43 @@ public final class ShapeShaderRenderer {
         return true;
     }
 
+    public static boolean renderTexturedRect(net.minecraft.client.util.math.MatrixStack matrix, Identifier texture,
+                                             float x, float y, float width, float height,
+                                             float u0, float v0, float u1, float v1, int color) {
+        DrawContext context = Render2DUtil.getActiveContext();
+        if (context == null || matrix == null || texture == null) return false;
+        int alphaColor = Render2DUtil.applyRenderAlpha(color);
+        if (ColorUtil.alpha(alphaColor) <= 0 || width <= 0.0F || height <= 0.0F) return true;
+
+        Matrix4f m = matrix.peek().getPositionMatrix();
+        if (m.m01() != 0.0F || m.m10() != 0.0F || m.m00() <= 0.0F || m.m11() <= 0.0F) {
+            return false;
+        }
+
+        float sx = m.m00();
+        float sy = m.m11();
+        float x0 = x * sx + m.m30();
+        float y0 = y * sy + m.m31();
+        float x1 = x0 + width * sx;
+        float y1 = y0 + height * sy;
+        int left = (int) Math.floor(x0);
+        int top = (int) Math.floor(y0);
+        ScreenRect bounds = new ScreenRect(
+                left,
+                top,
+                Math.max(1, (int) Math.ceil(x1) - left),
+                Math.max(1, (int) Math.ceil(y1) - top)
+        );
+        ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new TexturedQuadGuiElement(
+                x0, y0, u0, v0,
+                x0, y1, u0, v1,
+                x1, y1, u1, v1,
+                x1, y0, u1, v0,
+                alphaColor, texture, bounds, currentScissor()
+        ));
+        return true;
+    }
+
     private record TexturedQuadGuiElement(float x0, float y0, float u0, float v0,
                                           float x1, float y1, float u1, float v1,
                                           float x2, float y2, float u2, float v2,
@@ -497,8 +690,12 @@ public final class ShapeShaderRenderer {
     }
 
     private static float shapeScale(ShapeProperties shape, Bounds bounds) {
-        float scaleX = Math.abs(shape.getWidth()) < 0.001F ? 1.0F : bounds.width() / Math.abs(shape.getWidth());
-        float scaleY = Math.abs(shape.getHeight()) < 0.001F ? 1.0F : bounds.height() / Math.abs(shape.getHeight());
+        return shapeScale(shape, bounds.width(), bounds.height());
+    }
+
+    private static float shapeScale(ShapeProperties shape, float width, float height) {
+        float scaleX = Math.abs(shape.getWidth()) < 0.001F ? 1.0F : width / Math.abs(shape.getWidth());
+        float scaleY = Math.abs(shape.getHeight()) < 0.001F ? 1.0F : height / Math.abs(shape.getHeight());
         return Math.max(0.01F, Math.min(scaleX, scaleY));
     }
 
@@ -539,24 +736,25 @@ public final class ShapeShaderRenderer {
                                   float center, float extent, float opacity, ScreenRect scissor) {
     }
 
-    private record RoundGuiElement(RenderPipeline pipeline, Bounds rect, float radiusTL, float radiusTR, float radiusBL, float radiusBR,
+    private record RoundGuiElement(RenderPipeline pipeline, float x, float y, float width, float height,
+                                   float radiusTL, float radiusTR, float radiusBL, float radiusBR,
                                    float thickness, float softness, int outlineColor,
                                    int colorTopLeft, int colorBottomLeft, int colorTopRight, int colorBottomRight,
                                    ScreenRect scissor)
             implements SimpleGuiElementRenderState {
         @Override
         public void setupVertices(VertexConsumer vertexConsumer) {
-            float x0 = rect.x();
-            float y0 = rect.y();
-            float x1 = rect.x() + rect.width();
-            float y1 = rect.y() + rect.height();
+            float x0 = x;
+            float y0 = y;
+            float x1 = x + width;
+            float y1 = y + height;
 
-            float radiusLimit = Math.min(rect.width(), rect.height()) * 0.5F;
+            float radiusLimit = Math.min(width, height) * 0.5F;
             int packedTopLeftTopRight = packRadiiByte(radiusTL, radiusTR, radiusLimit);
             int packedBottomLeftBottomRight = packRadiiByte(radiusBL, radiusBR, radiusLimit);
 
-            float halfW = rect.width() * 0.5F;
-            float halfH = rect.height() * 0.5F;
+            float halfW = width * 0.5F;
+            float halfH = height * 0.5F;
 
             vertexConsumer.vertex(x0, y0, thickness).texture(-halfW, -halfH).color(colorTopLeft).light(packedTopLeftTopRight, packedBottomLeftBottomRight);
             vertexConsumer.vertex(x0, y1, thickness).texture(-halfW, halfH).color(colorBottomLeft).light(packedTopLeftTopRight, packedBottomLeftBottomRight);
@@ -583,11 +781,11 @@ public final class ShapeShaderRenderer {
 
         @Override
         public ScreenRect bounds() {
-            int left = (int) Math.floor(rect.x() - 0.75F);
-            int top = (int) Math.floor(rect.y() - 0.75F);
+            int left = (int) Math.floor(x - 0.75F);
+            int top = (int) Math.floor(y - 0.75F);
             return new ScreenRect(left, top,
-                    (int) Math.ceil(rect.x() + rect.width() + 0.75F) - left,
-                    (int) Math.ceil(rect.y() + rect.height() + 0.75F) - top);
+                    (int) Math.ceil(x + width + 0.75F) - left,
+                    (int) Math.ceil(y + height + 0.75F) - top);
         }
     }
 
@@ -854,6 +1052,71 @@ public final class ShapeShaderRenderer {
             int og = Math.round(ag + (bg - ag) * t);
             int ob = Math.round(ab + (bb - ab) * t);
             return (oa << 24) | (or << 16) | (og << 8) | ob;
+        }
+
+        @Override
+        public RenderPipeline pipeline() {
+            return RenderPipelines.GUI;
+        }
+
+        @Override
+        public TextureSetup textureSetup() {
+            return TextureSetup.empty();
+        }
+
+        @Override
+        public ScreenRect scissorArea() {
+            return scissor;
+        }
+
+        @Override
+        public ScreenRect bounds() {
+            return bounds;
+        }
+    }
+
+    private record FlatBoxGuiElement(float posX, float posY, float endPosX, float endPosY, float size,
+                                     float sx, float sy, float tx, float ty,
+                                     int clientColor, int outlineColor,
+                                     ScreenRect bounds, ScreenRect scissor)
+            implements SimpleGuiElementRenderState {
+        @Override
+        public void setupVertices(VertexConsumer vertexConsumer) {
+            if (ColorUtil.alpha(outlineColor) > 0) {
+                emitQuad(vertexConsumer, posX - 1.0F, posY - 1.0F, size + 1.0F, 1.5F, outlineColor);
+                emitQuad(vertexConsumer, posX - 1.0F, posY + 0.5F, 1.5F, size + 0.5F, outlineColor);
+                emitQuad(vertexConsumer, posX - 1.0F, endPosY - size - 1.0F, 1.5F, size, outlineColor);
+                emitQuad(vertexConsumer, posX - 1.0F, endPosY - 1.0F, size + 1.0F, 1.5F, outlineColor);
+                emitQuad(vertexConsumer, endPosX - size + 0.5F, posY - 1.0F, size + 1.0F, 1.5F, outlineColor);
+                emitQuad(vertexConsumer, endPosX, posY + 0.5F, 1.5F, size + 0.5F, outlineColor);
+                emitQuad(vertexConsumer, endPosX, endPosY - size - 1.0F, 1.5F, size, outlineColor);
+                emitQuad(vertexConsumer, endPosX - size + 0.5F, endPosY - 1.0F, size + 1.0F, 1.5F, outlineColor);
+            }
+            if (ColorUtil.alpha(clientColor) > 0) {
+                emitQuad(vertexConsumer, posX - 0.5F, posY - 0.5F, size, 0.5F, clientColor);
+                emitQuad(vertexConsumer, posX - 0.5F, posY, 0.5F, size + 0.5F, clientColor);
+                emitQuad(vertexConsumer, posX - 0.5F, endPosY - size - 0.5F, 0.5F, size, clientColor);
+                emitQuad(vertexConsumer, posX - 0.5F, endPosY - 0.5F, size, 0.5F, clientColor);
+                emitQuad(vertexConsumer, endPosX - size + 1.0F, posY - 0.5F, size, 0.5F, clientColor);
+                emitQuad(vertexConsumer, endPosX + 0.5F, posY, 0.5F, size + 0.5F, clientColor);
+                emitQuad(vertexConsumer, endPosX + 0.5F, endPosY - size - 0.5F, 0.5F, size, clientColor);
+                emitQuad(vertexConsumer, endPosX - size + 1.0F, endPosY - 0.5F, size, 0.5F, clientColor);
+            }
+        }
+
+        private void emitQuad(VertexConsumer vc, float x, float y, float w, float h, int color) {
+            float sw = w * sx;
+            float sh = h * sy;
+            if (sw <= 0.0F || sh <= 0.0F) return;
+            float x0 = x * sx + tx;
+            float y0 = y * sy + ty;
+            float x1 = x0 + sw;
+            float y1 = y0 + sh;
+
+            vc.vertex(x0, y0, 0.0F).color(color);
+            vc.vertex(x0, y1, 0.0F).color(color);
+            vc.vertex(x1, y1, 0.0F).color(color);
+            vc.vertex(x1, y0, 0.0F).color(color);
         }
 
         @Override

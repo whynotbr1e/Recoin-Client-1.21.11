@@ -9,7 +9,7 @@ public final class Class_356c1bf9 {
    public static final float 字悱 = 4.0F;
    public static final float 字悲 = 1.0F;
    public static final float 字悳 = 0.0F;
-   public static Logger 字悴 = LoggerFactory.getLogger("nightix/auto-warden");
+   public static Logger 字悴 = LoggerFactory.getLogger("recoin/auto-warden");
    public static List<Long> 字悵 = new ArrayList<>();
    public static List<Long> 字悶 = new ArrayList<>();
    public static long 字悷;

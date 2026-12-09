@@ -14,7 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class Class_a5ca283a {
-   public static Logger 字慍 = LoggerFactory.getLogger("nightix/auto-warden");
+   public static Logger 字慍 = LoggerFactory.getLogger("recoin/auto-warden");
    public Class_214346eb 字慎 = new Class_214346eb();
    public Class_214346eb 字慏 = new Class_214346eb();
    public Class_214346eb 字慐 = new Class_214346eb();
@@ -152,7 +152,9 @@ public final class Class_a5ca283a {
 
       if ((!this.方峐() || !this.字慎.方怄(1500L)) && (this.字慔 < 0 || this.字慘 || !this.字慒.方怄(1500L))) {
          if (this.字慔 >= 0 && var1.player.currentScreenHandler.syncId != this.字慔) {
-            this.字慠 = "Сервер закрыл сундук до завершения переноса предметов";
+            this.字慠 = WardenFlyText.tr(
+               "Сервер закрыл сундук до завершения переноса предметов",
+               "Server closed the chest before item transfer finished");
             return this.方峈(var1);
          }
 
@@ -190,7 +192,9 @@ public final class Class_a5ca283a {
                return true;
             }
 
-            this.字慠 = "Сервер не подтвердил перенос предметов из сундука";
+            this.字慠 = WardenFlyText.tr(
+               "Сервер не подтвердил перенос предметов из сундука",
+               "Server did not confirm item transfer from chest");
             return this.方峈(var1);
          } else {
             return true;

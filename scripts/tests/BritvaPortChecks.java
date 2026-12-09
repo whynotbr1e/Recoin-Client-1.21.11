@@ -1,8 +1,8 @@
-import ru.recoin.common.util.britva.MiningRoutePlanner;
-import ru.recoin.common.util.britva.MiningRoutePlanner.Cell;
-import ru.recoin.common.util.britva.RotationNeuralNetwork;
-import ru.recoin.common.util.britva.RotationDataset;
-import ru.recoin.common.util.britva.MiningServerRules;
+import ru.recoin.common.util.mining.MiningRoutePlanner;
+import ru.recoin.common.util.mining.MiningRoutePlanner.Cell;
+import ru.recoin.common.util.mining.RotationNeuralNetwork;
+import ru.recoin.common.util.mining.RotationDataset;
+import ru.recoin.common.util.mining.MiningServerRules;
 
 import java.nio.file.Files;
 import java.util.List;

@@ -33,7 +33,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 public final class LoadingScreenRenderer {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_loading");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_loading");
     private static final Identifier LOGO_ATLAS_TEXTURE = Identifier.of("recoin", "loading/combined_icons_atlas");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
@@ -224,21 +224,21 @@ public final class LoadingScreenRenderer {
             LoggerFactory.getLogger(LoadingScreenRenderer.class).warn("Cannot load loading background", exception);
         }
         try {
-            FontAtlas atlas = new FontAtlas(Identifier.of("minecraft", "fonts/inter-semi.json"), TEXT_ATLAS_TEXTURE);
+            FontAtlas atlas = new FontAtlas(Identifier.of("recoin", "fonts/inter-semi.json"), TEXT_ATLAS_TEXTURE);
             atlas.forceLoad();
             if (atlas.getGlyphCount() == 0) throw new IOException("Loading text atlas has no glyphs");
             MinecraftClient.getInstance().getTextureManager().registerTexture(TEXT_ATLAS_TEXTURE,
-                    classpathTexture("/assets/minecraft/fonts/inter-semi.png", "recoin_loading_text_atlas"));
+                    classpathTexture("/assets/recoin/fonts/inter-semi.png", "recoin_loading_text_atlas"));
             textAtlas = atlas;
         } catch (IOException | RuntimeException exception) {
             LoggerFactory.getLogger(LoadingScreenRenderer.class).warn("Cannot load loading text font", exception);
         }
         try {
-            FontAtlas atlas = new FontAtlas(Identifier.of("minecraft", "fonts/inter-bold.json"), TITLE_ATLAS_TEXTURE);
+            FontAtlas atlas = new FontAtlas(Identifier.of("recoin", "fonts/inter-bold.json"), TITLE_ATLAS_TEXTURE);
             atlas.forceLoad();
             if (atlas.getGlyphCount() == 0) throw new IOException("Loading title atlas has no glyphs");
             MinecraftClient.getInstance().getTextureManager().registerTexture(TITLE_ATLAS_TEXTURE,
-                    classpathTexture("/assets/minecraft/fonts/inter-bold.png", "recoin_loading_title_atlas"));
+                    classpathTexture("/assets/recoin/fonts/inter-bold.png", "recoin_loading_title_atlas"));
             titleAtlas = atlas;
         } catch (IOException | RuntimeException exception) {
             LoggerFactory.getLogger(LoadingScreenRenderer.class).warn("Cannot load loading title font", exception);
@@ -248,11 +248,11 @@ public final class LoadingScreenRenderer {
     private static void prepareLogoFont() throws IOException {
         if (logoAtlas != null) return;
         FontPipeline.prepareLoadingGuiPipeline();
-        FontAtlas atlas = new FontAtlas(Identifier.of("minecraft", "fonts/combined-icons.json"), LOGO_ATLAS_TEXTURE);
+        FontAtlas atlas = new FontAtlas(Identifier.of("recoin", "fonts/combined-icons.json"), LOGO_ATLAS_TEXTURE);
         atlas.forceLoad();
         if (atlas.getGlyphCount() == 0) throw new IOException("Loading font atlas has no glyphs");
         try (InputStream stream = LoadingScreenRenderer.class.getResourceAsStream(
-                "/assets/minecraft/fonts/combined-icons.png")) {
+                "/assets/recoin/fonts/combined-icons.png")) {
             if (stream == null) throw new IOException("Missing loading font atlas texture");
             NativeImage image = NativeImage.read(stream);
             NativeImageBackedTexture texture;
@@ -325,7 +325,7 @@ public final class LoadingScreenRenderer {
     }
 
     private static String readShader(String extension) throws IOException {
-        String path = "/assets/minecraft/shaders/core/recoin_loading." + extension;
+        String path = "/assets/recoin/shaders/core/recoin_loading." + extension;
         try (InputStream stream = LoadingScreenRenderer.class.getResourceAsStream(path)) {
             if (stream == null) throw new IOException("Missing shader: " + path);
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);

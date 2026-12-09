@@ -29,6 +29,7 @@ import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.common.util.render.GuiRenderFlusher;
 import ru.recoin.common.util.render.MatrixStackCompat;
+import ru.recoin.common.util.render.Render2DUtil;
 import ru.recoin.common.util.world.GpsMarker;
 import ru.recoin.implement.events.render.DrawEvent;
 
@@ -108,7 +109,7 @@ public class Arrows extends Module {
             int distance = (int) Math.hypot(GpsMarker.getX() - mc.player.getX(), GpsMarker.getZ() - mc.player.getZ());
             drawDistance(matrix, middleW, middleH, gpsPosY, size, yaw, distance);
         }
-        if (hasTargets || hasGpsMarker) {
+        if ((hasTargets || hasGpsMarker) && !Render2DUtil.isQueuedShapeActive()) {
             context.drawDeferredElements();
             GuiRenderFlusher.flush();
         }

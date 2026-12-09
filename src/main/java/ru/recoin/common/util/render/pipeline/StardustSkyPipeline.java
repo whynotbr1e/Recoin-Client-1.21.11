@@ -22,7 +22,7 @@ import java.util.OptionalInt;
 
 
 public final class StardustSkyPipeline {
-    private static final Identifier SHADER = Identifier.ofVanilla("core/stardust_sky");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/stardust_sky");
     private static final BlendFunction ADDITIVE = new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE);
     private static final int UBO_SIZE = new Std140SizeCalculator()
             .putVec4().putVec4().putVec4().putVec4().putVec4().putMat4f().putIVec4().get();

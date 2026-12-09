@@ -99,19 +99,35 @@ public final class MenuDraw {
             int clear = color & 0x00FFFFFF;
             float inner = radius - thickness / 2.0F;
             float outer = radius + thickness / 2.0F;
-            int segments = Math.max(2, Math.round(RING_SEGMENTS * (to - from)));
+            boolean fullCircle = (to - from) >= 0.999F;
+            double span = fullCircle ? 1.0D : (to - from);
+            int segments = Math.max(2, (int) Math.round(RING_SEGMENTS * span));
+            double startAngle = Math.PI * 2.0D * from - Math.PI / 2.0D;
+            float firstCos = (float) Math.cos(startAngle);
+            float firstSin = (float) Math.sin(startAngle);
+            float prevCos = firstCos;
+            float prevSin = firstSin;
             for (int i = 0; i < segments; i++) {
-                double a = Math.PI * 2.0D * (from + (to - from) * i / segments) - Math.PI / 2.0D;
-                double b = Math.PI * 2.0D * (from + (to - from) * (i + 1) / segments) - Math.PI / 2.0D;
-                band(consumer, a, b, inner - feather, inner, clear, color);
-                band(consumer, a, b, inner, outer, color, color);
-                band(consumer, a, b, outer, outer + feather, color, clear);
+                float nextCos;
+                float nextSin;
+                if (fullCircle && i == segments - 1) {
+                    nextCos = firstCos;
+                    nextSin = firstSin;
+                } else {
+                    double nextAngle = startAngle + Math.PI * 2.0D * span * (i + 1) / segments;
+                    nextCos = (float) Math.cos(nextAngle);
+                    nextSin = (float) Math.sin(nextAngle);
+                }
+                band(consumer, prevCos, prevSin, nextCos, nextSin, inner - feather, inner, clear, color);
+                band(consumer, prevCos, prevSin, nextCos, nextSin, inner, outer, color, color);
+                band(consumer, prevCos, prevSin, nextCos, nextSin, outer, outer + feather, color, clear);
+                prevCos = nextCos;
+                prevSin = nextSin;
             }
         }
 
-        private void band(VertexConsumer consumer, double a, double b, float r0, float r1, int c0, int c1) {
-            float cosA = (float) Math.cos(a), sinA = (float) Math.sin(a);
-            float cosB = (float) Math.cos(b), sinB = (float) Math.sin(b);
+        private void band(VertexConsumer consumer, float cosA, float sinA, float cosB, float sinB,
+                          float r0, float r1, int c0, int c1) {
             consumer.vertex(matrix, centerX + cosA * r0, centerY + sinA * r0).color(c0);
             consumer.vertex(matrix, centerX + cosB * r0, centerY + sinB * r0).color(c0);
             consumer.vertex(matrix, centerX + cosB * r1, centerY + sinB * r1).color(c1);

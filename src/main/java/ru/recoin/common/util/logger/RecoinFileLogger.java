@@ -39,7 +39,7 @@ public final class RecoinFileLogger {
                     .withFileName(logPath.toString())
                     .withAppend(false)
                     .withLocking(false)
-                    .withBufferedIo(false)
+                    .withBufferedIo(true)
                     .setConfiguration(configuration)
                     .setLayout(layout)
                     .build();
