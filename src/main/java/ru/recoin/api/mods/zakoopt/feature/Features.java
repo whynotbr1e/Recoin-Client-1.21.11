@@ -115,6 +115,15 @@ public class Features {
 		}
 	}
 
+	public void frameTick() {
+		if (terrainChanged) {
+			refresh();
+		} else if (ru.recoin.api.mods.zakoopt.Guard.hasUntold()) {
+			refresh();
+			ru.recoin.api.mods.zakoopt.Guard.tell();
+		}
+	}
+
 	public Map<String, Object> snapshot() {
 		Map<String, Object> values = new LinkedHashMap<>();
 		for (Feature f : ALL) {

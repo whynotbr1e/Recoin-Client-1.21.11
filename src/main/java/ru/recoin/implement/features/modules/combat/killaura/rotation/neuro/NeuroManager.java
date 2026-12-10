@@ -36,7 +36,7 @@ public final class NeuroManager implements QuickImports {
     public NeuroPredictor getActiveModel() {
         if (!this.stateFlag) {
             this.stateFlag = true;
-            try (InputStream resourceAsStream = NeuroManager.class.getResourceAsStream("/assets/minecraft/neuro/neuro.nrm")) {
+            try (InputStream resourceAsStream = NeuroManager.class.getResourceAsStream("/assets/recoin/neuro/neuro.nrm")) {
                 if (resourceAsStream != null) {
                     this.neuroPredictor = NeuroPredictor.load(resourceAsStream);
                 }

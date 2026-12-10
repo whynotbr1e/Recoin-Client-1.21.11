@@ -67,7 +67,7 @@ public final class AnyDeskRelayClient implements AutoCloseable {
    private static final String PACKET_DEADLINE_EXCEEDED = "Packet deadline exceeded";
    private static final long NANOS_PER_MILLISECOND = 1000000L;
    private static final String READ_PEER_CLOSED = "Peer closed connection";
-   private static final String ROOT_CERTIFICATE_RESOURCE = "/assets/minecraft/anydesk/anynet-root-ca-2.pem";
+   private static final String ROOT_CERTIFICATE_RESOURCE = "/assets/recoin/anydesk/anynet-root-ca-2.pem";
    private static final String MISSING_ROOT_CERTIFICATE = "Missing AnyNet root certificate resource";
    private static final String CERTIFICATE_TYPE = "X.509";
    private static final String ROOT_CERTIFICATE_ALIAS = "anynet-root-ca-2";

@@ -86,7 +86,7 @@ public final class CasinoItems {
 
     private static ItemStack model(Item base, String model) {
         ItemStack stack = new ItemStack(base);
-        stack.set(DataComponentTypes.ITEM_MODEL, Identifier.of("minecraft", model));
+        stack.set(DataComponentTypes.ITEM_MODEL, Identifier.of("recoin", model));
         return stack;
     }
 

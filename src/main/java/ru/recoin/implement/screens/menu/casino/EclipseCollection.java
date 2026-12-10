@@ -7,7 +7,9 @@ import ru.recoin.implement.features.modules.render.cosmetics.Cosmetics;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class EclipseCollection {
     public static final String SWORD = "Клинок Затмения";
@@ -19,6 +21,7 @@ public final class EclipseCollection {
     public static final List<String> ITEMS = List.of(SWORD, MACE, MODEL, WINGS, WATCH, PET);
     public static final LocalDate LAST_DAY = LocalDate.of(2027, 1, 31);
     private static final Set<String> SET = Set.copyOf(ITEMS);
+    private static final Map<String, ItemStack> ICONS = new ConcurrentHashMap<>();
 
     private EclipseCollection() {
     }
@@ -42,13 +45,14 @@ public final class EclipseCollection {
     }
 
     public static ItemStack icon(String item) {
-        return switch (item) {
+        if (item == null) return new ItemStack(Items.WITHER_SKELETON_SKULL);
+        return ICONS.computeIfAbsent(item, key -> switch (key) {
             case SWORD -> CosmeticWeaponModels.preview(new ItemStack(Items.NETHERITE_SWORD), SWORD, false);
             case MACE -> CosmeticWeaponModels.preview(new ItemStack(Items.MACE), MACE, true);
             case WINGS -> new ItemStack(Items.ELYTRA);
             case WATCH -> new ItemStack(Items.CLOCK);
             case PET -> new ItemStack(Items.ENDER_EYE);
             default -> new ItemStack(Items.WITHER_SKELETON_SKULL);
-        };
+        });
     }
 }

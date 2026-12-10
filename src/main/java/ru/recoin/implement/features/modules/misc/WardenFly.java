@@ -31,6 +31,8 @@ import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.api.feature.module.setting.implement.TextSetting;
 import ru.recoin.api.feature.module.setting.implement.ValueSetting;
+import ru.recoin.common.util.wardentest.WardenFlyText;
+import ru.recoin.common.util.wardentest.WardenTestPaths;
 import ru.recoin.common.util.wardentest.Class_12f95fa3;
 import ru.recoin.common.util.wardentest.Class_1f7ad3e8;
 import ru.recoin.common.util.wardentest.Class_27db0e65;
@@ -88,6 +90,7 @@ public final class WardenFly extends Module {
          showHudSetting,
          showChestsSetting
       );
+      WardenTestPaths.cleanupLegacyFiles();
       registerClientHooks();
    }
 
@@ -300,6 +303,54 @@ public final class WardenFly extends Module {
 
    public record Report(String status, int looted, int found, int timers, int visited, int total, String nextChest) {}
 
+   public boolean isShowHud() {
+      return this.showHudSetting.isValue();
+   }
+
+   public boolean isReadyForHud() {
+      return this.isState() && this.showHudSetting.isValue() && Class_1f7ad3e8.方帣();
+   }
+
+   public String getStatusText() {
+      return this.controller.方岔();
+   }
+
+   public int getTargetAnarchy() {
+      return this.currentTargetAnarchy;
+   }
+
+   public int getLastTimerSec() {
+      return this.lastTimerSec;
+   }
+
+   public int getCollectedCount() {
+      return this.controller.字惙.字憔;
+   }
+
+   public int getFoundCount() {
+      return this.controller.字惙.方崒(this.currentTargetAnarchy).size();
+   }
+
+   public int getTimersCount() {
+      return this.controller.字惙.方崜(this.currentTargetAnarchy);
+   }
+
+   public int getRouteVisitedCount() {
+      return this.controller.字惟.方峝(this.currentTargetAnarchy);
+   }
+
+   public int getRouteTotalCount() {
+      return Class_af401e0f.字慰.size();
+   }
+
+   public String getNearestTimerText() {
+      return this.lastTimerSec == 0 ? WardenFlyText.tr("Готов", "Ready") : this.timerText;
+   }
+
+   public void frame(MinecraftClient mc) {
+      if (this.isState() && mc.player != null && mc.world != null && mc.player.isAlive() && Class_1f7ad3e8.方帣()) this.controller.方岧(mc);
+   }
+
    public static void onChat(String msg) {
       WardenFly mod = instance;
       if (mod != null && mod.isState() && Class_1f7ad3e8.方帣()) {
@@ -309,7 +360,10 @@ public final class WardenFly extends Module {
          if (rejected == 0) {
             mod.controller.方岐(msg);
          } else {
-            mod.stop("Сервер отклонил переход на анархию " + rejected + ". Проверь её номер");
+            mod.stop(WardenFlyText.tr(
+               "Сервер отклонил переход на анархию " + rejected + ". Проверь её номер",
+               "Server rejected switching to anarchy " + rejected + ". Check its number"
+            ));
          }
       }
    }
@@ -332,29 +386,33 @@ public final class WardenFly extends Module {
 
       try {
          int anarchyNum = Integer.parseInt(anarchyStr);
-         if (Class_1f7ad3e8.supportsAnarchy(client, anarchyNum)) {
-            if (storageHome.isEmpty() || storageHome.chars().anyMatch(Character::isWhitespace) || storageHome.contains("/")) {
-               this.stop("Укажи имя клан хома без /clan home и пробелов");
-               return null;
-            } else if (wardenHome.isEmpty() || wardenHome.chars().anyMatch(Character::isWhitespace) || wardenHome.contains("/")) {
-               this.stop("Укажи имя дома без /home и пробелов");
-               return null;
-            } else if (!lootSign.isEmpty() && !supplySign.isEmpty() && !lootSign.equals(supplySign)) {
-               this.cachedSettings = new Class_78640d19(anarchyNum, storageHome, wardenHome, supplySign, lootSign);
-               this.cachedAnarchyText = anarchyStr;
-               return this.cachedSettings;
-            } else {
-               this.stop("Укажи разные подписи для сундука снабжения и сундука добычи");
-               return null;
-            }
-         } else {
-            this.stop("Этой анархии нет в списке WardenFly");
-            return null;
+         if (!Class_1f7ad3e8.supportsAnarchy(client, anarchyNum)) {
+            return stopNull("Этой анархии нет в списке WardenFly", "This anarchy is not in the WardenFly list");
          }
+         if (invalidPoint(storageHome)) {
+            return stopNull("Укажи имя клан хома без /clan home и пробелов", "Enter the clan home name without /clan home or spaces");
+         }
+         if (invalidPoint(wardenHome)) {
+            return stopNull("Укажи имя дома без /home и пробелов", "Enter the home name without /home or spaces");
+         }
+         if (lootSign.isEmpty() || supplySign.isEmpty() || lootSign.equals(supplySign)) {
+            return stopNull("Укажи разные подписи для сундука снабжения и сундука добычи", "Specify different sign labels for supply and loot chests");
+         }
+         this.cachedSettings = new Class_78640d19(anarchyNum, storageHome, wardenHome, supplySign, lootSign);
+         this.cachedAnarchyText = anarchyStr;
+         return this.cachedSettings;
       } catch (NumberFormatException e) {
-         this.stop("Укажи номер анархии");
-         return null;
+         return stopNull("Укажи номер анархии", "Enter the anarchy number");
       }
+   }
+
+   private static boolean invalidPoint(String value) {
+      return value.isEmpty() || value.contains("/") || value.chars().anyMatch(Character::isWhitespace);
+   }
+
+   private Class_78640d19 stopNull(String ru, String en) {
+      this.stop(WardenFlyText.tr(ru, en));
+      return null;
    }
 
    private static String safeStrip(String s) {

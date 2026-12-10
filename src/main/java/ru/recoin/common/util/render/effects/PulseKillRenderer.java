@@ -113,7 +113,7 @@ public final class PulseKillRenderer implements AutoCloseable {
                 }
                 case SHAHED -> {
                     if (effect.soundStage == 0) {
-                        Identifier event = Identifier.of("pulse", effect.shahedFromLeft() ? "kill.shahed_left" : "kill.shahed_right");
+                        Identifier event = Identifier.of("recoin", effect.shahedFromLeft() ? "kill.shahed_left" : "kill.shahed_right");
                         client.getSoundManager().play(new PositionedSoundInstance(event, SoundCategory.PLAYERS,
                                 0.95F, 1.0F, Random.create(), false, 0, SoundInstance.AttenuationType.NONE,
                                 0, 0, 0, true));
@@ -150,7 +150,7 @@ public final class PulseKillRenderer implements AutoCloseable {
 
     private void play(Effect effect, String name, float volume) {
         Vec3d p = effect.position;
-        client.world.playSoundClient(p.x, p.y, p.z, SoundEvent.of(Identifier.of("pulse", "kill." + name)),
+        client.world.playSoundClient(p.x, p.y, p.z, SoundEvent.of(Identifier.of("recoin", "kill." + name)),
                 SoundCategory.PLAYERS, volume, 1.0F, false);
         effect.soundStage++;
     }
@@ -363,9 +363,9 @@ public final class PulseKillRenderer implements AutoCloseable {
         if (!vertex.equals("billboard") && !vertex.equals("fullscreen")) {
             builder.withUniform("PulseProjection", UniformType.UNIFORM_BUFFER);
         }
-        builder.withLocation(Identifier.of("pulse", "pipeline/kill_" + fragment + (ground ? "_ground" : "")))
-                .withVertexShader(Identifier.of("pulse", "core/kill_" + vertex))
-                .withFragmentShader(Identifier.of("pulse", "core/kill_" + fragment))
+        builder.withLocation(Identifier.of("recoin", "pipeline/kill_" + fragment + (ground ? "_ground" : "")))
+                .withVertexShader(Identifier.of("recoin", "core/kill_" + vertex))
+                .withFragmentShader(Identifier.of("recoin", "core/kill_" + fragment))
                 .withVertexFormat(format.format, VertexFormat.DrawMode.TRIANGLES)
                 .withUniform(uniform, UniformType.UNIFORM_BUFFER)
                 .withBlend(blend).withCull(false).withDepthWrite(!ground

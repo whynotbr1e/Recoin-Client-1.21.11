@@ -39,7 +39,7 @@ import java.util.Map;
 
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ShulkerPreview extends Module {
-    static Identifier TEXTURE = Identifier.of("minecraft", "textures/gui/3x9.png");
+    static Identifier TEXTURE = Identifier.of("recoin", "textures/gui/3x9.png");
     static Map<Object, List<ItemStack>> CONTAINER_ITEMS = new IdentityHashMap<>();
     transient Map<String, List<ItemStack>> bundleMemory = new LinkedHashMap<>();
 

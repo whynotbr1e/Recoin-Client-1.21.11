@@ -38,7 +38,7 @@ public final class SystemAtmosphereSettings {
 
     public SystemAtmosphereSettings() {
         JsonArray entries;
-        try (var stream = getClass().getResourceAsStream("/assets/minecraft/atmosphere/systemdlc/settings.json")) {
+        try (var stream = getClass().getResourceAsStream("/assets/recoin/atmosphere/systemdlc/settings.json")) {
             if (stream == null) throw new IllegalStateException("Missing SystemDLC atmosphere settings");
             entries = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonArray();
         } catch (Exception exception) {

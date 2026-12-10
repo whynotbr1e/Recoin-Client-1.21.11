@@ -27,7 +27,7 @@ public final class BloomTargetESP implements QuickImports {
     public static final int MAX_PARTICLES = 64;
     private static final float PARTICLE_SIZE = 0.20F;
     private static final float PARTICLE_SPEED = 1.0F;
-    private static final Identifier BLOOM_TEXTURE = Identifier.of("minecraft", "textures/bloom.png");
+    private static final Identifier BLOOM_TEXTURE = Identifier.of("recoin", "textures/bloom.png");
     private static final BloomSeed[] SEEDS = createSeeds();
     private final Matrix4f particleMatrix = new Matrix4f();
     private final Quaternionf spinRotation = new Quaternionf();

@@ -15,7 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class Class_a5ca283a {
-   public static Logger 字慍 = LoggerFactory.getLogger("nightix/auto-warden");
+   public static Logger 字慍 = LoggerFactory.getLogger("recoin/auto-warden");
    public Class_214346eb 字慎 = new Class_214346eb();
    public Class_214346eb 字慏 = new Class_214346eb();
    public Class_214346eb 字慐 = new Class_214346eb();
@@ -263,7 +263,9 @@ public final class Class_a5ca283a {
                return true;
             }
 
-            this.字慠 = "Сервер не подтвердил перенос предметов из сундука";
+            this.字慠 = WardenFlyText.tr(
+               "Сервер не подтвердил перенос предметов из сундука",
+               "Server did not confirm item transfer from chest");
             return this.方峈(var1);
          } else {
             return true;

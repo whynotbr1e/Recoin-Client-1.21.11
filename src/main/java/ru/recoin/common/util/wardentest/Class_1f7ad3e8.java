@@ -74,7 +74,7 @@ public final class Class_1f7ad3e8 {
    }
 
    public static int 方帤() {
-      Text var0 = ((WardenTestPlayerListHudAccessor)MinecraftClient.getInstance().inGameHud.getPlayerListHud()).nightix$header();
+      Text var0 = ((WardenTestPlayerListHudAccessor)MinecraftClient.getInstance().inGameHud.getPlayerListHud()).warden$header();
       if (var0 != null) {
          int anarchy = 方帥(var0.getString());
          if (anarchy >= 0) return anarchy;

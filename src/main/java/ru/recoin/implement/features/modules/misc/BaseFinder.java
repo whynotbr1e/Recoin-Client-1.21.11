@@ -17,7 +17,7 @@ import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.*;
-import ru.recoin.common.util.britva.*;
+import ru.recoin.common.util.mining.*;
 import ru.recoin.common.util.render.Render3DUtil;
 import ru.recoin.common.util.world.ServerUtil;
 import ru.recoin.implement.events.packet.PacketEvent;

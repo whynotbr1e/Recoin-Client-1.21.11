@@ -480,7 +480,7 @@ public final class Cosmetics extends Module {
 
     private CosmeticModel getOrLoadCosmetic(String fileName) {
         return cachedModels.computeIfAbsent(fileName, f ->
-                CosmeticLoader.getInstance().loadFromResource("/assets/minecraft/cosmetics/models/" + f)
+                CosmeticLoader.getInstance().loadFromResource("/assets/recoin/cosmetics/models/" + f)
         );
     }
 }

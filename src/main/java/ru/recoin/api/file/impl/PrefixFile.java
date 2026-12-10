@@ -24,16 +24,12 @@ public class PrefixFile extends ClientFile {
 
     @Override
     public void saveToFile(File path) throws FileSaveException {
-        Gson gson = new GsonBuilder().setPrettyPrinting().create();
-        File file = new File(path, getName() + ".json");
+        writeJsonSnapshot(path, CommandDispatcher.prefix);
+    }
 
-        try {
-            SafeFile.write(file, writer -> {
-                gson.toJson(CommandDispatcher.prefix, writer);
-            });
-        } catch (JsonIOException | IOException e) {
-            throw new FileSaveException(String.format("Failed to save %s to file", getName()), e);
-        }
+    @Override
+    public Runnable prepareSave(File path) {
+        return prepareJsonSave(path, CommandDispatcher.prefix);
     }
 
     @Override

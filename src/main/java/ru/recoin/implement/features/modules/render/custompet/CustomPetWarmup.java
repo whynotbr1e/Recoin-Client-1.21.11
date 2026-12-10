@@ -6,8 +6,8 @@ import net.minecraft.util.Identifier;
 import ru.recoin.api.mods.geckolib.cache.GeckoLibResources;
 
 public final class CustomPetWarmup {
-    private static final Identifier TEXTURE = Identifier.of((String)"minecraft", (String)"textures/entity/frog/custom_pet.png");
-    private static final Identifier MODEL = Identifier.of((String)"minecraft", (String)"frog/custom_pet");
+    private static final Identifier TEXTURE = Identifier.of((String)"recoin", (String)"textures/entity/frog/custom_pet.png");
+    private static final Identifier MODEL = Identifier.of((String)"recoin", (String)"frog/custom_pet");
 
     private CustomPetWarmup() {
     }

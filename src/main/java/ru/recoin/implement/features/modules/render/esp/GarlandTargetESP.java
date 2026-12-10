@@ -26,7 +26,7 @@ import ru.recoin.compat.render.ShaderProgramKeys;
 import java.util.Random;
 
 public final class GarlandTargetESP implements QuickImports {
-    private static final Identifier BLOOM_TEXTURE = Identifier.of("minecraft", "textures/bloom.png");
+    private static final Identifier BLOOM_TEXTURE = Identifier.of("recoin", "textures/bloom.png");
     private static final int POINTS = 156;
     private static final int BULB_STEP = 4;
     private static final float TURNS = 3.4F;

@@ -53,6 +53,8 @@ import ru.recoin.implement.features.modules.combat.killaura.rotation.RaytracingU
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -101,6 +103,17 @@ public class ProjectilePrediction extends Module {
     private static final float MARKER_GLOW_SCALE = 0.6F;
     private static final double GLOW_FADE_START = 1.5D;
     private static final double GLOW_FADE_END = 3.5D;
+    private static final int MARKER_SEGMENTS = 90;
+    private static final double[] MARKER_COS = new double[MARKER_SEGMENTS + 2];
+    private static final double[] MARKER_SIN = new double[MARKER_SEGMENTS + 2];
+
+    static {
+        for (int i = 0; i <= MARKER_SEGMENTS + 1; i++) {
+            double angle = i * Math.PI * 2.0D / MARKER_SEGMENTS;
+            MARKER_COS[i] = Math.cos(angle);
+            MARKER_SIN[i] = Math.sin(angle);
+        }
+    }
 
     private final BooleanSetting glow = new BooleanSetting("Свечение", "Светящаяся траектория и маркер").setValue(false);
     private final BooleanSetting splashRadius = new BooleanSetting("Радиус зелий",
@@ -233,7 +246,7 @@ public class ProjectilePrediction extends Module {
                 pos = pos.add(motion);
                 motion = calculateMotion(entity, prevPos, motion);
                 HitResult result = RaytracingUtil.raycast(prevPos, pos, RaycastContext.ShapeType.COLLIDER, entity);
-                if (entity instanceof PotionEntity) {
+                if (entity instanceof ProjectileEntity) {
                     result = closestHit(prevPos, raycastLivingEntities(prevPos, pos, entity), result);
                 }
 
@@ -301,17 +314,19 @@ public class ProjectilePrediction extends Module {
                     ChargedProjectilesComponent component = stack.get(DataComponentTypes.CHARGED_PROJECTILES);
                     List<HitResult> list = new ArrayList<>();
                     if (component != null && !component.isEmpty()) {
-                        float velocity = component.getProjectiles().get(0).isOf(Items.FIREWORK_ROCKET) ? 1.6F : 3.15F;
-
+                        List<ItemStack> projectiles = component.getProjectiles();
+                        ItemStack first = projectiles.get(0);
+                        float velocity = first.isOf(Items.FIREWORK_ROCKET) ? 1.6F : 3.15F;
                         list.add(renderAndCheckTrajectory(angle.toVector(),
-                                new ArrowEntity(mc.world, mc.player, stack, stack), velocity, false));
+                                crossbowEntity(stack, first), velocity, false));
 
-                        if (component.getProjectiles().size() > 1) {
-                            list.add(renderAndCheckTrajectory(angle.addYaw(-10).toVector(),
-                                    new ArrowEntity(mc.world, mc.player, stack, stack), velocity, false));
+                        if (projectiles.size() > 1) {
+                            list.add(renderAndCheckTrajectory(crossbowSpreadVector(angle, -10.0F),
+                                    crossbowEntity(stack, projectiles.get(1)), velocity, false));
 
-                            list.add(renderAndCheckTrajectory(angle.addYaw(10).toVector(),
-                                    new ArrowEntity(mc.world, mc.player, stack, stack), velocity, false));
+                            ItemStack third = projectiles.size() > 2 ? projectiles.get(2) : first;
+                            list.add(renderAndCheckTrajectory(crossbowSpreadVector(angle, 10.0F),
+                                    crossbowEntity(stack, third), velocity, false));
                         }
                     }
                     yield list;
@@ -352,10 +367,8 @@ public class ProjectilePrediction extends Module {
     private HitResult renderAndCheckTrajectory(Vec3d lookVec, ProjectileEntity entity, double velocity,
                                                boolean inheritPlayerMotion) {
         float sqrt = MathHelper.sqrt(lookVec.toVector3f().lengthSquared());
-        Vec3d carryMotion = inheritPlayerMotion
-                ? mc.player.getEntityPos().subtract(mc.player.lastX, mc.player.lastY, mc.player.lastZ)
-                : Vec3d.ZERO;
-        Vec3d pos = mc.player.getEyePos().add(MathUtil.interpolate(mc.player).subtract(mc.player.getEntityPos()));
+        Vec3d carryMotion = inheritPlayerMotion ? playerCarryMotion() : Vec3d.ZERO;
+        Vec3d pos = playerSpawnPos(entity);
         Vec3d motion = lookVec.multiply(velocity / sqrt).add(carryMotion);
         Vec3d prevPos;
         List<Vec3d> path = new ArrayList<>(128);
@@ -550,10 +563,10 @@ public class ProjectilePrediction extends Module {
 
             if (isLight()) {
                 Vec3d markerNormal = Vec3d.of(markerDirection.getVector());
-                int segments = 90;
+                int segments = MARKER_SEGMENTS;
                 List<Vec3d> ring = new ArrayList<>(segments);
                 for (int i = 0; i < segments; i++) {
-                    ring.add(markerPos.add(orientMarkerPoint(MathUtil.cosSin(i, segments, width), markerDirection)));
+                    ring.add(markerPos.add(orientMarkerPoint(new Vec3d(MARKER_COS[i] * width, 0.0D, MARKER_SIN[i] * width), markerDirection)));
                 }
                 glowLines.add(new GlowLine(ring, filled(segments, color), true, MARKER_GLOW_SCALE, markerNormal));
                 glowLines.add(new GlowLine(List.of(markerPos.add(orientMarkerPoint(new Vec3d(0, 0, -width), markerDirection)),
@@ -568,9 +581,9 @@ public class ProjectilePrediction extends Module {
             Vec3d renderPos = markerPos.subtract(cameraPos);
             matrix.translate(renderPos);
             MatrixStack.Entry entry = matrix.peek().copy();
-            for (int i = 0, size = 90; i <= size; i++) {
-                Render3DUtil.drawLine(entry, orientMarkerPoint(MathUtil.cosSin(i, size, width), markerDirection),
-                        orientMarkerPoint(MathUtil.cosSin(i + 1, size, width), markerDirection), color, color, 2, false);
+            for (int i = 0; i <= MARKER_SEGMENTS; i++) {
+                Render3DUtil.drawLine(entry, orientMarkerPoint(new Vec3d(MARKER_COS[i] * width, 0.0D, MARKER_SIN[i] * width), markerDirection),
+                        orientMarkerPoint(new Vec3d(MARKER_COS[i + 1] * width, 0.0D, MARKER_SIN[i + 1] * width), markerDirection), color, color, 2, false);
             }
             Render3DUtil.drawLine(entry, orientMarkerPoint(new Vec3d(0, 0, -width), markerDirection),
                     orientMarkerPoint(new Vec3d(0, 0, width), markerDirection), color, color, 2, false);
@@ -598,9 +611,9 @@ public class ProjectilePrediction extends Module {
         float sqrt = MathHelper.sqrt(lookVec.toVector3f().lengthSquared());
         Vec3d motion = switch (entity) {
             case ArrowEntity arrow when arrow.getItemStack().getItem().equals(Items.CROSSBOW) -> Vec3d.ZERO;
-            default -> mc.player.getEntityPos().subtract(mc.player.lastX, mc.player.lastY, mc.player.lastZ);
+            default -> playerCarryMotion();
         };
-        return traceTrajectory(mc.player.getEyePos().add(MathUtil.interpolate(mc.player).subtract(mc.player.getEntityPos())), lookVec.multiply(velocity / sqrt).add(motion), entity);
+        return traceTrajectory(playerSpawnPos(entity), lookVec.multiply(velocity / sqrt).add(motion), entity);
     }
 
     public HitResult calcTrajectory(ProjectileEntity e) {
@@ -630,6 +643,9 @@ public class ProjectilePrediction extends Module {
     }
 
     public Vec3d calculateMotion(Entity entity, Vec3d prevPos, Vec3d motion) {
+        if (entity instanceof FireworkRocketEntity firework && firework.wasShotAtAngle()) {
+            return motion;
+        }
         boolean isInWater = mc.world.getFluidState(BlockPos.ofFloored(prevPos)).isIn(FluidTags.WATER);
         double multiply = switch (entity) {
             case TridentEntity trident -> 0.99;
@@ -737,6 +753,36 @@ public class ProjectilePrediction extends Module {
         float progress = useTicks / 20.0F;
         progress = (progress * progress + progress * 2.0F) / 3.0F;
         return Math.min(progress, 1.0F);
+    }
+
+    private ProjectileEntity crossbowEntity(ItemStack weapon, ItemStack projectile) {
+        if (projectile.isOf(Items.FIREWORK_ROCKET)) {
+            return new FireworkRocketEntity(mc.world, projectile, mc.player,
+                    mc.player.getX(), mc.player.getEyeY() - 0.15D, mc.player.getZ(), true);
+        }
+        return new ArrowEntity(mc.world, mc.player, projectile, weapon);
+    }
+
+    private Vec3d playerSpawnPos(Entity entity) {
+        double yOffset = entity instanceof FireworkRocketEntity ? -0.15D : -0.1D;
+        return mc.player.getEyePos()
+                .add(MathUtil.interpolate(mc.player).subtract(mc.player.getEntityPos()))
+                .add(0.0D, yOffset, 0.0D);
+    }
+
+    private Vec3d playerCarryMotion() {
+        Vec3d velocity = mc.player.getVelocity();
+        return new Vec3d(velocity.x, mc.player.isOnGround() ? 0.0D : velocity.y, velocity.z);
+    }
+
+    private static Vec3d crossbowSpreadVector(Angle angle, float spreadDegrees) {
+        if (spreadDegrees == 0.0F) return angle.toVector();
+        Vec3d up = Vec3d.fromPolar(angle.getPitch() - 90.0F, angle.getYaw());
+        Quaternionf rotation = new Quaternionf().setAngleAxis(
+                spreadDegrees * MathHelper.RADIANS_PER_DEGREE,
+                (float) up.x, (float) up.y, (float) up.z);
+        Vector3f dir = angle.toVector().toVector3f().rotate(rotation);
+        return new Vec3d(dir.x, dir.y, dir.z);
     }
 
     private static Vec3d throwVector(Angle angle, float roll) {

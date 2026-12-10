@@ -40,7 +40,7 @@ public final class SystemAtmosphereFrame {
     }
 
     private static float[][] loadPalettes() {
-        try (var stream = SystemAtmosphereFrame.class.getResourceAsStream("/assets/minecraft/atmosphere/systemdlc/palettes.bin")) {
+        try (var stream = SystemAtmosphereFrame.class.getResourceAsStream("/assets/recoin/atmosphere/systemdlc/palettes.bin")) {
             if (stream == null) throw new IllegalStateException("Missing SystemDLC atmosphere palettes");
             ByteBuffer data = ByteBuffer.wrap(stream.readAllBytes()).order(ByteOrder.LITTLE_ENDIAN);
             float[][] palettes = new float[8][44];

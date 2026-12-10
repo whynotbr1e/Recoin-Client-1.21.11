@@ -29,7 +29,7 @@ import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 
 public final class TargetScanPipeline {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/target_scan");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/target_scan");
     private static final BlendFunction ADDITIVE_BLEND = new BlendFunction(
             SourceFactor.SRC_ALPHA, DestFactor.ONE,
             SourceFactor.ZERO, DestFactor.ONE

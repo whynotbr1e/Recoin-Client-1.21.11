@@ -12,67 +12,63 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class Class_a61ad381 {
-   public static Logger 字奰 = LoggerFactory.getLogger("nightix/friends");
+   public static Logger 字奰 = LoggerFactory.getLogger("recoin/friends");
    public static Class_a61ad381 字奱 = new Class_a61ad381();
-   public Path 字奲 = WardenTestPaths.resolve("nightix-friends.properties");
+   public Path 字奲 = WardenTestPaths.resolve("recoin-friends.properties");
    public Map<String, String> 字女 = new LinkedHashMap<>();
 
    public Class_a61ad381() {
       this.方嘅();
    }
 
-   public static boolean 方嘉(String var0) {
-      return Class_cde620ae.方湲罧(var0);
+   public static boolean 方嘉(String name) {
+      return name != null && name.strip().matches("[A-Za-z0-9_]{1,16}");
    }
 
-   public boolean 方嘁(String var1) {
-      return Class_9cad9a15.方柽樊(this, var1);
+   public boolean 方嘁(String name) {
+      return name != null && this.字女.containsKey(name.strip().toLowerCase(Locale.ROOT));
    }
 
    public List<String> 方嘂() {
-      return Class_79140189.方韻蚅(this);
+      return this.字女.values().stream().sorted(String.CASE_INSENSITIVE_ORDER).toList();
    }
 
    public List<String> 方嘃() {
-      return Class_0a6210c4.方翌戅(this);
+      return this.方嘂();
    }
 
-   public boolean 方嗾(String var1) {
-      if (this.方嘄(var1)) {
-         this.方嘇();
-         return true;
-      } else {
-         return false;
-      }
+   public boolean 方嗾(String name) {
+      if (!this.方嘄(name)) return false;
+      this.方嘇();
+      return true;
    }
 
-   public void 方嗿(Iterable<String> var1) {
+   public void 方嗿(Iterable<String> names) {
       boolean changed = false;
-      for (String var4 : var1) {
-         if (this.方嘄(var4)) {
-            changed = true;
-         }
+      for (String name : names) {
+         if (this.方嘄(name)) changed = true;
       }
-      if (changed) {
-         this.方嘇();
-      }
+      if (changed) this.方嘇();
    }
 
-   public boolean 方嘄(String var1) {
-      return Class_7bfabe27.方幑譡(this, var1);
+   public boolean 方嘄(String name) {
+      if (!方嘉(name)) return false;
+      String clean = name.strip();
+      return this.字女.putIfAbsent(clean.toLowerCase(Locale.ROOT), clean) == null;
    }
 
-   public boolean 方嘆(String var1) {
-      if (var1 != null && this.字女.remove(var1.strip().toLowerCase(Locale.ROOT)) != null) {
+   public boolean 方嘆(String name) {
+      if (name != null && this.字女.remove(name.strip().toLowerCase(Locale.ROOT)) != null) {
          this.方嘇();
          return true;
-      } else {
-         return false;
       }
+      return false;
    }
 
-   public boolean 方嘈(String var1) {
-      return Class_f010ce07.方療呼(this, var1);
+   public boolean 方嘈(String name) {
+      if (!this.方嘁(name)) return this.方嗾(name);
+      this.方嘆(name);
+      return false;
    }
 
    public void 方嘀() {
@@ -84,28 +80,28 @@ public final class Class_a61ad381 {
 
    public void 方嘅() {
       this.字女.clear();
-      if (Files.isRegularFile(this.字奲)) {
-         try {
-            Properties var1 = Class_5378cd83.方呥(this.字奲);
-            for (String var3 : var1.stringPropertyNames()) {
-               String var4 = var1.getProperty(var3);
-               if (方嘉(var4)) {
-                  this.字女.putIfAbsent(var4.strip().toLowerCase(Locale.ROOT), var4.strip());
-               }
+      if (!Files.isRegularFile(this.字奲)) return;
+      try {
+         Properties props = Class_5378cd83.方呥(this.字奲);
+         for (String key : props.stringPropertyNames()) {
+            String value = props.getProperty(key);
+            if (方嘉(value)) {
+               String clean = value.strip();
+               this.字女.putIfAbsent(clean.toLowerCase(Locale.ROOT), clean);
             }
-         } catch (IOException | IllegalArgumentException var5) {
-            字奰.warn("Unable to load friends", var5);
          }
+      } catch (IOException | IllegalArgumentException e) {
+         字奰.warn("Unable to load friends", e);
       }
    }
 
    public void 方嘇() {
-      Properties var1 = new Properties();
-      this.字女.forEach(var1::setProperty);
+      Properties props = new Properties();
+      this.字女.forEach(props::setProperty);
       try {
-         Class_5378cd83.方呦(this.字奲, var1, "Nightix friends");
-      } catch (IOException var3) {
-         字奰.warn("Unable to save friends", var3);
+         Class_5378cd83.方呦(this.字奲, props, "Recoin friends");
+      } catch (IOException e) {
+         字奰.warn("Unable to save friends", e);
       }
    }
 }

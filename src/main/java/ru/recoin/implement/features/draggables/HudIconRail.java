@@ -31,11 +31,13 @@ public final class HudIconRail {
 
     public static void drawPanel(MatrixStack matrix, Blur blur, Rectangle rectangle,
                           float x, float y, float width, float height) {
+        float radius = ru.recoin.implement.features.modules.render.Hud.getInstance()
+                .resolveHudRadius(6.0F, width, height);
         blur.render(ShapeProperties.create(matrix, x, y, width, height)
-                .round(6.0F).softness(3.5F).thickness(0.0F).quality(50)
+                .round(radius).softness(3.5F).thickness(0.0F).quality(50)
                 .outlineColor(0x00000000).color(0xF0000000).build());
         rectangle.render(ShapeProperties.create(matrix, x, y, width, height)
-                .round(6.0F).softness(1.0F).thickness(1.0F).quality(50)
+                .round(radius).softness(1.0F).thickness(1.0F).quality(50)
                 .outlineColor(ColorUtil.getOutline(0.80F)).color(0x00000000).build());
     }
 

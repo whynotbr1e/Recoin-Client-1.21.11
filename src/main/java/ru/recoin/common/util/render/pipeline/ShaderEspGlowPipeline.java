@@ -30,7 +30,7 @@ import java.util.OptionalInt;
 public final class ShaderEspGlowPipeline {
     private static final int MAX_RADIUS = 40;
     private static final int GLOW_DATA_SIZE = 64 + MAX_RADIUS * Float.BYTES;
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_shader_esp_glow");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_shader_esp_glow");
     private static final RenderPipeline MODEL_SOURCE = sourcePipeline("source", null);
     private static final RenderPipeline MODEL_REDUCED_SOURCE = sourcePipeline("source_reduced", "DOWNSAMPLED_SOURCE");
     private static final RenderPipeline MODEL_STRIP = sourcePipeline("strip", "STRIP_GLOW_MODELS");
@@ -58,7 +58,7 @@ public final class ShaderEspGlowPipeline {
         RenderPipeline.Builder builder = RenderPipeline.builder()
                 .withLocation(Identifier.of("recoin", "pipeline/shader_esp_model_" + name))
                 .withVertexShader(SHADER)
-                .withFragmentShader(Identifier.of("minecraft", "core/recoin_shader_esp_source"))
+                .withFragmentShader(Identifier.of("recoin", "core/recoin_shader_esp_source"))
                 .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                 .withSampler("MaskSampler")
                 .withBlend(new BlendFunction(SourceFactor.ONE, DestFactor.ZERO, SourceFactor.ONE, DestFactor.ZERO))
@@ -73,7 +73,7 @@ public final class ShaderEspGlowPipeline {
         RenderPipeline.Builder builder = RenderPipeline.builder()
                 .withLocation(Identifier.of("recoin", "pipeline/shader_esp_model_" + name))
                 .withVertexShader(SHADER)
-                .withFragmentShader(Identifier.of("minecraft", "core/recoin_shader_esp_bloom"))
+                .withFragmentShader(Identifier.of("recoin", "core/recoin_shader_esp_bloom"))
                 .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                 .withUniform("GlowData", UniformType.UNIFORM_BUFFER)
                 .withSampler("GlowSampler")

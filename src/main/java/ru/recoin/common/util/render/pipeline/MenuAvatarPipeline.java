@@ -29,8 +29,8 @@ import java.util.OptionalInt;
 public final class MenuAvatarPipeline implements AutoCloseable {
     private static final RenderPipeline PIPELINE = RenderPipelines.register(RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/menu_avatar"))
-            .withVertexShader(Identifier.of("minecraft", "core/recoin_player_glass"))
-            .withFragmentShader(Identifier.of("minecraft", "core/recoin_menu_avatar"))
+            .withVertexShader(Identifier.of("recoin", "core/recoin_player_glass"))
+            .withFragmentShader(Identifier.of("recoin", "core/recoin_menu_avatar"))
             .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
             .withUniform("AvatarData", UniformType.UNIFORM_BUFFER)
             .withSampler("AvatarSampler").withSampler("BackgroundSampler")

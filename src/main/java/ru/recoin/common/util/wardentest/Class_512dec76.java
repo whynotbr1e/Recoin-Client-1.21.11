@@ -142,7 +142,7 @@ public final class Class_512dec76 {
             }
          }
 
-         ((WardenTestInputAccessor)this.字开).nightix$setMoveVector(var9);
+         ((WardenTestInputAccessor)this.字开).warden$setMoveVector(var9);
          this.字开.playerInput = new PlayerInput(
             var9.y > 1.0E-4F, var9.y < -1.0E-4F, var9.x > 1.0E-4F, var9.x < -1.0E-4F, this.字弁.jump(), this.字弁.sneak(), this.字弁.sprint()
          );
@@ -153,7 +153,7 @@ public final class Class_512dec76 {
       if (this.字廿 != null && this.字开 != null && this.字弁 != null) {
          PlayerInput var1 = this.字开.playerInput;
          this.字开.playerInput = new PlayerInput(this.字弁.forward(), this.字弁.backward(), this.字弁.left(), this.字弁.right(), var1.jump(), var1.sneak(), var1.sprint());
-         ((WardenTestInputAccessor)this.字开).nightix$setMoveVector(this.字异);
+         ((WardenTestInputAccessor)this.字开).warden$setMoveVector(this.字异);
          if (this.字弅) {
             this.字廿.sidewaysSpeed = this.字弃;
             this.字廿.forwardSpeed = this.字弄;

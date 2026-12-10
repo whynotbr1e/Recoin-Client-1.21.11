@@ -59,7 +59,7 @@ public final class AtmospherePipeline implements AutoCloseable {
 
     private static Map<String, Program> programs() {
         Map<String, Program> result = new LinkedHashMap<>();
-        try (var stream = AtmospherePipeline.class.getResourceAsStream("/assets/minecraft/atmosphere/systemdlc/uniforms.json")) {
+        try (var stream = AtmospherePipeline.class.getResourceAsStream("/assets/recoin/atmosphere/systemdlc/uniforms.json")) {
             if (stream == null) throw new IllegalStateException("Missing SystemDLC atmosphere programs");
             JsonObject root = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
             for (var value : root.getAsJsonArray("programs")) {
@@ -68,8 +68,8 @@ public final class AtmospherePipeline implements AutoCloseable {
                 boolean geometry = name.equals("precip") || name.equals("prop");
                 var builder = RenderPipeline.builder()
                         .withLocation(Identifier.of("recoin", "pipeline/system_atmosphere/" + name))
-                        .withVertexShader(Identifier.of("minecraft", "core/system_atmosphere/" + name))
-                        .withFragmentShader(Identifier.of("minecraft", "core/system_atmosphere/" + name))
+                        .withVertexShader(Identifier.of("recoin", "core/system_atmosphere/" + name))
+                        .withFragmentShader(Identifier.of("recoin", "core/system_atmosphere/" + name))
                         .withUniform("Uniforms", UniformType.UNIFORM_BUFFER)
                         .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                         .withDepthTestFunction(geometry ? DepthTestFunction.LEQUAL_DEPTH_TEST : DepthTestFunction.NO_DEPTH_TEST)
@@ -133,14 +133,18 @@ public final class AtmospherePipeline implements AutoCloseable {
         String name = settings.kind() < 0 ? "dawn" : "mood_" + settings.mode();
         if (!drawPass(encoder, name, effect.view, null, scene.view, sceneDepth.view, auxiliary, 3)) return;
         encoder.copyTextureToTexture(effect.texture, fb.getColorAttachment(), 0, 0, 0, 0, 0, width, height);
-        if (frame.propVertices() > 0) {
+        boolean hasProps = frame.propVertices() > 0;
+        if (hasProps) {
             drawPass(encoder, "prop", fb.getColorAttachmentView(), fb.getDepthAttachmentView(), scene.view,
                     sceneDepth.view, auxiliary, frame.propVertices());
         }
         if (frame.particleVertices() > 0 && world.ready()) {
-            copyScene(encoder, fb);
-            copyDepth(encoder, fb);
-            drawPass(encoder, "precip", fb.getColorAttachmentView(), fb.getDepthAttachmentView(), scene.view,
+            GpuTextureView precipScene = hasProps ? scene.view : effect.view;
+            if (hasProps) {
+                copyScene(encoder, fb);
+                copyDepth(encoder, fb);
+            }
+            drawPass(encoder, "precip", fb.getColorAttachmentView(), fb.getDepthAttachmentView(), precipScene,
                     sceneDepth.view, world.view(), frame.particleVertices());
         }
     }

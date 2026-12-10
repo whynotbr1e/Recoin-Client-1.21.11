@@ -25,6 +25,7 @@ import java.util.Arrays;
 
 public final class OrbitGhostTargetESP implements QuickImports {
     private static final Identifier GLOW = Identifier.of("recoin", "textures/target/orbit_glow.png");
+    private static final Identifier ARC_GLOW = Identifier.of("recoin", "textures/glow.png");
     private final Vec3d[][] ghostTrails = new Vec3d[3][46];
     private final Vec3d[][] soulTrails = new Vec3d[4][18];
     private final Matrix4f billboard = new Matrix4f();
@@ -83,11 +84,11 @@ public final class OrbitGhostTargetESP implements QuickImports {
         LegacyRenderSystem.depthMask(false);
         LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
         LegacyRenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        LegacyRenderSystem.setShaderTexture(0, GLOW);
+        LegacyRenderSystem.setShaderTexture(0, style == 3 ? ARC_GLOW : GLOW);
         try {
             BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
             if (style == 3) {
-                renderArcs(matrices, buffer, base, camera, cameraPos, center, target, alpha, hurt, radiusScale, sizeScale, redGhosts);
+                renderArcs(buffer, base, camera, cameraPos, center, target, alpha, hurt, radiusScale, sizeScale, redGhosts);
             } else {
                 boolean souls = style != 0;
                 Vec3d[][] trails = souls ? soulTrails : ghostTrails;
@@ -168,7 +169,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
         quad(buffer, base, camera, cameraPos, position, size * 0.55F, ColorUtil.overCol(color, 0xFFFFFFFF, 0.55F), alpha);
     }
 
-    private void renderArcs(MatrixStack matrices, BufferBuilder buffer, Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d center,
+    private void renderArcs(BufferBuilder buffer, Matrix4f base, Camera camera, Vec3d cameraPos, Vec3d center,
                             LivingEntity target, int alpha, float hurt, float radiusScale, float sizeScale, boolean redGhosts) {
         double radius = target.getWidth() * radiusScale;
         for (int orbit = 0; orbit < 4; orbit++) {
@@ -178,16 +179,9 @@ public final class OrbitGhostTargetESP implements QuickImports {
                 double angle = arc + orbitPhase + phase;
                 Vec3d position = center.add(radius * Math.cos(angle), target.getHeight() * 0.5 + 0.2
                         + Math.sin(elapsed + orbit * 15.0 + arc + orbit) * 0.7, radius * Math.sin(angle));
-                if (segment == 14) {
-                    Render3DUtil.drawGhostGlow(matrices, billboard(base, camera, cameraPos, position),
-                            0.46F * sizeScale, alpha / 255.0F, hurt, redGhosts);
-                    continue;
-                }
-                float progress = segment / 14.0F;
-                float blend = (float) ((Math.sin(segment * 0.24434609527920614 - elapsed * 2.0) + 1.0) * 0.5);
-                int color = ColorUtil.overCol(ColorUtil.fade(segment * 12), ColorUtil.fade(segment * 12 + 180), blend);
-                quad(buffer, base, camera, cameraPos, position, 0.32F * sizeScale * (0.5F + progress),
-                        redGhosts ? 0xFFFF2424 : tint(color, hurt, redGhosts), Math.round(alpha * (0.12F + 0.3F * progress)));
+                float size = 0.4F * sizeScale * (0.5F + segment / 14.0F);
+                int color = tint(ColorUtil.fade(segment * 14), hurt, redGhosts);
+                quad(buffer, base, camera, cameraPos, position, size, color, alpha);
             }
         }
     }

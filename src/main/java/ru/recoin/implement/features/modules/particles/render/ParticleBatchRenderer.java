@@ -20,8 +20,8 @@ import org.lwjgl.opengl.GL11;
 import java.util.*;
 
 public class ParticleBatchRenderer implements QuickImports {
-    private static final Identifier FIREFLY_TEXTURE = Identifier.of("textures/particles/firefly.png");
-    private static final Identifier BLOOM_TEXTURE = Identifier.of("textures/bloom.png");
+    private static final Identifier FIREFLY_TEXTURE = Identifier.of("recoin", "textures/particles/firefly.png");
+    private static final Identifier BLOOM_TEXTURE = Identifier.of("recoin", "textures/bloom.png");
     private static final float BLOOM_STRENGTH = 0.4F;
     private static final int MATRIX_POOL_SIZE = 8192;
     private static final int MATRIX_POOL_WARM_SIZE = 512;

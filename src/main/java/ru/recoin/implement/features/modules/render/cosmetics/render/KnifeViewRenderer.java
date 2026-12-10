@@ -34,7 +34,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class KnifeViewRenderer {
-    private static final String ROOT = "/assets/minecraft/cosmetics/knives/";
+    private static final String ROOT = "/assets/recoin/cosmetics/knives/";
     private static final String IDLE = "static_idle";
     private static final float BLEND_SECONDS = 0.1F;
     private static final long REDRAW_GAP_NANOS = 200_000_000L;
@@ -374,7 +374,7 @@ public final class KnifeViewRenderer {
             model = GeoModelParser.parse(read(entry.key + ".geo.json"));
             if (model == null) throw new IOException("Broken knife model: " + entry.key);
             mesh = KnifeMesh.load(entry.key);
-            texture = Identifier.of("minecraft", "textures/cosmetics/knives/" + entry.key + (mesh == null ? "" : "_cs2") + ".png");
+            texture = Identifier.of("recoin", "textures/cosmetics/knives/" + entry.key + (mesh == null ? "" : "_cs2") + ".png");
             offset = entry.offset;
             for (GeoBone bone : model.topLevelBones) collect(bone);
             JsonObject animations = JsonParser.parseString(read(entry.key + ".anim.json")).getAsJsonObject().getAsJsonObject("animations");

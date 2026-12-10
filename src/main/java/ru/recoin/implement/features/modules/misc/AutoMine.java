@@ -5,7 +5,7 @@ import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.api.feature.module.setting.implement.*;
-import ru.recoin.common.util.britva.*;
+import ru.recoin.common.util.mining.*;
 
 import java.util.Collections;
 import java.util.HashMap;

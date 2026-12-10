@@ -31,14 +31,14 @@ import java.util.OptionalInt;
 
 public final class PlayerGlassPipeline {
     public static final int MARKER_COLOR = 0xFF03FB07;
-    private static final Identifier VERTEX = Identifier.of("minecraft", "core/recoin_player_glass");
+    private static final Identifier VERTEX = Identifier.of("recoin", "core/recoin_player_glass");
     private static final BlendFunction REPLACE = new BlendFunction(
             SourceFactor.ONE, DestFactor.ZERO, SourceFactor.ONE, DestFactor.ZERO);
     private static final RenderPipeline GLASS = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/player_glass"))
                     .withVertexShader(VERTEX)
-                    .withFragmentShader(Identifier.of("minecraft", "core/recoin_player_glass"))
+                    .withFragmentShader(Identifier.of("recoin", "core/recoin_player_glass"))
                     .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                     .withUniform("GlassData", UniformType.UNIFORM_BUFFER)
                     .withSampler("MaskSampler")
@@ -56,7 +56,7 @@ public final class PlayerGlassPipeline {
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/player_glass_strip"))
                     .withVertexShader(VERTEX)
-                    .withFragmentShader(Identifier.of("minecraft", "core/recoin_player_glass_strip"))
+                    .withFragmentShader(Identifier.of("recoin", "core/recoin_player_glass_strip"))
                     .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                     .withSampler("MaskSampler")
                     .withBlend(REPLACE)
@@ -97,7 +97,7 @@ public final class PlayerGlassPipeline {
     private static RenderPipeline effectPipeline(String name, String fragment, String block) {
         var builder = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                 .withLocation(Identifier.of("recoin", "pipeline/player_glass_" + name))
-                .withVertexShader(VERTEX).withFragmentShader(Identifier.of("minecraft", "core/" + fragment))
+                .withVertexShader(VERTEX).withFragmentShader(Identifier.of("recoin", "core/" + fragment))
                 .withShaderDefine("PLAYER_GLASS")
                 .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                 .withUniform("GlassData", UniformType.UNIFORM_BUFFER).withUniform(block, UniformType.UNIFORM_BUFFER)

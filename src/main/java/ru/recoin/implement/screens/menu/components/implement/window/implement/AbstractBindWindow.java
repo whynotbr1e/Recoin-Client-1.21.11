@@ -35,7 +35,7 @@ public abstract class AbstractBindWindow extends AbstractWindow {
 
         Fonts.getMenuSize(14).drawString(matrix, "Binding module", x + 5, y + 8, -1);
 
-        image.setTexture("textures/trash.png").render(ShapeProperties.create(matrix, x + width - 13, y + 5.3f, 8, 8).build());
+        image.setTexture("recoin:textures/trash.png").render(ShapeProperties.create(matrix, x + width - 13, y + 5.3f, 8, 8).build());
 
         drawKeyButton(matrix);
         drawTypeButton(matrix);

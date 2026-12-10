@@ -10,7 +10,7 @@ public final class FunTimeItemSmoothMode extends AngleSmoothMode {
     private final Class_5a1bdde7 turn = new Class_5a1bdde7();
 
     public FunTimeItemSmoothMode() {
-        super("NightixItem");
+        super("FunTimeItem");
         turn.方彄(true);
     }
 

@@ -178,7 +178,7 @@ def import_model(name, source, resources):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', type=Path, required=True)
-    parser.add_argument('--resources', type=Path, default=Path(__file__).resolve().parents[1] / 'src/main/resources/assets/minecraft')
+    parser.add_argument('--resources', type=Path, default=Path(__file__).resolve().parents[1] / 'src/main/resources/assets/recoin')
     args = parser.parse_args()
     for name in MODELS:
         import_model(name, args.source, args.resources)

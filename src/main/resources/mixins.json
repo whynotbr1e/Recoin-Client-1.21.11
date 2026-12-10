@@ -151,6 +151,7 @@
     "ServerListMixin",
     "ShaderLoaderMixin",
     "SplashOverlayMixin",
+    "FastWorldLoadingMixin",
     "StatusEffectsDisplayMixin",
     "TextVisitFactoryMixin",
     "TitleScreenMixin",

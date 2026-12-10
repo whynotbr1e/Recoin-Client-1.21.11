@@ -18,7 +18,7 @@ import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 
 public final class NebulaSkyPipeline {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/nebula_sky");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/nebula_sky");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/nebula_sky"))
             .withVertexShader(SHADER).withFragmentShader(SHADER)

@@ -102,8 +102,8 @@ dependencies {
 }
 
 processResources {
-    exclude "assets/minecraft/sounds/gui_open.ogg"
-    exclude "assets/minecraft/sounds/gui_close.ogg"
+    exclude "assets/recoin/sounds/gui_open.ogg"
+    exclude "assets/recoin/sounds/gui_close.ogg"
 }
 
 def targetJavaVersion = 21

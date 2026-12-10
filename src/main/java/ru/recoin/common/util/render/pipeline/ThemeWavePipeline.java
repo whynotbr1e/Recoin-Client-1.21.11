@@ -24,7 +24,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
 public final class ThemeWavePipeline {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_theme_wave");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_theme_wave");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/theme_wave"))

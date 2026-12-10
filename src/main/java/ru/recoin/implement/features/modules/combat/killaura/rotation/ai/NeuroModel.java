@@ -55,7 +55,7 @@ final class NeuroModel {
     static NeuroModel load(Path path) throws Exception {
         if (Files.isRegularFile(path)) return new NeuroModel(JsonParser.parseString(Files.readString(path)).getAsJsonObject());
         if (!"default.json".equals(path.getFileName().toString())) return null;
-        try (InputStream stream = NeuroModel.class.getClassLoader().getResourceAsStream("assets/minecraft/neuro/default.json")) {
+        try (InputStream stream = NeuroModel.class.getClassLoader().getResourceAsStream("assets/recoin/neuro/default.json")) {
             if (stream == null) return null;
             return new NeuroModel(JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject());
         }

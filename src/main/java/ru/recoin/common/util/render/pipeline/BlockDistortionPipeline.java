@@ -25,8 +25,8 @@ public final class BlockDistortionPipeline implements AutoCloseable {
     private static final int PARAM_SIZE = 128;
     private static final RenderPipeline PIPELINE = RenderPipelines.register(RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/block_distortion"))
-            .withVertexShader(Identifier.of("minecraft", "core/target_scan"))
-            .withFragmentShader(Identifier.of("minecraft", "core/recoin_block_distortion"))
+            .withVertexShader(Identifier.of("recoin", "core/target_scan"))
+            .withFragmentShader(Identifier.of("recoin", "core/recoin_block_distortion"))
             .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
             .withUniform("Distortion", UniformType.UNIFORM_BUFFER)
             .withSampler("Scene").withSampler("SceneDepth")

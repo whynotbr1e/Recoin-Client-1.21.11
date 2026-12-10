@@ -43,11 +43,11 @@ public final class HitBubblePipeline {
     }
 
     private static RenderPipeline create(String shaderName, String location) {
-        Identifier shader = Identifier.of("minecraft", "core/" + shaderName);
+        Identifier shader = Identifier.of("recoin", "core/" + shaderName);
         return RenderPipelines.register(
                 RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                         .withLocation(Identifier.of("recoin", "pipeline/" + location))
-                        .withVertexShader(Identifier.of("minecraft", "core/recoin_hit_bubble")).withFragmentShader(shader)
+                        .withVertexShader(Identifier.of("recoin", "core/recoin_hit_bubble")).withFragmentShader(shader)
                         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, VertexFormat.DrawMode.QUADS)
                         .withUniform("BubbleData", UniformType.UNIFORM_BUFFER)
                         .withSampler("SceneSampler")

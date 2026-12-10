@@ -30,6 +30,7 @@ public final class Class_3474ac09 {
    public Vec3d 字愷;
    public String 字愸;
    public String 字愹 = "Чтение точек дома";
+   public String statusEn = "Reading home points";
 
    public Class_3474ac09(Class_b0f82e7a var1, Class_25ae7459 var2, Consumer<String> var3) {
       this.字愪 = var1;
@@ -56,9 +57,12 @@ public final class Class_3474ac09 {
    }
 
    public String 方岭() {
+      return WardenFlyText.tr(this.字愹, this.statusEn);
+   }
 
-         return this.字愹;
-
+   private void setStatus(String ru, String en) {
+      this.字愹 = ru;
+      this.statusEn = en;
    }
 
    public boolean 方岬(MinecraftClient var1, List<Integer> var2) {
@@ -96,7 +100,9 @@ public final class Class_3474ac09 {
                            this.字愮.add(this.字愳);
                            return false;
                         } else {
-                           this.方岰("Сервер не вернул точки warden* для анархии ".concat(String.valueOf(this.字愳)));
+                           this.方岰(WardenFlyText.tr(
+                              "Сервер не вернул точки warden* для анархии " + this.字愳,
+                              "Server did not return warden* points for anarchy " + this.字愳));
                            return false;
                         }
                      } else {
@@ -109,7 +115,9 @@ public final class Class_3474ac09 {
                      this.字愰.方怈();
                      String var6 = "home ".concat(String.valueOf(this.字愶));
                      Class_21abd31a.方屦(var1, var6);
-                     this.字愹 = "Загрузка координат: ".concat(String.valueOf(this.字愶));
+                     this.setStatus(
+                        "Загрузка координат: " + this.字愶,
+                        "Loading coordinates: " + this.字愶);
                      return false;
                   }
                } else {
@@ -118,7 +126,9 @@ public final class Class_3474ac09 {
                      this.字愶 = null;
                      this.字愷 = null;
                   } else if (this.字愰.方怄(15000L)) {
-                     this.方岰("Не получены координаты дома ".concat(String.valueOf(this.字愶)));
+                     this.方岰(WardenFlyText.tr(
+                        "Не получены координаты дома " + this.字愶,
+                        "Failed to get coordinates for home " + this.字愶));
                   }
 
                   return false;
@@ -126,7 +136,9 @@ public final class Class_3474ac09 {
             } else {
                if (this.字愰.方怄(3000L)) {
                   if (this.字愵) {
-                     this.方岰("Сервер не ответил на запрос точек warden*");
+                     this.方岰(WardenFlyText.tr(
+                        "Сервер не ответил на запрос точек warden*",
+                        "Server did not respond to warden* points request"));
                   } else {
                      this.字愵 = (boolean)true;
                      this.方岫(var1, "home ");
@@ -137,7 +149,9 @@ public final class Class_3474ac09 {
             }
          } else {
             this.字愫.方忳(this.字愳);
-            this.字愹 = "Загрузка домов: переход на анархию ".concat(String.valueOf(this.字愳));
+            this.setStatus(
+               "Загрузка домов: переход на анархию " + this.字愳,
+               "Loading homes: switching to anarchy " + this.字愳);
             return false;
          }
       } else {
@@ -203,11 +217,13 @@ public final class Class_3474ac09 {
       this.字愸 = var2;
 
       for (int var3 = 1; var3 <= var2.length(); var3++) {
-         this.字愲 = Class_de28357d.方忥(var1.player.networkHandler, var2.substring(0, var3));
+         this.字愲 = Class_2d5260f7.方忥(var1.player.networkHandler, var2.substring(0, var3));
       }
 
       this.字愰.方怈();
-      this.字愹 = "Чтение точек warden*: анархия ".concat(String.valueOf(this.字愳));
+      this.setStatus(
+         "Чтение точек warden*: анархия " + this.字愳,
+         "Reading warden* points: anarchy " + this.字愳);
    }
 
    public void 方岰(String var1) {

@@ -19,14 +19,12 @@ public final class StaffFile extends ClientFile {
 
     @Override
     public void saveToFile(File path) throws FileSaveException {
-        File file = new File(path, getName() + ".json");
-        try {
-            SafeFile.write(file, writer -> {
-                new GsonBuilder().setPrettyPrinting().create().toJson(StaffRegistry.names(), writer);
-            });
-        } catch (IOException e) {
-            throw new FileSaveException("Failed to save staff", e);
-        }
+        writeJsonSnapshot(path, new java.util.ArrayList<>(StaffRegistry.names()));
+    }
+
+    @Override
+    public Runnable prepareSave(File path) {
+        return prepareJsonSave(path, new java.util.ArrayList<>(StaffRegistry.names()));
     }
 
     @Override

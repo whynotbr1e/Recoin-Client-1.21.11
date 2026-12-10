@@ -39,9 +39,9 @@ public class KawaseBlurPipeline {
 
     private static RenderPipeline createPipeline(String vertexShader, String fragmentShader) {
         return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
-                .withLocation(Identifier.of("minecraft", "pipeline/" + fragmentShader))
-                .withVertexShader(Identifier.of("minecraft", "core/" + vertexShader))
-                .withFragmentShader(Identifier.of("minecraft", "core/" + fragmentShader))
+                .withLocation(Identifier.of("recoin", "pipeline/" + fragmentShader))
+                .withVertexShader(Identifier.of("recoin", "core/" + vertexShader))
+                .withFragmentShader(Identifier.of("recoin", "core/" + fragmentShader))
                 .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                 .withUniform("KawaseData", UniformType.UNIFORM_BUFFER)
                 .withSampler("Sampler0")

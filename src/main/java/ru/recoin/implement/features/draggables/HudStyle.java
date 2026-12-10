@@ -81,8 +81,10 @@ public final class HudStyle implements QuickImports {
     }
 
     public static void panel(MatrixStack matrix, float x, float y, float width, float height, float radius) {
+        float resolvedRadius = ru.recoin.implement.features.modules.render.Hud.getInstance()
+                .resolveHudRadius(radius, width, height);
         blur.render(ShapeProperties.create(matrix, x, y, width, height)
-                .round(radius).softness(5).thickness(0.0F).quality(50)
+                .round(resolvedRadius).softness(5).thickness(0.0F).quality(50)
                 .outlineColor(0x00000000).color(SURFACE).build());
         rect(matrix, x, y, width, height, radius, background(SURFACE_FILL));
         int tintFrom = background(accent(0.11F));
@@ -169,8 +171,6 @@ public final class HudStyle implements QuickImports {
     public static void glowBar(MatrixStack matrix, float x, float y, float width, float height, float radius,
                                int from, int to) {
         if (width <= 0.0F) return;
-        float alphaLeft = ColorUtil.alpha(from) / (float) Math.max(1, ColorUtil.alpha(to));
-        glow(matrix, x, y, width, height, GLOW_SIGMA, ColorUtil.multAlpha(to, 0.6F), alphaLeft, 1.0F);
         gradientBar(matrix, x, y, width, height, radius, from, to);
     }
 
@@ -181,7 +181,6 @@ public final class HudStyle implements QuickImports {
         float inset = RADIUS * 0.6F;
         float lineWidth = (width - inset * 2.0F) * clamped;
         float lineY = y + height - 1.0F;
-        glow(matrix, x + inset, lineY, lineWidth, 1.0F, GLOW_SIGMA, ColorUtil.multAlpha(color, 0.8F), 0.15F, 1.0F);
         int from = ColorUtil.multAlpha(color, 0.15F);
         rectangle.render(ShapeProperties.create(matrix, x + inset, lineY, lineWidth, 1.0F)
                 .round(0.5F).color(from, from, color, color).build());
@@ -192,14 +191,12 @@ public final class HudStyle implements QuickImports {
     }
 
     public static void statusDot(MatrixStack matrix, float x, float centerY, float size, int color) {
-        roundGlow(matrix, x, centerY - size / 2.0F, size, size, size / 2.0F, 1.25F, ColorUtil.multAlpha(color, 0.6F));
         rect(matrix, x, centerY - size / 2.0F, size, size, size / 2.0F, color);
     }
 
     public static void toggle(MatrixStack matrix, float x, float centerY, float progress) {
         float p = clamp01(progress);
         float y = centerY - 3.5F;
-        if (p > 0.0F) roundGlow(matrix, x, y, 13.0F, 7.0F, 3.5F, GLOW_SIGMA, accent(0.5F * p));
         rect(matrix, x, y, 13.0F, 7.0F, 3.5F, ColorUtil.overCol(RAISED, accent(), p));
         rect(matrix, x + 1.0F + 6.0F * p, y + 1.0F, 5.0F, 5.0F, 2.5F, ColorUtil.overCol(0x80D1D9F2, 0xFFFFFFFF, p));
     }
@@ -236,35 +233,6 @@ public final class HudStyle implements QuickImports {
         rect(matrix, x, top + height * 0.08F, 0.6F, height * 0.84F, 0.3F, accent(0.4F));
         return ICON + DIVIDER_GAP;
     }
-
-    public static void glyphGlow(MatrixStack matrix, FontRenderer font, String glyph, float x, float top, float height,
-                                 int color, float strength) {
-        for (int ring = 0; ring < GLYPH_GLOW_RINGS.length; ring++) {
-            float distance = GLYPH_GLOW_RINGS[ring] * 1.4F;
-            int ringColor = ColorUtil.multAlpha(color, Math.min(1.0F, GLYPH_GLOW_ALPHA[ring] * strength));
-            for (int i = 0; i < GLYPH_GLOW_STEPS; i++) {
-                double angle = Math.PI * 2.0D * (i + ring * 0.5D) / GLYPH_GLOW_STEPS;
-                HudIconRail.drawText(matrix, font, glyph, x + (float) Math.cos(angle) * distance,
-                        top + (float) Math.sin(angle) * distance, height, ringColor);
-            }
-        }
-    }
-
-    public static void iconGlow(MatrixStack matrix, String glyph, float x, float top, float height, int color) {
-        for (int ring = 0; ring < GLYPH_GLOW_RINGS.length; ring++) {
-            float distance = GLYPH_GLOW_RINGS[ring];
-            int ringColor = ColorUtil.multAlpha(color, GLYPH_GLOW_ALPHA[ring]);
-            for (int i = 0; i < GLYPH_GLOW_STEPS; i++) {
-                double angle = Math.PI * 2.0D * (i + ring * 0.5D) / GLYPH_GLOW_STEPS;
-                icon(matrix, glyph, x + (float) Math.cos(angle) * distance, top + (float) Math.sin(angle) * distance,
-                        height, ringColor);
-            }
-        }
-    }
-
-    private static final int GLYPH_GLOW_STEPS = 16;
-    private static final float[] GLYPH_GLOW_RINGS = {0.35F, 0.7F, 1.05F, 1.4F, 1.8F, 2.2F, 2.6F};
-    private static final float[] GLYPH_GLOW_ALPHA = {0.017F, 0.015F, 0.0125F, 0.0095F, 0.006F, 0.004F, 0.002F};
 
     public static String categoryIcon(ru.recoin.api.feature.module.ModuleCategory category) {
         return switch (category) {

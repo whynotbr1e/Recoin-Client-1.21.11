@@ -6,9 +6,9 @@ import ru.recoin.implement.features.modules.render.custompet.entity.CustomPetEnt
 
 public class OwlModel
 extends GeoModel<CustomPetEntity> {
-    private static final Identifier MODEL = Identifier.of((String)"minecraft", (String)"owl/owl_jump_rope");
-    private static final Identifier ANIMATIONS = Identifier.of((String)"minecraft", (String)"owl/owl_jump_rope");
-    private static final Identifier TEXTURE = Identifier.of((String)"minecraft", (String)"textures/entity/owl/owl_jump_rope.png");
+    private static final Identifier MODEL = Identifier.of((String)"recoin", (String)"owl/owl_jump_rope");
+    private static final Identifier ANIMATIONS = Identifier.of((String)"recoin", (String)"owl/owl_jump_rope");
+    private static final Identifier TEXTURE = Identifier.of((String)"recoin", (String)"textures/entity/owl/owl_jump_rope.png");
 
     @Override
     public Identifier getTextureResource(GeoRenderState geoRenderState) {

@@ -37,7 +37,7 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 public final class TotemEffect extends Module {
-    private static final Identifier GLOW = Identifier.of("textures/neon_glow.png");
+    private static final Identifier GLOW = Identifier.of("recoin", "textures/neon_glow.png");
     private static final int MAX_GHOSTS = 8;
 
     private final ValueSetting duration = new ValueSetting("Длительность", "Сколько секунд летит призрак")

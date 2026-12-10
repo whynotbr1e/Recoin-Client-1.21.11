@@ -93,13 +93,13 @@ public final class Class_b744de92 {
 
       if (this.字摲) {
          if (this.字摳 >= 0 && var1.player.currentScreenHandler.syncId != this.字摳) {
-            this.方忀(var1, "Сундук был закрыт до завершения переноса");
+            this.方忀(var1, WardenFlyText.tr("Сундук был закрыт до завершения переноса", "Chest was closed before transfer finished"));
          } else if (!this.字摷 && this.字摯.方怄(2500L)) {
-            this.方忀(var1, "Сервер не прислал содержимое сундука");
+            this.方忀(var1, WardenFlyText.tr("Сервер не прислал содержимое сундука", "Server did not send chest contents"));
          } else if (this.字摵 >= 0) {
             if (ItemStack.areEqual(var1.player.currentScreenHandler.getSlot(this.字摵).getStack(), this.字摶)) {
                if (this.字摱.方怄(1500L)) {
-                  this.方忀(var1, "Сервер не подтвердил перенос предмета");
+                  this.方忀(var1, WardenFlyText.tr("Сервер не подтвердил перенос предмета", "Server did not confirm item transfer"));
                }
             } else {
                this.字摵 = -1;

@@ -16,7 +16,7 @@ public final class AtmosphereUniforms implements AutoCloseable {
     private final ByteBuffer buffer;
 
     public AtmosphereUniforms() {
-        try (var stream = getClass().getResourceAsStream("/assets/minecraft/atmosphere/systemdlc/uniforms.json")) {
+        try (var stream = getClass().getResourceAsStream("/assets/recoin/atmosphere/systemdlc/uniforms.json")) {
             if (stream == null) throw new IllegalStateException("Missing atmosphere uniform layout");
             JsonObject root = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
             for (var entry : root.getAsJsonArray("uniforms")) {

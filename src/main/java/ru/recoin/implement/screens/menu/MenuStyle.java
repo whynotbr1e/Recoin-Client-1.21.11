@@ -53,7 +53,7 @@ public final class MenuStyle {
     public static int frameTint() {
         Hud hud = Hud.getInstance();
         int color = hud.guiBackgroundColorSetting.getColor();
-        int rgb = color == 0xFF111827 ? 0x0D0D0D : color & 0xFFFFFF;
+        int rgb = color & 0xFFFFFF;
         return background((Math.round(ColorUtil.alpha(color) * 0.80F) << 24) | rgb);
     }
 
@@ -119,7 +119,10 @@ public final class MenuStyle {
     }
 
     public static void fill(MatrixStack matrix, float x, float y, float w, float h, float radius, int color) {
-        ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h).round(radius).color(color).build());
+        if (!ShapeShaderRenderer.renderRoundRect(matrix, x, y, w, h, radius, radius, radius, radius, 0.0F,
+                color, color, color, color)) {
+            ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h).round(radius).color(color).build());
+        }
     }
 
     public static void separator(MatrixStack matrix, float x, float y, float length, boolean vertical) {
@@ -151,7 +154,8 @@ public final class MenuStyle {
     public static void shadow(MatrixStack matrix, float x, float y, float w, float h, float radius) {
         Hud hud = Hud.getInstance();
         if (hud != null && hud.shouldDisableShadows(false, true)) return;
-        float strength = hud != null ? hud.getShadowStrength() : 1.0F;
+        float strength = hud != null ? hud.getShadowStrength() : 0.0F;
+        if (strength <= 0.001F) return;
         Matrix4f transform = matrix.peek().getPositionMatrix();
         Vector3f position = transform.transformPosition(x, y, 0, new Vector3f());
         float scale = Math.abs(transform.m00());
@@ -162,26 +166,38 @@ public final class MenuStyle {
     }
 
     public static void gradient(MatrixStack matrix, float x, float y, float w, float h, float radius, int top, int bottom) {
-        ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h)
-                .round(radius).color(top, top, bottom, bottom).build());
+        if (!ShapeShaderRenderer.renderRoundRect(matrix, x, y, w, h, radius, radius, radius, radius, 0.0F,
+                top, top, bottom, bottom)) {
+            ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h)
+                    .round(radius).color(top, top, bottom, bottom).build());
+        }
     }
 
     public static void gradientLeft(MatrixStack matrix, float x, float y, float w, float h,
                                     float radius, int top, int bottom) {
-        ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h)
-                .round(0, 0, radius, radius).color(top, top, bottom, bottom).build());
+        if (!ShapeShaderRenderer.renderRoundRect(matrix, x, y, w, h, radius, 0.0F, radius, 0.0F, 0.0F,
+                top, top, bottom, bottom)) {
+            ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h)
+                    .round(0, 0, radius, radius).color(top, top, bottom, bottom).build());
+        }
     }
 
     public static void gradientRight(MatrixStack matrix, float x, float y, float w, float h,
                                      float radius, int top, int bottom) {
-        ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h)
-                .round(radius, radius, 0, 0).color(top, top, bottom, bottom).build());
+        if (!ShapeShaderRenderer.renderRoundRect(matrix, x, y, w, h, 0.0F, radius, 0.0F, radius, 0.0F,
+                top, top, bottom, bottom)) {
+            ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h)
+                    .round(radius, radius, 0, 0).color(top, top, bottom, bottom).build());
+        }
     }
 
     public static void bottomRight(MatrixStack matrix, float x, float y, float w, float h,
                                    float radius, int color) {
-        ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h)
-                .round(0, radius, 0, 0).color(color).build());
+        if (!ShapeShaderRenderer.renderRoundRect(matrix, x, y, w, h, 0.0F, 0.0F, 0.0F, radius, 0.0F,
+                color, color, color, color)) {
+            ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h)
+                    .round(0, radius, 0, 0).color(color).build());
+        }
     }
 
     public static void outline(MatrixStack matrix, float x, float y, float w, float h, float radius, int color) {
@@ -190,9 +206,14 @@ public final class MenuStyle {
 
     public static void outline(MatrixStack matrix, float x, float y, float w, float h, float radius, float thickness, int color) {
         Matrix4f transform = matrix.peek().getPositionMatrix();
-        float scale = (float) Math.hypot(transform.m00(), transform.m01());
-        ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h)
-                .round(radius).thickness(thickness * scale).color(color).build());
+        float scale = (transform.m01() == 0.0F && transform.m10() == 0.0F && transform.m00() > 0.0F)
+                ? transform.m00()
+                : (float) Math.hypot(transform.m00(), transform.m01());
+        if (!ShapeShaderRenderer.renderRoundRect(matrix, x, y, w, h, radius, radius, radius, radius, thickness * scale,
+                color, color, color, color)) {
+            ShapeShaderRenderer.renderRound(ShapeProperties.create(matrix, x, y, w, h)
+                    .round(radius).thickness(thickness * scale).color(color).build());
+        }
     }
 
     public static void toggle(MatrixStack matrix, float x, float y, float progress) {
@@ -228,7 +249,7 @@ public final class MenuStyle {
             return initial.complete();
         });
         animation.setDirection(direction);
-        return animation.getOutput().floatValue();
+        return (float) animation.getOutputValue();
     }
 
     public static void star(MatrixStack matrix, float x, float y, float size, int color) {

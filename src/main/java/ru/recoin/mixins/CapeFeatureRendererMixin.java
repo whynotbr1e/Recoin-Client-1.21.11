@@ -13,7 +13,7 @@ import ru.recoin.common.util.render.WaveyCapeRenderer;
 
 @Mixin(CapeFeatureRenderer.class)
 public class CapeFeatureRendererMixin {
-    private static final Identifier RECOIN_CAPE = Identifier.of("minecraft", "capes/recoin");
+    private static final Identifier RECOIN_CAPE = Identifier.of("recoin", "capes/recoin");
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void recoin$renderWaveyCape(MatrixStack matrices, OrderedRenderCommandQueue queue, int light,

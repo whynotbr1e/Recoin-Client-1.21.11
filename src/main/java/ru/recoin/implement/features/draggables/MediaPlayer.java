@@ -220,8 +220,9 @@ public class MediaPlayer extends AbstractDraggable {
         HudKit.panel(matrix, x, y, PANEL_WIDTH, height, 0);
         if (Hud.getInstance().mediaPlayerLyrics.isValue() && artworkReady && artworkColor != 0) {
             int glow = artworkColor & 0x00FFFFFF;
+            float glowRadius = Hud.getInstance().resolveHudRadius(Math.max(0.0F, HudKit.RADIUS - 1.0F), PANEL_WIDTH - 2.0F, LYRICS_HEIGHT - 1.0F);
             rectangle.render(ShapeProperties.create(matrix, x + 1.0F, y + PANEL_HEIGHT, PANEL_WIDTH - 2.0F, LYRICS_HEIGHT - 1.0F)
-                    .round(0.0F, HudKit.RADIUS - 1.0F, 0.0F, HudKit.RADIUS - 1.0F)
+                    .round(0.0F, glowRadius, 0.0F, glowRadius)
                     .color(glow, glow | 0x50000000, glow, glow | 0x50000000).build());
         }
 

@@ -28,11 +28,11 @@ import java.util.Random;
 
 
 public final class SakuraTargetESP implements QuickImports {
-    private static final Identifier SAKURA_PETAL = Identifier.of("minecraft", "textures/targetesp/sakura_petal.png");
-    private static final Identifier SAKURA_FLOWER = Identifier.of("minecraft", "textures/targetesp/sakura_flower.png");
-    private static final Identifier ROSE_PETAL = Identifier.of("minecraft", "textures/fx/fx_rose_petal.png");
-    private static final Identifier ROSE_FLOWER = Identifier.of("minecraft", "textures/fx/fx_rose.png");
-    private static final Identifier BLOOM = Identifier.of("minecraft", "textures/bloom.png");
+    private static final Identifier SAKURA_PETAL = Identifier.of("recoin", "textures/targetesp/sakura_petal.png");
+    private static final Identifier SAKURA_FLOWER = Identifier.of("recoin", "textures/targetesp/sakura_flower.png");
+    private static final Identifier ROSE_PETAL = Identifier.of("recoin", "textures/fx/fx_rose_petal.png");
+    private static final Identifier ROSE_FLOWER = Identifier.of("recoin", "textures/fx/fx_rose.png");
+    private static final Identifier BLOOM = Identifier.of("recoin", "textures/bloom.png");
     private static final int ORBIT_PETALS = 42;
     private static final int ORBIT_FLOWERS = 5;
     private static final float GRAVITY = 2.6F;

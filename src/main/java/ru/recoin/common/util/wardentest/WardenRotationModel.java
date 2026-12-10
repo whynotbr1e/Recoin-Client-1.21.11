@@ -14,7 +14,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 final class WardenRotationModel {
    public static final int 字巓 = 17;
-   private static final Path PROFILE_DIRECTORY = FabricLoader.getInstance().getGameDir().resolve("nightix").resolve("neuro");
+   private static final Path PROFILE_DIRECTORY = FabricLoader.getInstance().getGameDir().resolve("recoin").resolve("neuro");
    static final Path SAMPLE_DIRECTORY = PROFILE_DIRECTORY.resolve("data");
    private static final String DEFAULT_MODEL = "assets/recoin/rotation/funtime-default.json";
    public String 字巘;

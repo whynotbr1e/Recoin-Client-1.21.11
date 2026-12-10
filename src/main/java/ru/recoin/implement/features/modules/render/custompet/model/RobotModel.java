@@ -8,8 +8,8 @@ import ru.recoin.implement.features.modules.render.custompet.model.CustomPetMode
 public final class RobotModel
 extends GeoModel<CustomPetEntity> {
     public static final int TYPE_COUNT = 4;
-    private static final Identifier MODEL = Identifier.of((String)"minecraft", (String)"robot/robot");
-    private static final Identifier ANIMATIONS = Identifier.of((String)"minecraft", (String)"robot/robot");
+    private static final Identifier MODEL = Identifier.of((String)"recoin", (String)"robot/robot");
+    private static final Identifier ANIMATIONS = Identifier.of((String)"recoin", (String)"robot/robot");
     private static final Identifier[] TEXTURES = RobotModel.buildTextures();
 
     @Override
@@ -31,7 +31,7 @@ extends GeoModel<CustomPetEntity> {
     private static Identifier[] buildTextures() {
         Identifier[] identifierArray = new Identifier[4];
         for (int i = 0; i < 4; ++i) {
-            identifierArray[i] = Identifier.of((String)"minecraft", (String)("textures/entity/robot/type_" + (i + 1) + ".png"));
+            identifierArray[i] = Identifier.of((String)"recoin", (String)("textures/entity/robot/type_" + (i + 1) + ".png"));
         }
         return identifierArray;
     }

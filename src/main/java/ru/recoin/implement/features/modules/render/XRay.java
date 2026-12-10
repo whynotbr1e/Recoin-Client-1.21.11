@@ -7,7 +7,6 @@ import lombok.experimental.FieldDefaults;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
@@ -40,12 +39,26 @@ public class XRay extends Module {
     @EventHandler
     public void onWorldRender(WorldRenderEvent e) {
         if (map.isEmpty()) return;
-        String selected = blockTypeSetting.getSelected().toString().toLowerCase();
-        map.forEach((key, value) -> {
-            if (selected.contains(getBlockName(value))) {
-                Render3DUtil.drawBox(new Box(key), getColorByBlock(value), 1);
+        boolean ancientDebris = blockTypeSetting.isSelected("Ancient Debris");
+        boolean diamond = blockTypeSetting.isSelected("Diamond");
+        boolean emerald = blockTypeSetting.isSelected("Emerald");
+        boolean iron = blockTypeSetting.isSelected("Iron");
+        boolean gold = blockTypeSetting.isSelected("Gold");
+        if (!ancientDebris && !diamond && !emerald && !iron && !gold) return;
+        for (Map.Entry<BlockPos, BlockState> entry : map.entrySet()) {
+            int color = getColorByBlock(entry.getValue());
+            boolean visible = switch (color) {
+                case 0xFFA67554 -> ancientDebris;
+                case 0xFF197B81 -> diamond;
+                case 0xFF41871B -> emerald;
+                case 0xFF754C1F -> iron;
+                case 0xFFC5B938 -> gold;
+                default -> false;
+            };
+            if (visible) {
+                Render3DUtil.drawBlockBox(entry.getKey(), color, 1);
             }
-        });
+        }
     }
 
     @EventHandler

@@ -30,7 +30,7 @@ public final class DropShadowPipeline {
     public static final DropShadowPipeline INSTANCE = new DropShadowPipeline();
 
     private static final Identifier ID = Identifier.of("recoin", "pipeline/drop_shadow");
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_drop_shadow");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_drop_shadow");
     private static final BlendFunction PREMULTIPLIED = new BlendFunction(
             SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA,
             SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA);

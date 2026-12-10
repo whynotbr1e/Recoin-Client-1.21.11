@@ -129,13 +129,30 @@ public class Render2DUtil implements QuickImports {
         matrices.pushMatrix();
         matrices.translate(x + 1, y + 1);
         matrices.scale(scale, scale);
-        float inheritedAlpha = LegacyRenderSystem.getShaderColor()[3] * Math.max(0.0F, Math.min(1.0F, alpha));
-        ItemGuiAlpha.render(renderAlpha * inheritedAlpha, () ->
-                MathUtil.setAlpha(inheritedAlpha, () -> {
-                    context.drawItem(stack, 0, 0, z);
-                    if (drawItemInSlot) context.drawStackOverlay(mc.textRenderer, stack, 0, 0);
-                }));
-        matrices.popMatrix();
+        float[] shaderColor = LegacyRenderSystem.getShaderColor();
+        float prevR = shaderColor[0], prevG = shaderColor[1], prevB = shaderColor[2], prevA = shaderColor[3];
+        float clampedAlpha = Math.max(0.0F, Math.min(1.0F, alpha));
+        float inheritedAlpha = prevA * clampedAlpha;
+        float itemAlpha = renderAlpha * inheritedAlpha;
+        boolean customAlpha = itemAlpha < 0.999F || inheritedAlpha < 0.999F
+                || prevR != 1.0F || prevG != 1.0F || prevB != 1.0F;
+        float prevItemAlpha = customAlpha ? ItemGuiAlpha.push(itemAlpha) : 1.0F;
+        if (customAlpha) {
+            LegacyRenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, Math.max(0.0F, Math.min(1.0F, inheritedAlpha)));
+        }
+        try {
+            context.drawItem(stack, 0, 0, z);
+            if (drawItemInSlot && (stack.getCount() != 1 || stack.isItemBarVisible()
+                    || (mc.player != null && mc.player.getItemCooldownManager().isCoolingDown(stack)))) {
+                context.drawStackOverlay(mc.textRenderer, stack, 0, 0);
+            }
+        } finally {
+            if (customAlpha) {
+                LegacyRenderSystem.setShaderColor(prevR, prevG, prevB, prevA);
+                ItemGuiAlpha.pop(prevItemAlpha);
+            }
+            matrices.popMatrix();
+        }
     }
 
     public void drawStack(MatrixStack matrix, ItemStack stack, float x, float y, boolean rect, float scale) {

@@ -44,10 +44,10 @@ public class CheckComponent extends AbstractComponent {
         int outlineStateColor = state ? ColorUtil.multAlpha(accent, 0.35F) : 0xFF303847;
 
         if (active > 0.03F) {
-            image.setTexture("textures/glow.png").render(ShapeProperties.create(matrix, x - 10, y - 10, 44, 32)
+            image.setTexture("recoin:textures/glow.png").render(ShapeProperties.create(matrix, x - 10, y - 10, 44, 32)
                     .color(ColorUtil.multAlpha(accent, 0.34F * active))
                     .build());
-            image.setTexture("textures/glow.png").render(ShapeProperties.create(matrix, x - 4, y - 4, 32, 20)
+            image.setTexture("recoin:textures/glow.png").render(ShapeProperties.create(matrix, x - 4, y - 4, 32, 20)
                     .color(ColorUtil.multAlpha(accent, 0.22F * active))
                     .build());
         }

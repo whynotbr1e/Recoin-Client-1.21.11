@@ -43,7 +43,6 @@ import ru.recoin.implement.features.modules.movement.AutoSprint;
 import ru.recoin.implement.features.modules.movement.AirStuck;
 
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 
@@ -69,8 +68,6 @@ public class AttackHandler implements QuickImports {
     private transient int legitSprintTicks;
     private transient ru.recoin.api.feature.module.Module legitSprintOwner;
     private transient int legitAutoSprintHits;
-    private transient int ultraSprintTicks;
-    private transient ru.recoin.api.feature.module.Module ultraSprintOwner;
     private final Object adaptiveLock = new Object();
     private final Thread adaptiveThread = createAdaptiveThread();
     private volatile boolean adaptiveAttackPending;
@@ -84,7 +81,6 @@ public class AttackHandler implements QuickImports {
     void tick() {
         damageAccessorySwap.tick();
         if (mc.player != null && ticksSinceAttack < 20) ticksSinceAttack++;
-        if (ultraSprintTicks > 0 && --ultraSprintTicks == 0) ultraSprintOwner = null;
         AttackPerpetrator.AttackPerpetratorConfigurable config = null;
         synchronized (adaptiveLock) {
             if (adaptiveAttackPending && adaptiveAttackReady) {
@@ -106,7 +102,6 @@ public class AttackHandler implements QuickImports {
             ticksSinceAttack = 20;
             clearLegitSprintReset();
             clearFunTimeSprintReset();
-            clearUltraSprintReset();
             resetPacketState();
             resetAdaptiveTiming();
         } else if (e.isSend() && packet instanceof PlayerMoveC2SPacket move) {
@@ -268,11 +263,6 @@ public class AttackHandler implements QuickImports {
 
         if (config.isNewSprintReset()) {
             mc.player.setSprinting(false);
-            return;
-        }
-
-        if (config.isUltraSprintReset()) {
-            beginUltraSprintReset(config);
         }
     }
 
@@ -329,7 +319,7 @@ public class AttackHandler implements QuickImports {
     }
 
     /**
-     * Port of Celestial Beta 1.16.5 Funtime sprint reset POST restore (rrnD_2.id_class(AttackAura, q_1)):
+     * FunTime sprint reset POST restore:
      * restores server and client sprint right after the attack tick's movement packet is sent.
      */
     void onPostMotion() {
@@ -346,32 +336,12 @@ public class AttackHandler implements QuickImports {
         funTimeSprintRestorePending = false;
     }
 
-    private void beginUltraSprintReset(AttackPerpetrator.AttackPerpetratorConfigurable config) {
-        ultraSprintOwner = config.getAttackOwner();
-        if (mc.player.isSprinting() || EventListener.serverSprint) {
-            mc.options.sprintKey.setPressed(false);
-            mc.player.setSprinting(false);
-            ultraSprintTicks = 2 + ThreadLocalRandom.current().nextInt(3);
-        } else {
-            ultraSprintTicks = Math.max(ultraSprintTicks, 2);
-        }
-    }
-
-    public boolean isUltraSprintResetActive() {
-        if (ultraSprintTicks <= 0 || ultraSprintOwner == null || !ultraSprintOwner.isState()) return false;
-        if (ultraSprintOwner instanceof Aura aura) return aura.getSprintResetMode().isSelected("Ультра");
-        if (ultraSprintOwner instanceof TriggerBot triggerBot) return triggerBot.getSprintResetMode().isSelected("Ультра");
-        return false;
-    }
-
     public boolean isSprintHoldActive() {
-        Aura aura = Aura.getInstance();
-        return isLegitSprintResetActive() || isUltraSprintResetActive()
-                || aura != null && aura.getFunTimeCombat().holdsSprint(aura);
+        return isLegitSprintResetActive();
     }
 
     /**
-     * Port of Celestial Beta 1.16.5 Legit sprint reset (rrnK_2.id_class + rrnD_2.id_case):
+     * Legit sprint reset:
      * stops client sprint 1 tick before a critical hit without sending manual sprint packets.
      */
     public void updateLegitSprintReset(AttackPerpetrator.AttackPerpetratorConfigurable config) {
@@ -380,7 +350,6 @@ public class AttackHandler implements QuickImports {
             if (legitSprintTicks == 0) legitSprintOwner = null;
         }
         if (config == null || !config.isLegitSprintReset() || mc.player == null || mc.world == null) return;
-        if (config.getAttackOwner() instanceof Aura aura && aura.getAimMode().isSelected("FunTime")) return;
         if (EventListener.serverSprint && canCritSprintReset()
                 && isWithinAttackRange(config)
                 && canAttack(config, 1)
@@ -435,11 +404,6 @@ public class AttackHandler implements QuickImports {
 
     public void clearLegitSprintReset(ru.recoin.api.feature.module.Module owner) {
         if (legitSprintOwner == owner) clearLegitSprintReset();
-    }
-
-    public void clearUltraSprintReset() {
-        ultraSprintTicks = 0;
-        ultraSprintOwner = null;
     }
 
     private Thread createAdaptiveThread() {

@@ -25,6 +25,6 @@ public class RenderSystemMixin {
 		FrameFence.endFrame();
 		SkinAtlas.endFrame();
 		AnimFreeze.frame++;
-		ZakoOptConfig.refresh();
+		ru.recoin.api.mods.zakoopt.feature.Features.frameTick();
 	}
 }

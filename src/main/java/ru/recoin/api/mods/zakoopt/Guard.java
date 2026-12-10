@@ -32,13 +32,19 @@ public class Guard {
 		if (!FAILED.add(mixin + "#" + method)) {
 			return;
 		}
-		String name = mixin.substring(mixin.indexOf(".mixin.") + ".mixin.".length());
+		String marker = mixin.contains(".mixins.") ? ".mixins." : ".mixin.";
+		int at = mixin.indexOf(marker);
+		String name = at >= 0 ? mixin.substring(at + marker.length()) : mixin;
 		List<Feature> off = Features.all().stream().filter(f -> Arrays.asList(f.data().mixins()).contains(name)).toList();
 		off.forEach(f -> f.broken = true);
 		log.error("{}.{} failed; {}", name, method, off.isEmpty() ? "the call goes on without it" : "turned off until restart: "
 				+ off.stream().map(Feature::key).toList(), t);
 		off.stream().filter(f -> !UNTOLD.contains(f)).forEach(UNTOLD::add);
 		untold = true;
+	}
+
+	public boolean hasUntold() {
+		return untold;
 	}
 
 	public void tell() {

@@ -17,7 +17,7 @@ import ru.recoin.common.util.render.WaveyCapeRenderer;
 @Mixin(AbstractClientPlayerEntity.class)
 public class AbstractClientPlayerEntityMixin implements IWaveyCapeState {
     private static final AssetInfo.TextureAssetInfo RECOIN_CAPE =
-            new AssetInfo.TextureAssetInfo(Identifier.of("minecraft", "capes/recoin"));
+            new AssetInfo.TextureAssetInfo(Identifier.of("recoin", "capes/recoin"));
     @Unique private WaveyCapeRenderer.Simulation recoin$capeSimulation;
 
     @Override

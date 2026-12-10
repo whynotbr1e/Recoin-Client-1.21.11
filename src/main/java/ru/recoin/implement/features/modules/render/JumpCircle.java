@@ -41,9 +41,9 @@ public class JumpCircle extends Module {
         return Instance.get(JumpCircle.class);
     }
 
-    private static final Identifier TEXTURE = Identifier.of("textures/circle_bold.png");
-    private static final Identifier RUNES_TEXTURE = Identifier.of("textures/circle_runes.png");
-    private static final Identifier SIGIL_TEXTURE = Identifier.of("textures/circle_sigil.png");
+    private static final Identifier TEXTURE = Identifier.of("recoin", "textures/circle_bold.png");
+    private static final Identifier RUNES_TEXTURE = Identifier.of("recoin", "textures/circle_runes.png");
+    private static final Identifier SIGIL_TEXTURE = Identifier.of("recoin", "textures/circle_sigil.png");
     SelectSetting style = new SelectSetting("Style", "Jump circle appearance")
             .value("Liquid Glass", "Classic", "Runes", "Sigil").selected("Liquid Glass");
     ValueSetting sizeSetting = new ValueSetting("Size", "Maximum jump circle size")

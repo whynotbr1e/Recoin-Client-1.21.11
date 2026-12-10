@@ -29,20 +29,20 @@ public class EntityESPFile extends ClientFile {
         this.repository = repository;
     }
 
+    private List<EntityESP> snapshotEntities() {
+        List<EntityESP> entitiesList = new ArrayList<>();
+        repository.entities.forEach((entity, color) -> entitiesList.add(new EntityESP(entity.getTranslationKey(), color)));
+        return entitiesList;
+    }
+
     @Override
     public void saveToFile(File path) throws FileSaveException {
-        Gson gson = new GsonBuilder().setPrettyPrinting().create();
-        File file = new File(path, getName() + ".json");
+        writeJsonSnapshot(path, snapshotEntities());
+    }
 
-        try {
-            SafeFile.write(file, writer -> {
-                List<EntityESP> blocksList = new ArrayList<>();
-                repository.entities.forEach((entity, color) -> blocksList.add(new EntityESP(entity.getTranslationKey(), color)));
-                gson.toJson(blocksList, writer);
-            });
-        } catch (JsonIOException | IOException e) {
-            throw new FileSaveException(String.format("Failed to save %s to file", getName()), e);
-        }
+    @Override
+    public Runnable prepareSave(File path) {
+        return prepareJsonSave(path, snapshotEntities());
     }
 
     @Override

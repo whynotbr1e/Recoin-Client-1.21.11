@@ -152,7 +152,7 @@ public final class CustomPlayerModelRenderer {
             head.addChild("nose", box(0, 7, -1.5F, -4.0F, -5.5F, 3.0F, 2.0F, 1.0F), ModelTransform.NONE);
         });
 
-        return new CustomModel(Cosmetics.CRAZY_RABBIT, Identifier.of("minecraft", "textures/models/rabbit.png"), root, root.getChild("rabbit"),
+        return new CustomModel(Cosmetics.CRAZY_RABBIT, Identifier.of("recoin", "textures/models/rabbit.png"), root, root.getChild("rabbit"),
                 root.getChild("rabbit").getChild("head"),
                 root.getChild("rabbit"),
                 root.getChild("rabbit").getChild("left_arm"),
@@ -230,7 +230,7 @@ public final class CustomPlayerModelRenderer {
         ModelPart leftArm = body.getChild("left_arm");
         ModelPart leftForearm = leftArm.getChild("left_forearm");
         ModelPart leftHand = leftForearm.getChild("left_hand");
-        return new CustomModel(Cosmetics.BEER, Identifier.of("minecraft", "textures/models/freddy.png"), root, body, body.getChild("head"), body,
+        return new CustomModel(Cosmetics.BEER, Identifier.of("recoin", "textures/models/freddy.png"), root, body, body.getChild("head"), body,
                 leftArm, rightArm, body.getChild("left_leg"), body.getChild("right_leg")) {
             @Override
             void transform(MatrixStack matrices, PlayerEntityRenderState state) {
@@ -310,7 +310,7 @@ public final class CustomPlayerModelRenderer {
 
         ModelPart tung = root.getChild("tung");
         ModelPart chest = tung.getChild("chest");
-        return new CustomModel(Cosmetics.SAHUR, Identifier.of("minecraft", "textures/models/tung.png"), root, tung, chest.getChild("head"), chest,
+        return new CustomModel(Cosmetics.SAHUR, Identifier.of("recoin", "textures/models/tung.png"), root, tung, chest.getChild("head"), chest,
                 chest.getChild("left_arm"), chest.getChild("right_arm"), tung.getChild("left_leg"), tung.getChild("right_leg")) {
             @Override
             void setArmAngle(PlayerEntityRenderState state, Arm arm, MatrixStack matrices) {
@@ -363,7 +363,7 @@ public final class CustomPlayerModelRenderer {
         ModelPart body = alien.getChild("body");
         return new CustomModel(
                 Cosmetics.ALIEN,
-                Identifier.of("minecraft", "textures/models/alien.png"),
+                Identifier.of("recoin", "textures/models/alien.png"),
                 root,
                 alien,
                 body.getChild("head"),
@@ -409,7 +409,7 @@ public final class CustomPlayerModelRenderer {
         ModelPart body = santa.getChild("body");
         return new CustomModel(
                 Cosmetics.SANTA,
-                Identifier.of("minecraft", "textures/models/santa.png"),
+                Identifier.of("recoin", "textures/models/santa.png"),
                 root,
                 santa,
                 body.getChild("head"),
@@ -455,7 +455,7 @@ public final class CustomPlayerModelRenderer {
         ModelPart body = guardian.getChild("body");
         return new CustomModel(
                 Cosmetics.ECLIPSE,
-                Identifier.of("minecraft", "textures/models/eclipse.png"),
+                Identifier.of("recoin", "textures/models/eclipse.png"),
                 root,
                 guardian,
                 body.getChild("head"),

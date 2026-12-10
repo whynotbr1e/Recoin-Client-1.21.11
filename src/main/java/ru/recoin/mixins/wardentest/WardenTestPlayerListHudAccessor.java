@@ -8,5 +8,5 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(PlayerListHud.class)
 public interface WardenTestPlayerListHudAccessor {
    @Accessor("header")
-   Text nightix$header();
+   Text warden$header();
 }

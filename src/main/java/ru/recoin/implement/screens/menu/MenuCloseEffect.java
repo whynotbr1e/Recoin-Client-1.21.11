@@ -27,7 +27,7 @@ import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 
 public final class MenuCloseEffect implements AutoCloseable {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_menu_particles");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_menu_particles");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/menu_particles"))
             .withVertexShader(SHADER).withFragmentShader(SHADER)
@@ -85,12 +85,14 @@ public final class MenuCloseEffect implements AutoCloseable {
         float scale = 1.0F;
         Hud hud = Hud.getInstance();
         if (hud == null || !hud.shouldDisableShadows(false, true)) {
-            float strength = hud != null ? hud.getShadowStrength() : 1.0F;
-            float r = radius * scale;
-            DropShadowPipeline.INSTANCE.draw(x + width * (1.0F - scale) * 0.5F, y + height * (1.0F - scale) * 0.5F,
-                    width * scale, height * scale, new float[]{r, r, r, r},
-                    radius * scale, 1.5F * scale,
-                    ColorUtil.multAlpha(0xB8000000, (1.0F - smoothStep(0.18F, 0.58F, progress)) * strength));
+            float strength = hud != null ? hud.getShadowStrength() : 0.0F;
+            if (strength > 0.001F) {
+                float r = radius * scale;
+                DropShadowPipeline.INSTANCE.draw(x + width * (1.0F - scale) * 0.5F, y + height * (1.0F - scale) * 0.5F,
+                        width * scale, height * scale, new float[]{r, r, r, r},
+                        radius * scale, 1.5F * scale,
+                        ColorUtil.multAlpha(0xB8000000, (1.0F - smoothStep(0.18F, 0.58F, progress)) * strength));
+            }
         }
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer data = stack.malloc(64);

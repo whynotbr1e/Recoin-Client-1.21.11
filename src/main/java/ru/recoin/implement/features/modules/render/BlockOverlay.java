@@ -39,8 +39,8 @@ import ru.recoin.common.util.other.Instance;
 import org.lwjgl.opengl.GL11;
 
 public final class BlockOverlay extends Module {
-    private static final Identifier FILL_SHADER = Identifier.of("minecraft", "core/recoin_block_overlay");
-    static final Identifier NEON_GLOW =Identifier.of("textures/neon_glow.png");
+    private static final Identifier FILL_SHADER = Identifier.of("recoin", "core/recoin_block_overlay");
+    static final Identifier NEON_GLOW =Identifier.of("recoin", "textures/neon_glow.png");
     private static final int NEON_PIECES = 8;
     private static final int[] NEON_EDGES = {0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7};
     private static final RenderLayer[] FILL_LAYERS_DEPTH = new RenderLayer[8];
@@ -54,10 +54,10 @@ public final class BlockOverlay extends Module {
 
     private static RenderLayer createFillLayer(int mode, boolean depthTest) {
         Identifier fragmentShader = switch (mode) {
-            case 3 -> Identifier.of("minecraft", "core/block_starfield");
-            case 4 -> Identifier.of("minecraft", "core/block_plasma");
-            case 5 -> Identifier.of("minecraft", "core/block_nebula");
-            case 6 -> Identifier.of("minecraft", "core/block_cobweb");
+            case 3 -> Identifier.of("recoin", "core/block_starfield");
+            case 4 -> Identifier.of("recoin", "core/block_plasma");
+            case 5 -> Identifier.of("recoin", "core/block_nebula");
+            case 6 -> Identifier.of("recoin", "core/block_cobweb");
             default -> FILL_SHADER;
         };
         RenderPipeline pipeline = RenderPipelines.register(
@@ -150,7 +150,7 @@ public final class BlockOverlay extends Module {
         if (currentBox == null) return;
 
         if (!mode.isSelected("Custom")) {
-            drawNightixMode(event);
+            drawSimpleMode(event);
             return;
         }
         int overlayColor = shaderVertexColor(currentBox);
@@ -161,7 +161,7 @@ public final class BlockOverlay extends Module {
         }
     }
 
-    private void drawNightixMode(WorldRenderEvent event) {
+    private void drawSimpleMode(WorldRenderEvent event) {
         int tint = ColorUtil.getClientColor();
         float fillAlpha = opacity.getValue() / 100.0F * visibility;
         if (fill.isValue()) {

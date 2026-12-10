@@ -44,11 +44,6 @@ public class Watermark extends AbstractDraggable {
     private static final Identifier CLASSIC_COORDINATES = classicIcon("coordinates");
     private static final float LOGO_W = 8.0F;
     private static final float LOGO_H = 4.1F;
-    private static final float LOGO_GLOW_SIGMA = 2.2F;
-    private static final float LOGO_GLOW_ALPHA = 0.6F;
-    private static final int LOGO_GLOW_STEPS = 12;
-    private static final float[] LOGO_GLOW_RINGS = {0.5F, 1.1F, 1.9F};
-    private static final float[] LOGO_GLOW_RING_ALPHA = {0.1F, 0.05F, 0.02F};
     private final List<Metric> metrics = new ArrayList<>();
     protected int fpsCount = 0;
     private long lastTimeUpdate;
@@ -318,9 +313,6 @@ public class Watermark extends AbstractDraggable {
         float centerY = y + HEIGHT * 0.5F;
         HudKit.panel(matrix, x, y + BACKGROUND_INSET_Y, width, HEIGHT - 2.0F * BACKGROUND_INSET_Y, 3.5F, 0, 0.0F);
         float cx = x + PAD;
-        HudStyle.roundGlow(matrix, cx + 0.5F, centerY - LOGO_H * 0.5F, LOGO_W - 1.0F, LOGO_H, LOGO_H * 0.5F,
-                LOGO_GLOW_SIGMA, ColorUtil.multAlpha(HudKit.accent(), LOGO_GLOW_ALPHA));
-        drawLogoGlow(context, cx, centerY - LOGO_H * 0.5F);
         HudKit.icon(context, HudKit.LOGO, cx, centerY - LOGO_H * 0.5F, LOGO_W, LOGO_H, HudKit.accent());
         cx += LOGO_W + 2.5F;
         if (showBrandText) {
@@ -368,24 +360,12 @@ public class Watermark extends AbstractDraggable {
         }
     }
 
-    private static void drawLogoGlow(DrawContext context, float x, float y) {
-        for (int ring = 0; ring < LOGO_GLOW_RINGS.length; ring++) {
-            float distance = LOGO_GLOW_RINGS[ring];
-            int color = ColorUtil.multAlpha(HudKit.accent(), LOGO_GLOW_RING_ALPHA[ring]);
-            for (int i = 0; i < LOGO_GLOW_STEPS; i++) {
-                double angle = Math.PI * 2.0D * (i + ring * 0.5D) / LOGO_GLOW_STEPS;
-                HudKit.icon(context, HudKit.LOGO, x + (float) Math.cos(angle) * distance,
-                        y + (float) Math.sin(angle) * distance, LOGO_W, LOGO_H, color);
-            }
-        }
-    }
-
     private static float compactWidth(Metric metric, FontRenderer valueFont, FontRenderer unitFont) {
         return ICON + 1.5F + HudKit.width(valueFont, metric.value) + 1.5F + HudKit.width(unitFont, metric.label);
     }
 
     private String userName() {
-        String profileName = com.adl.nativeprotect.User.getInstance().profile("username");
+        String profileName = ru.recoin.core.client.UserProfile.getProfileUsername();
         if (profileName != null && !profileName.isBlank()) return profileName;
         return mc.player != null ? mc.player.getName().getString() : mc.getSession().getUsername();
     }

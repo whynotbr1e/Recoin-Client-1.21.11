@@ -35,7 +35,7 @@ import java.util.Optional;
 
 public final class MaceHelper extends Module {
     private static final int WIND_CHARGE_LIFT_TIMEOUT_TICKS = 20;
-    private static final double MIN_FALL = 3.0D;
+    private static final double MIN_FALL = 4.5D;
 
     private ClientPlayerEntity activePlayer;
     private boolean windChargePending;

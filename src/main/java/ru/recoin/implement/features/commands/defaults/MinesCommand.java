@@ -4,7 +4,7 @@ import net.minecraft.util.Formatting;
 import ru.recoin.api.feature.command.Command;
 import ru.recoin.api.feature.command.argument.IArgConsumer;
 import ru.recoin.api.feature.command.exception.CommandException;
-import ru.recoin.common.util.britva.SpookyMinesFeed;
+import ru.recoin.common.util.mining.SpookyMinesFeed;
 import ru.recoin.implement.features.modules.misc.AutoMine;
 
 import java.util.List;

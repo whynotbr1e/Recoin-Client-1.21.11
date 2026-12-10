@@ -8,5 +8,5 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(Input.class)
 public interface WardenTestInputAccessor {
    @Accessor("movementVector")
-   void nightix$setMoveVector(Vec2f vector);
+   void warden$setMoveVector(Vec2f vector);
 }

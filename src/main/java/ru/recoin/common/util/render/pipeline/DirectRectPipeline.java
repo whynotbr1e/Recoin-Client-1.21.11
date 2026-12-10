@@ -30,7 +30,7 @@ import java.util.OptionalInt;
 
 public class DirectRectPipeline {
     private static final Identifier PIPELINE_ID = Identifier.of("recoin", "pipeline/direct_rect");
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_direct_rect");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_direct_rect");
     private static final int BUFFER_SIZE = 256;
     private static final int RECT_BYTES = 12 * 4 * Float.BYTES;
     private static final int BATCH_SIZE = 64;

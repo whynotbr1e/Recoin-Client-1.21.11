@@ -30,7 +30,7 @@ import java.util.OptionalInt;
 
 public final class HandMaskSmoothingPipeline {
     private static final Identifier PIPELINE_ID = Identifier.of("recoin", "pipeline/hand_mask_smoothing");
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_hand_mask_smoothing");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_hand_mask_smoothing");
     private static final int BUFFER_SIZE = 16;
 
     private static final Vector4f COLOR_MODULATOR = new Vector4f(1F, 1F, 1F, 1F);

@@ -30,7 +30,7 @@ public class SaturationComponent extends AbstractComponent {
         float clampedX = X + (W - 3.5F) * setting.getHue();
         float min = clamp((mouseX - X) / W, 0, 1);
 
-        image.setTexture("textures/hue.png").render(ShapeProperties.create(matrix, X, Y + 0.5, W, H - 1).build());
+        image.setTexture("recoin:textures/hue.png").render(ShapeProperties.create(matrix, X, Y + 0.5, W, H - 1).build());
 
         rectangle.render(ShapeProperties.create(matrix, clampedX, Y + 0.25F, 3.5F, 3.5F)
                 .round(1.75F).thickness(1.0F).outlineColor(0xFF000000).color(0xFFFFFFFF).build());

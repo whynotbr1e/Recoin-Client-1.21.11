@@ -139,7 +139,7 @@ public final class Class_5bf681bc {
 
    public String 方崆() {
 
-         return this.字憊;
+         return WardenFlyText.status(this.字憊);
 
    }
 

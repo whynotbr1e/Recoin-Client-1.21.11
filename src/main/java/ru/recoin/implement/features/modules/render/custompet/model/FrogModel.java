@@ -6,9 +6,9 @@ import ru.recoin.implement.features.modules.render.custompet.entity.CustomPetEnt
 
 public final class FrogModel
 extends GeoModel<CustomPetEntity> {
-    private static final Identifier MODEL = Identifier.of((String)"minecraft", (String)"frog/custom_pet");
-    private static final Identifier ANIMATIONS = Identifier.of((String)"minecraft", (String)"frog/custom_pet");
-    private static final Identifier TEXTURE = Identifier.of((String)"minecraft", (String)"textures/entity/frog/custom_pet.png");
+    private static final Identifier MODEL = Identifier.of((String)"recoin", (String)"frog/custom_pet");
+    private static final Identifier ANIMATIONS = Identifier.of((String)"recoin", (String)"frog/custom_pet");
+    private static final Identifier TEXTURE = Identifier.of((String)"recoin", (String)"textures/entity/frog/custom_pet.png");
 
     @Override
     public Identifier getTextureResource(GeoRenderState geoRenderState) {

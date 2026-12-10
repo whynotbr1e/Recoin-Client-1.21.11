@@ -28,8 +28,8 @@ public final class MaskCoveragePipeline implements AutoCloseable {
     private static RenderPipeline pipeline(boolean red) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
                 .withLocation(Identifier.of("recoin", "pipeline/mask_coverage_" + (red ? "red" : "alpha")))
-                .withVertexShader(Identifier.of("minecraft", "core/recoin_shader_esp_glow"))
-                .withFragmentShader(Identifier.of("minecraft", "core/recoin_shader_esp_coverage"))
+                .withVertexShader(Identifier.of("recoin", "core/recoin_shader_esp_glow"))
+                .withFragmentShader(Identifier.of("recoin", "core/recoin_shader_esp_coverage"))
                 .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                 .withSampler("MaskSampler")
                 .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)

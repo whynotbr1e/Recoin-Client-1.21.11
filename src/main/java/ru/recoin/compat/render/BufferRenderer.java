@@ -164,7 +164,7 @@ public final class BufferRenderer {
                 .withDepthWrite(depthWrite)
                 .withCull(false);
         if (previewGlow) {
-            builder.withFragmentShader(Identifier.of("minecraft", "core/recoin_avatar_glow"))
+            builder.withFragmentShader(Identifier.of("recoin", "core/recoin_avatar_glow"))
                     .withBlend(PREVIEW_ADDITIVE);
             if (textured) builder.withShaderDefine("TEXTURED");
         }

@@ -10,8 +10,8 @@ import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.Fx3D;
 
 public final class CardsTargetESP extends TargetFx {
-    private static final Identifier FRONT = Identifier.of("minecraft", "textures/fx/fx_card_front.png");
-    private static final Identifier BACK = Identifier.of("minecraft", "textures/fx/fx_card_back.png");
+    private static final Identifier FRONT = Identifier.of("recoin", "textures/fx/fx_card_front.png");
+    private static final Identifier BACK = Identifier.of("recoin", "textures/fx/fx_card_back.png");
     private static final int COUNT = 8;
     private static final float CARD_W = 0.28F;
     private static final float CARD_H = 0.4F;

@@ -7,7 +7,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Identifier;
 
 public final class MainMenuBackgroundPipeline {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_menu_background");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_menu_background");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/menu_background"))

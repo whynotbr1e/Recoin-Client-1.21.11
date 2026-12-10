@@ -165,24 +165,31 @@ public class MenuScreen extends Screen implements QuickImports {
                 Render2DUtil.setRenderAlpha(guiAlpha);
                 ItemGuiAlpha.render(guiAlpha, () -> {
                     components.forEach(component -> component.render(context, guiMouseX, guiMouseY, delta));
-                    Render2DUtil.onRender(context);
-                    context.drawDeferredElements();
-                    FontRenderer.flushQueuedText(context);
-                    ru.recoin.common.util.render.GuiRenderFlusher.flush();
-
-                    if (dropdownMenuComponent.renderProfileSettingsOverlay(context, guiMouseX, guiMouseY)) {
+                    boolean overlayVisible = dropdownMenuComponent.hasProfileSettingsOverlay();
+                    boolean windowsVisible = !windowManager.getWindows().isEmpty();
+                    boolean pressVisible = pressedAt != 0L && (System.nanoTime() - pressedAt) < 180_000_000L;
+                    if (overlayVisible || windowsVisible || pressVisible) {
                         Render2DUtil.onRender(context);
                         context.drawDeferredElements();
                         FontRenderer.flushQueuedText(context);
                         ru.recoin.common.util.render.GuiRenderFlusher.flush();
                     }
 
-                    windowManager.render(context, guiMouseX, guiMouseY, delta);
-                    drawPress(context);
-                    Render2DUtil.onRender(context);
-                    context.drawDeferredElements();
-                    FontRenderer.flushQueuedText(context);
-                    ru.recoin.common.util.render.GuiRenderFlusher.flush();
+                    if (overlayVisible && dropdownMenuComponent.renderProfileSettingsOverlay(context, guiMouseX, guiMouseY)) {
+                        if (windowsVisible || pressVisible) {
+                            Render2DUtil.onRender(context);
+                            context.drawDeferredElements();
+                            FontRenderer.flushQueuedText(context);
+                            ru.recoin.common.util.render.GuiRenderFlusher.flush();
+                        }
+                    }
+
+                    if (windowsVisible) {
+                        windowManager.render(context, guiMouseX, guiMouseY, delta);
+                    }
+                    if (pressVisible) {
+                        drawPress(context);
+                    }
                     Render2DUtil.onRender(context);
                     context.drawDeferredElements();
                     FontRenderer.flushQueuedText(context);

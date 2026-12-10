@@ -27,16 +27,12 @@ public class MacroFile extends ClientFile {
 
     @Override
     public void saveToFile(File path) throws FileSaveException {
-        Gson gson = new GsonBuilder().setPrettyPrinting().create();
-        File file = new File(path, getName() + ".json");
+        writeJsonSnapshot(path, new java.util.ArrayList<>(macroRepository.macroList));
+    }
 
-        try {
-            SafeFile.write(file, writer -> {
-                gson.toJson(macroRepository.macroList, writer);
-            });
-        } catch (JsonIOException | IOException e) {
-            throw new FileSaveException(String.format("Failed to save %s to file", getName()), e);
-        }
+    @Override
+    public Runnable prepareSave(File path) {
+        return prepareJsonSave(path, new java.util.ArrayList<>(macroRepository.macroList));
     }
 
     @Override

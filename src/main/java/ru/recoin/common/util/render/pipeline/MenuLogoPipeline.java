@@ -24,7 +24,7 @@ import ru.recoin.mixins.DrawContextAccessor;
 
 public final class MenuLogoPipeline {
     private static final Identifier SANTA_HAT = Identifier.of("recoin", "textures/menu/santa_hat.png");
-    private static final Identifier TEXTURE = Identifier.of("minecraft", "textures/gui/menu_logo_distance.png");
+    private static final Identifier TEXTURE = Identifier.of("recoin", "textures/gui/menu_logo_distance.png");
     private static final float TEXTURE_LOGO_WIDTH = 1024.0F;
     private static final float TEXTURE_LOGO_HEIGHT = 517.0F;
     private static final float TEXTURE_PADDING = 128.0F;
@@ -34,8 +34,8 @@ public final class MenuLogoPipeline {
     private static RenderPipeline createPipeline(boolean glow) {
         var builder = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(Identifier.of("recoin", glow ? "pipeline/menu_logo_glow" : "pipeline/menu_logo"))
-                    .withVertexShader(Identifier.of("minecraft", "core/recoin_menu_glow"))
-                    .withFragmentShader(Identifier.of("minecraft", "core/recoin_menu_logo"))
+                    .withVertexShader(Identifier.of("recoin", "core/recoin_menu_glow"))
+                    .withFragmentShader(Identifier.of("recoin", "core/recoin_menu_logo"))
                     .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, VertexFormat.DrawMode.QUADS)
                     .withSampler("Sampler0")
                     .withBlend(glow ? new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE) : BlendFunction.TRANSLUCENT)

@@ -27,7 +27,7 @@ import java.util.OptionalInt;
 public class HandEffectPipeline {
     private static final long TIME_WRAP_NANOS = 180_000_000_000L;
     private static final Identifier PIPELINE_ID = Identifier.of("recoin", "pipeline/hand_effect");
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_hand_effect");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_hand_effect");
     private static final int BUFFER_SIZE = 64;
 
     private static final Vector4f COLOR_MODULATOR = new Vector4f(1f, 1f, 1f, 1f);

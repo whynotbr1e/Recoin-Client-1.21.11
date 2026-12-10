@@ -108,7 +108,9 @@ public final class Class_7dcb96cd {
             }
          }
       } else {
-         this.字愧 = "Инвентарь занят другим окном; выход через /hub отменён";
+         this.字愧 = WardenFlyText.tr(
+            "Инвентарь занят другим окном; выход через /hub отменён",
+            "Inventory busy with another screen; /hub leave cancelled");
       }
    }
 
@@ -146,7 +148,7 @@ public final class Class_7dcb96cd {
 
    public static boolean 方峜(MinecraftClient var0) {
 
-         return ((ru.recoin.mixins.wardentest.WardenTestClientPlayerEntityAccessor)var0.player).nightix$lastSentPitch() >= 80.0F;
+         return ((ru.recoin.mixins.wardentest.WardenTestClientPlayerEntityAccessor)var0.player).warden$lastSentPitch() >= 80.0F;
 
    }
 
@@ -202,7 +204,9 @@ public final class Class_7dcb96cd {
 
             return false;
          } else {
-            this.字愧 = "Сервер не подтвердил выход через /hub";
+            this.字愧 = WardenFlyText.tr(
+               "Сервер не подтвердил выход через /hub",
+               "Server did not confirm /hub leave");
             return false;
          }
       }
@@ -280,7 +284,9 @@ public final class Class_7dcb96cd {
                      return Class_0013925c.waiting;
                   }
 
-                  this.字愧 = "Не удалось подобрать оставшиеся ресурсы на точке дома";
+                  this.字愧 = WardenFlyText.tr(
+                     "Не удалось подобрать оставшиеся ресурсы на точке дома",
+                     "Failed to pick up remaining items at home point");
                   return Class_0013925c.failed;
                } else {
                   this.方岣();

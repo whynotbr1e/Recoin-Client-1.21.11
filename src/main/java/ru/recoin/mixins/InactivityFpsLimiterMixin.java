@@ -1,6 +1,8 @@
 package ru.recoin.mixins;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.SplashOverlay;
+import net.minecraft.client.gui.screen.world.LevelLoadingScreen;
 import net.minecraft.client.option.InactivityFpsLimiter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,8 +19,10 @@ public abstract class InactivityFpsLimiterMixin {
     private void recoin$useConfiguredFpsInMainMenu(CallbackInfoReturnable<Integer> cir) {
         MinecraftClient client = MinecraftClient.getInstance();
         InactivityFpsLimiter limiter = (InactivityFpsLimiter) (Object) this;
-        if (RecoinMainMenuScreen.isRecoinMenu(client.currentScreen)
-                && limiter.getLimitReason() == InactivityFpsLimiter.LimitReason.OUT_OF_LEVEL_MENU) {
+        if (limiter.getLimitReason() == InactivityFpsLimiter.LimitReason.OUT_OF_LEVEL_MENU
+                && (RecoinMainMenuScreen.isRecoinMenu(client.currentScreen)
+                || client.getOverlay() instanceof SplashOverlay
+                || client.currentScreen instanceof LevelLoadingScreen)) {
             cir.setReturnValue(client.options.getMaxFps().getValue());
         }
     }

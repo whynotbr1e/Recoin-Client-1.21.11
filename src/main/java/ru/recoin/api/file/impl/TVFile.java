@@ -26,14 +26,12 @@ public class TVFile extends ClientFile {
 
     @Override
     public void saveToFile(File path) throws FileSaveException {
-        Gson gson = new GsonBuilder().setPrettyPrinting().create();
-        File file = new File(path, getName() + ".json");
+        writeJsonSnapshot(path, new ArrayList<>(TVRepository.screens));
+    }
 
-        try (FileWriter writer = new FileWriter(file, StandardCharsets.UTF_8)) {
-            gson.toJson(new ArrayList<>(TVRepository.screens), writer);
-        } catch (JsonIOException | IOException e) {
-            throw new FileSaveException(String.format("Failed to save %s to file", getName()), e);
-        }
+    @Override
+    public Runnable prepareSave(File path) {
+        return prepareJsonSave(path, new ArrayList<>(TVRepository.screens));
     }
 
     @Override

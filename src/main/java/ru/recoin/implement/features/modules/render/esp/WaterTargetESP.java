@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class WaterTargetESP extends TargetFx {
-    private static final Identifier RING = Identifier.of("minecraft", "textures/circle_bold.png");
+    private static final Identifier RING = Identifier.of("recoin", "textures/circle_bold.png");
     private static final int STREAMS = 3;
     private static final int PER_STREAM = 30;
     private final List<Drop> drops = new ArrayList<>();

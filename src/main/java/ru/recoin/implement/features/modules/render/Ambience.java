@@ -36,10 +36,10 @@ import java.util.Random;
 import java.util.UUID;
 
 public final class Ambience extends Module {
-    private static final Identifier FOOTPRINT = Identifier.of("minecraft", "textures/fx/fx_footprint.png");
-    private static final Identifier MOON_BLUE = Identifier.of("minecraft", "textures/fx/fx_moon_blue.png");
-    private static final Identifier MOON_RED = Identifier.of("minecraft", "textures/fx/fx_moon_red.png");
-    private static final Identifier CLOUD = Identifier.of("minecraft", "textures/fx/fx_cloud.png");
+    private static final Identifier FOOTPRINT = Identifier.of("recoin", "textures/fx/fx_footprint.png");
+    private static final Identifier MOON_BLUE = Identifier.of("recoin", "textures/fx/fx_moon_blue.png");
+    private static final Identifier MOON_RED = Identifier.of("recoin", "textures/fx/fx_moon_red.png");
+    private static final Identifier CLOUD = Identifier.of("recoin", "textures/fx/fx_cloud.png");
 
     public final BooleanSetting fireflies = new BooleanSetting("Светлячки", "Ночью над травой роятся мерцающие огоньки").setValue(true);
     public final BooleanSetting splashes = new BooleanSetting("Брызги при ходьбе", "Брызги из-под ног в воде и под дождём").setValue(true);

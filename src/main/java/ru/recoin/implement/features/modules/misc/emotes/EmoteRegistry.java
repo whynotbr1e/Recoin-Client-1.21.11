@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 public final class EmoteRegistry {
-    private static final String ROOT = "/assets/minecraft/emotes/";
+    private static final String ROOT = "/assets/recoin/emotes/";
     private static final List<String> BUILT_IN = List.of(
             "backflip", "clap", "club_penguin_dance", "crying", "here", "kazotsky_kick",
             "palm", "point", "roblox_potion_dance", "twerk", "waving"
@@ -74,7 +74,7 @@ public final class EmoteRegistry {
             Collection<Animation> animations = UniversalAnimLoader.loadAnimations(stream).values();
             if (animations.isEmpty()) return null;
             Animation animation = animations.iterator().next();
-            return new Emote(id, name(animation, id), Identifier.of("minecraft", "emotes/" + id + ".png"), animation);
+            return new Emote(id, name(animation, id), Identifier.of("recoin", "emotes/" + id + ".png"), animation);
         } catch (Exception exception) {
             LoggerUtil.error("Unable to load emote " + id, exception);
             return null;

@@ -217,7 +217,7 @@ public final class Class_f53982dd {
 
    public String 方岔() {
 
-         return this.字愜;
+         return WardenFlyText.status(this.字愜);
 
    }
 

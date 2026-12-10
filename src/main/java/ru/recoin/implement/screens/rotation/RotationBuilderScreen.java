@@ -58,6 +58,10 @@ public final class RotationBuilderScreen extends Screen implements QuickImports 
 
     private final Screen parent;
     private final List<Setting> settings;
+    private String cachedCaption = "";
+    private float cachedCaptionWidth = -1.0F;
+    private String cachedCaptionFirst = "";
+    private String cachedCaptionSecond = "";
     private final List<Hit> hits = new ArrayList<>();
     private final long openedAt = System.currentTimeMillis();
     private float scale = 1.0F;
@@ -293,17 +297,23 @@ public final class RotationBuilderScreen extends Screen implements QuickImports 
         MenuStyle.outline(matrix, px(bx) - ring, py(by) - ring, ring * 2.0F, ring * 2.0F, ring, 2.0F * K, MenuStyle.accent());
         String caption = live ? MenuKit.tr("Быстро доводит прицел, немного дрожит и перебирает точки на цели.", "Quickly snaps to target, adds slight jitter and cycles aim points.")
                 : "";
-        FontRenderer font = Fonts.getSize(14, Fonts.Type.INTER_SEMI);
         float maxWidth = 480.0F * K;
-        String first = "";
-        String second = "";
-        for (String word : caption.split(" ")) {
-            String candidate = first.isEmpty() ? word : first + " " + word;
-            if (second.isEmpty() && font.getStringWidth(candidate) <= maxWidth) first = candidate;
-            else second = second.isEmpty() ? word : second + " " + word;
+        if (!caption.equals(cachedCaption) || cachedCaptionWidth != maxWidth) {
+            FontRenderer font = Fonts.getSize(14, Fonts.Type.INTER_SEMI);
+            String first = "";
+            String second = "";
+            for (String word : caption.split(" ")) {
+                String candidate = first.isEmpty() ? word : first + " " + word;
+                if (second.isEmpty() && font.getStringWidth(candidate) <= maxWidth) first = candidate;
+                else second = second.isEmpty() ? word : second + " " + word;
+            }
+            cachedCaption = caption;
+            cachedCaptionWidth = maxWidth;
+            cachedCaptionFirst = first;
+            cachedCaptionSecond = second;
         }
-        label(matrix, first, gx + 18.0F, gy + 340.0F, 14, false, SOFT);
-        if (!second.isEmpty()) label(matrix, second, gx + 18.0F, gy + 359.0F, 14, false, SOFT);
+        label(matrix, cachedCaptionFirst, gx + 18.0F, gy + 340.0F, 14, false, SOFT);
+        if (!cachedCaptionSecond.isEmpty()) label(matrix, cachedCaptionSecond, gx + 18.0F, gy + 359.0F, 14, false, SOFT);
     }
 
     private void figure(MatrixStack matrix, float cx, float y, float k) {

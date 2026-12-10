@@ -25,7 +25,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
 public final class SkyShaderPipeline {
-    private static final Identifier SHADER = Identifier.of("minecraft", "core/recoin_custom_sky");
+    private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_custom_sky");
     private static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(Identifier.of("recoin", "pipeline/custom_sky"))

@@ -69,7 +69,7 @@ public final class LootProtect extends Module {
         }
 
         var playerLook = (WardenTestClientPlayerEntityAccessor) mc.player;
-        Vec3d sentLook = Vec3d.fromPolar(playerLook.nightix$lastSentPitch(), playerLook.nightix$lastSentYaw());
+        Vec3d sentLook = Vec3d.fromPolar(playerLook.warden$lastSentPitch(), playerLook.warden$lastSentYaw());
         BlockHitResult hit = raycast(eye, eye.add(sentLook.multiply(range)));
         if (hitsFire(hit, pendingFire)) {
             if (mc.interactionManager.attackBlock(pendingFire, hit.getSide())) mc.player.swingHand(Hand.MAIN_HAND);

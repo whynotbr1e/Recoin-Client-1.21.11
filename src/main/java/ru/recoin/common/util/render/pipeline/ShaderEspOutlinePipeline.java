@@ -16,7 +16,7 @@ public final class ShaderEspOutlinePipeline {
     private static RenderPipeline create(boolean cull) {
         return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.RENDERTYPE_OUTLINE_SNIPPET)
                 .withLocation(Identifier.of("recoin", "pipeline/shader_esp_outline_" + (cull ? "cull" : "no_cull")))
-                .withFragmentShader(Identifier.of("minecraft", "core/recoin_shader_esp_outline"))
+                .withFragmentShader(Identifier.of("recoin", "core/recoin_shader_esp_outline"))
                 .withCull(cull).build());
     }
 

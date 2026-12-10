@@ -24,7 +24,7 @@ public class SodiumOptions implements ConfigEntryPoint {
 				.setTooltip(Text.translatable("zakoopt.screen.open.tooltip"))
 				.setScreenConsumer(screen -> UpdateUi.setScreen(new ZakoOptScreen(screen)));
 		var mod = builder.registerOwnModOptions();
-		Identifier icon = Identifier.of("minecraft", "zakoopt_icon.png");
+		Identifier icon = Identifier.of("recoin", "zakoopt_icon.png");
 		try {
 			mod.setNonTintedIcon(icon);
 		} catch (NoSuchMethodError e) {
