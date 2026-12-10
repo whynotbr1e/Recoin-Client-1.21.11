@@ -32,26 +32,16 @@ import net.minecraft.network.listener.ServerLoginPacketListener;
 import net.minecraft.network.listener.ServerPlayPacketListener;
 import net.minecraft.network.listener.ServerQueryPacketListener;
 import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.common.ClientOptionsC2SPacket;
-import net.minecraft.network.packet.c2s.common.CommonPongC2SPacket;
-import net.minecraft.network.packet.c2s.common.CookieResponseC2SPacket;
-import net.minecraft.network.packet.c2s.common.CustomPayloadC2SPacket;
-import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
-import net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket;
 import net.minecraft.network.packet.c2s.config.ReadyC2SPacket;
 import net.minecraft.network.packet.c2s.handshake.ConnectionIntent;
 import net.minecraft.network.packet.c2s.handshake.HandshakeC2SPacket;
 import net.minecraft.network.packet.c2s.login.EnterConfigurationC2SPacket;
 import net.minecraft.network.packet.c2s.login.LoginHelloC2SPacket;
-import net.minecraft.network.packet.c2s.play.AcknowledgeChunksC2SPacket;
+import net.minecraft.network.packet.c2s.play.AcknowledgeReconfigurationC2SPacket;
 import net.minecraft.network.packet.c2s.play.ChatCommandSignedC2SPacket;
 import net.minecraft.network.packet.c2s.play.ChatMessageC2SPacket;
 import net.minecraft.network.packet.c2s.play.CommandExecutionC2SPacket;
-import net.minecraft.network.packet.c2s.play.MessageAcknowledgmentC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerLoadedC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerSessionC2SPacket;
-import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
 import net.minecraft.network.packet.c2s.play.TeleportConfirmC2SPacket;
 import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
 import net.minecraft.network.packet.c2s.query.QueryPingC2SPacket;
@@ -152,6 +142,17 @@ public final class SharedSession {
     private static Vec3d friendPos;
     private static float friendYaw, friendPitch;
     private static boolean friendOnGround;
+    private static boolean hostChangingWorld;
+    private static boolean hostPositionReady;
+    private static long worldChangeStarted;
+    private static boolean guestInConfiguration;
+    private static boolean guestConfigurationSent;
+    private static ClientPlayNetworkHandler guestConfiguredHost;
+    private static long guestSyncStarted;
+    private static int guestTeleportId = -1;
+    private static long guestTeleportSentAt;
+    private static ClientConnection upstreamConnection;
+    private static final long WORLD_CHANGE_TIMEOUT = 30_000_000_000L;
 
     private SharedSession() {
     }
@@ -182,7 +183,7 @@ public final class SharedSession {
             }).group(backend.getEventLoopGroup()).localAddress(port).bind().syncUninterruptibly();
             PortMapper.open(port, text -> MC.execute(() -> MC.inGameHud.getChatHud()
                     .addMessage(Text.literal("[Сессия] " + text).formatted(Formatting.LIGHT_PURPLE))));
-            return "Общая сессия запущена. В локальной сети: " + addresses() + ":" + port + ". Пробрасываю порт для интернета...";
+            return "Общая сессия запущена. " + connectionAddresses() + ". Пробрасываю порт для интернета...";
         } catch (Exception error) {
             server = null;
             return "Не удалось открыть порт " + port + ": " + error.getMessage();
@@ -219,11 +220,12 @@ public final class SharedSession {
     public static String status() {
         if (server == null) return "Общая сессия выключена";
         String who = friend == null ? "никто не подключён" : live ? (friendControls ? "управляет друг" : "друг смотрит") : "друг подключается";
-        return "Сессия на порту " + port + ": " + who + ". В локальной сети: " + addresses() + ":" + port + ". Интернет: " + PortMapper.state();
+        return "Сессия на порту " + port + ": " + who + ". " + connectionAddresses() + ". Интернет: " + PortMapper.state();
     }
 
     public static String take() {
         friendControls = false;
+        friendPos = null;
         return "Управление у хоста";
     }
 
@@ -248,20 +250,53 @@ public final class SharedSession {
         }
     }
 
+    /** Runs before vanilla can send protocol acknowledgements or replace the player. */
+    public static void beforeApplied(Packet<?> packet, PacketListener listener) {
+        if (!(listener instanceof ClientPlayNetworkHandler handler)) return;
+        if (handler != MC.getNetworkHandler() && handler.getConnection() != upstreamConnection) return;
+        if (packet instanceof EnterReconfigurationS2CPacket || packet instanceof ServerTransferS2CPacket) {
+            hostChangingWorld = true;
+            worldChangeStarted = System.nanoTime();
+            hostPositionReady = false;
+            friendPos = null;
+            gameJoin = null;
+            respawn = null;
+            commandTree = null;
+            beginGuestReconfiguration();
+        } else if (packet instanceof GameJoinS2CPacket || packet instanceof PlayerRespawnS2CPacket
+                || packet instanceof PlayerPositionLookS2CPacket) {
+            hostPositionReady = false;
+            friendPos = null;
+        }
+    }
+
     public static void onApplied(Packet<?> packet, PacketListener listener) {
-        if (!(listener instanceof ClientPlayNetworkHandler)) return;
+        if (!(listener instanceof ClientPlayNetworkHandler handler)) return;
+        if (handler != MC.getNetworkHandler() && handler.getConnection() != upstreamConnection) return;
         if (packet instanceof GameJoinS2CPacket join) {
+            upstreamConnection = handler.getConnection();
+            hostPositionReady = false;
+            friendPos = null;
+            if (live) beginGuestReconfiguration();
             gameJoin = join;
             respawn = null;
+            commandTree = null;
+            hostChangingWorld = false;
         } else if (packet instanceof PlayerRespawnS2CPacket spawn) {
             respawn = spawn;
+            friendPos = null;
+        } else if (packet instanceof PlayerPositionLookS2CPacket) {
+            hostPositionReady = true;
+            friendPos = null;
+            trySendGuestConfiguration();
+            if (friend != null && live) synchronizeGuestPosition();
+            return;
         } else if (packet instanceof CommandTreeS2CPacket tree) {
             commandTree = tree;
         }
         ClientConnection target = friend;
         if (target == null || !live) return;
         if (packet instanceof EnterReconfigurationS2CPacket || packet instanceof ServerTransferS2CPacket) {
-            kickFriend("Сервер переподключил хоста");
             return;
         }
         if (packet instanceof DisconnectS2CPacket || packet instanceof CommonPingS2CPacket || packet instanceof KeepAliveS2CPacket) return;
@@ -279,9 +314,17 @@ public final class SharedSession {
     }
 
     public static boolean blockHostPacket(ClientConnection connection, Packet<?> packet) {
-        if (!friendControls || FORWARDING.get() || friend == null || !live) return false;
+        if (!acceptsGuestInput() || FORWARDING.get()) return false;
         ClientPlayNetworkHandler handler = MC.getNetworkHandler();
-        return handler != null && connection == handler.getConnection() && gameplay(packet);
+        return handler != null && connection == handler.getConnection() && SharedSessionPackets.isPlayerInput(packet);
+    }
+
+    public static boolean changingWorld() {
+        return hostChangingWorld;
+    }
+
+    private static boolean acceptsGuestInput() {
+        return friendControls && live && friend != null && hostPositionReady && !hostChangingWorld && guestTeleportId == -1;
     }
 
     public static void tick() {
@@ -291,15 +334,31 @@ public final class SharedSession {
             onFriendGone();
             return;
         }
-        if (live && MC.getNetworkHandler() == null) {
+        if (hostChangingWorld && System.nanoTime() - worldChangeStarted >= WORLD_CHANGE_TIMEOUT) {
+            hostChangingWorld = false;
+            kickFriend("Сервер слишком долго переключает мир. Подключись к сессии снова");
+            return;
+        }
+        if (!hostChangingWorld && live && MC.getNetworkHandler() == null) {
             kickFriend("Хост вышел с сервера");
             return;
         }
         target.tick();
-        if (++ticks % 20 == 0) target.send(new KeepAliveS2CPacket(++keepAliveId), null, true);
+        if (!live && System.nanoTime() - guestSyncStarted > WORLD_CHANGE_TIMEOUT * 2) {
+            kickFriend("Второй клиент слишком долго подключается к миру");
+            return;
+        }
+        if (++ticks % 20 == 0 && (live || guestInConfiguration || guestConfigurationSent)) {
+            target.send(new KeepAliveS2CPacket(++keepAliveId), null, true);
+        }
+        trySendGuestConfiguration();
         ClientPlayerEntity player = MC.player;
-        if (!live || player == null) return;
-        if (friendControls) {
+        if (!live || player == null || hostChangingWorld || !hostPositionReady) return;
+        if (guestTeleportId != -1) {
+            if (System.nanoTime() - guestTeleportSentAt > WORLD_CHANGE_TIMEOUT) kickFriend("Второй клиент не подтвердил загрузку позиции");
+            return;
+        }
+        if (acceptsGuestInput()) {
             if (friendPos != null) {
                 player.setPosition(friendPos);
                 player.setVelocity(Vec3d.ZERO);
@@ -308,8 +367,7 @@ public final class SharedSession {
                 player.setPitch(friendPitch);
             }
         } else {
-            target.send(PlayerPositionLookS2CPacket.of(nextTeleport(),
-                    new EntityPosition(player.getEntityPos(), Vec3d.ZERO, player.getYaw(), player.getPitch()), Collections.emptySet()), null, true);
+            synchronizeGuestPosition();
             int slot = player.getInventory().getSelectedSlot();
             if (slot != lastHostSlot) {
                 lastHostSlot = slot;
@@ -367,26 +425,96 @@ public final class SharedSession {
             friend = connection;
             live = false;
             friendControls = false;
+            guestInConfiguration = false;
+            guestConfigurationSent = false;
+            guestConfiguredHost = null;
+            guestSyncStarted = System.nanoTime();
+            guestTeleportId = -1;
             connection.send(new LoginSuccessS2CPacket(MC.getGameProfile()));
         } else if (packet instanceof EnterConfigurationC2SPacket) {
             connection.transitionOutbound(ConfigurationStates.S2C);
             connection.transitionInbound(ConfigurationStates.C2S, listener(ServerConfigurationPacketListener.class, connection, config -> onConfig(connection, config)));
-            for (Packet<?> recorded : CONFIG) connection.send(recorded, null, false);
-            connection.send(ReadyS2CPacket.INSTANCE, null, true);
+            MC.execute(() -> {
+                if (connection != friend) return;
+                guestInConfiguration = true;
+                trySendGuestConfiguration();
+            });
         }
+    }
+
+    private static void beginGuestReconfiguration() {
+        ClientConnection connection = friend;
+        friendPos = null;
+        guestTeleportId = -1;
+        if (connection == null || !live) return;
+        live = false;
+        guestInConfiguration = false;
+        guestConfigurationSent = false;
+        guestConfiguredHost = null;
+        guestSyncStarted = System.nanoTime();
+        GUEST_BOSS_BARS.clear();
+        connection.send(EnterReconfigurationS2CPacket.INSTANCE, null, true);
+        connection.transitionOutbound(ConfigurationStates.S2C);
+    }
+
+    private static void trySendGuestConfiguration() {
+        ClientConnection connection = friend;
+        if (connection == null || !connection.isOpen() || !guestInConfiguration || guestConfigurationSent
+                || hostChangingWorld || !hostPositionReady || gameJoin == null || MC.getNetworkHandler() == null) return;
+        guestConfiguredHost = MC.getNetworkHandler();
+        for (Packet<?> recorded : CONFIG) connection.send(recorded, null, false);
+        guestConfigurationSent = true;
+        connection.send(ReadyS2CPacket.INSTANCE, null, true);
     }
 
     private static void onConfig(ClientConnection connection, Packet<?> packet) {
         if (!(packet instanceof ReadyC2SPacket)) return;
-        ClientPlayNetworkHandler handler = MC.getNetworkHandler();
-        if (handler == null) {
-            connection.disconnect(Text.literal("Хост не на сервере"));
-            return;
-        }
+        MC.execute(() -> finishGuestConfiguration(connection));
+    }
+
+    private static void finishGuestConfiguration(ClientConnection connection) {
+        if (connection != friend || !guestConfigurationSent) return;
+        ClientPlayNetworkHandler handler = guestConfiguredHost;
+        if (handler == null) return;
         connection.transitionOutbound(PlayStateFactories.S2C.bind(RegistryByteBuf.makeFactory(handler.getRegistryManager())));
         connection.transitionInbound(PlayStateFactories.C2S.bind(RegistryByteBuf.makeFactory(handler.getRegistryManager()), () -> false),
-                listener(ServerPlayPacketListener.class, connection, play -> MC.execute(() -> onFriendPacket(play))));
-        MC.execute(() -> sendSnapshot(connection));
+                listener(ServerPlayPacketListener.class, connection, play -> onGuestPlayPacket(connection, play)));
+        guestInConfiguration = false;
+        guestConfigurationSent = false;
+        guestConfiguredHost = null;
+        if (hostChangingWorld || handler != MC.getNetworkHandler() || !hostPositionReady) {
+            // Finish the acknowledged protocol round before starting the next one.
+            live = true;
+            beginGuestReconfiguration();
+            return;
+        }
+        sendSnapshot(connection);
+    }
+
+    private static void onGuestPlayPacket(ClientConnection connection, Packet<?> packet) {
+        if (packet instanceof AcknowledgeReconfigurationC2SPacket) {
+            connection.transitionInbound(ConfigurationStates.C2S,
+                    listener(ServerConfigurationPacketListener.class, connection, config -> onConfig(connection, config)));
+            MC.execute(() -> {
+                if (connection != friend) return;
+                guestInConfiguration = true;
+                trySendGuestConfiguration();
+            });
+            return;
+        }
+        MC.execute(() -> {
+            if (connection == friend) onFriendPacket(packet);
+        });
+    }
+
+    private static void synchronizeGuestPosition() {
+        if (friend == null || MC.player == null) return;
+        friendPos = null;
+        guestTeleportId = nextTeleport();
+        guestTeleportSentAt = System.nanoTime();
+        friend.send(PlayerPositionLookS2CPacket.of(guestTeleportId,
+                new EntityPosition(MC.player.getEntityPos(), Vec3d.ZERO, MC.player.getYaw(), MC.player.getPitch()),
+                Collections.emptySet()), null, true);
     }
 
     private static void sendSnapshot(ClientConnection connection) {
@@ -450,7 +578,7 @@ public final class SharedSession {
         if (self != null && !self.isEmpty()) out.accept(new EntityTrackerUpdateS2CPacket(player.getId(), self));
         for (StatusEffectInstance effect : player.getStatusEffects()) out.accept(new EntityStatusEffectS2CPacket(player.getId(), effect, false));
         out.accept(new InventoryS2CPacket(0, player.playerScreenHandler.getRevision(), player.playerScreenHandler.getStacks(), player.playerScreenHandler.getCursorStack()));
-        out.accept(PlayerPositionLookS2CPacket.of(nextTeleport(), new EntityPosition(player.getEntityPos(), Vec3d.ZERO, player.getYaw(), player.getPitch()), Collections.emptySet()));
+        synchronizeGuestPosition();
         out.accept(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.INITIAL_CHUNKS_COMING, 0.0F));
         connection.send(new KeepAliveS2CPacket(++keepAliveId), null, true);
         live = true;
@@ -473,17 +601,19 @@ public final class SharedSession {
     }
 
     private static void onFriendPacket(Packet<?> packet) {
-        if (!guestInputAllowed) return;
+        if (packet instanceof TeleportConfirmC2SPacket confirm) {
+            if (confirm.getTeleportId() == guestTeleportId) guestTeleportId = -1;
+            return;
+        }
+        if (!guestInputAllowed || !live || hostChangingWorld || !hostPositionReady || guestTeleportId != -1) return;
         ClientPlayNetworkHandler handler = MC.getNetworkHandler();
         if (handler == null || friend == null) return;
         if (packet instanceof ChatMessageC2SPacket chat) {
             String message = chat.chatMessage();
             if (message.equalsIgnoreCase("!take")) {
-                friendControls = true;
-                notifyBoth("Управление у друга");
+                notifyBoth(give());
             } else if (message.equalsIgnoreCase("!give") || message.equalsIgnoreCase("!back")) {
-                friendControls = false;
-                notifyBoth("Управление у хоста");
+                notifyBoth(take());
             } else {
                 handler.sendChatMessage(message);
             }
@@ -497,14 +627,13 @@ public final class SharedSession {
             handler.sendChatCommand(command.command());
             return;
         }
-        if (!friendControls || !gameplay(packet)) return;
+        if (!acceptsGuestInput() || !SharedSessionPackets.isPlayerInput(packet)) return;
         if (packet instanceof PlayerMoveC2SPacket move && MC.player != null) {
             friendPos = new Vec3d(move.getX(MC.player.getX()), move.getY(MC.player.getY()), move.getZ(MC.player.getZ()));
             friendYaw = move.getYaw(MC.player.getYaw());
             friendPitch = move.getPitch(MC.player.getPitch());
             friendOnGround = move.isOnGround();
         }
-        if (packet instanceof TeleportConfirmC2SPacket confirm && confirm.getTeleportId() >= TELEPORT_BASE) return;
         if (packet instanceof UpdateSelectedSlotC2SPacket slot && MC.player != null) MC.player.getInventory().setSelectedSlot(slot.getSelectedSlot());
         FORWARDING.set(true);
         try {
@@ -512,14 +641,6 @@ public final class SharedSession {
         } finally {
             FORWARDING.set(false);
         }
-    }
-
-    private static boolean gameplay(Packet<?> packet) {
-        return !(packet instanceof KeepAliveC2SPacket || packet instanceof CommonPongC2SPacket || packet instanceof CustomPayloadC2SPacket
-                || packet instanceof ClientOptionsC2SPacket || packet instanceof ResourcePackStatusC2SPacket || packet instanceof PlayerSessionC2SPacket
-                || packet instanceof MessageAcknowledgmentC2SPacket || packet instanceof CookieResponseC2SPacket || packet instanceof PlayerLoadedC2SPacket
-                || packet instanceof ChatMessageC2SPacket || packet instanceof CommandExecutionC2SPacket || packet instanceof ChatCommandSignedC2SPacket
-                || packet instanceof RequestCommandCompletionsC2SPacket || packet instanceof AcknowledgeChunksC2SPacket);
     }
 
     private static void notifyBoth(String text) {
@@ -556,6 +677,17 @@ public final class SharedSession {
         live = false;
         friendControls = false;
         friendPos = null;
+        guestInConfiguration = false;
+        guestConfigurationSent = false;
+        guestConfiguredHost = null;
+        guestSyncStarted = 0;
+        guestTeleportId = -1;
+    }
+
+    private static String connectionAddresses() {
+        return "Из ВМ VirtualBox (режим NAT): 10.0.2.2:" + port
+                + ". На этом ПК: 127.0.0.1:" + port
+                + ". В локальной сети: " + addresses();
     }
 
     private static String addresses() {
@@ -564,12 +696,12 @@ public final class SharedSession {
             for (NetworkInterface iface : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!iface.isUp() || iface.isLoopback() || iface.isVirtual()) continue;
                 for (InetAddress address : Collections.list(iface.getInetAddresses())) {
-                    if (address instanceof Inet4Address) result.add(address.getHostAddress());
+                    if (address instanceof Inet4Address) result.add(address.getHostAddress() + ":" + port);
                 }
             }
         } catch (Exception ignored) {
         }
-        return result.isEmpty() ? "127.0.0.1" : String.join(" / ", result);
+        return result.isEmpty() ? "нет доступных адресов" : String.join(" / ", result);
     }
 
     @SuppressWarnings("unchecked")

@@ -9,6 +9,27 @@ public final class ModuleSettingLocalizer {
     private static final Dictionary DESCRIPTIONS = new Dictionary();
 
     static {
+        LABELS.addRuOnly("Режим BackTrack", "Режим работы");
+        LABELS.addRuOnly("Задержка, мс", "Время снимка, мс");
+        LABELS.addRuOnly("FunTime Packet Delay", "Задержка позиции, мс");
+        LABELS.addRuOnly("FunTime Long Hold", "Долгое удержание");
+        LABELS.addRuOnly("FunTime Hold Time", "Время удержания, с");
+        LABELS.addRuOnly("FunTime Hold Cooldown", "Пауза удержания, мс");
+        LABELS.addRuOnly("FunTime Min Range", "Мин. дистанция, блоки");
+        LABELS.addRuOnly("FunTime Max Range", "Макс. дистанция, блоки");
+        LABELS.addRuOnly("FunTime Recoil", "Пауза после толчка, мс");
+        LABELS.addRuOnly("FunTime Strict Reach", "Только в радиусе удара");
+        LABELS.addRuOnly("FunTime Only Aura Target", "Только цель автоатаки");
+        LABELS.addRuOnly("FunTime Only Retreating", "Только при отдалении");
+        LABELS.addRuOnly("FunTime Flush On Approach", "Сброс при сближении");
+        LABELS.addRuOnly("FunTime Flush On Knockback", "Сброс при отбрасывании");
+        LABELS.addRuOnly("Синхронизация с Aura", "Синхронизировать удары");
+        LABELS.addRuOnly("Дальность удара по бэктреку", "Дальность удара, блоки");
+        LABELS.addRuOnly("Показывать призрак", "Показывать рамку цели");
+        LABELS.addRuOnly("Max Damage", "Смена на максимальный урон");
+        LABELS.addEnOnly("Max Damage", "Swap To Max Damage");
+        LABELS.add("Fire under me", "Огонь под ногами");
+        LABELS.add("Fire near loot", "Огонь возле лута");
         LABELS.add("AutoCraft Batch", "Предметов за запуск");
         DESCRIPTIONS.add("Maximum number of tools per run", "Максимальное число предметов в одной партии AutoCraft");
         LABELS.add("Rotation", "Поворот");
@@ -578,6 +599,10 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Only Attack Aura", "Только с аурой");
         LABELS.add("Only My Kills", "Только мои убийства");
         LABELS.add("Outline Style", "Стиль обводки");
+        LABELS.add("Distortion strength", "Сила искажения");
+        LABELS.add("Distortion blur", "Размытие искажения");
+        OPTIONS.add("Tube", "Неоновый контур");
+        OPTIONS.add("Distortion", "Искажение");
         LABELS.add("Puddle Coverage", "Покрытие лужами");
         LABELS.add("Puddles", "Лужи");
         LABELS.add("Stain Lifetime", "Время жизни пятен");
@@ -678,6 +703,7 @@ public final class ModuleSettingLocalizer {
         LABELS.add("EmoteSlots", "Слоты эмоций");
         LABELS.add("Factor", "Множитель");
         LABELS.add("Farm Anarchy", "Анархия фарма");
+        LABELS.add("Elytra Boost", "Ускорение на элитрах");
         LABELS.add("Frame Distortion", "Искажение кадра");
         LABELS.add("Frame Width", "Ширина рамки");
         LABELS.add("FreeLook", "Свободный обзор");
@@ -1142,6 +1168,11 @@ public final class ModuleSettingLocalizer {
         OPTIONS.addEnOnly("Крылья Затмения", "Eclipse Wings");
         OPTIONS.addEnOnly("Часы Затмения", "Eclipse Watch");
         OPTIONS.addEnOnly("Дух Затмения", "Eclipse Spirit");
+        OPTIONS.addEnOnly("Клод", "Claude");
+        OPTIONS.addEnOnly("Сияние", "Glow");
+        OPTIONS.addEnOnly("Искры", "Sparks");
+        OPTIONS.addEnOnly("Ромбы", "Diamonds");
+        OPTIONS.addEnOnly("Кольца", "Rings");
         OPTIONS.addEnOnly("Леденцовый меч", "Candy Cane Sword");
         OPTIONS.addEnOnly("Ёлочная булава", "Christmas Tree Mace");
         OPTIONS.addEnOnly("Снежные крылья", "Snow Wings");

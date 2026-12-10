@@ -56,7 +56,7 @@ public final class AirStuck extends Module {
     private static final long SPOOKY_FREEZE_NANOS = 4_000_000_000L;
 
     private final SelectSetting modeSetting = new SelectSetting("Mode", "")
-            .value("Normal", "Universal", "SpookyTime Old", "HolyTime/BigCraft", "SpookyTime Test", "SpookyTime");
+            .value("Normal", "Universal", "HolyTime/BigCraft", "SpookyTime");
 
     private final SelectSetting rakejTestMode = new SelectSetting("Режим SpookyTime", "Постоянное зависание или сброс через 4.1 секунды")
             .value("Обычный", "Полубесконечный").selected("Обычный")

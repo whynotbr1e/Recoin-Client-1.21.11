@@ -48,7 +48,8 @@ public class DiscordManager {
             }
 
             JsonObject activity = new JsonObject();
-            activity.addProperty("details", "Build: 2.8 #global");
+            activity.addProperty("name", "Recoin Client");
+            activity.addProperty("details", "Build: 3.0 #global");
             activity.addProperty("state", "UID: " + UserProfile.getUidString());
 
             JsonObject timestamps = new JsonObject();

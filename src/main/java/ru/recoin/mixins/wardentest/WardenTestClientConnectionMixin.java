@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.recoin.common.util.wardentest.Class_1d497ace;
+import ru.recoin.common.util.wardentest.Class_1f7ad3e8;
 import ru.recoin.implement.features.modules.misc.WardenFly;
 import ru.recoin.implement.features.modules.player.KTLeave;
 
@@ -25,7 +26,7 @@ public abstract class WardenTestClientConnectionMixin {
       ClientPlayNetworkHandler handler = mc.getNetworkHandler();
       if (handler != null && handler.getConnection() == (Object) this) {
          mod.outgoing(mc, packet);
-         if (Class_1d497ace.字撎.方忿(handler, packet)) {
+         if (Class_1f7ad3e8.isFunTime(mc) && Class_1d497ace.字撎.方忿(handler, packet)) {
             ci.cancel();
          }
       }
@@ -38,7 +39,8 @@ public abstract class WardenTestClientConnectionMixin {
          if (mc.getNetworkHandler() == handler) {
             KTLeave.onPacket(packet);
             WardenFly mod = WardenFly.getInstance();
-            if (mod != null && mod.isState() && (mod.incoming(mc, packet) || Class_1d497ace.字撎.方忸(handler, packet))) {
+            if (mod != null && mod.isState()
+               && (mod.incoming(mc, packet) || Class_1f7ad3e8.isFunTime(mc) && Class_1d497ace.字撎.方忸(handler, packet))) {
                ci.cancel();
             }
          }

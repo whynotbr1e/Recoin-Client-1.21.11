@@ -21,6 +21,7 @@ public final class ModuleDescriptionProvider {
             case "CooldownHotbar" -> "Показывает оставшееся время перезарядки над предметами хотбара";
             case "Ambience" -> "Атмосфера мира: светлячки, брызги, следы на снегу, две луны, живые облака, падающие звёзды, божьи лучи, туман в низинах и слоу-мо при убийстве";
             case "AutoExtinguish" -> "Тушит огонь вокруг места, где рядом умер игрок, пачкой или с наводкой";
+            case "LootProtect" -> "Тушит доступный огонь под ногами и около ценных предметов на земле";
             case "AutoCart" -> "По клавише ставит рельсу и ТНТ-вагонетку и поджигает её огненным луком";
             case "AutoGApple" -> "Сам ест золотое яблоко из левой руки при низком здоровье";
             case "AutoChorus" -> "В PvP начинает есть хорус из рук или хотбара, когда соперник ест хорус в трапке";
@@ -37,7 +38,7 @@ public final class ModuleDescriptionProvider {
             case "StreamerMode" -> "Скрывает твой ник, ники друзей и номер анархии для стрима";
             case "TotemEffect" -> "При сносе тотема из игрока вылетает призрак";
             case "Attack Aura" -> "Автоматически наводится и атакует подходящие цели";
-            case "BackTrack" -> "Сохраняет прошлый хитбокс цели Aura на заданное время; синхронизация задаёт дальность удара, призрак показывает снимок";
+            case "BackTrack" -> "Сохраняет прошлую позицию цели, замедляет её модель или задерживает обновления позиции — в зависимости от выбранного режима. Рамка показывает сохранённую или реальную позицию";
             case "AimAssist" -> "Плавно помогает наводить прицел на противника";
             case "AimBot" -> "Наводит выбранным луком, арбалетом или трезубцем; Show Target отмечает точку прицела; при цели Attack Aura её коррекция главнее";
             case "AutoSwap" -> "Быстро переключает выбранные предметы через колесо свапа";
@@ -80,7 +81,7 @@ public final class ModuleDescriptionProvider {
             case "DragonFly" -> "Управляет серверной способностью полёта";
             case "FireWorkBooster" -> "Настраивает ускорение фейерверка по направлению полёта и углам";
             case "Spider" -> "Позволяет подниматься по вертикальным стенам";
-            case "AirStuck" -> "Замораживает положение игрока в воздухе; SpookyTime Old каждые 4 секунды отпускает падение на один тик";
+            case "AirStuck" -> "Фиксирует игрока в воздухе. Полубесконечный SpookyTime ненадолго возвращает движение через 4,1 секунды";
             case "GodMode" -> "На 7 секунд создаёт копию игрока, блокирует пакеты движения, способностей и ввода, отменяет серверные коррекции позиции. Затем выключается, возвращает в исходную точку и оставляет бокс копии. Для выхода из серверной рассинхронизации используй хорус";
             case "PITBIKE" -> "Питбайк в одиночном мире: физика, подвеска, заезд на блоки, wheelie; ручные передачи, спидометр и тахометр, пыль, следы шин, брызги и вид от руля с руками. После слезания остаётся";
 
@@ -95,7 +96,6 @@ public final class ModuleDescriptionProvider {
             case "KineticLyrics" -> "Слова играющей песни появляются в мире вокруг вас по 1–2 слова";
             case "MusicPulse" -> "Цвет темы, камера, сияние и рамка экрана качаются под бас системного звука";
             case "ShulkerPreview", "Shulker Preview" -> "Показывает содержимое шалкеров и мешочков в инвентаре и в мире";
-            case "Particles" -> "Отображает декоративные частицы в мире и при действиях";
             case "Trails" -> "Рисует визуальный след за движущимся игроком";
             case "XRay" -> "Делает обычные блоки прозрачными для поиска руд";
             case "ItemSearcher" -> "Ищет выбранный предмет в ближайших контейнерах";
@@ -169,6 +169,8 @@ public final class ModuleDescriptionProvider {
             case "AutoEnd" -> "Лутает вазы и подозрительный песок в Энде, пополняясь и разгружаясь на основной анархии";
             case "AutoWarden" -> "Автоматизирует фарм варденов на анархии";
             case "WardenFly" -> "Облетает сундуки Вардена на FunTime и относит добычу на склад";
+            case "ScanWorld" -> "Пускает светящуюся волну по миру с выбранным эффектом";
+            case "FootCubes" -> "Рисует светящиеся кубики на земле, которые разлетаются при прыжке";
             case "AutoMedka" -> "Фармит медный данж: разбивает вазы, лутает бочки без кулдауна и выгружает лут";
             case "WardenHelper" -> "Показывает таймеры сундуков в данже Вардена";
             case "AutoFarm" -> "Автоматизирует фермы яблок, культур, зелий и продажу лута";
@@ -230,6 +232,7 @@ public final class ModuleDescriptionProvider {
             case "CooldownHotbar" -> "Displays remaining cooldown timer above hotbar items";
             case "Ambience" -> "World atmosphere: fireflies, splashes, footprints, two moons, living clouds, shooting stars, god rays, valley fog and a kill slow-mo";
             case "AutoExtinguish" -> "Puts out fire around a nearby player death, in batches or with aiming";
+            case "LootProtect" -> "Puts out reachable fire around your feet and valuable dropped items";
             case "AutoCart" -> "Places a rail and TNT minecart on a key and ignites it with a flame bow";
             case "AutoGApple" -> "Eats a golden apple from the offhand when health is low";
             case "AutoChorus" -> "Eats chorus fruit from either hand or the hotbar when a PvP opponent eats it inside a trap";
@@ -288,7 +291,7 @@ public final class ModuleDescriptionProvider {
             case "DragonFly" -> "Controls server flight abilities";
             case "FireWorkBooster" -> "Adjusts firework acceleration according to flight direction and angles";
             case "Spider" -> "Allows climbing vertical walls";
-            case "AirStuck" -> "Freezes the player in mid-air; SpookyTime Old releases falling for one tick every 4 seconds";
+            case "AirStuck" -> "Holds the player in mid-air. Semi-infinite SpookyTime briefly restores movement after 4.1 seconds";
             case "GodMode" -> "For 7 seconds, creates a player copy, blocks movement, abilities and input packets, and cancels server position corrections. Then disables, returns to the starting position and leaves the copy's box. Use chorus fruit to exit server desync";
             case "PITBIKE" -> "Singleplayer pit bike with suspension, block climbing, wheelies and persistent parking; manual gears, speedometer, tachometer, dust, tire tracks, splashes and handlebar view with hands";
 
@@ -303,7 +306,6 @@ public final class ModuleDescriptionProvider {
             case "KineticLyrics" -> "Lyrics of the playing song pop up in the world around you, 1-2 words at a time";
             case "MusicPulse" -> "Theme color, camera, aurora and screen frame pulse to the bass of system audio";
             case "ShulkerPreview", "Shulker Preview" -> "Shows preview of shulker boxes and bundles in inventory and in world";
-            case "Particles" -> "Displays custom particle effects";
             case "Trails" -> "Draws trails behind moving players";
             case "XRay" -> "Makes blocks transparent to locate ores";
             case "ItemSearcher" -> "Finds specified items in nearby containers";
@@ -377,6 +379,8 @@ public final class ModuleDescriptionProvider {
             case "AutoEnd" -> "Loots End pots and suspicious sand";
             case "AutoWarden" -> "Automates Warden farming on anarchy";
             case "WardenFly" -> "Flies between Warden chests on FunTime and stores the loot";
+            case "ScanWorld" -> "Sends a glowing scan wave through the world";
+            case "FootCubes" -> "Draws glowing ground cubes that scatter when you jump";
             case "AutoMedka" -> "Farms the copper dungeon: breaks pots, loots barrels off cooldown and stores loot";
             case "WardenHelper" -> "Shows chest timers in Warden dungeon";
             case "AutoFarm" -> "Automates farms, crops, potions, and selling";

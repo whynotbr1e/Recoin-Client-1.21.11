@@ -2,6 +2,9 @@ package ru.recoin.mixins;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.network.ClientPlayerInteractionManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -172,13 +175,19 @@ public class ClientPlayerInteractionManagerMixin {
     }
 
     @Inject(method = "breakBlock", at = @At(value = "RETURN"))
-    private void injectBreakBlock(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
-        EventManager.callEvent(new BreakBlockEvent(pos));
+    private void injectBreakBlock(BlockPos pos, CallbackInfoReturnable<Boolean> cir,
+                                  @Share("recoin$previousBlockState") LocalRef<BlockState> previous) {
+        EventManager.callEvent(new BreakBlockEvent(pos, previous.get(), cir.getReturnValueZ()));
     }
 
     @Inject(method = "breakBlock", at = @At("HEAD"), cancellable = true)
-    private void recoin$protectBaseAssistantPickaxe(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    private void recoin$protectBaseAssistantPickaxe(BlockPos pos, CallbackInfoReturnable<Boolean> cir,
+                                                  @Share("recoin$previousBlockState") LocalRef<BlockState> previous) {
         var assistant = ru.recoin.implement.features.modules.misc.BaseAssistant.getInstance();
-        if (assistant != null && assistant.shouldProtectPickaxe()) cir.setReturnValue(false);
+        if (assistant != null && assistant.shouldProtectPickaxe()) {
+            cir.setReturnValue(false);
+            return;
+        }
+        if (client.world != null) previous.set(client.world.getBlockState(pos));
     }
 }

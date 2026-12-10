@@ -77,6 +77,14 @@ public class ClientConnectionMixin implements ru.recoin.api.accessor.FunTimeLook
         if (BotSessions.backgroundSessionOf(listener) != null || SharedSession.isSessionListener(listener)) return;
         SharedSession.recordConfig(packet, listener);
         var client = net.minecraft.client.MinecraftClient.getInstance();
+        var main = ru.recoin.core.Main.getInstance();
+        if (main != null && main.getModuleProvider() != null) {
+            var backTrack = ru.recoin.implement.features.modules.combat.BackTrack.getInstance();
+            if (backTrack != null && backTrack.interceptFunTimePacket(packet, listener)) {
+                info.cancel();
+                return;
+            }
+        }
         if (listener == client.getNetworkHandler()) {
             var noSlow = recoin$noSlow();
             if (noSlow != null) noSlow.funTime.incoming(packet);

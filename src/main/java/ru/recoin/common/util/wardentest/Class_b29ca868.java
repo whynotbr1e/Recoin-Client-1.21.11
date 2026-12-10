@@ -18,7 +18,7 @@ public final class Class_b29ca868 {
    }
 
    public void 方怌(Runnable var1, int var2) {
-      this.字撛 += var2;
+      this.字撛 = Math.max(this.字撛, this.字撚) + var2;
       this.字撙.add(new Class_05454999(this.字撛, var1));
    }
 

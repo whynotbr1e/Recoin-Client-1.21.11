@@ -5,7 +5,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix3f;
@@ -37,6 +40,8 @@ public final class WardrobePetModel {
     private final float[][] pivots;
     private final float[][] rests;
     private final float[][] quads;
+    private final float[][] glowQuads;
+    private final Map<String, Integer> boneIndices;
     private final Map<String, Clip> clips;
     private final Matrix4f[] world;
 
@@ -55,8 +60,10 @@ public final class WardrobePetModel {
         pivots = new float[count][];
         rests = new float[count][];
         quads = new float[count][];
+        glowQuads = new float[count][];
         world = new Matrix4f[count];
         Map<String, Integer> indices = new HashMap<>();
+        boneIndices = indices;
         for (int bone = 0; bone < count; bone++) {
             JsonObject object = ordered.get(bone);
             String parent = object.has("parent") ? object.get("parent").getAsString() : "";
@@ -64,7 +71,16 @@ public final class WardrobePetModel {
             pivots[bone] = vector(object, "pivot", 3, 0.0F);
             float[] rotation = vector(object, "rotation", 3, 0.0F);
             rests[bone] = new float[]{(float) Math.toRadians(rotation[0]), (float) Math.toRadians(rotation[1]), (float) Math.toRadians(rotation[2])};
-            quads[bone] = ImportedModelLoader.bakeWardrobeCubes(object.has("cubes") ? object.getAsJsonArray("cubes") : new JsonArray(), textureSize);
+            JsonArray solid = new JsonArray();
+            JsonArray glow = new JsonArray();
+            if (object.has("cubes")) {
+                for (JsonElement cube : object.getAsJsonArray("cubes")) {
+                    JsonObject data = cube.getAsJsonObject();
+                    (data.has("glow") && data.get("glow").getAsBoolean() ? glow : solid).add(cube);
+                }
+            }
+            quads[bone] = ImportedModelLoader.bakeWardrobeCubes(solid, textureSize);
+            glowQuads[bone] = ImportedModelLoader.bakeWardrobeCubes(glow, textureSize);
             world[bone] = new Matrix4f();
             if (object.has("name")) indices.put(object.get("name").getAsString(), bone);
         }
@@ -119,7 +135,48 @@ public final class WardrobePetModel {
         }
     }
 
+    public int boneIndex(String name) {
+        return boneIndices.getOrDefault(name, -1);
+    }
+
+    public void blendPose(String firstClip, String secondClip, float time, float blend,
+                          float[] pose, float[] scratch) {
+        samplePose(firstClip, time, pose);
+        samplePose(secondClip, time, scratch);
+        float t = clampUnit(blend);
+        t = t * t * t * (t * (t * 6.0F - 15.0F) + 10.0F);
+        for (int i = 0; i < pose.length; i++) pose[i] = scratch[i] + (pose[i] - scratch[i]) * t;
+    }
+
+    public void addPose(String clip, float progress, float[] pose, float[] scratch) {
+        Clip animation = clips.get(clip);
+        if (animation == null) return;
+        samplePose(clip, clampUnit(progress) * animation.length, scratch);
+        for (int bone = 0; bone < parents.length; bone++) {
+            int offset = bone * 9;
+            for (int axis = 0; axis < 6; axis++) pose[offset + axis] += scratch[offset + axis];
+            for (int axis = 6; axis < 9; axis++) pose[offset + axis] *= scratch[offset + axis];
+        }
+    }
+
+    private static float clampUnit(float value) {
+        return Math.max(0.0F, Math.min(value, 1.0F));
+    }
+
     public void render(MatrixStack matrices, VertexConsumer consumer, float[] pose, int light) {
+        updateMatrices(pose);
+        renderPass(matrices, consumer, quads, light, -1);
+        renderPass(matrices, consumer, glowQuads, light, -1);
+    }
+
+    public void render(MatrixStack matrices, VertexConsumerProvider buffers, float[] pose, int light) {
+        updateMatrices(pose);
+        renderPass(matrices, buffers.getBuffer(RenderLayers.entityTranslucent(texture)), quads, light, -1);
+        renderPass(matrices, buffers.getBuffer(RenderLayers.entityTranslucentEmissive(texture)),
+                glowQuads, LightmapTextureManager.MAX_LIGHT_COORDINATE, -1);
+    }
+
+    private void updateMatrices(float[] pose) {
         for (int bone = 0; bone < parents.length; bone++) {
             int offset = bone * 9;
             Matrix4f matrix = world[bone];
@@ -130,25 +187,32 @@ public final class WardrobePetModel {
                     rests[bone][1] + (float) Math.toRadians(pose[offset + 1]),
                     rests[bone][0] + (float) Math.toRadians(pose[offset]));
             matrix.scale(pose[offset + 6], pose[offset + 7], pose[offset + 8]);
+        }
+    }
 
-            float[] data = quads[bone];
-            if (data.length == 0) continue;
+    private void renderPass(MatrixStack matrices, VertexConsumer consumer, float[][] geometry, int light, int color) {
+        for (int bone = 0; bone < parents.length; bone++) {
+            if (geometry[bone].length == 0) continue;
             matrices.push();
             MatrixStack.Entry entry = matrices.peek();
-            entry.getPositionMatrix().mul(matrix);
-            entry.getNormalMatrix().mul(matrix.normal(new Matrix3f()));
-            for (int quad = 0; quad < data.length; quad += ImportedModel.STRIDE) {
-                float normalX = data[quad + 20];
-                float normalY = data[quad + 21];
-                float normalZ = data[quad + 22];
-                for (int vertex = 0; vertex < 4; vertex++) {
-                    int index = quad + vertex * 5;
-                    consumer.vertex(entry, data[index], data[index + 1], data[index + 2]).color(-1)
-                            .texture(data[index + 3], data[index + 4]).overlay(OverlayTexture.DEFAULT_UV).light(light)
-                            .normal(entry, normalX, normalY, normalZ);
-                }
-            }
+            entry.getPositionMatrix().mul(world[bone]);
+            entry.getNormalMatrix().mul(world[bone].normal(new Matrix3f()));
+            emit(entry, consumer, geometry[bone], light, color);
             matrices.pop();
+        }
+    }
+
+    private static void emit(MatrixStack.Entry entry, VertexConsumer consumer, float[] data, int light, int color) {
+        for (int quad = 0; quad < data.length; quad += ImportedModel.STRIDE) {
+            float normalX = data[quad + 20];
+            float normalY = data[quad + 21];
+            float normalZ = data[quad + 22];
+            for (int vertex = 0; vertex < 4; vertex++) {
+                int index = quad + vertex * 5;
+                consumer.vertex(entry, data[index], data[index + 1], data[index + 2]).color(color)
+                        .texture(data[index + 3], data[index + 4]).overlay(OverlayTexture.DEFAULT_UV).light(light)
+                        .normal(entry, normalX, normalY, normalZ);
+            }
         }
     }
 
@@ -161,12 +225,13 @@ public final class WardrobePetModel {
             else matrix.identity();
             matrix.translate(pivots[bone][0] / 16.0F, pivots[bone][1] / 16.0F, pivots[bone][2] / 16.0F);
             matrix.rotateZYX(rests[bone][2], rests[bone][1], rests[bone][0]);
-            float[] data = quads[bone];
-            for (int quad = 0; quad < data.length; quad += ImportedModel.STRIDE) {
-                for (int vertex = 0; vertex < 4; vertex++) {
-                    int index = quad + vertex * 5;
-                    matrix.transformPosition(data[index], data[index + 1], data[index + 2], point);
-                    lowest = Math.max(lowest, point.y);
+            for (float[] data : new float[][]{quads[bone], glowQuads[bone]}) {
+                for (int quad = 0; quad < data.length; quad += ImportedModel.STRIDE) {
+                    for (int vertex = 0; vertex < 4; vertex++) {
+                        int index = quad + vertex * 5;
+                        matrix.transformPosition(data[index], data[index + 1], data[index + 2], point);
+                        lowest = Math.max(lowest, point.y);
+                    }
                 }
             }
         }

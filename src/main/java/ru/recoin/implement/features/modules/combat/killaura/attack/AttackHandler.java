@@ -45,6 +45,7 @@ import ru.recoin.implement.features.modules.movement.AirStuck;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 
 @Setter
 @Getter
@@ -193,13 +194,7 @@ public class AttackHandler implements QuickImports {
         if (config.isFunTimeSprintReset()) {
             if (canAttack(config, 0)) {
                 preAttackEntity(config);
-                if (EventListener.serverSprint && canCritSprintReset()
-                        && mc.player.networkHandler != null) {
-                    mc.player.setSprinting(false);
-                    mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
-                            mc.player, ClientCommandC2SPacket.Mode.STOP_SPRINTING));
-                    funTimeSprintRestorePending = true;
-                }
+                beginFunTimeSprintReset();
                 if (config.isAdaptiveTiming()) {
                     runOrScheduleAdaptiveAttack(config);
                 } else {
@@ -215,6 +210,20 @@ public class AttackHandler implements QuickImports {
                 runOrScheduleAdaptiveAttack(config);
             } else {
                 attackEntity(config);
+                restorePacketSprintReset();
+                restoreManualSprintKey(config);
+            }
+        }
+    }
+
+    public void attackPrepared(AttackPerpetrator.AttackPerpetratorConfigurable config, BooleanSupplier canCommit) {
+        boolean packetReset = config.isPacketSprintReset();
+        try {
+            if (packetReset) preAttackEntity(config);
+            if (config.isFunTimeSprintReset()) beginFunTimeSprintReset();
+            if (canCommit.getAsBoolean()) attackEntity(config);
+        } finally {
+            if (packetReset) {
                 restorePacketSprintReset();
                 restoreManualSprintKey(config);
             }
@@ -308,6 +317,15 @@ public class AttackHandler implements QuickImports {
 
     public void clearPacketSprintReset() {
         restorePacketSprintReset();
+    }
+
+    private void beginFunTimeSprintReset() {
+        if (EventListener.serverSprint && canCritSprintReset() && mc.player.networkHandler != null) {
+            mc.player.setSprinting(false);
+            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                    mc.player, ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+            funTimeSprintRestorePending = true;
+        }
     }
 
     /**

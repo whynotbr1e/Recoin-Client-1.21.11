@@ -9,6 +9,8 @@ import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.api.feature.module.setting.implement.ButtonSetting;
 import ru.recoin.api.feature.module.setting.implement.GroupSetting;
 import ru.recoin.api.feature.module.setting.implement.SelectSetting;
+import ru.recoin.api.feature.module.setting.implement.ValueSetting;
+import ru.recoin.implement.features.modules.render.cosmetics.pet.NightixPetController;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.implement.events.keyboard.KeyEvent;
 import ru.recoin.implement.events.player.TickEvent;
@@ -61,7 +63,8 @@ public final class Cosmetics extends Module {
             {"Тёмный ворон", "shadow_raven"}, {"Мех-сова", "mech_owl"}, {"Пчела", "bumble_bee"}, {"Дух светлячка", "firefly_spirit"},
             {"Дух кои", "koi_spirit"}, {"Медуза", "jellyfish"}, {"Осьминог", "sea_octopus"}, {"Хрустальная черепаха", "crystal_turtle"},
             {"Принц-лягушка", "frog_prince"}, {"Слайм", "slime"}, {"Грибочек", "mushroom_buddy"}, {"Тыква", "pumpkin_lantern"},
-            {"Голем", "golem_pup"}, {"Робо-шар", "robot_ball"}, {"НЛО-дрон", "ufo_drone"}, {"Дух Затмения", "eclipse_spirit"}
+            {"Голем", "golem_pup"}, {"Робо-шар", "robot_ball"}, {"НЛО-дрон", "ufo_drone"}, {"Дух Затмения", "eclipse_spirit"},
+            {"Клод", "claude_drone"}, {"Клод Nightix", NightixPetController.MODEL_ID}
     };
     private static final String[] PET_KINDS = java.util.stream.Stream.concat(
             java.util.stream.Stream.of("Жаба", "Робот", "Сова"),
@@ -129,9 +132,13 @@ public final class Cosmetics extends Module {
             .visible(() -> "Жаба".equals(petKind.getSelected()));
     private final SelectSetting robotType = new SelectSetting("Тип робота", "Выбор скина робота").value(ROBOT_TYPES).selected(ROBOT_TYPES[0])
             .visible(() -> "Робот".equals(petKind.getSelected()));
+    private final ValueSetting nightixPetSize = new ValueSetting("Размер Клода", "Размер оригинального питомца Nightix")
+            .range(0.5F, 2.0F).step(0.05F).setValue(1.0F).visible(() -> petKind.isSelected("Клод Nightix"));
+    private final BooleanSetting nightixPetBeam = new BooleanSetting("Луч Клода", "Луч от питомца к боевой цели")
+            .setValue(true).visible(() -> petKind.isSelected("Клод Nightix"));
     private final GroupSetting petsGroup = new GroupSetting("Питомцы", "Компаньоны и питомцы")
             .setValue(false)
-            .settings(petKind, petVariant, robotType);
+            .settings(petKind, petVariant, robotType, nightixPetSize, nightixPetBeam);
 
     private final SelectSetting wingModel = new SelectSetting("Модель крыльев", "Выбор модели крыльев").value(WINGS).selected(WINGS[0]);
     private final GroupSetting wingsGroup = new GroupSetting("Крылья", "Кастомные крылья")
@@ -164,6 +171,7 @@ public final class Cosmetics extends Module {
 
     private final CustomPetFollowerController localPetController = new CustomPetFollowerController();
     private final ru.recoin.implement.features.modules.render.cosmetics.pet.WardrobePetController wardrobePet = new ru.recoin.implement.features.modules.render.cosmetics.pet.WardrobePetController();
+    private final NightixPetController nightixPet = new NightixPetController();
 
     public Cosmetics() {
         super("Cosmetics", "Cosmetics", ModuleCategory.RENDER);
@@ -292,6 +300,7 @@ public final class Cosmetics extends Module {
 
     @Override
     public void deactivate() {
+        nightixPet.reset();
         localPetController.reset();
         wardrobePet.reset();
     }
@@ -299,6 +308,11 @@ public final class Cosmetics extends Module {
     @EventHandler
     public void onWorldRender(ru.recoin.implement.events.render.WorldRenderEvent event) {
         if (!petsGroup.isValue() || mc.player == null || mc.world == null) return;
+        if (petKind.isSelected("Клод Nightix")) {
+            nightixPet.render(event.getStack(), mc.getRenderTickCounter().getTickProgress(true),
+                    nightixPetSize.getValue(), nightixPetBeam.isValue());
+            return;
+        }
         wardrobePet.render(event.getStack(), mc.getRenderTickCounter().getTickProgress(true));
     }
 
@@ -307,17 +321,25 @@ public final class Cosmetics extends Module {
         if (!isState()) return;
 
         if (mc.player == null || mc.world == null) {
+            nightixPet.reset();
             localPetController.reset();
             wardrobePet.reset();
             return;
         }
 
         if (ru.recoin.implement.screens.menu.casino.CosmeticCollections.isLocked(petKind.getSelected())) {
+            nightixPet.reset();
             localPetController.reset();
             wardrobePet.reset();
             return;
         }
 
+        if (petsGroup.isValue() && petKind.isSelected("Клод Nightix")) {
+            localPetController.reset();
+            wardrobePet.reset();
+            return;
+        }
+        nightixPet.reset();
         String wardrobeId = petsGroup.isValue() ? wardrobePetId(petKind.getSelected()) : null;
         if (wardrobeId != null) {
             localPetController.reset();

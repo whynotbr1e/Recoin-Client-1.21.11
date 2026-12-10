@@ -43,6 +43,7 @@ import ru.recoin.common.util.render.pipeline.ShaderEspOutlinePipeline;
 import ru.recoin.implement.features.modules.render.PlayerGlass;
 import ru.recoin.implement.features.modules.render.BlockOverlay;
 import ru.recoin.implement.features.modules.render.ShaderESP;
+import ru.recoin.implement.features.modules.render.ScanWorld;
 
 @Mixin(WorldRenderer.class)
 public abstract class WorldRendererMixin {
@@ -57,7 +58,11 @@ public abstract class WorldRendererMixin {
                                              Camera camera, Matrix4f positionMatrix, Matrix4f basicProjectionMatrix,
                                              Matrix4f projectionMatrix, GpuBufferSlice fogBuffer, Vector4f fogColor,
                                              boolean renderSky, CallbackInfo ci) {
-        if (!ru.recoin.common.util.bot.BotViewRenderer.isRendering()) Render3DUtil.setWorldMatrices(positionMatrix, basicProjectionMatrix);
+        if (!ru.recoin.common.util.bot.BotViewRenderer.isRendering()) {
+            Render3DUtil.setWorldMatrices(positionMatrix, basicProjectionMatrix);
+            ScanWorld scanWorld = ScanWorld.getInstance();
+            if (scanWorld != null && scanWorld.isState()) scanWorld.captureFrame(camera, positionMatrix, basicProjectionMatrix);
+        }
         recoin$shaderEspGlow.beginFrame();
         recoin$hasGlassModels = false;
         recoin$hasGlowModels = false;

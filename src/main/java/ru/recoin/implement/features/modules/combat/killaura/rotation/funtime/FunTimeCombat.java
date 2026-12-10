@@ -3,6 +3,7 @@ package ru.recoin.implement.features.modules.combat.killaura.rotation.funtime;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.Item;
@@ -23,6 +24,7 @@ import ru.recoin.implement.features.modules.combat.MaceUtil;
 import ru.recoin.implement.features.modules.combat.killaura.attack.AttackPerpetrator.AttackPerpetratorConfigurable;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
 import ru.recoin.mixins.ClientPlayerEntityRotationAccessor;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.RaytracingUtil;
 import ru.recoin.implement.features.modules.combat.killaura.target.TargetSelector;
 
 import java.util.Random;
@@ -80,7 +82,7 @@ public final class FunTimeCombat implements QuickImports {
     }
 
     public boolean canCommitAttack(AttackPerpetratorConfigurable config) {
-        return ready(config, 0, true, false);
+        return ready(config, 0, true, false) && !player.isSprinting();
     }
 
     public LivingEntity selectTarget(Aura aura, LivingEntity current, float range, TargetSelector.EntityFilter filter) {
@@ -115,12 +117,15 @@ public final class FunTimeCombat implements QuickImports {
                 || !filter.isValid(target)) return false;
         Box box = BackTrack.boundingBox(target);
         if (box.squaredMagnitude(player.getEyePos()) > range * range) return false;
-        if (aura.getAttackSetting().isSelected("Ignore The Walls") || aura.getAttackSetting().isSelected("Wall Bypass")) return true;
-        return player.canSee(target) || visiblePoint(player.getEyePos(), box) != null;
+        BackTrack backTrack = BackTrack.getInstance();
+        boolean visible = player.canSee(target) || backTrack != null && backTrack.box(target) != null
+                && visiblePoint(player.getEyePos(), box) != null;
+        return visible || aura.ignoreWalls() && (!aura.partialOnly() || wallTargetAllowed(box));
     }
 
     private boolean ready(AttackPerpetratorConfigurable config, int lead, boolean checkCritical, boolean preparing) {
         if (!context() || config == null || config.getTarget() == null || mc.interactionManager == null
+                || mc.getNetworkHandler() == null || !mc.getNetworkHandler().isLoaded()
                 || mc.isPaused() || !player.isAlive() || player.isSpectator() || mc.getCameraEntity() != player
                 || mc.interactionManager.isBreakingBlock() || PlayerInventoryComponent.isInventoryActionBusy()) return false;
         var target = config.getTarget();
@@ -132,10 +137,12 @@ public final class FunTimeCombat implements QuickImports {
             UseAction action = player.getActiveItem().getUseAction();
             if (action == UseAction.EAT || action == UseAction.DRINK) {
                 if (config.isEatAndAttack()) return false;
-            } else if (action != UseAction.NONE) return false;
+            } else if (action == UseAction.BOW || action == UseAction.CROSSBOW || action == UseAction.TRIDENT
+                    || action == UseAction.SPEAR || action == UseAction.SPYGLASS || action == UseAction.BRUSH) return false;
         }
         var stack = player.getMainHandStack();
-        if (!stack.isItemEnabled(world.getEnabledFeatures()) || player.isBelowMinimumAttackCharge(stack, checkCritical ? 0 : lead)) return false;
+        if (!stack.isItemEnabled(world.getEnabledFeatures()) || stack.contains(DataComponentTypes.PIERCING_WEAPON)
+                || player.isBelowMinimumAttackCharge(stack, checkCritical ? 0 : lead)) return false;
         if (!FunTimeCombatRules.cooldownAllowed(player.isTouchingWater(), stack.isOf(Items.MACE), stack.isIn(ItemTags.SWORDS),
                 player.getAttackCooldownProgress(lead), swordThreshold, smashed, player.isOnGround(), player.getVelocity().y,
                 MaceUtil.isSmashReady(player), player.age, lead, nextAttackTick)) return false;
@@ -158,16 +165,46 @@ public final class FunTimeCombat implements QuickImports {
         return player.isSleeping() || !player.isAlive();
     }
 
+    public boolean shouldDelayCeilingJump(AttackPerpetratorConfigurable config, boolean jumping) {
+        if (!context() || config == null || config.getTarget() == null || !config.isOnlyCritical()
+                || !jumping || !player.isOnGround() || player.isTouchingWater() || player.isClimbing()
+                || player.hasVehicle() || immobile() || restrictedEffect() || player.getMainHandStack().isOf(Items.MACE)
+                || PlayerIntersectionUtil.isBoxInBlock(player.getBoundingBox(), Blocks.COBWEB)) return false;
+        double range = config.getMaximumRange() + 1.0;
+        if (BackTrack.boundingBox(config.getTarget()).squaredMagnitude(player.getEyePos()) > range * range) return false;
+        Box body = player.getBoundingBox().contract(0.001, 0.0, 0.001);
+        Box ceiling = new Box(body.minX, body.maxY, body.minZ, body.maxX, body.maxY + 0.42, body.maxZ);
+        if (world.isSpaceEmpty(player, ceiling)) return false;
+        var stack = player.getMainHandStack();
+        return player.getAttackCooldownProgress(2.5F) <= 0.9F
+                || !FunTimeCombatRules.cooldownAllowed(false, false, stack.isIn(ItemTags.SWORDS),
+                player.getAttackCooldownProgress(2.0F), swordThreshold, smashed, true, player.getVelocity().y,
+                false, player.age, 2, nextAttackTick);
+    }
+
     private boolean restrictedEffect() {
         return player.hasStatusEffect(StatusEffects.BLINDNESS) || player.hasStatusEffect(StatusEffects.SLOW_FALLING)
                 || player.hasStatusEffect(StatusEffects.LEVITATION);
     }
 
     private boolean targetVisible(AttackPerpetratorConfigurable config, Box box) {
-        if (config.isIgnoreWalls()) return true;
         Vec3d eye = player.getEyePos();
-        if (player.canSee(config.getTarget()) && box.equals(config.getTarget().getBoundingBox())) return true;
-        return visiblePoint(eye, box) != null;
+        if (player.canSee(config.getTarget())) return true;
+        BackTrack backTrack = BackTrack.getInstance();
+        if (backTrack != null && backTrack.box(config.getTarget()) != null && visiblePoint(eye, box) != null) return true;
+        return config.isIgnoreWalls() && (!config.isPartialBlocksOnly() || wallTargetAllowed(box));
+    }
+
+    private boolean wallTargetAllowed(Box box) {
+        Vec3d eye = player.getEyePos();
+        Vec3d center = box.getCenter();
+        return wallRayAllowed(eye, center)
+                || wallRayAllowed(eye, new Vec3d(center.x, box.maxY - 0.2, center.z))
+                || wallRayAllowed(eye, new Vec3d(center.x, box.minY + 0.3, center.z));
+    }
+
+    private boolean wallRayAllowed(Vec3d from, Vec3d to) {
+        return RaytracingUtil.canSeeThroughPartialBlocks(from, to);
     }
 
     public static Vec3d visiblePoint(Vec3d eye, Box box) {
@@ -198,29 +235,32 @@ public final class FunTimeCombat implements QuickImports {
         if (hit == null) return false;
         var block = world.raycast(new RaycastContext(eye, end, RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, player));
         return block.getType() == HitResult.Type.MISS || eye.squaredDistanceTo(block.getPos()) >= eye.squaredDistanceTo(hit)
-                || config.isIgnoreWalls();
+                || config.isIgnoreWalls() && (!config.isPartialBlocksOnly() || wallRayAllowed(eye, hit));
     }
 
     public void attack(Aura aura, AttackPerpetratorConfigurable config) {
         if (!enabled(aura) || !context()) return;
-        boolean readyNow = canPrepareAttack(config, 0);
-        boolean prepareAim = canPrepareAim(config, 1);
-        boolean hold = FunTimeCombatRules.prepareSprintReset(readyNow, config.isOnlyCritical(),
-                !player.isOnGround() && player.getVelocity().y < 0.0, player.isTouchingWater(), player.isClimbing(),
-                immobile(), player.hasVehicle(), restrictedEffect(), prepareAim);
-        sprintTick = hold ? player.age : -1;
-        boolean lastSentSprint = ((ClientPlayerEntityRotationAccessor) player).recoin$lastSprinting();
-        if (hold && (player.isSprinting() || lastSentSprint)) {
-            player.setSprinting(false);
-            return;
+        boolean readyNextTick = canPrepareAttack(config, 1);
+        sprintTick = -1;
+        if (config.isLegitSprintReset()) {
+            boolean hold = FunTimeCombatRules.prepareSprintReset(readyNextTick, config.isOnlyCritical(),
+                    !player.isOnGround() && player.getVelocity().y < 0.0, player.isTouchingWater(), player.isClimbing(),
+                    immobile(), player.hasVehicle(), restrictedEffect(), canPrepareAim(config, 1));
+            sprintTick = hold ? player.age : -1;
+            if (hold && (player.isSprinting() || ((ClientPlayerEntityRotationAccessor) player).recoin$lastSprinting())) {
+                player.setSprinting(false);
+                return;
+            }
         }
-        if (!readyNow || !canCommitAttack(config) || lastSentSprint
+        if (player.isSprinting() || ((ClientPlayerEntityRotationAccessor) player).recoin$lastSprinting()) return;
+        if (!canPrepareAttack(config, 0)
                 || !intersects(config, ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController.INSTANCE.getRotation())) return;
-        Main.getInstance().getAttackPerpetrator().getAttackHandler().attackEntity(config);
+        Main.getInstance().getAttackPerpetrator().getAttackHandler().attackPrepared(config, () -> canCommitAttack(config));
     }
 
     public boolean holdsSprint(Aura aura) {
-        return enabled(aura) && player == mc.player && world == mc.world && player != null && sprintTick == player.age;
+        return enabled(aura) && aura.isLegitSprintReset() && player == mc.player && world == mc.world
+                && player != null && sprintTick == player.age;
     }
 
     public void onAttack() {

@@ -44,7 +44,7 @@ public final class Class_5fc91bae {
    }
 
    public static void 方忌(ClientPlayerEntity var0, int var1, int var2, int var3, SlotActionType var4) {
-      var0.networkHandler.sendPacket(方忏(var0, var1, var2, var3, var4, var0.currentScreenHandler.getCursorStack()));
+      方忋(var0, var1, 0, var2, var3, var4);
    }
 
    public static void 方忋(ClientPlayerEntity var0, int var1, int var2, int var3, int var4, SlotActionType var5) {

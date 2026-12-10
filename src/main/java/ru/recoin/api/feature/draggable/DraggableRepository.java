@@ -27,6 +27,7 @@ public class DraggableRepository {
                 new ModuleArrayList(),
                 armor,
                 new Watermark(),
+                new WardenReport(),
                 new TotemCounter(),
                 new Banner(),
                 new Inventory(),

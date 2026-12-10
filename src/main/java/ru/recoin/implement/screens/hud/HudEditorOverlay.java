@@ -31,6 +31,8 @@ import ru.recoin.implement.features.draggables.Potions;
 import ru.recoin.implement.features.draggables.ServerHelperBinds;
 import ru.recoin.implement.features.draggables.TargetHud;
 import ru.recoin.implement.features.draggables.Watermark;
+import ru.recoin.implement.features.draggables.WardenReport;
+import ru.recoin.implement.features.modules.misc.WardenFly;
 import ru.recoin.implement.features.modules.render.Hud;
 import ru.recoin.mixins.DrawContextAccessor;
 import ru.recoin.implement.screens.menu.components.implement.other.DropdownMenuComponent;
@@ -579,7 +581,12 @@ public final class HudEditorOverlay implements QuickImports {
                 return true;
             }
             if (isInside(mouseX, mouseY, left + buttonWidth + 3.0F, actionsTop, buttonWidth, BUTTON_H)) {
-                Hud.getInstance().interfaceSettings.getSelected().remove(draggable.getName());
+                if (draggable instanceof WardenReport) {
+                    WardenFly warden = WardenFly.getInstance();
+                    if (warden != null) warden.hideReport();
+                } else {
+                    Hud.getInstance().interfaceSettings.getSelected().remove(draggable.getName());
+                }
                 panel.open = false;
                 return true;
             }

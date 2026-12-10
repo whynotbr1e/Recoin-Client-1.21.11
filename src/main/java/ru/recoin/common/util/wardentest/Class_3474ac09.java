@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.network.packet.s2c.play.CommandSuggestionsS2CPacket;
 import net.minecraft.util.math.Vec3d;
@@ -37,12 +38,14 @@ public final class Class_3474ac09 {
    }
 
    public void 方岨(MinecraftClient var1) {
+
       this.方岪();
       this.字愮.clear();
       this.字愭.方岱(var1, this.字愪);
    }
 
    public void 方岪() {
+
       this.字愲 = -1;
       this.字愳 = -1;
       this.字愴 = false;
@@ -53,16 +56,19 @@ public final class Class_3474ac09 {
    }
 
    public String 方岭() {
-      return this.字愹;
+
+         return this.字愹;
+
    }
 
    public boolean 方岬(MinecraftClient var1, List<Integer> var2) {
+
       if (this.字愭.方岱(var1, this.字愪)) {
          this.方岪();
          this.字愮.clear();
       }
 
-      this.字愮.removeIf(an -> this.字愪.方崒(an).isEmpty());
+      this.字愮.removeIf(__nx_lf$0(this));
 
       for (int var4 : var2) {
          if (var4 != this.字愳 && !this.字愪.方崒(var4).isEmpty()) {
@@ -70,7 +76,7 @@ public final class Class_3474ac09 {
          }
       }
 
-      Integer var5 = (Integer)var2.stream().filter(an -> !this.字愮.contains(an)).findFirst().orElse(null);
+      Integer var5 = (Integer)var2.stream().filter(__nx_lf$1(this)).findFirst().orElse(null);
       if (var5 != null) {
          if (this.字愳 != var5) {
             this.方岪();
@@ -122,7 +128,7 @@ public final class Class_3474ac09 {
                   if (this.字愵) {
                      this.方岰("Сервер не ответил на запрос точек warden*");
                   } else {
-                     this.字愵 = true;
+                     this.字愵 = (boolean)true;
                      this.方岫(var1, "home ");
                   }
                }
@@ -140,9 +146,10 @@ public final class Class_3474ac09 {
    }
 
    public void 方岮(MinecraftClient var1, CommandSuggestionsS2CPacket var2) {
+
       if (this.字愲 >= 0 && var2.id() == this.字愲 && Class_1f7ad3e8.方帢() == this.字愳) {
          this.字愲 = -1;
-         LinkedHashSet<String> var3 = new LinkedHashSet<>();
+         LinkedHashSet var3 = new LinkedHashSet();
 
          for (Suggestion var5 : var2.getSuggestions().getList()) {
             String var6 = var5.apply("/".concat(String.valueOf(this.字愸)));
@@ -160,7 +167,7 @@ public final class Class_3474ac09 {
          } else {
             this.字愴 = true;
 
-            for (String var9 : var3) {
+            for (String var9 : ((java.lang.Iterable<java.lang.String>)(java.lang.Iterable<?>)(var3))) {
                if (this.字愪.方崒(this.字愳).stream().noneMatch(var1x -> var1x.name().equals(var9))) {
                   this.字愯.addLast(var9);
                }
@@ -170,10 +177,13 @@ public final class Class_3474ac09 {
    }
 
    public boolean 方岩(int var1) {
-      return var1 == this.字愳 && this.字愲 >= 0 && this.字愶 == null && this.字愯.isEmpty();
+
+         return var1 == this.字愳 && this.字愲 >= 0 && this.字愶 == null && this.字愯.isEmpty();
+
    }
 
    public boolean 方岯(MinecraftClient var1) {
+
       int var2 = Class_1f7ad3e8.方帢();
       if (this.字愶 != null && (var2 < 0 || var2 == this.字愳)) {
          Vec3d var3 = var1.player.getEntityPos();
@@ -189,6 +199,7 @@ public final class Class_3474ac09 {
    }
 
    public void 方岫(MinecraftClient var1, String var2) {
+
       this.字愸 = var2;
 
       for (int var3 = 1; var3 <= var2.length(); var3++) {
@@ -200,6 +211,7 @@ public final class Class_3474ac09 {
    }
 
    public void 方岰(String var1) {
+
       if (this.字愪.方崒(this.字愳).isEmpty()) {
          this.方岪();
          this.字愬.accept(var1);
@@ -207,5 +219,15 @@ public final class Class_3474ac09 {
          this.字愮.add(this.字愳);
          this.方岪();
       }
+   }
+
+   // $VF: synthetic method
+   public static Predicate __nx_lf$0(Class_3474ac09 var0) {
+      return var1 -> var0.字愪.方崒(((Integer)(var1))).isEmpty();
+   }
+
+   // $VF: synthetic method
+   public static Predicate __nx_lf$1(Class_3474ac09 var0) {
+      return var1 -> !var0.字愮.contains(var1);
    }
 }

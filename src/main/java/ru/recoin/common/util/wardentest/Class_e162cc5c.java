@@ -2,6 +2,7 @@ package ru.recoin.common.util.wardentest;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -29,6 +30,7 @@ public final class Class_e162cc5c {
    public Vec3d 字扐;
 
    public void 方巩() {
+
       this.字扉 = null;
       this.字扊 = 0;
       this.字手 = null;
@@ -38,6 +40,7 @@ public final class Class_e162cc5c {
    }
 
    public Vec3d 方州(ClientPlayerEntity var1, Vec3d var2) {
+
       World var3 = var1.getEntityWorld();
       Vec3d var4 = var1.getEntityPos();
       this.方左(var4);
@@ -121,6 +124,7 @@ public final class Class_e162cc5c {
    }
 
    public void 方左(Vec3d var1) {
+
       if (this.字扌 != null && var1.squaredDistanceTo(this.字扌) < 4.0E-4) {
          this.字才++;
       } else {
@@ -131,6 +135,7 @@ public final class Class_e162cc5c {
    }
 
    public static boolean 方巟(ClientPlayerEntity var0, Vec3d var1, Vec3d var2) {
+
       Vec3d var3 = var2.subtract(var1);
       double var4 = var3.length();
       Box var6 = var0.getBoundingBox().offset(var1.subtract(var0.getEntityPos())).contract(0.02);
@@ -147,6 +152,7 @@ public final class Class_e162cc5c {
    }
 
    public List<Vec3d> 方巢(ClientPlayerEntity var1, World var2, Vec3d var3, Vec3d var4) {
+
       BlockPos var5 = BlockPos.ofFloored(var3.x, var3.y + 0.1, var3.z);
       if (!方巤(var2, var5.getX(), var5.getY(), var5.getZ())) {
          if (!方巤(var2, var5.getX(), var5.getY() + 1, var5.getZ())) {
@@ -157,11 +163,9 @@ public final class Class_e162cc5c {
       }
 
       BlockPos var6 = BlockPos.ofFloored(var4);
-      PriorityQueue<Class_e162cc5cSupport_397a3c74> var7 = new PriorityQueue<>(java.util.Comparator.comparingDouble(Class_e162cc5cSupport_397a3c74::f));
+      PriorityQueue var7 = new PriorityQueue(__nx_lf$0());
       HashMap<Long, Double> var8 = new HashMap<>();
-      Class_e162cc5cSupport_397a3c74 var9 = new Class_e162cc5cSupport_397a3c74(
-         var5.asLong(), var5.getX(), var5.getY(), var5.getZ(), 0.0, 方巧(var5.getX(), var5.getY(), var5.getZ(), var6), null
-      );
+      Class_e162cc5cSupport_397a3c74 var9 = new Class_e162cc5cSupport_397a3c74(var5.asLong(), var5.getX(), var5.getY(), var5.getZ(), 0.0, 方巧(var5.getX(), var5.getY(), var5.getZ(), var6), null);
       var7.add(var9);
       var8.put(var9.key(), 0.0);
       Class_e162cc5cSupport_397a3c74 var10 = var9;
@@ -169,7 +173,7 @@ public final class Class_e162cc5c {
       int var13 = 0;
 
       while (!var7.isEmpty() && var13++ < 14000) {
-         Class_e162cc5cSupport_397a3c74 var14 = var7.poll();
+         Class_e162cc5cSupport_397a3c74 var14 = (Class_e162cc5cSupport_397a3c74)var7.poll();
          if (!(var14.g() > var8.getOrDefault(var14.key(), Double.MAX_VALUE))) {
             double var15 = 方巧(var14.x(), var14.y(), var14.z(), var6);
             if (var15 < var11) {
@@ -223,6 +227,7 @@ public final class Class_e162cc5c {
    }
 
    public static double 方巧(int var0, int var1, int var2, BlockPos var3) {
+
       double var4 = var0 - var3.getX();
       double var6 = var1 - var3.getY();
       double var8 = var2 - var3.getZ();
@@ -230,31 +235,38 @@ public final class Class_e162cc5c {
    }
 
    public static boolean 方巤(World var0, int var1, int var2, int var3) {
-      return 方巠(var0, var1, var2, var3) && 方巠(var0, var1, var2 + 1, var3) && !方工(var0, var1, var2 - 1, var3);
+
+         return 方巠(var0, var1, var2, var3) && 方巠(var0, var1, var2 + 1, var3) && !方工(var0, var1, var2 - 1, var3);
+
    }
 
    public static boolean 方工(World var0, int var1, int var2, int var3) {
+
       BlockPos var4 = new BlockPos(var1, var2, var3);
       VoxelShape var5 = var0.getBlockState(var4).getCollisionShape(var0, var4);
       return !var5.isEmpty() && var5.getMax(Axis.Y) > 1.0;
    }
 
    public static boolean 方巠(World var0, int var1, int var2, int var3) {
+
       BlockPos var4 = new BlockPos(var1, var2, var3);
       BlockState var5 = var0.getBlockState(var4);
       return var5.getCollisionShape(var0, var4).isEmpty() && !var5.getFluidState().isIn(FluidTags.LAVA);
    }
 
    public static boolean 方巨(World var0, int var1, int var2, int var3) {
-      return !方巠(var0, var1 + 1, var2, var3)
-         || !方巠(var0, var1 - 1, var2, var3)
-         || !方巠(var0, var1, var2, var3 + 1)
-         || !方巠(var0, var1, var2, var3 - 1)
-         || !方巠(var0, var1, var2 + 2, var3)
-         || !方巠(var0, var1, var2 - 1, var3);
+
+         return !方巠(var0, var1 + 1, var2, var3)
+            || !方巠(var0, var1 - 1, var2, var3)
+            || !方巠(var0, var1, var2, var3 + 1)
+            || !方巠(var0, var1, var2, var3 - 1)
+            || !方巠(var0, var1, var2 + 2, var3)
+            || !方巠(var0, var1, var2 - 1, var3);
+
    }
 
    public static int[][] 方巣() {
+
       ArrayList<int[]> var0 = new ArrayList<>();
 
       for (int var1 = -1; var1 <= 1; var1++) {
@@ -268,5 +280,10 @@ public final class Class_e162cc5c {
       }
 
       return var0.toArray(new int[0][]);
+   }
+
+   // $VF: synthetic method
+   public static Comparator __nx_lf$0() {
+      return (var0, var1) -> Double.compare(((ru.recoin.common.util.wardentest.Class_e162cc5cSupport_397a3c74)var0).f(), ((ru.recoin.common.util.wardentest.Class_e162cc5cSupport_397a3c74)var1).f());
    }
 }

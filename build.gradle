@@ -81,6 +81,7 @@ dependencies {
     libImpl fileTree(dir: 'libs', include: ['*.jar'])
     libImpl "org.jetbrains.kotlin:kotlin-stdlib:2.0.0"
     libImpl "org.jcodec:jcodec-javase:0.2.5"
+    libImpl "org.jsoup:jsoup:1.18.3"
     libImpl "javazoom:jlayer:1.0.1"
     libImpl("dev.redstones.mediaplayerinfo:media-player-info:0.1.0") {
         exclude group: "com.github.hypfvieh", module: "dbus-java-core"

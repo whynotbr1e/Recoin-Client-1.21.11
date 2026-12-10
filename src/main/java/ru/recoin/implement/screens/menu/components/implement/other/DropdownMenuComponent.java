@@ -2813,6 +2813,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             case "Attack Mode" -> "Режим атаки";
             case "Dual Shader Mode" -> "Режим двойного шейдера";
             case "Multipoint Mode" -> "Режим мультипоинта";
+            case "Warden Report" -> "Ведомости";
             case "Item Mode" -> "Режим обхода";
             case "Count Mode" -> "Режим подсчёта";
             case "Work Mode" -> "Режим работы";

@@ -15,25 +15,37 @@ public final class Class_ebf41e8d {
    public int 字慹;
 
    public void 方峩() {
+
       this.字慳.方巩();
       this.字慵 = null;
       this.方峨();
    }
 
    public void 方峨() {
+
       this.字慷 = null;
       this.字慹 = 0;
    }
 
    public boolean 方峦() {
-      return this.字慵 != null && this.字慴.方怄(8000L);
+
+         return this.字慵 != null && this.字慴.方怄(8000L);
+
+   }
+
+   public void resetPathTimeout() {
+
+      this.字慴.方怈();
    }
 
    public double 方峪(double var1) {
-      return var1;
+
+         return var1;
+
    }
 
    public Vec3d 方峫(ClientPlayerEntity var1, Vec3d var2, Vec3d var3, boolean var4, boolean var5) {
+
       Vec3d var6 = var1.getEntityPos();
       if (this.字慵 != null && (this.字慵.squaredDistanceTo(var3) > 16.0 || var6.squaredDistanceTo(this.字慶) < 0.01)) {
          this.字慳.方巩();
@@ -76,6 +88,7 @@ public final class Class_ebf41e8d {
    }
 
    public static Vec3d 方峧(Vec3d var0, Vec3d var1) {
+
       Vec3d var2 = var1.subtract(var0);
       double var3 = var2.length();
       return !(var3 > 24.0) ? var1 : var0.add(var2.multiply(24.0 / var3));

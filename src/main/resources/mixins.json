@@ -157,6 +157,7 @@
     "WorldRendererMixin",
     "NarratorManagerMixin",
     "EntityRendererMixin",
+    "PositionInterpolatorMixin",
     "ItemModelResolverMixin",
     "ItemRenderStateMixin",
     "CustomPetEntityRenderDispatcherMixin",

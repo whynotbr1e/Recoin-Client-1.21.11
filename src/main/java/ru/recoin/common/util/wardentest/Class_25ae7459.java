@@ -17,6 +17,7 @@ public final class Class_25ae7459 {
    public long 字撍 = 900L;
 
    public void 方忲(MinecraftClient var1) {
+
       if (this.字撇 != var1.player || this.字撈 != var1.world) {
          this.字撇 = var1.player;
          this.字撈 = var1.world;
@@ -26,6 +27,7 @@ public final class Class_25ae7459 {
    }
 
    public void 方忳(int var1) {
+
       if (this.字撉 != var1) {
          this.字撉 = var1;
          this.字撊++;
@@ -35,21 +37,26 @@ public final class Class_25ae7459 {
    }
 
    public void 方忴(int var1) {
+
       this.方忳(var1);
       this.字撆.方怉(this.字撍);
    }
 
    public void 方忯() {
+
       this.字撉 = 0;
       this.字撊++;
       this.字撋 = false;
    }
 
    public boolean 方忱() {
-      return this.字撉 != 0;
+
+         return this.字撉 != 0;
+
    }
 
    public void 方念(MinecraftClient var1) {
+
       if (var1.player != null && Class_1f7ad3e8.方帣()) {
          int var2 = Class_1f7ad3e8.方帢();
          if (this.字撉 != 0) {
@@ -60,9 +67,7 @@ public final class Class_25ae7459 {
                   int var3 = this.字撉;
                   long var4 = this.字撊;
                   ClientWorld var6 = var1.world;
-                  Class_21abd31a.方屧(
-                     var1, "an".concat(String.valueOf(var3)), () -> this.字撊 == var4 && this.字撉 == var3 && var1.world == var6, () -> this.字撋 = true
-                  );
+                  Class_21abd31a.方屧(var1, "an".concat(String.valueOf(var3)), () -> this.字撊 == var4 && this.字撉 == var3 && var1.world == var6, () -> this.字撋 = true);
                   Class_5fc91bae.方忍(var1.player, 0);
                }
             }
@@ -71,17 +76,21 @@ public final class Class_25ae7459 {
    }
 
    public int 方忰(String var1) {
-      String var2 = var1.strip().toLowerCase(Locale.ROOT);
-      if (this.字撉 != 0
-         && this.字撋
-         && (var2.contains("[⚠] данной команды не существует!") || var2.equals("данной анархии не существует") || var2.equals("данной анархии не существует!"))
-         )
-       {
-         int var3 = this.字撉;
-         this.方忯();
-         return var3;
-      } else {
-         return 0;
-      }
+
+         String var2 = var1.strip().toLowerCase(Locale.ROOT);
+         if (this.字撉 != 0
+            && this.字撋
+            && (
+               var2.contains("[⚠] данной команды не существует!")
+                  || var2.equals("данной анархии не существует")
+                  || var2.equals("данной анархии не существует!")
+            )) {
+            int var3 = this.字撉;
+            this.方忯();
+            return var3;
+         } else {
+            return 0;
+         }
+
    }
 }

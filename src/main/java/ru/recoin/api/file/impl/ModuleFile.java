@@ -393,12 +393,9 @@ public class ModuleFile extends ClientFile {
                     default -> selected;
                 };
             } else if ("Mode".equals(setting.getName())
-                    && selectSetting.getList().equals(List.of("Normal", "Universal", "SpookyTime Old",
-                    "HolyTime/BigCraft", "SpookyTime Test", "SpookyTime"))) {
+                    && selectSetting.getList().equals(List.of("Normal", "Universal", "HolyTime/BigCraft", "SpookyTime"))) {
                 selected = switch (selected) {
-                    case "Test" -> "SpookyTime Test";
-                    case "SpookyTime Old" -> "SpookyTime Old";
-                    case "test" -> "SpookyTime";
+                    case "SpookyTime Old", "SpookyTime Test", "Test", "test" -> "SpookyTime";
                     default -> selected;
                 };
             } else if ("Mode".equals(setting.getName())
@@ -408,7 +405,7 @@ public class ModuleFile extends ClientFile {
             } else if ("Rotation Type".equals(setting.getName())) {
                 selected = switch (selected) {
                     case "neuro" -> "Shard";
-                    case "Shard Test", "Mimical" -> selectSetting.getList().getFirst();
+                    case "test", "Test", "Shard Test", "Mimical", "Human" -> selectSetting.getList().getFirst();
                     case "Spooky Test", "HolyTime/BigCraft", "spookytime all" -> SpookyTestSmoothMode.NAME;
                     default -> selected;
                 };

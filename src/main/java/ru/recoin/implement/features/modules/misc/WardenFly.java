@@ -30,8 +30,7 @@ import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.api.feature.module.setting.implement.TextSetting;
-import ru.recoin.api.system.font.Fonts;
-import ru.recoin.common.util.render.MatrixStackCompat;
+import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.common.util.wardentest.Class_12f95fa3;
 import ru.recoin.common.util.wardentest.Class_1f7ad3e8;
 import ru.recoin.common.util.wardentest.Class_27db0e65;
@@ -40,17 +39,12 @@ import ru.recoin.common.util.wardentest.Class_3a810343;
 import ru.recoin.common.util.wardentest.Class_78640d19;
 import ru.recoin.common.util.wardentest.Class_a12e00f9;
 import ru.recoin.common.util.wardentest.Class_af401e0f;
-import ru.recoin.common.util.wardentest.Class_ee6601c2;
 import ru.recoin.common.util.wardentest.Class_f53982dd;
 import ru.recoin.implement.features.modules.player.KTLeave;
-import ru.recoin.implement.events.render.DrawEvent;
 import ru.recoin.implement.events.render.WorldRenderEvent;
-import ru.recoin.implement.features.draggables.HudKit;
-import ru.recoin.implement.features.draggables.HudStyle;
 
 public final class WardenFly extends Module {
    private static final Logger LOGGER = LoggerFactory.getLogger("recoin/warden-fly");
-   private static final double FLIGHT_SPEED = 1.7;
    private static WardenFly instance;
    private static boolean clientHooksRegistered;
 
@@ -59,6 +53,8 @@ public final class WardenFly extends Module {
    private final TextSetting returnHomeSetting = new TextSetting("Дом Вардена", "Название точки возврата для /home").setText("home").setMin(1).setMax(32);
    private final TextSetting equipmentContainerSetting = new TextSetting("Табличка припасов", "Текст на сундуке с экипировкой").setText("priv").setMin(1).setMax(32);
    private final TextSetting lootContainerSetting = new TextSetting("Табличка добычи", "Текст на сундуке для сдачи добычи").setText("home").setMin(1).setMax(32);
+   private final ValueSetting flightSpeedSetting = new ValueSetting("Скорость полёта", "Скорость маршрута AutoWarden в десятых долях блока за тик")
+      .setValue(43.0F).range(1.0F, 43.0F).step(1.0F);
    private final BooleanSetting showHudSetting = new BooleanSetting("Статус в HUD", "Показывать прогресс и таймер сундуков").setValue(true);
    private final BooleanSetting showChestsSetting = new BooleanSetting("Метки сундуков", "Подсвечивать сундуки с подходящими табличками").setValue(true);
 
@@ -73,6 +69,7 @@ public final class WardenFly extends Module {
    public int lastTimerSec = Integer.MIN_VALUE;
    public String timerText = "—";
    public ClientWorld lastWorld;
+   private ClientPlayNetworkHandler lastConnection;
    public long worldJoinTime;
    public volatile boolean worldReady;
    public volatile int currentTargetAnarchy = -1;
@@ -87,6 +84,7 @@ public final class WardenFly extends Module {
          returnHomeSetting,
          equipmentContainerSetting,
          lootContainerSetting,
+         flightSpeedSetting,
          showHudSetting,
          showChestsSetting
       );
@@ -116,21 +114,23 @@ public final class WardenFly extends Module {
 
    @Override
    public void activate() {
+      MinecraftClient client = MinecraftClient.getInstance();
       this.sessionId++;
       this.lastWorld = null;
+      this.lastConnection = client.getNetworkHandler();
       this.currentTargetAnarchy = -1;
       this.worldReady = false;
       this.entityScanner.方崍();
       this.chestEsp.方属();
-      this.controller.方屭(MinecraftClient.getInstance());
+      this.controller.方屭(client);
    }
 
    @Override
    public void deactivate() {
       this.sessionId++;
+      this.chestStore.endSession(this.controller.字惙);
       this.controller.字惙.字憒.clear();
       Class_356c1bf9.方屏();
-      this.chestStore.方層(this.controller.字惙);
       this.lastTimerSec = Integer.MIN_VALUE;
       this.timerText = "—";
       this.controller.方屬();
@@ -140,6 +140,10 @@ public final class WardenFly extends Module {
 
    public void beforeTick(MinecraftClient mc) {
       if (this.isState() && mc.player != null && mc.world != null && Class_1f7ad3e8.方帣()) {
+         if (this.lastConnection != mc.getNetworkHandler()) {
+            this.chestStore.endSession(this.controller.字惙);
+            this.activate();
+         }
          this.controller.字惛.方忲(mc);
          this.chestStore.方履(mc, this.controller.字惙);
          Class_78640d19 cfg = this.resolveSettings();
@@ -157,8 +161,9 @@ public final class WardenFly extends Module {
                this.controller.字惙.方崛();
                this.currentTargetAnarchy = cfg.anarchy();
                this.updateNearestTimer(this.currentTargetAnarchy);
-               this.controller.方屩(mc, cfg, FLIGHT_SPEED);
+               this.controller.方屩(mc, cfg, flightStep());
                if (this.isState()) {
+                  this.controller.方峑(mc);
                   String pattern = this.controller.方岔().replaceAll("[0-9]+", "#");
                   if (!pattern.equals(this.lastStatusPattern)) {
                      this.lastStatusPattern = pattern;
@@ -173,12 +178,12 @@ public final class WardenFly extends Module {
                      );
                   }
 
-                  this.controller.方岗(mc);
                   if (this.showChestsSetting.isValue()) {
                      this.chestEsp.方屠(mc);
                   }
                }
             } else {
+               this.controller.chestRotation.release();
                this.controller.方屯("Загрузка мира");
             }
          }
@@ -193,9 +198,12 @@ public final class WardenFly extends Module {
    }
 
    public Vec3d movement(MinecraftClient mc, Vec3d movement) {
-      return this.isState() && mc.player != null && mc.player.isAlive() && Class_1f7ad3e8.方帣()
-         ? this.controller.方屰(mc.player, movement, FLIGHT_SPEED)
-         : movement;
+      if (!this.isState() || mc.player == null || !mc.player.isAlive() || !Class_1f7ad3e8.方帣()) return movement;
+      return this.controller.方屰(mc.player, movement, flightStep());
+   }
+
+   private double flightStep() {
+      return flightSpeedSetting.getInt() / 10.0D;
    }
 
    public void outgoing(MinecraftClient mc, Packet<?> packet) {
@@ -217,7 +225,8 @@ public final class WardenFly extends Module {
          }
          return false;
       } else {
-         return !KTLeave.isActive() && !this.controller.字惝.方岽() && !this.controller.字惠.方峬();
+         return !KTLeave.isActive()
+            && !this.controller.字惝.方岽() && !this.controller.字惠.方峬();
       }
    }
 
@@ -259,68 +268,37 @@ public final class WardenFly extends Module {
       }
    }
 
-   public void frame(MinecraftClient mc) {
-      if (this.isState() && mc.player != null && mc.world != null && mc.player.isAlive() && Class_1f7ad3e8.方帣()) {
-         this.controller.方屮(mc);
-      }
-   }
-
    @EventHandler
    public void onWorldRender(WorldRenderEvent event) {
       MinecraftClient mc = MinecraftClient.getInstance();
+      if (this.isState() && this.worldReady && Class_1f7ad3e8.方帣()) {
+         this.controller.方岧(mc);
+      }
       if (this.isState() && this.showChestsSetting.isValue() && mc.world != null && Class_1f7ad3e8.方帣()) {
          this.chestEsp.方屟();
       }
    }
 
-   @EventHandler
-   public void onHudRender(DrawEvent event) {
-      MinecraftClient mc = MinecraftClient.getInstance();
-      if (!this.isState() || !this.showHudSetting.isValue() || mc.player == null || mc.world == null
-         || mc.options.hudHidden || !Class_1f7ad3e8.方帣()) {
-         return;
-      }
-
-      var context = event.getDrawContext();
-      var matrices = MatrixStackCompat.from(context.getMatrices());
-      var titleFont = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
-      var font = Fonts.getSize(10);
-      int target = this.currentTargetAnarchy;
-      String[] lines = {
-         this.controller.方岔(),
-         "Собрано: " + this.controller.字惙.字憔,
-         "Найдено: " + this.controller.字惙.方崒(target).size() + " · Таймеры: " + this.controller.字惙.方崜(target),
-         "Обход: " + this.controller.字惟.方峝(target) + "/" + Class_af401e0f.字慰.size(),
-         "Ближайший: " + this.timerText
-      };
-
-      String title = getName();
-      float x = 6.0F;
-      float y = 6.0F;
-      float padding = 5.0F;
-      float headerHeight = 14.0F;
-      float rowHeight = 11.0F;
-      float contentWidth = HudStyle.DIVIDER_GAP + HudStyle.ICON + HudStyle.textWidth(titleFont, title);
-      for (String line : lines) {
-         contentWidth = Math.max(contentWidth, HudStyle.textWidth(font, line));
-      }
-
-      float width = contentWidth + padding * 2.0F;
-      float height = headerHeight + 1.0F + rowHeight * lines.length + padding;
-      HudStyle.rect(matrices, x, y, width, height, HudStyle.RADIUS, 0xE6000000);
-      float textX = x + padding;
-      HudKit.iconCenter(context, HudKit.FEATHER, textX + HudStyle.ICON * 0.5F,
-         y + headerHeight * 0.5F, HudStyle.ICON, HudStyle.accent());
-      float titleOffset = HudStyle.divider(matrices, textX, y + 2.0F, headerHeight - 4.0F);
-      HudStyle.text(matrices, titleFont, title, textX + titleOffset, y, headerHeight, HudStyle.TEXT);
-      HudStyle.rect(matrices, textX, y + headerHeight, contentWidth, 1.0F, 0.0F, HudStyle.BORDER);
-
-      float rowY = y + headerHeight + 1.0F;
-      for (String line : lines) {
-         HudStyle.text(matrices, font, line, textX, rowY, rowHeight, HudStyle.TEXT);
-         rowY += rowHeight;
-      }
+   public boolean showsReport() {
+      return this.showHudSetting.isValue();
    }
+
+   public void hideReport() {
+      this.showHudSetting.setValue(false);
+   }
+
+   public boolean hasActiveReport() {
+      return this.isState() && Class_1f7ad3e8.方帣();
+   }
+
+   public Report report() {
+      int anarchy = this.currentTargetAnarchy;
+      return new Report(this.controller.方岔(), this.controller.字惙.字憔,
+         this.controller.字惙.方崒(anarchy).size(), this.controller.字惙.方崜(anarchy),
+         this.controller.字惟.方峝(anarchy), Class_af401e0f.字慰.size(), this.timerText);
+   }
+
+   public record Report(String status, int looted, int found, int timers, int visited, int total, String nextChest) {}
 
    public static void onChat(String msg) {
       WardenFly mod = instance;
@@ -337,6 +315,7 @@ public final class WardenFly extends Module {
    }
 
    public Class_78640d19 resolveSettings() {
+      MinecraftClient client = MinecraftClient.getInstance();
       String anarchyStr = safeStrip(this.anarchySetting.getText());
       String storageHome = safeStrip(this.storageClanHomeSetting.getText());
       String wardenHome = safeStrip(this.returnHomeSetting.getText());
@@ -353,7 +332,7 @@ public final class WardenFly extends Module {
 
       try {
          int anarchyNum = Integer.parseInt(anarchyStr);
-         if (Class_ee6601c2.字慦.contains(anarchyNum)) {
+         if (Class_1f7ad3e8.supportsAnarchy(client, anarchyNum)) {
             if (storageHome.isEmpty() || storageHome.chars().anyMatch(Character::isWhitespace) || storageHome.contains("/")) {
                this.stop("Укажи имя клан хома без /clan home и пробелов");
                return null;

@@ -8,6 +8,7 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.scoreboard.ScoreboardDisplaySlot;
 import net.minecraft.scoreboard.ScoreboardObjective;
 import net.minecraft.scoreboard.ScoreboardEntry;
@@ -19,16 +20,24 @@ public final class Class_1f7ad3e8 {
    public static Pattern 字拃 = Pattern.compile("(?iu)(?:анархия|anarchy)\\s*[-#№:]?\\s*(\\d{1,5})");
 
    public static boolean 方帣() {
-      MinecraftClient var0 = MinecraftClient.getInstance();
-      ClientPlayNetworkHandler var1 = var0.getNetworkHandler();
-      if (var0.player != null && var1 != null) {
-         ServerInfo var2 = var1.getServerInfo();
-         String var3 = var2 != null ? var2.address.toLowerCase(Locale.ROOT) : "";
-         String var4 = var1.getBrand() != null ? var1.getBrand().toLowerCase(Locale.ROOT) : "";
-         return var3.contains("funtime") || var4.contains("funtime");
-      } else {
-         return false;
-      }
+      MinecraftClient client = MinecraftClient.getInstance();
+      return client.player != null && isFunTime(client);
+   }
+
+   public static boolean isFunTime(MinecraftClient client) {
+      return identifiesServer(client.getNetworkHandler(), "funtime");
+   }
+
+   private static boolean identifiesServer(ClientPlayNetworkHandler handler, String name) {
+      if (handler == null) return false;
+      ServerInfo info = handler.getServerInfo();
+      String brand = handler.getBrand();
+      return info != null && info.address.toLowerCase(Locale.ROOT).contains(name)
+         || brand != null && Formatting.strip(brand).toLowerCase(Locale.ROOT).contains(name);
+   }
+
+   public static boolean supportsAnarchy(MinecraftClient client, int anarchy) {
+      return Class_ee6601c2.字慦.contains(anarchy);
    }
 
    public static int 方帢() {
@@ -67,6 +76,8 @@ public final class Class_1f7ad3e8 {
    public static int 方帤() {
       Text var0 = ((WardenTestPlayerListHudAccessor)MinecraftClient.getInstance().inGameHud.getPlayerListHud()).nightix$header();
       if (var0 != null) {
+         int anarchy = 方帥(var0.getString());
+         if (anarchy >= 0) return anarchy;
          String[] var1 = 方带(var0.getString()).split("-");
          if (var1.length >= 2) {
             String var2 = var1[1].trim().replaceAll("[^0-9]", "");
@@ -81,7 +92,7 @@ public final class Class_1f7ad3e8 {
 
    public static int 方帥(String var0) {
       if (var0 != null && !var0.isBlank()) {
-         Matcher var1 = 字拃.matcher(方带(var0));
+         Matcher var1 = 字拃.matcher(方带(Formatting.strip(var0)));
          return !var1.find() ? -1 : Integer.parseInt(var1.group(1));
       } else {
          return -1;

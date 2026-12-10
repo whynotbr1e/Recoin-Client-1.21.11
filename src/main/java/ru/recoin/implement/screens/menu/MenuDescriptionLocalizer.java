@@ -205,7 +205,8 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_RU.put("Adjust gamma to the surrounding light", "Подстраивать гамму под окружающий свет");
         DESCRIPTIONS_RU.put("Anarchy number to join (e.g. 214 -> /an214)", "Номер анархии для входа (например 214 -> /an214)");
         DESCRIPTIONS_RU.put("Animated custom sky palette", "Анимированная палитра неба");
-        DESCRIPTIONS_RU.put("Animated overlay fill", "Анимированная заливка оверлея");
+        DESCRIPTIONS_RU.put("Animated overlay fill", "Эффект заливки выделенного блока");
+        DESCRIPTIONS_RU.put("Block highlight style", "Стиль выделения блока");
         DESCRIPTIONS_RU.put("Auction price for swords", "Цена мечей на аукционе");
         DESCRIPTIONS_RU.put("Auction price for the item in hand", "Цена на аукционе для предмета в руке");
         DESCRIPTIONS_RU.put("Automatically accepts clan invites", "Автоматически принимать приглашения в клан");
@@ -233,6 +234,7 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_RU.put("Do not take armor with Thorns", "Не брать броню с зачарованием «Шипы»");
         DESCRIPTIONS_RU.put("Don't swap the totem while eating or drinking, swap instantly once finished", "Не свапать тотем во время еды, свапать сразу после");
         DESCRIPTIONS_RU.put("Draw block outline", "Рисовать контур блока");
+        DESCRIPTIONS_RU.put("Draw the inside of the block highlight", "Заливать выделенный блок");
         DESCRIPTIONS_RU.put("Exact or minimum stack size", "Точный или минимальный размер стака");
         DESCRIPTIONS_RU.put("Filter auction lots by item count", "Фильтровать лоты аукциона по количеству");
         DESCRIPTIONS_RU.put("Finder workflow", "Режим работы поиска базы");
@@ -246,7 +248,7 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_RU.put("Hide potions without level 3 effects", "Скрывать зелья без 3 уровня");
         DESCRIPTIONS_RU.put("Hide potions without strength + speed", "Скрывать зелья без силы и скорости");
         DESCRIPTIONS_RU.put("Highlight the active brewing stand", "Подсвечивать активную зельеварку");
-        DESCRIPTIONS_RU.put("How smoothly the ESP moves between blocks", "Плавность перемещения ESP между блоками");
+        DESCRIPTIONS_RU.put("How smoothly the ESP moves between blocks", "Плавность перехода выделения между блоками");
         DESCRIPTIONS_RU.put("Inactive slider color", "Цвет неактивного ползунка");
         DESCRIPTIONS_RU.put("Interface parts to animate", "Части интерфейса для анимации");
         DESCRIPTIONS_RU.put("Invert alpha center factor", "Фактор инверсии прозрачности");
@@ -278,7 +280,7 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_RU.put("Open the theme editor column", "Открыть редактор тем");
         DESCRIPTIONS_RU.put("Ores shown by the scanner", "Руды, отображаемые сканером");
         DESCRIPTIONS_RU.put("Outline color of disabled modules", "Цвет обводки выключенных модулей");
-        DESCRIPTIONS_RU.put("Overlay fill opacity", "Прозрачность заливки оверлея");
+        DESCRIPTIONS_RU.put("Overlay fill opacity", "Непрозрачность заливки");
         DESCRIPTIONS_RU.put("Particle movement behavior", "Поведение движения частиц");
         DESCRIPTIONS_RU.put("Password used for automatic /register and /login", "Пароль для автоматической регистрации и входа");
         DESCRIPTIONS_RU.put("Place watermark at the top center", "Разместить ватермарк сверху по центру");
@@ -288,7 +290,9 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_RU.put("Prefer regular totems and keep enchanted ones in inventory", "Использовать обычные тотемы и беречь зачарованные");
         DESCRIPTIONS_RU.put("Reference stack quantity for auto sale", "Количество предметов в стаке для продажи");
         DESCRIPTIONS_RU.put("Render effects as separate side blocks", "Отображать эффекты отдельными блоками");
-        DESCRIPTIONS_RU.put("Render overlay and outline through blocks", "Отображать сквозь блоки");
+        DESCRIPTIONS_RU.put("Render overlay and outline through blocks", "Показывать заливку и контур сквозь блоки");
+        DESCRIPTIONS_RU.put("Scene refraction strength", "Насколько сильно искажается изображение внутри блока");
+        DESCRIPTIONS_RU.put("Scene refraction blur", "Насколько сильно размывается изображение внутри блока");
         DESCRIPTIONS_RU.put("Replace the anarchy number", "Скрывать номер анархии");
         DESCRIPTIONS_RU.put("Required armor enchants", "Обязательные зачарования для брони");
         DESCRIPTIONS_RU.put("Required item count", "Требуемое количество предметов");
@@ -309,7 +313,7 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_RU.put("Show Target HUD while looking at an entity", "Показывать интерфейс цели при взгляде на сущность");
         DESCRIPTIONS_RU.put("Show camera position coordinates", "Отображать координаты свободной камеры");
         DESCRIPTIONS_RU.put("Sky brightness", "Яркость неба");
-        DESCRIPTIONS_RU.put("Solid overlay color", "Сплошной цвет оверлея");
+        DESCRIPTIONS_RU.put("Solid overlay color", "Цвет сплошной заливки");
         DESCRIPTIONS_RU.put("Store completed potions in the nearest chest", "Складывать готовые зелья в ближайший сундук");
         DESCRIPTIONS_RU.put("Store gunpowder after collecting more than one stack", "Выгружать порох в сундук при заполнении");
         DESCRIPTIONS_RU.put("Store harvested crops in a chest", "Складывать собранный урожай в сундук");

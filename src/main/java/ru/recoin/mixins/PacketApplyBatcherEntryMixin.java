@@ -20,6 +20,11 @@ public abstract class PacketApplyBatcherEntryMixin {
     @Final
     private Packet<?> packet;
 
+    @Inject(method = "apply", at = @At("HEAD"))
+    private void recoin$prepareSessionTransition(CallbackInfo ci) {
+        SharedSession.beforeApplied(packet, listener);
+    }
+
     @Inject(method = "apply", at = @At("TAIL"))
     private void recoin$mirror(CallbackInfo ci) {
         SharedSession.onApplied(packet, listener);

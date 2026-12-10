@@ -1,5 +1,6 @@
 package ru.recoin.implement.features.modules.misc;
 
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.ChestBlockEntity;
@@ -35,17 +36,24 @@ import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.event.types.EventType;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
+import ru.recoin.api.feature.module.setting.implement.ButtonSetting;
+import ru.recoin.api.feature.module.setting.implement.TextSetting;
+import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.common.util.entity.PlayerInventoryUtil;
 import ru.recoin.common.util.entity.PlayerInventoryComponent;
 import ru.recoin.common.util.entity.PlayerIntersectionUtil;
 import ru.recoin.common.util.other.BaritoneCompat;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.warden.AppleHarvestCycle;
+import ru.recoin.common.util.warden.AppleFarmRotationModel;
+import ru.recoin.common.util.warden.AppleFarmTraining;
 import ru.recoin.implement.features.modules.player.AutoTool;
 import ru.recoin.common.util.other.StopWatch;
 import ru.recoin.common.util.task.TaskPriority;
 import ru.recoin.common.util.world.BlockInteractionAim;
 import ru.recoin.implement.events.player.PostMotionEvent;
+import ru.recoin.implement.events.block.BreakBlockEvent;
+import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.implement.events.player.RotationUpdateEvent;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.AngleUtil;
@@ -53,14 +61,44 @@ import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationCon
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.AngleSmoothMode;
 
+import java.nio.file.Path;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Predicate;
 
 public class AppleFarm extends Module {
+    private final TextSetting supplySign = new TextSetting("Табличка для припасов",
+            "Текст на табличке рядом с сундуком с саженцами и костной мукой")
+            .setText("Расходники").setMin(1).setMax(32);
+    private final ValueSetting repairThreshold = new ValueSetting("Порог ремонта мотыги",
+            "При какой остаточной прочности в процентах начинать ремонт")
+            .setValue(15.0F).range(1.0F, 50.0F).step(1.0F);
+    private final ButtonSetting recordingButton = new ButtonSetting("Свои движения",
+            "Запиши ручную посадку, костную муку и рубку дерева. Во время записи автофарм на паузе")
+            .setButtonName("Начать запись").setRunnable(this::toggleRecording);
+    private final ButtonSetting trainingButton = new ButtonSetting("Обучение наведения",
+            "Сначала сохрани запись: нужно от 300 примеров и 10 отдельных наведений. Модель сохранится и применится автоматически")
+            .setButtonName("Обучить модель").setRunnable(this::trainModel);
+    private final ButtonSetting modelStatus = new ButtonSetting("Модель наведения",
+            "Нажми, чтобы увидеть состояние модели и путь к файлам")
+            .setButtonName("Проверить модель").setRunnable(this::showModelStatus);
+    private final ButtonSetting recordingHelp = new ButtonSetting("Как записывать",
+            "Пошаговая инструкция по записи своих движений и обучению модели")
+            .setButtonName("Показать инструкцию").setRunnable(this::showRecordingHelp);
+    private AppleFarmTraining recording;
+    private boolean training;
+    private long nextRecordingSave;
+    private int savedRecordingRevision;
+    private AppleFarmRotationModel rotationModel;
+    private AppleFarmRotationModel.Step lastStep = AppleFarmRotationModel.Step.ZERO;
+    private AppleFarmRotationModel.Step earlierStep = AppleFarmRotationModel.Step.ZERO;
     private static final List<Item> SAPLINGS = List.of(
             Items.OAK_SAPLING,
             Items.SPRUCE_SAPLING,
@@ -81,7 +119,6 @@ public class AppleFarm extends Module {
     private static final int SCAN_HEIGHT = 20;
     private static final float MAX_DISTANCE = 5.0F;
     private static final float INTERACT_TOLERANCE = 16.0F;
-    private static final float REPAIR_THRESHOLD = 15.0F;
     private static final int REPAIR_USE_DELAY = 50;
     private static final int SUPPLY_SEARCH_RADIUS = 12;
     private static final long REFILL_CLICK_DELAY = 120L;
@@ -109,13 +146,13 @@ public class AppleFarm extends Module {
         @Override
         public Angle limitAngleChange(Angle current, Angle target, Vec3d aimPoint, Entity entity) {
             Angle delta = AngleUtil.calculateDelta(current, target);
-            float yawSpeed = randomRotationSpeed();
-            float pitchSpeed = randomRotationSpeed();
-            return new Angle(
-                    current.getYaw() + MathHelper.clamp(delta.getYaw(), -yawSpeed, yawSpeed),
-                    MathHelper.clamp(current.getPitch()
-                            + MathHelper.clamp(delta.getPitch(), -pitchSpeed, pitchSpeed), -90.0F, 90.0F)
-            );
+            if (rotationModel == null || pendingAction == PendingAction.NONE) return target;
+
+            var step = predictRotationStep(delta);
+            earlierStep = lastStep;
+            lastStep = step;
+            return new Angle(current.getYaw() + step.yaw(),
+                    MathHelper.clamp(current.getPitch() + step.pitch(), -90.0F, 90.0F));
         }
 
         @Override
@@ -124,10 +161,6 @@ public class AppleFarm extends Module {
         }
     };
     private final RotationConfig rotationConfig = new RotationConfig(rotationMode, true, true);
-
-    private float randomRotationSpeed() {
-        return 16.0F + (float) Math.random() * 22.0F;
-    }
 
     private final StopWatch actionTimer = new StopWatch();
     private final StopWatch notifyTimer = new StopWatch();
@@ -173,6 +206,154 @@ public class AppleFarm extends Module {
 
     public AppleFarm() {
         super("AppleFarm", "Apple Farm", ModuleCategory.MISC);
+        setup(supplySign, repairThreshold, recordingButton, trainingButton, modelStatus, recordingHelp);
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (isState() && recording != null && player == mc.player && world == mc.world && mc.currentScreen == null) {
+                Item item = player.getStackInHand(hand).getItem();
+                if (item == Items.BONE_MEAL || SAPLINGS.contains(item)) recording.record(hit.getPos());
+            }
+            return ActionResult.PASS;
+        });
+    }
+
+    private Path modelFile() {
+        return mc.runDirectory.toPath().resolve("recoin/applefarm/rotation-model.bin");
+    }
+
+    private Path examplesFile() {
+        return modelFile().resolveSibling("movement-recording.bin");
+    }
+
+    private void showRecordingHelp() {
+        chat("§bAppleFarm • Свои движения");
+        chat("§f1. §7Включи AppleFarm в мире и нажми §f«Начать запись»§7. Автофарм остановится.");
+        chat("§f2. §7Закрой меню. Вручную сажай дуб, применяй костную муку, руби ствол и листву. Наводись с разных сторон, как обычно играешь.");
+        chat("§f3. §7Запиши несколько полных циклов: нужно §f300 примеров и 10 наведений§7. Счётчик виден на кнопке записи.");
+        chat("§f4. §7Нажми §f«Сохранить»§7, затем §f«Обучить модель»§7. Готовая модель включится сама и останется после перезапуска.");
+    }
+
+    private void showModelStatus() {
+        if (!isState()) rotationModel = AppleFarmRotationModel.preferred(modelFile());
+        chat("§bAppleFarm • §f" + (training ? "идёт обучение" : recording != null ? "идёт запись" : rotationModel != null ? "своя модель загружена" : "модели нет; используется обычное наведение"));
+        if (recording != null) chat("§7Записано: §f" + recording.size() + " §7примеров, §f" + recording.approaches() + " §7наведений.");
+        chat("§7Модель: §f" + modelFile().toAbsolutePath());
+        chat("§7Запись: §f" + examplesFile().toAbsolutePath());
+    }
+
+    private void toggleRecording() {
+        if (recording != null) { finishRecording(); return; }
+        if (training) { chat("§eAppleFarm: дождись окончания обучения."); return; }
+        if (!isState() || mc.player == null || mc.world == null) {
+            chat("§eAppleFarm: сначала включи модуль в мире. Кнопка «Как записывать» покажет инструкцию.");
+            return;
+        }
+        try {
+            recording = AppleFarmTraining.open(examplesFile());
+        } catch (IOException error) {
+            chat("§cAppleFarm: не удалось открыть запись: " + error.getMessage());
+            return;
+        }
+        savedRecordingRevision = recording.revision();
+        nextRecordingSave = System.currentTimeMillis() + 5000;
+        stopPathing();
+        stopRepairing();
+        clearBreakingTarget();
+        pendingAction = PendingAction.NONE;
+        plannedInteractionHit = null;
+        requestedRotation = null;
+        RotationController.INSTANCE.release(this);
+        updateRecordingButton();
+        modelStatus.setButtonName("Запись идёт");
+        chat("§aAppleFarm: запись включена, автофарм на паузе. §fЗакрой меню и фарми вручную.");
+        chat("§7Для завершения нажми §f«Сохранить»§7. Нужно от 300 примеров и 10 отдельных наведений.");
+    }
+
+    private void updateRecordingButton() {
+        if (recording != null) recordingButton.setButtonName("Сохранить · " + recording.size());
+    }
+
+    private void finishRecording() {
+        if (recording == null) return;
+        try {
+            recording.save(examplesFile());
+            chat("§aAppleFarm: запись сохранена. §f" + recording.size() + " §7примеров, §f" + recording.approaches() + " §7наведений. Теперь нажми «Обучить модель».");
+            recording = null;
+            recordingButton.setButtonName("Продолжить запись");
+            modelStatus.setButtonName(rotationModel != null ? "Модель готова" : "Модели нет");
+        } catch (IOException error) {
+            chat("§cAppleFarm: запись пока только в памяти. Повтори сохранение: " + error.getMessage());
+        }
+    }
+
+    private void trainModel() {
+        if (training) return;
+        if (recording != null) { chat("§eAppleFarm: сначала сохрани и закончи запись."); return; }
+        training = true;
+        trainingButton.setButtonName("Обучение · 0%");
+        Path input = examplesFile(), output = modelFile();
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return AppleFarmTraining.train(input, output,
+                        percent -> mc.execute(() -> trainingButton.setButtonName("Обучение · " + percent + "%")));
+            } catch (IOException error) { throw new CompletionException(error); }
+        }).whenComplete((result, error) -> mc.execute(() -> {
+            training = false;
+            trainingButton.setButtonName("Обучить заново");
+            if (error != null) {
+                Throwable cause = error.getCause() != null ? error.getCause() : error;
+                chat("§eAppleFarm: " + cause.getMessage());
+                return;
+            }
+            rotationModel = result.model();
+            resetRotationHistory();
+            modelStatus.setButtonName("Модель готова");
+            chat(String.format(java.util.Locale.ROOT,
+                    "§aAppleFarm: модель обучена, сохранена и включена. §7Примеров: §f%d§7. Ошибка угла на отдельной проверочной записи: §f%.2f°§7 (RMSE).",
+                    result.samples(), result.errorDegrees()));
+        }));
+    }
+
+    @EventHandler
+    public void recordView(TickEvent event) {
+        if (recording == null) return;
+        if (mc.player == null || mc.world == null || mc.currentScreen != null) recording.discardPending();
+        else recording.tick(mc.player.getYaw(), mc.player.getPitch(), mc.player.getEyePos());
+        updateRecordingButton();
+        long now = System.currentTimeMillis();
+        if (now >= nextRecordingSave && recording.revision() != savedRecordingRevision) {
+            nextRecordingSave = now + 5000;
+            try { recording.save(examplesFile()); savedRecordingRevision = recording.revision(); }
+            catch (IOException error) { nextRecordingSave = now + 30_000; chat("§eAppleFarm: автосохранение не удалось; запись в памяти. " + error.getMessage()); }
+        }
+    }
+
+    @EventHandler
+    public void recordHarvest(BreakBlockEvent event) {
+        if (recording == null || mc.player == null || mc.currentScreen != null || !event.successful() || event.previousState() == null) return;
+        if (event.previousState().isIn(BlockTags.LOGS) || event.previousState().isIn(BlockTags.LEAVES))
+            recording.record(mc.crosshairTarget instanceof BlockHitResult hit && hit.getBlockPos().equals(event.blockPos())
+                    ? hit.getPos() : Vec3d.ofCenter(event.blockPos()));
+    }
+
+    private AppleFarmRotationModel.Step predictRotationStep(Angle delta) {
+        float yaw = delta.getYaw();
+        float pitch = delta.getPitch();
+        if (Math.abs(yaw) < 1.5F && Math.abs(pitch) < 1.5F) return new AppleFarmRotationModel.Step(yaw, pitch);
+        var step = rotationModel.predict(yaw, pitch, lastStep, earlierStep, ThreadLocalRandom.current());
+        double remaining = Math.hypot(yaw, pitch);
+        double predicted = Math.hypot(step.yaw(), step.pitch());
+        if (!Double.isFinite(predicted) || remaining > 3.0 && (predicted < 0.15 || step.yaw() * yaw + step.pitch() * pitch <= 0.0F)) {
+            return new AppleFarmRotationModel.Step(MathHelper.clamp(yaw, -45.0F, 45.0F),
+                    MathHelper.clamp(pitch, -45.0F, 45.0F));
+        }
+        double limit = remaining * 1.25F + 0.5F;
+        if (predicted <= limit) return step;
+        float scale = (float) (limit / predicted);
+        return new AppleFarmRotationModel.Step(step.yaw() * scale, step.pitch() * scale);
+    }
+
+    private void resetRotationHistory() {
+        lastStep = earlierStep = AppleFarmRotationModel.Step.ZERO;
     }
 
     public static AppleFarm getInstance() {
@@ -181,6 +362,9 @@ public class AppleFarm extends Module {
 
     @Override
     public void activate() {
+        rotationModel = AppleFarmRotationModel.preferred(modelFile());
+        modelStatus.setButtonName(rotationModel != null ? "Модель готова" : "Модели нет");
+        resetRotationHistory();
         resetState();
         actionTimer.reset();
         notifyTimer.setMs(3000);
@@ -198,11 +382,14 @@ public class AppleFarm extends Module {
         standPos = mc.player.getBlockPos();
         chat("§aAppleFarm включён: §f" + farmPos.toShortString());
         chat("§7Для фарма нужны: §fмотыга §7(" + HOE_ENCHANTS + "), §fтопор §7(" + AXE_ENCHANTS
-                + "), §fсаженцы дуба§7, §fкостная мука§7, §fпузырьки опыта §7и сундук с табличкой §f«Расходники»§7.");
+                + "), §fсаженцы дуба§7, §fкостная мука§7, §fпузырьки опыта §7и сундук с табличкой §f«" + supplySignText() + "»§7.");
     }
 
     @Override
     public void deactivate() {
+        finishRecording();
+        rotationModel = null;
+        resetRotationHistory();
         stopRepairing();
         if (mc.player != null && mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
             mc.player.closeHandledScreen();
@@ -253,7 +440,7 @@ public class AppleFarm extends Module {
         }
         if (System.currentTimeMillis() - refillStateSince >= REFILL_WALK_TIMEOUT) {
             stopPathing();
-            failRefill("не удалось дойти до сундука «Расходники»");
+            failRefill("не удалось дойти до сундука «" + supplySignText() + "»");
             return;
         }
         walkTo(supplyChest, 2);
@@ -261,6 +448,7 @@ public class AppleFarm extends Module {
 
     @EventHandler
     public void onRotationUpdate(RotationUpdateEvent event) {
+        if (recording != null) return;
         if (event.getType() == EventType.PRE) {
             updateActions();
             if (requestedRotation != null) {
@@ -282,6 +470,7 @@ public class AppleFarm extends Module {
 
     @EventHandler
     public void onPostMotion(PostMotionEvent event) {
+        if (recording != null) return;
         if (pendingAction == PendingAction.PLANT || pendingAction == PendingAction.BONE_MEAL) executeActions();
     }
 
@@ -563,7 +752,7 @@ public class AppleFarm extends Module {
     }
 
     private boolean needsRepair(ItemStack stack) {
-        return isHoe(stack) && durabilityPercent(stack) < REPAIR_THRESHOLD;
+        return isHoe(stack) && durabilityPercent(stack) < repairThreshold.getValue();
     }
 
     private boolean isHoe(ItemStack stack) {
@@ -614,7 +803,7 @@ public class AppleFarm extends Module {
 
         BlockPos chest = findSupplyChest();
         if (chest == null) {
-            notify("§eAppleFarm: не найден сундук с табличкой «Расходники».");
+            notify("§eAppleFarm: не найден сундук с табличкой «" + supplySignText() + "».");
             refillRetryAt = System.currentTimeMillis() + REFILL_RETRY_DELAY;
             return;
         }
@@ -631,7 +820,7 @@ public class AppleFarm extends Module {
     private void handleRefill() {
         if (refillItem == null || supplyChest == null
                 || !(mc.world.getBlockEntity(supplyChest) instanceof ChestBlockEntity)) {
-            failRefill("сундук «Расходники» пропал");
+            failRefill("сундук «" + supplySignText() + "» пропал");
             return;
         }
         if (System.currentTimeMillis() < refillNextAction) return;
@@ -647,12 +836,12 @@ public class AppleFarm extends Module {
 
     private void openSupplyChest() {
         if (System.currentTimeMillis() - refillStateSince >= REFILL_OPEN_TIMEOUT) {
-            failRefill("не удалось открыть сундук «Расходники»");
+            failRefill("не удалось открыть сундук «" + supplySignText() + "»");
             return;
         }
         double interactionRange = mc.player.getBlockInteractionRange();
         if (mc.player.squaredDistanceTo(supplyChest.toCenterPos()) > interactionRange * interactionRange) {
-            failRefill("сундук «Расходники» находится слишком далеко");
+            failRefill("сундук «" + supplySignText() + "» находится слишком далеко");
             return;
         }
 
@@ -676,13 +865,13 @@ public class AppleFarm extends Module {
             return;
         }
         if (System.currentTimeMillis() - refillStateSince >= REFILL_OPEN_TIMEOUT) {
-            failRefill("не удалось открыть сундук «Расходники»");
+            failRefill("не удалось открыть сундук «" + supplySignText() + "»");
         }
     }
 
     private void takeSupplyItem() {
         if (!(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler)) {
-            failRefill("сундук «Расходники» закрылся");
+            failRefill("сундук «" + supplySignText() + "» закрылся");
             return;
         }
         if (hasRefillItem(refillItem)) {
@@ -706,7 +895,7 @@ public class AppleFarm extends Module {
         }
 
         if (candidate == null) {
-            failRefill("в сундуке «Расходники» нет: " + refillItem.displayName + " — доложи их в сундук");
+            failRefill("в сундуке «" + supplySignText() + "» нет: " + refillItem.displayName + " — доложи их в сундук");
             return;
         }
 
@@ -762,6 +951,11 @@ public class AppleFarm extends Module {
         return nearest;
     }
 
+    private String supplySignText() {
+        String text = supplySign.getText();
+        return text == null || text.isBlank() ? "Расходники" : text.strip();
+    }
+
     private boolean isSupplySign(SignBlockEntity sign) {
         return containsSupplyLabel(sign.getFrontText().getMessages(false))
                 || containsSupplyLabel(sign.getBackText().getMessages(false));
@@ -769,7 +963,7 @@ public class AppleFarm extends Module {
 
     private boolean containsSupplyLabel(Text[] lines) {
         for (Text line : lines) {
-            if (line != null && line.getString().trim().toLowerCase(java.util.Locale.ROOT).contains("расходники")) {
+            if (line != null && line.getString().trim().toLowerCase(java.util.Locale.ROOT).contains(supplySignText().toLowerCase(java.util.Locale.ROOT))) {
                 return true;
             }
         }
@@ -1211,8 +1405,8 @@ public class AppleFarm extends Module {
             if (!bottles) supplies.add("пузырьки опыта (чинить мотыгу)");
             missing.add(findSupplyChest() == null
                     ? "§cнет расходников: §f" + String.join(", ", supplies)
-                    + " §7— положи их в инвентарь или поставь рядом сундук с табличкой §f«Расходники»"
-                    : "§7в инвентаре нет: §f" + String.join(", ", supplies) + " §7— возьму из сундука «Расходники»");
+                    + " §7— положи их в инвентарь или поставь рядом сундук с табличкой §f«" + supplySignText() + "»"
+                    : "§7в инвентаре нет: §f" + String.join(", ", supplies) + " §7— возьму из сундука «" + supplySignText() + "»");
         }
 
         String report = String.join("|", missing);

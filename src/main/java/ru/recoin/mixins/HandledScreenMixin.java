@@ -120,21 +120,6 @@ public abstract class HandledScreenMixin implements ContainerButtonHost {
     }
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void recoin$grabInventoryLogo(Click click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof InventoryScreen screen
-                && click.button() == 0 && screen.getScreenHandler().getCursorStack().isEmpty()) {
-            HandledScreenAccessor bounds = (HandledScreenAccessor) (Object) this;
-            int x = bounds.recoin$getX() + bounds.recoin$getBackgroundWidth() - 22;
-            var animations = ru.recoin.implement.features.modules.render.Animations.getInstance();
-            int y = bounds.recoin$getY() + 4 + (animations == null ? 0 : animations.inventoryOffset(screen));
-            if (click.x() >= x && click.x() < x + 18 && click.y() >= y && click.y() < y + 18) {
-                var manager = ru.recoin.common.util.other.Instance.get(ru.recoin.implement.features.modules.misc.InventoryManager.class);
-                if (manager != null) {
-                    manager.openEditor(screen);
-                    cir.setReturnValue(true);
-                    return;
-                }
-            }
-        }
         if (LogoToy.pressInventory((HandledScreen<?>) (Object) this, click)) cir.setReturnValue(true);
     }
 

@@ -6,7 +6,6 @@ import lombok.experimental.FieldDefaults;
 import ru.recoin.implement.features.modules.combat.*;
 import ru.recoin.implement.features.modules.misc.*;
 import ru.recoin.implement.features.modules.movement.*;
-import ru.recoin.implement.features.modules.particles.*;
 import ru.recoin.implement.features.modules.player.*;
 import ru.recoin.implement.features.modules.render.*;
 import ru.recoin.implement.features.modules.render.cosmetics.Cosmetics;
@@ -24,6 +23,7 @@ public class ModuleRepository {
         AutoInventory autoInventory = new AutoInventory();
         register(
                 new ServerHelper(),
+                new SafeMode(),
                 new Emotes(),
                 new ru.recoin.implement.features.modules.misc.autosorter.AutoSorter(),
                 new RPSpoofer(),
@@ -62,6 +62,7 @@ public class ModuleRepository {
                 new CooldownHotbar(),
                 new AuctionHelper(),
                 new AutoSell(),
+                new FunPay(),
                 new TelegramAPI(),
                 new AuctionRelist(),
                 new ProjectilePrediction(),
@@ -73,10 +74,11 @@ public class ModuleRepository {
                 new Box(),
                 new BlockESP(),
                 new JumpCircle(),
+                new ScanWorld(),
+                new FootCubes(),
                 new KineticLyrics(),
                 new ru.recoin.implement.features.modules.render.MusicPulse(),
                 new ShulkerPreview(),
-                new Particles(),
                 new Trails(),
                 new XRay(),
                 new MineHelper(),
@@ -96,6 +98,7 @@ public class ModuleRepository {
                 new HitBoxModule(),
                 new AntiBot(),
                 new AutoExtinguish(),
+                new LootProtect(),
                 new AutoCart(),
                 new BackTrack(),
                 new AirPlace(),

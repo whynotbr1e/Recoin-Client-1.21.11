@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.recoin.common.util.wardentest.Class_1d497ace;
+import ru.recoin.common.util.wardentest.Class_1f7ad3e8;
 import ru.recoin.implement.features.modules.misc.WardenFly;
 
 @Mixin(MinecraftClient.class)
@@ -19,7 +20,7 @@ public abstract class WardenTestMinecraftClientMixin {
          MinecraftClient mc = (MinecraftClient) (Object) this;
          Class_1d497ace.字撎.方怀(mc);
          mod.beforeTick(mc);
-         Class_1d497ace.字撎.方怂(mc);
+         if (Class_1f7ad3e8.isFunTime(mc)) Class_1d497ace.字撎.方怂(mc);
       }
    }
 

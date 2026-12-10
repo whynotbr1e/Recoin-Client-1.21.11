@@ -83,7 +83,7 @@ public final class FunTimeSmoothMode extends AngleSmoothMode {
             return new Angle(returned.yaw(), returned.pitch());
         }
         Aura aura = Aura.getInstance();
-        boolean ignoreWalls = aura.getAttackSetting().isSelected("Ignore The Walls") || aura.getAttackSetting().isSelected("Wall Bypass");
+        boolean ignoreWalls = aura.ignoreWalls();
         Box box = BackTrack.boundingBox(living);
         Vec3d point = aimPoint(living, box, ignoreWalls);
         if (lastRotation != null && rotationTick == player.age) return lastRotation;
@@ -100,9 +100,6 @@ public final class FunTimeSmoothMode extends AngleSmoothMode {
         float gcd = FunTimeSensitivity.step();
         var rotated = model.rotate(player.age, current.getYaw(), current.getPitch(), gaze.yaw(), gaze.pitch(), gcd, motion);
         lastRotation = new Angle(rotated.yaw(), MathHelper.clamp(rotated.pitch(), -90, 90));
-        if (ready && !combat.intersects(config, lastRotation) && combat.intersects(config, current)) {
-            lastRotation = current;
-        }
         rotationTick = player.age;
         return lastRotation;
     }

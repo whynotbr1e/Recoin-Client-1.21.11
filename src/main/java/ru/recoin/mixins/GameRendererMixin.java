@@ -43,6 +43,7 @@ import ru.recoin.implement.features.modules.render.JumpCircle;
 import ru.recoin.implement.features.modules.render.TargetESP;
 import ru.recoin.implement.features.modules.render.Saturation;
 import ru.recoin.implement.features.modules.render.WetWorld;
+import ru.recoin.implement.features.modules.render.ScanWorld;
 import ru.recoin.implement.features.modules.render.WorldTweaks;
 import ru.recoin.implement.features.modules.render.Winter;
 import ru.recoin.implement.features.modules.render.Atmosphere;
@@ -282,6 +283,10 @@ public abstract class GameRendererMixin {
             ru.recoin.implement.features.modules.render.Ambience.renderPost(proj);
             MotionBlur.updateMatrices(viewMatrix, proj, camera);
             MotionBlur.render();
+            ScanWorld scanWorld = ScanWorld.getInstance();
+            if (scanWorld != null && scanWorld.isState() && !ru.recoin.common.util.bot.BotViewRenderer.isRendering()) {
+                scanWorld.render();
+            }
             Main main = Main.getInstance();
             if (main != null && !ru.recoin.common.util.bot.BotViewRenderer.isRendering()) {
                 main.renderWorldOverlaysAfterWetWorld();

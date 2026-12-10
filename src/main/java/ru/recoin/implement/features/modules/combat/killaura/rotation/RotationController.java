@@ -135,9 +135,7 @@ public class RotationController implements QuickImports {
             boolean resetReady = activePlan.getAngleSmooth() instanceof ru.recoin.implement.features.modules.combat.killaura.rotation.angle.FunTimeSmoothMode funTime
                     ? funTime.canCompleteReset() : differenceFromCurrentToPlayer < activePlan.getResetThreshold();
             if (activePlan.getTicksUntilReset() <= resetTicks && resetReady) {
-                if (activePlan.getAngleSmooth() instanceof ru.recoin.implement.features.modules.combat.killaura.rotation.angle.FunTimeSmoothMode funTime) {
-                    funTime.onResetComplete();
-                }
+                activePlan.getAngleSmooth().onResetComplete();
                 setRotation(null);
                 lastRotationPlan = null;
                 lastRotationProvider = null;

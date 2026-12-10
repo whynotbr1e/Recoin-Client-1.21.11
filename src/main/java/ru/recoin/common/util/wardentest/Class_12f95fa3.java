@@ -34,6 +34,8 @@ public final class Class_12f95fa3 {
                this.方層(var2);
             }
          } else {
+            this.方層(var2);
+            var2.字憒.clear();
             this.字惘 = var3;
             this.方屡(var2);
          }
@@ -68,6 +70,11 @@ public final class Class_12f95fa3 {
       }
    }
 
+   public void endSession(Class_b0f82e7a chestData) {
+      this.方層(chestData);
+      this.字惘 = "";
+   }
+
    public void 方屡(Class_b0f82e7a var1) {
       if (this.字惖 == null) {
          this.字惖 = this.方屢();
@@ -84,7 +91,8 @@ public final class Class_12f95fa3 {
                   int var7 = Integer.parseInt(var6[0]);
                   Vec3d var8 = Vec3d.ofCenter(BlockPos.fromLong(Long.parseLong(var6[1])));
                   long var9 = Long.parseLong(this.字惖.getProperty(var5));
-                  if (Class_ee6601c2.字慦.contains(var7) && Class_af401e0f.方峥(var8) != null && var9 > var2 && var9 - var2 <= 21600000L) {
+                  if (Class_1f7ad3e8.supportsAnarchy(MinecraftClient.getInstance(), var7)
+                     && Class_af401e0f.方峥(var8) != null && var9 > var2 && var9 - var2 <= 21600000L) {
                      var1.方崚(var7);
                      var1.方崐(var7).get(var8).方屛(var9);
                      this.字惗.put(var5, Long.toString(var9));
