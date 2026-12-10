@@ -21,6 +21,7 @@ import ru.recoin.core.Main;
 import ru.recoin.implement.features.modules.combat.Aura;
 import ru.recoin.implement.features.modules.combat.BackTrack;
 import ru.recoin.implement.features.modules.combat.MaceUtil;
+import ru.recoin.implement.features.modules.movement.AirStuck;
 import ru.recoin.implement.features.modules.combat.killaura.attack.AttackPerpetrator.AttackPerpetratorConfigurable;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
 import ru.recoin.mixins.ClientPlayerEntityRotationAccessor;
@@ -65,8 +66,21 @@ public final class FunTimeCombat implements QuickImports {
             item = held;
             slot = selected;
         }
-        if (player.isTouchingWater() || player.isOnGround() || player.getVelocity().y >= 0.0) smashed = false;
+        var motion = combatMotion();
+        if (player.isTouchingWater() || motion.onGround() || motion.velocityY() >= 0.0) smashed = false;
         return true;
+    }
+
+    private AirStuck.FrozenMotion combatMotion() {
+        AirStuck airStuck = AirStuck.getInstance();
+        AirStuck.FrozenMotion frozen = airStuck == null ? null : airStuck.getRakejTestMotion();
+        return frozen != null ? frozen
+                : new AirStuck.FrozenMotion(player.isOnGround(), player.fallDistance, player.getVelocity().y);
+    }
+
+    private boolean smashReady(AirStuck.FrozenMotion motion) {
+        return !motion.onGround() && motion.fallDistance() >= MaceUtil.SMASH_FALL
+                && !MaceUtil.isFallDamageExempt(player);
     }
 
     public boolean enabled(Aura aura) {
@@ -143,9 +157,10 @@ public final class FunTimeCombat implements QuickImports {
         var stack = player.getMainHandStack();
         if (!stack.isItemEnabled(world.getEnabledFeatures()) || stack.contains(DataComponentTypes.PIERCING_WEAPON)
                 || player.isBelowMinimumAttackCharge(stack, checkCritical ? 0 : lead)) return false;
+        var motion = combatMotion();
         if (!FunTimeCombatRules.cooldownAllowed(player.isTouchingWater(), stack.isOf(Items.MACE), stack.isIn(ItemTags.SWORDS),
-                player.getAttackCooldownProgress(lead), swordThreshold, smashed, player.isOnGround(), player.getVelocity().y,
-                MaceUtil.isSmashReady(player), player.age, lead, nextAttackTick)) return false;
+                player.getAttackCooldownProgress(lead), swordThreshold, smashed, motion.onGround(), motion.velocityY(),
+                smashReady(motion), player.age, lead, nextAttackTick)) return false;
         if (checkCritical && !FunTimeCombatRules.criticalAllowed(criticalState(config), preparing)) return false;
         Box box = BackTrack.boundingBox(target);
         return box.squaredMagnitude(player.getEyePos()) <= config.getMaximumRange() * config.getMaximumRange()
@@ -154,10 +169,11 @@ public final class FunTimeCombat implements QuickImports {
 
     private FunTimeCombatRules.CriticalState criticalState(AttackPerpetratorConfigurable config) {
         boolean web = PlayerIntersectionUtil.isBoxInBlock(player.getBoundingBox(), Blocks.COBWEB);
+        var motion = combatMotion();
         return new FunTimeCombatRules.CriticalState(config.isOnlyCritical(), config.isCritsOnlySpace(), player.isTouchingWater(),
-                web, restrictedEffect(), player.isOnGround(), mc.options.jumpKey.isPressed(),
+                web, restrictedEffect(), motion.onGround(), mc.options.jumpKey.isPressed(),
                 player.input != null && player.input.playerInput.jump(), player.getMainHandStack().isOf(Items.MACE),
-                MaceUtil.isSmashReady(player), player.getAttackCooldownProgress(0.5F), player.fallDistance,
+                smashReady(motion), player.getAttackCooldownProgress(0.5F), motion.fallDistance(),
                 player.isClimbing(), immobile(), player.hasVehicle(), player.isSprinting());
     }
 
@@ -243,8 +259,9 @@ public final class FunTimeCombat implements QuickImports {
         boolean readyNextTick = canPrepareAttack(config, 1);
         sprintTick = -1;
         if (config.isLegitSprintReset()) {
+            var motion = combatMotion();
             boolean hold = FunTimeCombatRules.prepareSprintReset(readyNextTick, config.isOnlyCritical(),
-                    !player.isOnGround() && player.getVelocity().y < 0.0, player.isTouchingWater(), player.isClimbing(),
+                    !motion.onGround() && motion.velocityY() < 0.0, player.isTouchingWater(), player.isClimbing(),
                     immobile(), player.hasVehicle(), restrictedEffect(), canPrepareAim(config, 1));
             sprintTick = hold ? player.age : -1;
             if (hold && (player.isSprinting() || ((ClientPlayerEntityRotationAccessor) player).recoin$lastSprinting())) {
