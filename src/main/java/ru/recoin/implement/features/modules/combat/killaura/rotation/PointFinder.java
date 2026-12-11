@@ -137,7 +137,7 @@ public class PointFinder implements QuickImports {
         return false;
     }
 
-    private boolean isValidPoint(Vec3d startPoint, Vec3d endPoint, float maxDistance, boolean ignoreWalls,
+    public boolean isValidPoint(Vec3d startPoint, Vec3d endPoint, float maxDistance, boolean ignoreWalls,
                                  boolean onlyThroughPartialBlocks) {
         if (maxDistance < 0.0F || startPoint.squaredDistanceTo(endPoint) > (double) maxDistance * maxDistance) return false;
         if (!ignoreWalls) {

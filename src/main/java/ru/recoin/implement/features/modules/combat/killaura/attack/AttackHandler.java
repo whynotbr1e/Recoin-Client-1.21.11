@@ -62,6 +62,8 @@ public class AttackHandler implements QuickImports {
     private boolean packetOnGround = true;
     private double packetX, packetY, packetZ, packetVelocityY;
     private float packetFallDistance;
+    private int shardThresholdTick = -1;
+    private float shardFallThreshold;
     private boolean packetSprintResetActive;
     private boolean packetSprintWasActive;
     private boolean funTimeSprintRestorePending;
@@ -139,7 +141,8 @@ public class AttackHandler implements QuickImports {
             restoreManualSprintKey(config);
             return;
         }
-        if (!isWithinAttackRange(config)) {
+        if (!isWithinAttackRange(config)
+                || (aura != null && aura.getAimMode().isSelected("Shard") && !aura.isShardReady(config.getTarget()))) {
             if (aura != null) damageAccessorySwap.restore();
             restorePacketSprintReset();
             restoreManualSprintKey(config);
@@ -701,6 +704,16 @@ public class AttackHandler implements QuickImports {
                 || mc.player.isSwimming();
     }
 
+    public int ticksUntilShardAttack(AttackPerpetrator.AttackPerpetratorConfigurable config, int leadTicks) {
+        AirStuck airStuck = AirStuck.getInstance();
+        if ((airStuck != null && !airStuck.isRakejTestAttackReady())
+                || isItemActionReserved() || !isWithinAttackRange(config)) return -1;
+        for (int tick = 0; tick <= leadTicks; tick++) {
+            if (canCrit(config, tick)) return tick;
+        }
+        return -1;
+    }
+
     public boolean canAttack(AttackPerpetrator.AttackPerpetratorConfigurable config, int ticks) {
         Aura aura = auraOwner(config);
         if (aura != null && aura.getPvpMode().isSelected("1.8")) {
@@ -820,7 +833,7 @@ public class AttackHandler implements QuickImports {
                 return true;
             }
             return !mc.player.isTouchingWater()
-                    && isPlayerInCriticalState(criticalState, ticks, config.isRandomizeHits());
+                    && isPlayerInCriticalState(criticalState, criticalThreshold(config, aura));
         }
 
         return true;
@@ -838,7 +851,20 @@ public class AttackHandler implements QuickImports {
                 || mc.player.getAbilities().flying;
     }
 
-    private boolean isPlayerInCriticalState(CriticalState state, int ticks, boolean randomizeHits) {
+    private float criticalThreshold(AttackPerpetrator.AttackPerpetratorConfigurable config, Aura aura) {
+        if (!config.isRandomizeHits()) return 0.01F;
+        if (aura == null || !aura.getAimMode().isSelected("Shard")) {
+            return java.util.concurrent.ThreadLocalRandom.current().nextFloat(0.01F, 0.08F);
+        }
+        // PRE prediction and POST validation must use the same threshold this tick.
+        if (shardThresholdTick != mc.player.age) {
+            shardThresholdTick = mc.player.age;
+            shardFallThreshold = java.util.concurrent.ThreadLocalRandom.current().nextFloat(0.01F, 0.08F);
+        }
+        return shardFallThreshold;
+    }
+
+    private boolean isPlayerInCriticalState(CriticalState state, float threshold) {
         if (state == null) {
             return false;
         }
@@ -846,9 +872,7 @@ public class AttackHandler implements QuickImports {
         boolean constrained = state.horizontalCollision
                 || !mc.world.isSpaceEmpty(mc.player, state.box.expand(0.22D, 0.0D, 0.22D).contract(1.0E-7D));
         boolean hurtOrSlowed = mc.player.hurtTime > 0 || mc.player.hasStatusEffect(StatusEffects.SLOWNESS);
-        float fallThreshold = constrained
-                ? 0.00F
-                : (randomizeHits ? java.util.concurrent.ThreadLocalRandom.current().nextFloat(0.01F, 0.08F) : 0.01F);
+        float fallThreshold = constrained ? 0.00F : threshold;
         double velocityThreshold = constrained ? -0.00D : -0.00D;
         if (hurtOrSlowed) {
             fallThreshold = Math.min(fallThreshold, constrained ? 0.008F : 0.012F);
