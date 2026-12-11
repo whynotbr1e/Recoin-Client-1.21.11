@@ -6,8 +6,11 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 import ru.recoin.api.system.font.FontRenderer;
+import ru.recoin.common.util.color.ColorUtil;
+import ru.recoin.common.util.render.GuiRenderFlusher;
 import ru.recoin.common.util.render.MatrixStackCompat;
 import ru.recoin.common.util.render.Render2DUtil;
+import ru.recoin.implement.features.draggables.HudKit;
 import ru.recoin.implement.features.draggables.HudStyle;
 import ru.recoin.implement.features.modules.misc.Collector;
 import ru.recoin.implement.features.modules.misc.collector.CollectorItem;
@@ -24,7 +27,7 @@ public final class CollectorScreen extends Screen {
     private static final int GRID_X = 15;
     private static final int GRID_Y = 61;
     private static final int SETTINGS_X = 235;
-    private static final String ICON = "\uE108";
+    private static final int ENABLED_GREEN = 0xFF2AD87D;
     private final Collector owner;
     private final Screen parent;
     private final List<Action> actions = new ArrayList<>();
@@ -44,21 +47,28 @@ public final class CollectorScreen extends Screen {
         float pointerX = localX(mouseX);
         float pointerY = localY(mouseY);
         actions.clear();
-        context.fill(0, 0, width, height, 0x68080A12);
         Render2DUtil.setActiveContext(context);
         Render2DUtil.setQueuedShapeActive(true);
         context.getMatrices().pushMatrix();
         try {
+            int shade = ColorUtil.overCol(HudStyle.DARK, HudStyle.accent(), 0.28F);
+            HudStyle.verticalGradient(MatrixStackCompat.from(context.getMatrices()), 0, 0, width, height, 0,
+                    ColorUtil.multAlpha(HudStyle.DARK, 0.25F), ColorUtil.multAlpha(shade, 0.49F));
+            context.drawDeferredElements();
+            GuiRenderFlusher.flush();
+
             context.getMatrices().translate(left(), top());
             context.getMatrices().scale(scale, scale);
             MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
-            HudStyle.panel(matrix, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 10.0F);
+            HudStyle.guiPanel(matrix, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 10.0F);
             HudStyle.rect(matrix, 12, 39, PANEL_WIDTH - 24, 1, 0.5F, HudStyle.BORDER);
             HudStyle.rect(matrix, 224, 46, 1, 161, 0.5F, HudStyle.BORDER);
 
             HudStyle.rect(matrix, 14, 10, 22, 22, 6, HudStyle.accent(0.18F));
-            label(matrix, HudStyle.icons(15), ICON, 18, 10, 22, 18, HudStyle.accent());
-            label(matrix, HudStyle.title(), "Collector", 44, 8, 15, 112, HudStyle.TEXT);
+            HudKit.iconCenter(context, HudKit.LOGO, 25, 21, 14, HudStyle.accent());
+            float captionX = 50 + HudStyle.text(matrix, HudStyle.title(), "Collector", 44, 8, 15, HudStyle.TEXT);
+            label(matrix, HudStyle.small(11), "| Соберет вам сам полностью инвентарь.", captionX, 8, 15,
+                    (int) (320 - captionX), HudStyle.MUTED);
             label(matrix, HudStyle.small(10), "SpookyTime", 44, 22, 10, 112, HudStyle.MUTED);
             long enabled = owner.items().stream().filter(CollectorItem::enabled).count();
             label(matrix, HudStyle.small(11), "Выбрано " + enabled + " / " + owner.items().size(), 328, 10, 22, 115, HudStyle.MUTED);
@@ -84,10 +94,15 @@ public final class CollectorScreen extends Screen {
             Action select = action(x, y, CELL, CELL, () -> selected = item);
             boolean active = selected == item;
             boolean hover = select.contains(mouseX, mouseY);
-            int fill = active ? HudStyle.accent(0.17F) : hover ? HudStyle.RAISED : HudStyle.BORDER;
-            HudStyle.outlined(matrix, x, y, CELL, CELL, 4, fill, active ? HudStyle.accent(0.7F) : HudStyle.BORDER, 0.75F);
+            int fill = active ? HudStyle.accent(0.10F) : hover ? HudStyle.RAISED : HudStyle.BORDER;
+            HudStyle.rect(matrix, x, y, CELL, CELL, 4, fill);
+            if (item.enabled()) {
+                HudStyle.verticalGradient(matrix, x, y + 5, CELL, CELL - 5, 4,
+                        ColorUtil.multAlpha(ENABLED_GREEN, 0.0F), ColorUtil.multAlpha(ENABLED_GREEN, 0.58F));
+            }
+            HudStyle.outlined(matrix, x, y, CELL, CELL, 4, 0,
+                    active ? HudStyle.accent(0.75F) : HudStyle.BORDER, 0.75F);
             context.drawItem(item.icon(), x + 5, y + 4, i);
-            if (item.enabled()) HudStyle.statusDot(matrix, x + 3, y + 5, 2.5F, HudStyle.accent());
             if (item.target() > 1) {
                 String count = Integer.toString(item.target());
                 FontRenderer font = HudStyle.small(9);

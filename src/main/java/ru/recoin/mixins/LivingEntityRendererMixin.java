@@ -13,6 +13,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.MathHelper;
@@ -36,6 +37,7 @@ import ru.recoin.implement.features.modules.render.EntityESP;
 import ru.recoin.implement.features.modules.render.KillEffect;
 import ru.recoin.implement.features.modules.render.ShaderESP;
 import ru.recoin.implement.features.modules.render.TargetESP;
+import ru.recoin.implement.features.modules.render.Trails;
 import ru.recoin.implement.features.modules.render.custommodels.CustomPlayerModelRenderer;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
@@ -83,6 +85,16 @@ public abstract class LivingEntityRendererMixin implements QuickImports {
     private void recoin$hideModelReplacedByKillEffect(LivingEntityRenderState state, MatrixStack matrices,
                     OrderedRenderCommandQueue queue, net.minecraft.client.render.state.CameraRenderState camera, CallbackInfo ci) {
         if (Boolean.TRUE.equals(state.getData(RECOIN_KILL_EFFECT_MODEL))) ci.cancel();
+    }
+
+    @Inject(method = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/entity/model/EntityModel;setAngles(Ljava/lang/Object;)V", shift = At.Shift.AFTER))
+    private void recoin$captureTrailAnchor(LivingEntityRenderState state, MatrixStack matrices,
+                                           OrderedRenderCommandQueue queue, CameraRenderState camera, CallbackInfo ci) {
+        if (state instanceof PlayerEntityRenderState playerState && (EntityModel<?>) model instanceof PlayerEntityModel playerModel) {
+            Trails trails = Trails.getInstance();
+            if (trails != null && trails.isState()) trails.captureAnchor(playerState, playerModel, matrices, camera);
+        }
     }
 
     @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "hasLabel(Lnet/minecraft/entity/LivingEntity;D)Z", at = @At("RETURN"), require = 0)

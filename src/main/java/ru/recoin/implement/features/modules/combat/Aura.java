@@ -154,7 +154,7 @@ public class Aura extends Module {
 
     LegitFuntimeRotation legitRotation = new LegitFuntimeRotation();
 
-    SelectSetting funTimeSprintReset = new SelectSetting("FunTime Internal Sprint Reset", "Nightix sprint reset")
+    SelectSetting funTimeSprintReset = new SelectSetting("FunTime Internal Sprint Reset", "FunTime sprint reset")
             .value("Legit").selected("Legit").visible(() -> false);
 
 

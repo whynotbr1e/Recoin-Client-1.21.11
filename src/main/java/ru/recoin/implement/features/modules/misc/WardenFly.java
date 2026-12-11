@@ -90,7 +90,6 @@ public final class WardenFly extends Module {
          showHudSetting,
          showChestsSetting
       );
-      WardenTestPaths.cleanupLegacyFiles();
       registerClientHooks();
    }
 

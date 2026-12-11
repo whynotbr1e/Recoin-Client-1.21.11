@@ -10,7 +10,7 @@ import ru.recoin.api.feature.module.setting.implement.ButtonSetting;
 import ru.recoin.api.feature.module.setting.implement.GroupSetting;
 import ru.recoin.api.feature.module.setting.implement.SelectSetting;
 import ru.recoin.api.feature.module.setting.implement.ValueSetting;
-import ru.recoin.implement.features.modules.render.cosmetics.pet.NightixPetController;
+import ru.recoin.implement.features.modules.render.cosmetics.pet.RecoinPetController;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.implement.events.keyboard.KeyEvent;
 import ru.recoin.implement.events.player.TickEvent;
@@ -55,6 +55,7 @@ public final class Cosmetics extends Module {
             "Jester Mace", "Lollipop Mace", "Mushroom Mace", "Skull Mace", "Solar Mace", "Urchin Mace", "Тыквенная булава"
     };
 
+    private static final String CLAUDE_PET = "Клод";
     private static final String[][] WARDROBE_PETS = {
             {"Корги", "corgi"}, {"Капибара", "capybara"}, {"Панда", "panda_cub"}, {"Красная панда", "red_panda"},
             {"Мишка", "teddy_bear"}, {"Пингвин", "penguin"}, {"Аксолотль", "axolotl"}, {"Ёжик", "hedgehog"},
@@ -64,7 +65,8 @@ public final class Cosmetics extends Module {
             {"Дух кои", "koi_spirit"}, {"Медуза", "jellyfish"}, {"Осьминог", "sea_octopus"}, {"Хрустальная черепаха", "crystal_turtle"},
             {"Принц-лягушка", "frog_prince"}, {"Слайм", "slime"}, {"Грибочек", "mushroom_buddy"}, {"Тыква", "pumpkin_lantern"},
             {"Голем", "golem_pup"}, {"Робо-шар", "robot_ball"}, {"НЛО-дрон", "ufo_drone"}, {"Дух Затмения", "eclipse_spirit"},
-            {"Клод", "claude_drone"}, {"Клод Nightix", NightixPetController.MODEL_ID}
+            {CLAUDE_PET, RecoinPetController.MODEL_ID},
+            {"Пэтрик", "petrik"}
     };
     private static final String[] PET_KINDS = java.util.stream.Stream.concat(
             java.util.stream.Stream.of("Жаба", "Робот", "Сова"),
@@ -132,13 +134,13 @@ public final class Cosmetics extends Module {
             .visible(() -> "Жаба".equals(petKind.getSelected()));
     private final SelectSetting robotType = new SelectSetting("Тип робота", "Выбор скина робота").value(ROBOT_TYPES).selected(ROBOT_TYPES[0])
             .visible(() -> "Робот".equals(petKind.getSelected()));
-    private final ValueSetting nightixPetSize = new ValueSetting("Размер Клода", "Размер оригинального питомца Nightix")
-            .range(0.5F, 2.0F).step(0.05F).setValue(1.0F).visible(() -> petKind.isSelected("Клод Nightix"));
-    private final BooleanSetting nightixPetBeam = new BooleanSetting("Луч Клода", "Луч от питомца к боевой цели")
-            .setValue(true).visible(() -> petKind.isSelected("Клод Nightix"));
+    private final ValueSetting recoinPetSize = new ValueSetting("Размер Клода", "Размер питомца Клод")
+            .range(0.5F, 2.0F).step(0.05F).setValue(1.0F).visible(() -> petKind.isSelected(CLAUDE_PET));
+    private final BooleanSetting recoinPetBeam = new BooleanSetting("Луч Клода", "Луч от питомца к боевой цели")
+            .setValue(true).visible(() -> petKind.isSelected(CLAUDE_PET));
     private final GroupSetting petsGroup = new GroupSetting("Питомцы", "Компаньоны и питомцы")
             .setValue(false)
-            .settings(petKind, petVariant, robotType, nightixPetSize, nightixPetBeam);
+            .settings(petKind, petVariant, robotType, recoinPetSize, recoinPetBeam);
 
     private final SelectSetting wingModel = new SelectSetting("Модель крыльев", "Выбор модели крыльев").value(WINGS).selected(WINGS[0]);
     private final GroupSetting wingsGroup = new GroupSetting("Крылья", "Кастомные крылья")
@@ -171,7 +173,7 @@ public final class Cosmetics extends Module {
 
     private final CustomPetFollowerController localPetController = new CustomPetFollowerController();
     private final ru.recoin.implement.features.modules.render.cosmetics.pet.WardrobePetController wardrobePet = new ru.recoin.implement.features.modules.render.cosmetics.pet.WardrobePetController();
-    private final NightixPetController nightixPet = new NightixPetController();
+    private final RecoinPetController recoinPet = new RecoinPetController();
 
     public Cosmetics() {
         super("Cosmetics", "Cosmetics", ModuleCategory.RENDER);
@@ -300,7 +302,7 @@ public final class Cosmetics extends Module {
 
     @Override
     public void deactivate() {
-        nightixPet.reset();
+        recoinPet.reset();
         localPetController.reset();
         wardrobePet.reset();
     }
@@ -308,9 +310,9 @@ public final class Cosmetics extends Module {
     @EventHandler
     public void onWorldRender(ru.recoin.implement.events.render.WorldRenderEvent event) {
         if (!petsGroup.isValue() || mc.player == null || mc.world == null) return;
-        if (petKind.isSelected("Клод Nightix")) {
-            nightixPet.render(event.getStack(), mc.getRenderTickCounter().getTickProgress(true),
-                    nightixPetSize.getValue(), nightixPetBeam.isValue());
+        if (petKind.isSelected(CLAUDE_PET)) {
+            recoinPet.render(event.getStack(), mc.getRenderTickCounter().getTickProgress(true),
+                    recoinPetSize.getValue(), recoinPetBeam.isValue());
             return;
         }
         wardrobePet.render(event.getStack(), mc.getRenderTickCounter().getTickProgress(true));
@@ -321,25 +323,25 @@ public final class Cosmetics extends Module {
         if (!isState()) return;
 
         if (mc.player == null || mc.world == null) {
-            nightixPet.reset();
+            recoinPet.reset();
             localPetController.reset();
             wardrobePet.reset();
             return;
         }
 
         if (ru.recoin.implement.screens.menu.casino.CosmeticCollections.isLocked(petKind.getSelected())) {
-            nightixPet.reset();
+            recoinPet.reset();
             localPetController.reset();
             wardrobePet.reset();
             return;
         }
 
-        if (petsGroup.isValue() && petKind.isSelected("Клод Nightix")) {
+        if (petsGroup.isValue() && petKind.isSelected(CLAUDE_PET)) {
             localPetController.reset();
             wardrobePet.reset();
             return;
         }
-        nightixPet.reset();
+        recoinPet.reset();
         String wardrobeId = petsGroup.isValue() ? wardrobePetId(petKind.getSelected()) : null;
         if (wardrobeId != null) {
             localPetController.reset();

@@ -3,9 +3,15 @@ package ru.recoin.implement.features.modules.render;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.FieldDefaults;
-import lombok.experimental.NonFinal;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.model.ModelPart;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Vec3d;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import ru.recoin.api.accessor.IEntityTrails;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.IParticleModule;
@@ -17,7 +23,6 @@ import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.api.repository.friend.FriendUtils;
 import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.color.ColorUtil;
-import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.particle.ParticleUpdateExecutor;
 import ru.recoin.common.util.render.TrailRenderer;
@@ -26,6 +31,7 @@ import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.implement.events.player.EntityRemovalEvent;
 import ru.recoin.implement.events.render.WorldRenderEvent;
 import ru.recoin.implement.features.modules.particles.types.WorldParticle;
+import ru.recoin.implement.screens.menu.MenuPlayerPreview;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -42,8 +48,6 @@ import java.util.concurrent.ThreadLocalRandom;
 public class Trails extends Module implements IParticleModule {
     public static final float FIXED_OUTLINE_WIDTH = 1.27F;
     public static final float FIXED_OUTLINE_ALPHA = 255.54F;
-    public static final float FIXED_DOWN = 0.0F;
-    public static final float FIXED_HEIGHT = 100.0F;
 
     public static Trails getInstance() {
         return Instance.get(Trails.class);
@@ -90,13 +94,12 @@ public class Trails extends Module implements IParticleModule {
     SelectSetting particleColorAnimation = new SelectSetting("Particle Color Animation", "Trail particle color animation")
             .value("Wave").selected("Wave");
 
-    static long TRAIL_SAMPLE_MS = 12L;
+    private static final long TRAIL_SAMPLE_MS = 12L;
     List<WorldParticle> particles = new ArrayList<>();
-    Map<Integer, Long> particleSpawnTimes = new HashMap<>();
+    private final Map<Integer, ParticleEmission> particleEmissions = new HashMap<>();
     BlockCollisionGrid particleCollisionGrid = new BlockCollisionGrid(0.25F, 0.006F);
 
-    @NonFinal
-    long lastTrailUpdateTime;
+    private final Map<PlayerEntity, Anchor> renderedAnchors = new IdentityHashMap<>();
 
     public Trails() {
         super("Trails", ModuleCategory.RENDER);
@@ -131,16 +134,60 @@ public class Trails extends Module implements IParticleModule {
     public void clearWorldState() {
         TrailRenderer.clearFrameBatches();
         particles.clear();
-        particleSpawnTimes.clear();
+        particleEmissions.clear();
         particleCollisionGrid.clear();
-        lastTrailUpdateTime = 0L;
+        renderedAnchors.clear();
     }
 
     @EventHandler
     public void onEntityRemoved(EntityRemovalEvent event) {
         if (event.entity() instanceof PlayerEntity player && player.getEntityWorld() == mc.world) {
-            particleSpawnTimes.remove(player.getId());
+            particleEmissions.remove(player.getId());
+            renderedAnchors.remove(player);
         }
+    }
+
+    public void captureAnchor(PlayerEntityRenderState state, PlayerEntityModel model, MatrixStack matrices,
+                              CameraRenderState camera) {
+        if (mc.player == null || mc.world == null || state.spectator || state.invisible
+                || state.getData(MenuPlayerPreview.AVATAR) != null || camera.pos == null
+                || !camera.pos.equals(mc.gameRenderer.getCamera().getCameraPos())) return;
+        if (!(mc.world.getEntityById(state.id) instanceof PlayerEntity player) || !shouldRenderFor(player)) return;
+
+        matrices.push();
+        try {
+            model.getRootPart().applyTransform(matrices);
+            BodyPart torso = capturePart(model.body, matrices, camera.pos, 0.5F, 11.5F, 3.6F);
+            BodyPart leftArm = capturePart(model.leftArm, matrices, camera.pos, -1.5F, 9.5F, 1.0F);
+            BodyPart rightArm = capturePart(model.rightArm, matrices, camera.pos, -1.5F, 9.5F, 1.0F);
+            BodyPart leftLeg = capturePart(model.leftLeg, matrices, camera.pos, 0.5F, 11.5F, 1.6F);
+            BodyPart rightLeg = capturePart(model.rightLeg, matrices, camera.pos, 0.5F, 11.5F, 1.6F);
+            Vec3d lower = leftLeg.lower().lerp(rightLeg.lower(), 0.5);
+            renderedAnchors.put(player, new Anchor(lower, torso.upper(), torso.side(),
+                    List.of(torso, leftArm, rightArm, leftLeg, rightLeg)));
+        } finally {
+            matrices.pop();
+        }
+    }
+
+    private static BodyPart capturePart(ModelPart part, MatrixStack matrices, Vec3d camera,
+                                        float top, float bottom, float halfWidth) {
+        matrices.push();
+        try {
+            part.applyTransform(matrices);
+            Matrix4f pose = matrices.peek().getPositionMatrix();
+            Vector3f side = pose.transformDirection(1.0F, 0.0F, 0.0F, new Vector3f());
+            return new BodyPart(worldPoint(pose, camera, bottom), worldPoint(pose, camera, top),
+                    new Vec3d(side.x, side.y, side.z), halfWidth / 16.0);
+        } finally {
+            matrices.pop();
+        }
+    }
+
+    private static Vec3d worldPoint(Matrix4f pose, Vec3d camera, float modelY) {
+        // Player model coordinates are in sixteenths of a block, with +Z at the back.
+        Vector3f point = pose.transformPosition(0.0F, modelY / 16.0F, 2.0F / 16.0F, new Vector3f());
+        return camera.add(point.x, point.y, point.z);
     }
 
     @EventHandler
@@ -159,39 +206,37 @@ public class Trails extends Module implements IParticleModule {
             return;
         }
 
-        if (players.isSelected("Particles")) {
-            spawnParticles();
-            renderParticles(event);
-            return;
-        }
-        particles.clear();
-        particleSpawnTimes.clear();
-        long currentTime = System.currentTimeMillis();
-        if (currentTime - lastTrailUpdateTime >= TRAIL_SAMPLE_MS) {
-            lastTrailUpdateTime = currentTime;
-            updateTrails();
-        }
         try {
+            long now = System.currentTimeMillis();
+            if (players.isSelected("Particles")) {
+                spawnParticles(now);
+                renderParticles(event);
+                return;
+            }
+            particles.clear();
+            particleEmissions.clear();
+            updateTrails(now);
             queuePlayerTrails(event.getStack());
             TrailRenderer.renderBatches();
         } finally {
+            renderedAnchors.clear();
             TrailRenderer.clearFrameBatches();
         }
     }
 
-    private void spawnParticles() {
-        long now = System.currentTimeMillis();
-        for (PlayerEntity player : mc.world.getPlayers()) {
-            if (!shouldRenderFor(player) || !isMoving(player)) continue;
-            long lastSpawn = particleSpawnTimes.getOrDefault(player.getId(), 0L);
-            if (now - lastSpawn < 45L) continue;
-            particleSpawnTimes.put(player.getId(), now);
+    private void spawnParticles(long now) {
+        for (var entry : renderedAnchors.entrySet()) {
+            PlayerEntity player = entry.getKey();
+            if (!isMoving(player)) continue;
+            Anchor anchor = entry.getValue();
+            ParticleEmission emission = particleEmissions.get(player.getId());
+            if (emission != null && now - emission.time() < 45L) continue;
+            int partIndex = emission == null ? 0 : emission.nextPart();
+            BodyPart source = anchor.parts().get(partIndex);
+            particleEmissions.put(player.getId(), new ParticleEmission(now, (partIndex + 1) % anchor.parts().size()));
 
             ThreadLocalRandom random = ThreadLocalRandom.current();
-            Vec3d center = MathUtil.interpolate(player).add(
-                    random.nextDouble(-0.22D, 0.22D),
-                    player.getHeight() * 0.54D + random.nextDouble(-0.12D, 0.12D),
-                    random.nextDouble(-0.22D, 0.22D));
+            Vec3d center = source.point(random.nextDouble(), random.nextDouble(-1.0, 1.0));
             boolean physics = particlePhysics.isSelected("On");
             particles.add(new WorldParticle(
                     center.x,
@@ -253,17 +298,12 @@ public class Trails extends Module implements IParticleModule {
                 || Math.abs(player.getZ() - player.lastZ) > 0.001D;
     }
 
-    private void queuePlayerTrails(net.minecraft.client.util.math.MatrixStack stack) {
+    private void queuePlayerTrails(MatrixStack stack) {
         Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
         double maxRenderDistSq = 64 * 64;
 
         for (PlayerEntity player : mc.world.getPlayers()) {
-            if (player == mc.player) {
-                if (mc.options.getPerspective().isFirstPerson()) continue;
-            } else if (!friends.isValue() || !FriendUtils.isFriend(player)) {
-                continue;
-            }
-            if (!(player.squaredDistanceTo(cameraPos) <= maxRenderDistSq)) continue;
+            if (!shouldRenderFor(player) || player.squaredDistanceTo(cameraPos) > maxRenderDistSq) continue;
             List<Trail> list = ((IEntityTrails) player).getTrails();
             if (list.isEmpty()) continue;
             if (players.isSelected("Нити")) {
@@ -272,152 +312,70 @@ public class Trails extends Module implements IParticleModule {
             }
             TrailRenderer.queueTrails(stack, list, this);
             if (outline.isValue()) {
-                TrailRenderer.queueDebugLines(stack, list, this);
+                TrailRenderer.queueOutline(list);
             }
         }
     }
 
-    private void queuePlayerTails(net.minecraft.client.util.math.MatrixStack stack) {
-        Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
-        double maxRenderDistSq = 64 * 64;
-
-        mc.world.getPlayers().stream()
-                .filter(player -> {
-                    if (player == mc.player) {
-                        return !mc.options.getPerspective().isFirstPerson();
-                    }
-                    return friends.isValue() && FriendUtils.isFriend(player);
-                })
-                .filter(player -> player.squaredDistanceTo(cameraPos) <= maxRenderDistSq)
-                .map(player -> ((IEntityTrails) player).getTrails())
-                .filter(list -> !list.isEmpty())
-                .forEach(list -> TrailRenderer.queueTails(stack, list, this));
-    }
-
-    private void updateTrails() {
-        Color baseColor = new Color(ColorUtil.getClientColor(), true);
-
-        for (PlayerEntity player : mc.world.getPlayers()) {
+    private void updateTrails(long now) {
+        long lifetime = (long) (trailDuration.getValue() * 1000.0F);
+        for (var entry : renderedAnchors.entrySet()) {
+            PlayerEntity player = entry.getKey();
+            Anchor anchor = entry.getValue();
             List<Trail> trails = ((IEntityTrails) player).getTrails();
-            boolean shouldCreateTrail = false;
-
-            if (player != mc.player && (player.getZ() != player.lastZ || player.getX() != player.lastX)) {
-                if (friends.isValue() && FriendUtils.isFriend(player)) {
-                    shouldCreateTrail = true;
-                }
+            Trail last = trails.isEmpty() ? null : trails.getLast();
+            double distanceSq = last == null ? 0.0 : last.anchor.lower().squaredDistanceTo(anchor.lower());
+            if (distanceSq > 64.0) {
+                trails.clear();
+                last = null;
             }
-
-            if (player == mc.player && (mc.player.getVelocity().x != 0 || mc.player.getVelocity().z != 0)
-                    && !mc.options.getPerspective().isFirstPerson()) {
-                shouldCreateTrail = true;
-            }
-
-            if (!shouldCreateTrail) {
-                continue;
-            }
-
-            Vec3d interpolatedPos = MathUtil.interpolate(player);
-            Vec3d lastPos = trails.isEmpty() ? new Vec3d(player.lastX, player.lastY, player.lastZ) : trails.getLast().currentPos;
-            long lifetime = (long) (trailDuration.getValue() * 1000.0F);
-            double distance = lastPos.distanceTo(interpolatedPos);
-
-            if (players.isSelected("Нити")) {
-                if (distance > 8.0D) {
-                    trails.clear();
-                    continue;
-                }
-                if (distance < 0.002D) continue;
-            }
-
-            int subdivisions = Math.max(1, (int) Math.ceil(distance * 3.0));
-            subdivisions = Math.min(subdivisions, 10);
-
-            for (int sub = 0; sub < subdivisions; sub++) {
-                float t = (float) sub / subdivisions;
-                float nextT = (float) (sub + 1) / subdivisions;
-
-                Vec3d subFrom = new Vec3d(
-                        lastPos.x + (interpolatedPos.x - lastPos.x) * t,
-                        lastPos.y + (interpolatedPos.y - lastPos.y) * t,
-                        lastPos.z + (interpolatedPos.z - lastPos.z) * t
-                );
-
-                Vec3d subTo = new Vec3d(
-                        lastPos.x + (interpolatedPos.x - lastPos.x) * nextT,
-                        lastPos.y + (interpolatedPos.y - lastPos.y) * nextT,
-                        lastPos.z + (interpolatedPos.z - lastPos.z) * nextT
-                );
-
-                trails.add(new Trail(subFrom, subTo, baseColor, player.getHeight(), lifetime));
+            if (isMoving(player) && (last == null || now - last.creationTime >= TRAIL_SAMPLE_MS && distanceSq > 0.000004)) {
+                trails.add(new Trail(anchor, now, lifetime));
+            } else if (last != null) {
+                // Keep the tip attached between samples without extending the lifetime of a stopped trail.
+                last.anchor = anchor;
             }
         }
     }
 
     private void cleanupExpiredTrails() {
+        long now = System.currentTimeMillis();
         for (PlayerEntity player : mc.world.getPlayers()) {
-            ((IEntityTrails) player).getTrails().removeIf(Trail::shouldRemove);
+            ((IEntityTrails) player).getTrails().removeIf(trail -> now - trail.creationTime >= trail.maxLifetime);
         }
     }
 
-    public static class Trail implements QuickImports {
-        private final Vec3d prevPos;
-        public Vec3d currentPos;
-        private final Color color;
-        public final float entityHeight;
+    private record ParticleEmission(long time, int nextPart) {}
+
+    public record BodyPart(Vec3d lower, Vec3d upper, Vec3d side, double halfWidth) {
+        public Vec3d point(double height, double across) {
+            return lower.lerp(upper, height).add(side.multiply(across * halfWidth));
+        }
+    }
+
+    public record Anchor(Vec3d lower, Vec3d upper, Vec3d side, List<BodyPart> parts) {
+        public Vec3d point(double height) {
+            return lower.lerp(upper, height);
+        }
+    }
+
+    public static final class Trail {
+        private Anchor anchor;
         private final long creationTime;
         private final long maxLifetime;
 
-        private long lastCacheTime = -1L;
-        private float cachedProgress;
-        private float cachedAlpha = 1.0F;
-
-        public Trail(Vec3d from, Vec3d to, Color color, float entityHeight, long maxLifetimeMs) {
-            this.prevPos = from;
-            this.currentPos = to;
-            this.color = color;
-            this.entityHeight = entityHeight;
-            this.creationTime = System.currentTimeMillis();
-            this.maxLifetime = maxLifetimeMs;
+        private Trail(Anchor anchor, long creationTime, long maxLifetime) {
+            this.anchor = anchor;
+            this.creationTime = creationTime;
+            this.maxLifetime = maxLifetime;
         }
 
-        public Vec3d interpolate(float pt) {
-            double x = prevPos.x + ((currentPos.x - prevPos.x) * pt);
-            double y = prevPos.y + ((currentPos.y - prevPos.y) * pt);
-            double z = prevPos.z + ((currentPos.z - prevPos.z) * pt);
-            return new Vec3d(x, y, z);
-        }
+        public Anchor anchor() { return anchor; }
 
-        public Color color() {
-            return color;
-        }
+        public long creationTime() { return creationTime; }
 
-        public long getCreationTime() {
-            return creationTime;
-        }
-
-        private void updateCache() {
-            long currentTime = System.currentTimeMillis();
-            if (currentTime != lastCacheTime) {
-                lastCacheTime = currentTime;
-                long age = currentTime - creationTime;
-                cachedProgress = Math.min(1.0F, (float) age / (float) maxLifetime);
-                cachedAlpha = 1.0F - cachedProgress;
-            }
-        }
-
-        public float getProgress() {
-            updateCache();
-            return cachedProgress;
-        }
-
-        public float getAlpha() {
-            updateCache();
-            return cachedAlpha;
-        }
-
-        public boolean shouldRemove() {
-            return System.currentTimeMillis() - creationTime >= maxLifetime;
+        public float progress(long now) {
+            return Math.clamp((float) (now - creationTime) / maxLifetime, 0.0F, 1.0F);
         }
     }
-
 }

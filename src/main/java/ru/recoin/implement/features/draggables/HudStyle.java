@@ -109,6 +109,30 @@ public final class HudStyle implements QuickImports {
         rectangle.render(ShapeProperties.create(matrix, x, y, width, height).round(radius).color(color).build());
     }
 
+    public static void guiPanel(MatrixStack matrix, float x, float y, float width, float height, float radius) {
+        var hud = ru.recoin.implement.features.modules.render.Hud.getInstance();
+        float opacity = hud.guiOpacitySetting.getValue();
+        int base = hud.themePanelColor();
+        int tint = ColorUtil.overCol(base, accent(), 0.32F);
+        boolean previousGui = Render2DUtil.isGuiDecorationActive();
+        Render2DUtil.setGuiDecorationActive(true);
+        try {
+            blur.beginFrame();
+            blur.setStyledBlurRadius(36.0F);
+            blur.render(ShapeProperties.create(matrix, x, y, width, height).round(radius)
+                    .softness(5.0F).outlineColor(0).color(ColorUtil.multAlpha(base, opacity * 0.56F)).build());
+        } finally {
+            blur.resetStyledBlurRadius();
+            Render2DUtil.setGuiDecorationActive(previousGui);
+        }
+        verticalGradient(matrix, x, y, width, height, radius, ColorUtil.multAlpha(base, opacity * 0.37F),
+                ColorUtil.multAlpha(tint, opacity * 0.62F));
+        if (!hud.shouldDisableOutline(false, true)) {
+            outlined(matrix, x, y, width, height, radius, 0,
+                    ColorUtil.multAlpha(hud.themeOutlineColor(), opacity * 0.34F), 0.7F);
+        }
+    }
+
     public static void outlined(MatrixStack matrix, float x, float y, float width, float height, float radius,
                                 int fill, int outline, float thickness) {
         if ((fill >>> 24) != 0) rect(matrix, x, y, width, height, radius, fill);
@@ -166,6 +190,12 @@ public final class HudStyle implements QuickImports {
         if (width <= 0.0F) return;
         rectangle.render(ShapeProperties.create(matrix, x, y, width, height)
                 .round(radius).color(from, from, to, to).build());
+    }
+
+    public static void verticalGradient(MatrixStack matrix, float x, float y, float width, float height, float radius,
+                                        int top, int bottom) {
+        rectangle.render(ShapeProperties.create(matrix, x, y, width, height)
+                .round(radius).color(top, bottom, top, bottom).build());
     }
 
     public static void glowBar(MatrixStack matrix, float x, float y, float width, float height, float radius,

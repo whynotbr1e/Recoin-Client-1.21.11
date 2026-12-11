@@ -49,7 +49,6 @@ public final class Class_12f95fa3 {
          this.字惗 = next;
          this.字惖.keySet().removeIf(k -> k instanceof String s && s.startsWith(this.字惘));
          next.forEach(this.字惖::setProperty);
-         WardenTestPaths.cleanupLegacyFiles();
       }
    }
 
@@ -82,7 +81,6 @@ public final class Class_12f95fa3 {
    }
 
    public Properties 方屢() {
-      WardenTestPaths.cleanupLegacyFiles();
       return new Properties();
    }
 }

@@ -387,6 +387,9 @@ public class ModuleFile extends ClientFile {
                 selected = "Вид 4";
             } else if ("Jump Mode".equals(setting.getName()) && "Debuda".equals(selected)) {
                 selected = "Instant";
+            } else if ("Питомец".equals(setting.getName()) && "Клод Recoin".equals(selected)
+                    && selectSetting.getList().contains("Клод")) {
+                selected = "Клод";
             } else if ("Wind Charge Type".equals(setting.getName()) && "FunTime".equals(selected)
                     && selectSetting.getList().contains("WindHop")) {
                 selected = "WindHop";

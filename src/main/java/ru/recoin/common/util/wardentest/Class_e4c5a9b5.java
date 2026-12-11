@@ -31,7 +31,6 @@ public final class Class_e4c5a9b5 {
    }
 
    public Properties 方岴() {
-      WardenTestPaths.cleanupLegacyFiles();
       return new Properties();
    }
 
@@ -59,6 +58,5 @@ public final class Class_e4c5a9b5 {
             this.字愼.setProperty(this.字愽 + home.anarchy() + "." + WardenTestPaths.encodeUrl(home.name()), pos.x + "," + pos.y + "," + pos.z);
          }
       }
-      WardenTestPaths.cleanupLegacyFiles();
    }
 }

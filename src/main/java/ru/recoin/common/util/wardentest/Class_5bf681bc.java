@@ -26,7 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class Class_5bf681bc {
-   public static Logger 字慺 = LoggerFactory.getLogger("nightix/auto-warden");
+   public static Logger 字慺 = LoggerFactory.getLogger("recoin/auto-warden");
    public Class_b744de92 字慻 = new Class_b744de92();
    public Map<String, LootableContainerBlockEntity> 字慼 = new HashMap<>();
    public Class_214346eb 字慽 = new Class_214346eb();
