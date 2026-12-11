@@ -7,6 +7,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.TntEntity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
@@ -66,8 +67,6 @@ public class AutoTotem extends Module {
     ValueSetting tntMinecartRange = new ValueSetting("TNT Minecart Distance", "Distance to a TNT minecart for triggering Auto Totem")
             .setValue(6F).range(1F, 16F).step(0.5F).visible(() -> triggerSetting.isSelected("TNT Minecart"));
 
-    BooleanSetting keepEnchanted =new BooleanSetting("Keep Enchanted Totems", "Prefer regular totems and keep enchanted ones in inventory")
-            .setValue(true);
     BooleanSetting dontSwapWhileEating = new BooleanSetting("Don't Swap While Eating", "Don't swap the totem while eating or drinking, swap instantly once finished")
             .setValue(false);
 
@@ -130,15 +129,13 @@ public class AutoTotem extends Module {
     }
 
     public static boolean isPlainTotem(ItemStack stack) {
-        if (!isTotem(stack) || isEnchantedTotem(stack)) return false;
-        String name = stack.getName().getString().toLowerCase();
-        return !name.contains("талисман") && !name.contains("talisman");
+        return isTotem(stack) && preservationRank(stack) == 0;
     }
 
     public AutoTotem() {
         super("AutoTotem", "Auto Totem", ModuleCategory.COMBAT);
         setup(modeSetting, healthSetting, elytraHealthSetting, triggerSetting, TNTRangeSetting, fallHeightSetting,
-                maceDistanceSetting, creeperDistanceSetting, tntMinecartRange, keepEnchanted, dontSwapWhileEating);
+                maceDistanceSetting, creeperDistanceSetting, tntMinecartRange, dontSwapWhileEating);
     }
     @Override
     public void deactivate() {
@@ -186,7 +183,9 @@ public class AutoTotem extends Module {
         if (!isState() || mc.player == null || mc.world == null) return false;
         if (swapPending || restorePending) return true;
         ItemStack offHand = mc.player.getOffHandStack();
-        return trigger() && (!isTotem(offHand) || isCooldown(offHand)) && hasReadyTotem();
+        if (!trigger()) return false;
+        Slot best = findReadyTotem();
+        return best != null && shouldReplaceOffhand(offHand, best.getStack());
     }
 
     public void onInventoryStored() {
@@ -201,8 +200,7 @@ public class AutoTotem extends Module {
             int slot = offset == 0 ? selected : offset == 1 ? 8 : offset - 2;
             ItemStack stack = inventory.getStack(slot);
             if (!isTotem(stack) || isCooldown(stack)) continue;
-            if (!keepEnchanted.isValue() || !isEnchantedTotem(stack)) return slot;
-            if (fallback < 0) fallback = slot;
+            if (fallback < 0 || preservationRank(stack) < preservationRank(inventory.getStack(fallback))) fallback = slot;
         }
         return fallback;
     }
@@ -213,6 +211,8 @@ public class AutoTotem extends Module {
         int slot = findHotbarTotem();
         if (slot < 0) return false;
         var inventory = mc.player.getInventory();
+        Slot best = findReadyTotem();
+        if (best != null && preservationRank(best.getStack()) < preservationRank(inventory.getStack(slot))) return false;
         int selected = inventory.getSelectedSlot();
         ItemStack totem = inventory.getStack(slot);
         ItemStack offHand = mc.player.getOffHandStack();
@@ -237,9 +237,8 @@ public class AutoTotem extends Module {
         int source = -1;
         for (int i = 9; i < 36; i++) {
             ItemStack stack = mc.player.getInventory().getStack(i);
-            if (!isTotem(stack)) continue;
-            if (!keepEnchanted.isValue() || !isEnchantedTotem(stack)) return i;
-            if (source == -1) source = i;
+            if (!isTotem(stack) || isCooldown(stack)) continue;
+            if (source == -1 || preservationRank(stack) < preservationRank(mc.player.getInventory().getStack(source))) source = i;
         }
         return source;
     }
@@ -254,7 +253,24 @@ public class AutoTotem extends Module {
 
     private boolean needsOffhandSwap() {
         ItemStack offHand = mc.player.getOffHandStack();
-        return trigger() && (!isTotem(offHand) || isCooldown(offHand));
+        Slot best = findReadyTotem();
+        return trigger() && best != null && shouldReplaceOffhand(offHand, best.getStack());
+    }
+
+    private static int preservationRank(ItemStack stack) {
+        return TotemPreservationPriority.rank(stack.getName().getString(), isEnchantedTotem(stack));
+    }
+
+    private Slot findReadyTotem() {
+        // PlayerInventoryUtil chooses the maximum comparator value.
+        return PlayerInventoryUtil.getSlot(
+                s -> isPlayerInventorySlot(s) && isTotem(s.getStack()) && !isCooldown(s.getStack()),
+                Comparator.comparingInt((Slot s) -> preservationRank(s.getStack())).reversed());
+    }
+
+    private boolean shouldReplaceOffhand(ItemStack offhand, ItemStack candidate) {
+        return !isTotem(offhand) || isCooldown(offhand)
+                || preservationRank(candidate) < preservationRank(offhand);
     }
 
     private void refillHotbarTotem() {
@@ -281,21 +297,13 @@ public class AutoTotem extends Module {
             if (dontSwapWhileEating.isValue() && isEating()) return;
 
             ItemStack offHandStack = mc.player.getOffHandStack();
+            Slot slot = findReadyTotem();
+            if (slot == null) return;
+            boolean needSwap = shouldReplaceOffhand(offHandStack, slot.getStack());
             if (modeSetting.isSelected("DonutSMP") && !swapPending
-                    && (!isTotem(offHandStack) || isCooldown(offHandStack)) && swapHandsForTotem()) {
+                    && needSwap && swapHandsForTotem()) {
                 return;
             }
-            Comparator<Slot> totemComparator = keepEnchanted.isValue()
-                    ? Comparator.comparing((Slot s) -> isEnchantedTotem(s.getStack())).reversed()
-                    : Comparator.comparingInt(s -> 0);
-            Slot slot = PlayerInventoryUtil.getSlot(
-                    s -> isPlayerInventorySlot(s) && isTotem(s.getStack()) && !isCooldown(s.getStack()),
-                    totemComparator
-            );
-            if (slot == null) return;
-            boolean needSwap = !isTotem(offHandStack)
-                    || isCooldown(offHandStack)
-                    || (keepEnchanted.isValue() && isEnchantedTotem(offHandStack) && !isEnchantedTotem(slot.getStack()));
             if (needSwap && !swapPending) {
                 if (!isTotem(offHandStack) && !offHandStack.isEmpty() && previousOffhand.isEmpty()) {
                     previousOffhand = offHandStack.copy();
@@ -370,23 +378,14 @@ public class AutoTotem extends Module {
 
     public static boolean isEnchantedTotem(ItemStack stack) {
         if (!isTotem(stack)) return false;
-        if (stack.hasEnchantments()) return true;
-        var enchantments = stack.get(net.minecraft.component.DataComponentTypes.ENCHANTMENTS);
-        if (enchantments != null && !enchantments.isEmpty()) return true;
-        var stored = stack.get(net.minecraft.component.DataComponentTypes.STORED_ENCHANTMENTS);
+        if (stack.hasEnchantments() || Boolean.TRUE.equals(stack.get(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE))) return true;
+        var stored = stack.get(DataComponentTypes.STORED_ENCHANTMENTS);
         if (stored != null && !stored.isEmpty()) return true;
-        var customData = stack.get(net.minecraft.component.DataComponentTypes.CUSTOM_DATA);
-        if (customData != null && (customData.copyNbt().contains("Enchantments") || customData.copyNbt().contains("ench"))) return true;
-        var lore = stack.get(net.minecraft.component.DataComponentTypes.LORE);
-        if (lore != null && !lore.lines().isEmpty()) {
-            for (var line : lore.lines()) {
-                String str = line.getString().toLowerCase();
-                if (str.contains("чар") || str.contains("сфер") || str.contains("зачар") || str.contains("enchant") || str.contains("уровень") || str.contains("lvl")) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        var customData = stack.get(DataComponentTypes.CUSTOM_DATA);
+        if (customData == null) return false;
+        var nbt = customData.copyNbt();
+        return nbt.getList("Enchantments").filter(list -> !list.isEmpty()).isPresent()
+                || nbt.getList("ench").filter(list -> !list.isEmpty()).isPresent();
     }
 
     @Native

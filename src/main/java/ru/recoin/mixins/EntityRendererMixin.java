@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import ru.recoin.implement.features.modules.combat.BackTrack;
 import ru.recoin.implement.features.modules.render.PlayerGlass;
 import ru.recoin.implement.features.modules.render.ShaderESP;
 
@@ -65,5 +66,16 @@ public abstract class EntityRendererMixin {
                 }
             }
         }
+    }
+
+    @Inject(method = "updateRenderState(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/render/entity/state/EntityRenderState;F)V",
+            at = @At("TAIL"))
+    private void recoin$backTrackModelOffset(Entity entity, EntityRenderState state, float tickDelta, CallbackInfo ci) {
+        if (!(entity instanceof net.minecraft.entity.LivingEntity)) return;
+        BackTrack backTrack = BackTrack.getInstance();
+        if (backTrack == null || !backTrack.isState()) return;
+        var offset = backTrack.smoothModelOffset(entity, state.x, state.y, state.z);
+        state.x += offset.x;
+        state.z += offset.z;
     }
 }

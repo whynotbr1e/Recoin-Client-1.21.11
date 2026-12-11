@@ -68,7 +68,8 @@ public class HealthBypass extends Module {
         if (entity.isInvisible()) return -1.0F;
         float score = readBelowNameScore(entity);
         if (score >= 0.0F) return score;
-        return getBaseEntityHealth(entity);
+        float health = getBaseEntityHealth(entity);
+        return entity instanceof PlayerEntity ? Math.min(health, MAX_PLAYER_HEALTH) : health;
     }
 
     private float readBelowNameScore(LivingEntity entity) {
@@ -80,22 +81,22 @@ public class HealthBypass extends Module {
         return score != null && isPlausibleHealth(entity, score.getScore()) ? score.getScore() : -1.0F;
     }
 
-    private static boolean isPlausibleHealth(LivingEntity entity, float health) {
+    private boolean isPlausibleHealth(LivingEntity entity, float health) {
         return Float.isFinite(health) && health >= 0.0F
-                && (!(entity instanceof PlayerEntity) || health <= MAX_PLAYER_HEALTH + MAX_PLAYER_ABSORPTION);
+                && (!isScoreboardMode() || !(entity instanceof PlayerEntity)
+                || health <= MAX_PLAYER_HEALTH + MAX_PLAYER_ABSORPTION);
     }
 
     private static float getBaseEntityHealth(LivingEntity entity) {
-        float maximum = entity instanceof PlayerEntity ? MAX_PLAYER_HEALTH : entity.getMaxHealth();
+        float maximum = entity.getMaxHealth();
         float health = entity.getHealth();
         return Float.isFinite(health) ? MathHelper.clamp(health, 0.0F, maximum) : 0.0F;
     }
 
     private static float getEntityHealth(LivingEntity entity) {
         float absorption = entity.getAbsorptionAmount();
-        float absorptionMaximum = entity instanceof PlayerEntity ? MAX_PLAYER_ABSORPTION : Float.MAX_VALUE;
         return getBaseEntityHealth(entity)
-                + (Float.isFinite(absorption) ? MathHelper.clamp(absorption, 0.0F, absorptionMaximum) : 0.0F);
+                + (Float.isFinite(absorption) ? Math.max(0.0F, absorption) : 0.0F);
     }
 
     private static float sanitizeHealth(float health) {

@@ -100,6 +100,7 @@ import java.util.regex.Pattern;
 public class AuctionHelper extends Module {
     static final long AUTO_SELL_AUCTION_RETRY_MS = 2_500L;
     public static final int QUICK_BUY_ARMOR_DURABILITY = 85;
+    private static final String CRUSHER_SWORD_NAME = "Меч Крушителя";
     private static final Comparator<AuctionItem> BY_LOT_PRICE = Comparator.comparingLong(AuctionItem::totalPrice)
             .thenComparingDouble(AuctionItem::unitPrice)
             .thenComparing(Comparator.comparingInt(AuctionItem::armorDurability).reversed())
@@ -1798,7 +1799,7 @@ public class AuctionHelper extends Module {
             if (stack.isOf(Items.NETHERITE_CHESTPLATE)) return "Нагрудник Крушителя";
             if (stack.isOf(Items.NETHERITE_LEGGINGS)) return "Поножи Крушителя";
             if (stack.isOf(Items.NETHERITE_BOOTS)) return "Ботинки Крушителя";
-            if (stack.isOf(Items.NETHERITE_SWORD)) return "Меч Крушителя";
+            if (stack.isOf(Items.NETHERITE_SWORD)) return CRUSHER_SWORD_NAME;
             if (stack.isOf(Items.NETHERITE_PICKAXE)) return "Кирка Крушителя";
             if (stack.isOf(Items.BOW)) return "Лук Крушителя";
             if (stack.isOf(Items.CROSSBOW)) return "Арбалет Крушителя";
@@ -2079,8 +2080,13 @@ public class AuctionHelper extends Module {
         AuctionItem cheapestUnit = null;
         AuctionItem cheapestLot = null;
         AuctionItem durableArmor = null;
+        AuctionItem knockbackCrusherSword = null;
         boolean hasArmor = false;
+        boolean onlyCrusherSwords = !pageItems.isEmpty();
         for (AuctionItem item : pageItems) {
+            boolean crusherSword = item.snapshot().isOf(Items.NETHERITE_SWORD)
+                    && CRUSHER_SWORD_NAME.equals(specialSearchName(item.snapshot()));
+            onlyCrusherSwords &= crusherSword;
             if (item.totalPrice() <= 0L || item.totalPrice() > balance) continue;
             if (cheapestUnit == null || BY_UNIT_PRICE.compare(item, cheapestUnit) < 0) cheapestUnit = item;
             if (cheapestLot == null || BY_LOT_PRICE.compare(item, cheapestLot) < 0) cheapestLot = item;
@@ -2089,8 +2095,14 @@ public class AuctionHelper extends Module {
                     && (durableArmor == null || BY_LOT_PRICE.compare(item, durableArmor) < 0)) {
                 durableArmor = item;
             }
+            if (crusherSword && mc.world != null && hasEnchantment(item.snapshot(), Enchantments.KNOCKBACK)
+                    && (knockbackCrusherSword == null || BY_LOT_PRICE.compare(item, knockbackCrusherSword) < 0)) {
+                knockbackCrusherSword = item;
+            }
         }
-        return new QuickBuyOffers(cheapestUnit, cheapestLot, durableArmor, hasArmor);
+        String pageTitle = Formatting.strip(screen.getTitle().getString()).toLowerCase(Locale.ROOT);
+        boolean crusherSwordPage = onlyCrusherSwords || pageTitle.contains(CRUSHER_SWORD_NAME.toLowerCase(Locale.ROOT));
+        return new QuickBuyOffers(cheapestUnit, cheapestLot, durableArmor, hasArmor, knockbackCrusherSword, crusherSwordPage);
     }
 
     public boolean canQuickBuy(HandledScreen<?> screen) {
@@ -2644,7 +2656,8 @@ public class AuctionHelper extends Module {
         }
     }
 
-    public record QuickBuyOffers(AuctionItem cheapestUnit, AuctionItem cheapestLot, AuctionItem durableArmor, boolean hasArmor) {
+    public record QuickBuyOffers(AuctionItem cheapestUnit, AuctionItem cheapestLot, AuctionItem durableArmor,
+                                 boolean hasArmor, AuctionItem knockbackCrusherSword, boolean crusherSwordPage) {
     }
     private record AverageCandidate(double pricePerUnit, long totalPrice, int quantity) {
     }

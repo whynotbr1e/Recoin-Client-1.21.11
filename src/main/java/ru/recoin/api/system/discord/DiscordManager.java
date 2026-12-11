@@ -19,7 +19,7 @@ import java.util.UUID;
 @Setter
 @Getter
 public class DiscordManager {
-    private static final String CLIENT_ID = "1426534625882279976";
+    private static final String CLIENT_ID = "1580909502356525098";
     private static final String TELEGRAM_URL = "https://t.me/RecoinDLC";
     private static final String LARGE_IMAGE_URL =
             "https://raw.githubusercontent.com/kodekbogvibecode-ops/recoin-rpc-assets/main/recoin_rpc.gif";

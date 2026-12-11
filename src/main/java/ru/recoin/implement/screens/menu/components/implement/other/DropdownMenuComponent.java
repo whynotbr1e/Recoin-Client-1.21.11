@@ -172,6 +172,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     private ValueSetting draggingValue;
     private final Map<Setting, Float> actionHover = new IdentityHashMap<>();
     private TextSetting editingText;
+    private boolean selectAllEditingText;
     private BindSetting bindingSetting;
     private Module bindingModule;
     private String clickedTheme = "";
@@ -2173,6 +2174,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         if (setting instanceof TextSetting text) {
             if (!new Bounds(b.x, b.y + FIELD_TOP, b.width, FIELD_HEIGHT).hover(mouseX, mouseY)) return false;
             editingText = text;
+            selectAllEditingText = false;
             if (text.getText() == null) {
                 text.setText("");
             }
@@ -2342,19 +2344,36 @@ public class DropdownMenuComponent extends AbstractComponent {
             return true;
         }
         if (editingText != null) {
+            if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+                if (keyCode == GLFW.GLFW_KEY_A) {
+                    selectAllEditingText = true;
+                    return true;
+                }
+                if (keyCode == GLFW.GLFW_KEY_V) {
+                    String clipboard = MinecraftClient.getInstance().keyboard.getClipboard();
+                    StringBuilder singleLine = new StringBuilder();
+                    clipboard.codePoints()
+                            .filter(cp -> !Character.isISOControl(cp) && cp != 0x2028 && cp != 0x2029)
+                            .forEach(singleLine::appendCodePoint);
+                    if (!singleLine.isEmpty()) insertSettingText(singleLine.toString());
+                    return true;
+                }
+            }
             if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 editingText = null;
+                selectAllEditingText = false;
                 return true;
             }
             if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
                 String value = Objects.requireNonNullElse(editingText.getText(), "");
-                if (!value.isEmpty()) {
-                    editingText.setText(value.substring(0, value.length() - 1));
-                }
+                if (selectAllEditingText) editingText.setText("");
+                else if (!value.isEmpty()) editingText.setText(value.substring(0, value.offsetByCodePoints(value.length(), -1)));
+                selectAllEditingText = false;
                 return true;
             }
             if (keyCode == GLFW.GLFW_KEY_DELETE) {
                 editingText.setText("");
+                selectAllEditingText = false;
                 return true;
             }
             return false;
@@ -2375,12 +2394,17 @@ public class DropdownMenuComponent extends AbstractComponent {
         if (editingText == null || Character.isISOControl(chr)) {
             return false;
         }
-        String value = Objects.requireNonNullElse(editingText.getText(), "");
-        int max = editingText.getMax() > 0 ? editingText.getMax() : Integer.MAX_VALUE;
-        if (value.length() < max) {
-            editingText.setText(value + chr);
-        }
+        insertSettingText(String.valueOf(chr));
         return true;
+    }
+
+    private void insertSettingText(String input) {
+        String value = selectAllEditingText ? "" : Objects.requireNonNullElse(editingText.getText(), "");
+        int max = editingText.getMax() > 0 ? editingText.getMax() : Integer.MAX_VALUE;
+        int end = Math.min(input.length(), Math.max(0, max - value.length()));
+        if (end > 0 && end < input.length() && Character.isHighSurrogate(input.charAt(end - 1))) end--;
+        if (end > 0) editingText.setText(value + input.substring(0, end));
+        selectAllEditingText = false;
     }
 
     private void applyValueDrag(ValueSetting value, double mouseX, float x, float w) {
@@ -3447,6 +3471,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             case "Right", "Right Click" -> "ПКМ";
             case "Fall" -> "Падение";
             case "Packet" -> "Пакетный";
+            case "Tracking" -> "Сопровождение";
             case "Cobweb" -> "Паутина";
             case "Module Switch" -> "Перекл. модулей";
             case "Feast" -> "Пир";

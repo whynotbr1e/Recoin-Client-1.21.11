@@ -12,6 +12,7 @@ import net.minecraft.item.Items;
 import net.minecraft.item.TridentItem;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ChargedProjectilesComponent;
+import net.minecraft.util.Hand;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -24,8 +25,10 @@ import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.api.feature.module.setting.implement.MultiSelectSetting;
+import ru.recoin.api.feature.module.setting.implement.SelectSetting;
 import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.api.repository.friend.FriendUtils;
+import ru.recoin.common.util.bot.BotSessions;
 import ru.recoin.common.util.entity.EntityCompat;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.Render3DUtil;
@@ -42,6 +45,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 
 public final class AimBot extends Module {
+    private final SelectSetting mode = new SelectSetting("Mode", "Выбор момента наведения")
+            .value("Packet", "Tracking").selected("Packet");
     private final MultiSelectSetting targets = new MultiSelectSetting("Targets", "Цели для лука и арбалета")
             .value("Players", "Mobs", "Animals", "Friends", "Naked")
             .selected("Players");
@@ -51,20 +56,47 @@ public final class AimBot extends Module {
     private final ValueSetting range = new ValueSetting("Range", "Дистанция наведения")
             .setValue(40.0F).range(10.0F, 100.0F).step(1.0F);
     private final ValueSetting aimTime = new ValueSetting("Aim Time", "Время доводки в тиках")
-            .setValue(10.0F).range(0.0F, 40.0F).step(1.0F);
+            .setValue(10.0F).range(0.0F, 40.0F).step(1.0F).visible(() -> !packetMode());
     private final ValueSetting prediction = new ValueSetting("Prediction", "Extra lead ticks on top of projectile flight time")
             .setValue(2.0F).range(0.0F, 10.0F).step(0.25F);
     private final BooleanSetting silent = new BooleanSetting("Silent", "Тихий поворот")
-            .setValue(true);
+            .setValue(true).visible(() -> !packetMode());
     private final BooleanSetting showTarget = new BooleanSetting("Show Target", "Show a marker at the current aim point")
-            .setValue(true);
+            .setValue(true).visible(() -> !packetMode());
     private transient LivingEntity target;
     private transient float progress;
     private transient Vec3d aimPoint;
 
     public AimBot() {
         super("AimBot", "Aim Bot", ModuleCategory.COMBAT);
-        setup(targets, weapons, range, aimTime, prediction, silent, showTarget);
+        setup(mode, targets, weapons, range, aimTime, prediction, silent, showTarget);
+    }
+
+    private boolean packetMode() {
+        return mode.isSelected("Packet");
+    }
+
+    public static Angle packetShotAngle(PlayerEntity player, Hand hand) {
+        if (player == null || player != mc.player || mc.world == null || !mc.isOnThread() || BotSessions.isBackground()
+                || !player.isAlive() || player.isSpectator()) return null;
+        AimBot module = ru.recoin.common.util.other.Instance.get(AimBot.class);
+        if (module == null || !module.isState() || !module.packetMode()) return null;
+
+        // A non-null hand denotes an interaction with a loaded crossbow.
+        // A null hand denotes release of the item currently being drawn.
+        ItemStack stack;
+        if (hand != null) {
+            stack = player.getStackInHand(hand);
+            if (!module.weapons.isSelected("Crossbow") || !(stack.getItem() instanceof CrossbowItem)
+                    || !CrossbowItem.isCharged(stack) || player.getItemCooldownManager().isCoolingDown(stack)) return null;
+        } else {
+            if (!player.isUsingItem()) return null;
+            stack = module.weapon();
+            if (!(stack.getItem() instanceof BowItem) && !(stack.getItem() instanceof TridentItem)) return null;
+        }
+
+        TargetShot shot = module.findTarget(AngleUtil.cameraAngle(), stack);
+        return shot == null ? null : shot.shot().angle();
     }
 
     @Override
@@ -79,7 +111,8 @@ public final class AimBot extends Module {
     @EventHandler
     public void onRotation(RotationUpdateEvent event) {
         if (event.getType() != EventType.PRE) return;
-        if (mc.player == null || mc.world == null || weapon().isEmpty()) {
+        ItemStack stack = packetMode() || mc.player == null || mc.world == null ? ItemStack.EMPTY : weapon();
+        if (stack.isEmpty()) {
             target = null;
             aimPoint = null;
             progress = 0.0F;
@@ -88,7 +121,7 @@ public final class AimBot extends Module {
         }
         Angle current = silent.isValue() ? RotationController.INSTANCE.getRotation() : AngleUtil.cameraAngle();
         if (current == null) current = AngleUtil.cameraAngle();
-        TargetShot selected = findTarget(current);
+        TargetShot selected = findTarget(current, stack);
         LivingEntity found = selected == null ? null : selected.target();
         if (target != found) {
             target = found;
@@ -128,7 +161,7 @@ public final class AimBot extends Module {
 
     @EventHandler
     public void onWorldRender(WorldRenderEvent event) {
-        if (!showTarget.isValue() || target == null || aimPoint == null || mc.player == null) return;
+        if (packetMode() || !showTarget.isValue() || target == null || aimPoint == null || mc.player == null) return;
         Vec3d center = aimPoint;
         Box marker = new Box(center.x - 0.08D, center.y - 0.08D, center.z - 0.08D,
                 center.x + 0.08D, center.y + 0.08D, center.z + 0.08D);
@@ -152,7 +185,7 @@ public final class AimBot extends Module {
         return ItemStack.EMPTY;
     }
 
-    private TargetShot findTarget(Angle current) {
+    private TargetShot findTarget(Angle current, ItemStack stack) {
         var candidates = new ArrayList<LivingEntity>();
         for (var entity : mc.world.getEntities()) {
             if (!(entity instanceof LivingEntity living) || !valid(living)) continue;
@@ -161,7 +194,7 @@ public final class AimBot extends Module {
         candidates.sort(Comparator.comparingDouble(entity -> mc.player.squaredDistanceTo(entity) * (entity == target ? 0.9D : 1.0D)));
         for (int i = 0; i < Math.min(4, candidates.size()); i++) {
             LivingEntity candidate = candidates.get(i);
-            Shot shot = findAimPoint(candidate, current);
+            Shot shot = findAimPoint(candidate, current, stack);
             if (shot != null) return new TargetShot(candidate, shot);
         }
         return null;
@@ -179,8 +212,7 @@ public final class AimBot extends Module {
         return living instanceof MobEntity && targets.isSelected("Mobs");
     }
 
-    private Shot findAimPoint(LivingEntity entity, Angle current) {
-        ItemStack stack = weapon();
+    private Shot findAimPoint(LivingEntity entity, Angle current, ItemStack stack) {
         boolean bow = stack.getItem() instanceof BowItem;
         boolean trident = stack.getItem() instanceof TridentItem;
         ChargedProjectilesComponent projectiles = stack.get(DataComponentTypes.CHARGED_PROJECTILES);

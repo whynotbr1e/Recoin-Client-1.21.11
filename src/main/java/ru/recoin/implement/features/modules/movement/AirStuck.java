@@ -58,7 +58,7 @@ public final class AirStuck extends Module {
     private final SelectSetting modeSetting = new SelectSetting("Mode", "")
             .value("Normal", "Universal", "HolyTime/BigCraft", "SpookyTime");
 
-    private final SelectSetting rakejTestMode = new SelectSetting("Режим SpookyTime", "Постоянное зависание или сброс через 4.1 секунды")
+    private final SelectSetting rakejTestMode = new SelectSetting("Режим SpookyTime", "Постоянное зависание или прежний сброс через 4 секунды")
             .value("Обычный", "Полубесконечный").selected("Обычный")
             .visible(() -> modeSetting.isSelected("SpookyTime"));
 
@@ -128,14 +128,12 @@ public final class AirStuck extends Module {
     private transient volatile float testLastSentLookPitch = Float.NaN;
     private transient volatile boolean testHasLastSentLook;
 
-    private static final long RK_RELEASE_NANOS = 4_100_000_000L;
     private transient ClientPlayerEntity rkPlayer;
     private transient ClientWorld rkWorld;
     private transient Vec3d rkAnchor, rkResume, rkVelocity;
     private transient double rkFall;
     private transient boolean rkGround, rkFrozen, rkRefreeze, rkOriginalNoClip, rkSurface;
-    private transient boolean rkAttackInProgress, rkReleased, rkReleaseSent;
-    private transient long rkReleaseAt;
+    private transient boolean rkAttackInProgress;
     private transient long rkSneakUntil, rkServerTick, rkStoppedInputTick;
     private transient boolean rkInputStopped, rkServerSprint, rkInteractionPending;
     private transient PlayerInput rkLastInput;
@@ -162,7 +160,7 @@ public final class AirStuck extends Module {
 
     public boolean isOldPositionActive() {
         return isState() && oldPosition.isValue()
-                && (isRakejTestMode() ? (rkFrozen || rkReleased) : (frozen || spookyReleased));
+                && (isRakejTestMode() ? rkFrozen : (frozen || spookyReleased));
     }
 
     public AirStuck() {
@@ -178,7 +176,7 @@ public final class AirStuck extends Module {
             return;
         }
         if (isRakejTestMode()) {
-            tickRakejTest(rakejTestMode.isSelected("Полубесконечный"));
+            tickRakejTest();
             return;
         }
         deactivateRakejTest(false);
@@ -193,11 +191,7 @@ public final class AirStuck extends Module {
 
     @EventHandler(Priority.HIGHEST)
     public void onPostMotion(PostMotionEvent event) {
-        if (isRakejTestActive()) {
-            finishRakejMotion();
-            return;
-        }
-        finishSpookyRelease();
+        if (!isRakejTestMode()) finishSpookyRelease();
     }
 
     @EventHandler(Priority.HIGHEST)
@@ -336,7 +330,7 @@ public final class AirStuck extends Module {
         }
         if (spookyReleased) {
             finishSpookyRelease();
-        } else if (frozen && modeSetting.isSelected("SpookyTime Old")
+        } else if (frozen && isLegacySpookyTime()
                 && System.nanoTime() - freezeStartedAt >= SPOOKY_FREEZE_NANOS) {
             mc.player.setVelocity(savedVelocity);
             mc.player.fallDistance = savedFallDistance;
@@ -348,14 +342,18 @@ public final class AirStuck extends Module {
     private void finishSpookyRelease() {
         if (!spookyReleased) return;
         spookyReleased = false;
-        if (!modeSetting.isSelected("SpookyTime Old") || mc.player == null || mc.player != freezePlayer
+        if (!isLegacySpookyTime() || mc.player == null || mc.player != freezePlayer
                 || mc.world != freezeWorld || !mc.player.isAlive() || mc.player.isOnGround()) return;
         beginFreeze(mc.player.getEntityPos());
         mc.player.setVelocity(Vec3d.ZERO);
     }
 
     private boolean isRakejTestMode() {
-        return modeSetting.isSelected("SpookyTime");
+        return modeSetting.isSelected("SpookyTime") && !isLegacySpookyTime();
+    }
+
+    private boolean isLegacySpookyTime() {
+        return modeSetting.isSelected("SpookyTime") && rakejTestMode.isSelected("Полубесконечный");
     }
 
     public boolean isRakejTestActive() {
@@ -367,7 +365,7 @@ public final class AirStuck extends Module {
     }
 
     private boolean isSpookyMode() {
-        return modeSetting.isSelected("SpookyTime Old") || modeSetting.isSelected("HolyTime/BigCraft");
+        return isLegacySpookyTime() || modeSetting.isSelected("HolyTime/BigCraft");
     }
 
     private boolean shouldWaitWithMace() {
@@ -573,6 +571,10 @@ public final class AirStuck extends Module {
             return;
         }
 
+        restoreLegacyMotion();
+    }
+
+    private void restoreLegacyMotion() {
         if ((frozen || spookyReleased) && mc.player != null && mc.player == freezePlayer && mc.world == freezeWorld) {
             mc.player.setVelocity(savedVelocity);
             mc.player.fallDistance = savedFallDistance;
@@ -979,12 +981,12 @@ public final class AirStuck extends Module {
         }
     }
 
-    // Mode "SpookyTime" (freeze on fall with 4.1s optional release & silent attack look)
+    // SpookyTime "Обычный": continuous freeze and attack look.
 
     public record FrozenMotion(boolean onGround, double fallDistance, double velocityY) {}
 
     public boolean isRakejTestSneakBlocked() {
-        return System.currentTimeMillis() < rkSneakUntil;
+        return !isLegacySpookyTime() && System.currentTimeMillis() < rkSneakUntil;
     }
 
     public void onRakejTestInteraction() {
@@ -996,7 +998,7 @@ public final class AirStuck extends Module {
     }
 
     public boolean isRakejTestAttackReady() {
-        return !isRakejTestActive() || (validRakejContext() && !rkReleased);
+        return !isRakejTestActive() || validRakejContext();
     }
 
     public FrozenMotion getRakejTestMotion() {
@@ -1006,7 +1008,7 @@ public final class AirStuck extends Module {
 
     public boolean beginRakejTestAttack(Angle angle) {
         if (!isRakejTestActive()) return true;
-        if (!validRakejContext() || rkReleased || angle == null
+        if (!validRakejContext() || angle == null
                 || !Float.isFinite(angle.getYaw()) || !Float.isFinite(angle.getPitch())) {
             return false;
         }
@@ -1024,8 +1026,7 @@ public final class AirStuck extends Module {
 
     public void beforeRakejTestCorrection() {
         if (!isRakejTestActive() || !validRakejContext()) return;
-        rkRefreeze = rkFrozen || rkReleased;
-        rkReleased = rkReleaseSent = false;
+        rkRefreeze = rkFrozen;
         rkFrozen = false;
         rkPlayer.noClip = rkOriginalNoClip;
     }
@@ -1041,7 +1042,6 @@ public final class AirStuck extends Module {
             pinRakejTest();
         }
         rkRefreeze = false;
-        rkReleaseAt = System.nanoTime() + RK_RELEASE_NANOS;
     }
 
     public void afterRakejTestVelocity() {
@@ -1055,9 +1055,6 @@ public final class AirStuck extends Module {
 
     public void onRakejTestPacketSent(Packet<?> packet) {
         if (!isRakejTestActive() || !validRakejContext()) return;
-        if (rkReleased && packet instanceof PlayerMoveC2SPacket movement && movement.changesPosition()) {
-            rkReleaseSent = true;
-        }
         if (packet instanceof ClientTickEndC2SPacket) rkServerTick++;
         if (packet instanceof PlayerMoveC2SPacket || packet instanceof ClientTickEndC2SPacket) {
             rkInteractionPending = false;
@@ -1124,26 +1121,15 @@ public final class AirStuck extends Module {
         rkFall = rkPlayer.fallDistance;
     }
 
-    private void tickRakejTest(boolean semiInfinite) {
+    private void tickRakejTest() {
         if (rkPlayer == null) {
+            restoreLegacyMotion();
             activateRakejTest();
             return;
         }
         if (!validRakejContext()) {
             deactivateRakejTest(true);
             return;
-        }
-        long now = System.nanoTime();
-        if (rkReleased) {
-            finishRakejRelease();
-        } else if (rkSurface || !semiInfinite) {
-            rkReleaseAt = now + RK_RELEASE_NANOS;
-        } else if (rkFrozen && now >= rkReleaseAt) {
-            rkFrozen = false;
-            rkReleased = true;
-            rkReleaseSent = false;
-            rkPlayer.noClip = rkOriginalNoClip;
-            restoreRakejTest();
         }
         if (rkFrozen) {
             rkSneakUntil = System.currentTimeMillis() + 500L;
@@ -1153,35 +1139,9 @@ public final class AirStuck extends Module {
         }
     }
 
-    private void finishRakejMotion() {
-        if (validRakejContext() && rkReleased && rkReleaseSent) {
-            finishRakejRelease();
-            pinRakejTest();
-        }
-    }
-
-    private void finishRakejRelease() {
-        captureRakejTest();
-        rkAnchor = rkPlayer.getEntityPos();
-        rkReleased = rkReleaseSent = false;
-        rkFrozen = true;
-        rkReleaseAt = System.nanoTime() + RK_RELEASE_NANOS;
-        resetRakejAttackLook();
-    }
-
     private void moveRakejTest(MoveEvent event) {
         if (rkPlayer == null) activateRakejTest();
         if (!validRakejContext()) return;
-        if (rkReleased) {
-            if (shouldWaitWithMace()) {
-                Vec3d stop = maceWaitPosition(event.getMovement());
-                if (stop != null) {
-                    Vec3d movement = event.getMovement();
-                    event.setMovement(new Vec3d(movement.x, stop.y - mc.player.getY(), movement.z));
-                }
-            }
-            return;
-        }
         if (!rkFrozen) {
             Vec3d targetPos = null;
             if (shouldWaitWithMace()) {
@@ -1201,7 +1161,6 @@ public final class AirStuck extends Module {
             rkAnchor = targetPos;
             rkSurface = rkGround;
             rkFrozen = true;
-            rkReleaseAt = System.nanoTime() + RK_RELEASE_NANOS;
             rkSneakUntil = System.currentTimeMillis() + 500L;
             resetRakejAttackLook();
         }
@@ -1263,8 +1222,7 @@ public final class AirStuck extends Module {
         rkPlayer = null;
         rkWorld = null;
         rkAnchor = rkResume = rkVelocity = null;
-        rkFrozen = rkRefreeze = rkSurface = rkReleased = rkReleaseSent = false;
-        rkReleaseAt = 0L;
+        rkFrozen = rkRefreeze = rkSurface = false;
         rkLastInput = null;
         rkAuthorizedInput = null;
         rkAttackInProgress = rkInputStopped = rkServerSprint = rkInteractionPending = false;

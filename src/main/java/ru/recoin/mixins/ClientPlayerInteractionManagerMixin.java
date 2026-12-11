@@ -1,14 +1,21 @@
 package ru.recoin.mixins;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.network.ClientPlayerInteractionManager;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.client.network.SequencedPacketCreator;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
@@ -16,6 +23,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.GameMode;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -32,6 +40,9 @@ import ru.recoin.implement.features.modules.movement.AirStuck;
 import ru.recoin.implement.features.modules.movement.ScreenWalk;
 
 import ru.recoin.implement.features.modules.combat.NoInteract;
+import ru.recoin.implement.features.modules.combat.AimBot;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Final;
 import net.minecraft.client.MinecraftClient;
@@ -118,6 +129,55 @@ public class ClientPlayerInteractionManagerMixin {
             ItemUsage.INSTANCE.setUseItem(false);
             ci.cancel();
         }
+    }
+
+    @WrapOperation(method = "stopUsingItem", at = @At(value = "INVOKE", target =
+            "Lnet/minecraft/client/network/ClientPlayNetworkHandler;sendPacket(Lnet/minecraft/network/packet/Packet;)V"))
+    private void recoin$aimReleasedProjectile(ClientPlayNetworkHandler network, Packet<?> release,
+                                               Operation<Void> original, @Local(argsOnly = true) PlayerEntity player) {
+        Angle shot = AimBot.packetShotAngle(player, null);
+        if (shot == null) {
+            original.call(network, release);
+            return;
+        }
+
+        Angle resume = RotationController.INSTANCE.getRotation();
+        recoin$sendProjectileLook(network, player, shot);
+        try {
+            original.call(network, release);
+        } finally {
+            recoin$sendProjectileLook(network, player, resume);
+        }
+    }
+
+    @WrapOperation(method = "interactItem", at = @At(value = "INVOKE", target =
+            "Lnet/minecraft/client/network/ClientPlayerInteractionManager;sendSequencedPacket(Lnet/minecraft/client/world/ClientWorld;Lnet/minecraft/client/network/SequencedPacketCreator;)V"))
+    private void recoin$aimCrossbowShot(ClientPlayerInteractionManager manager, ClientWorld world,
+                                        SequencedPacketCreator creator, Operation<Void> original,
+                                        @Local(argsOnly = true) PlayerEntity player, @Local(argsOnly = true) Hand hand) {
+        Angle shot = AimBot.packetShotAngle(player, hand);
+        if (shot == null) {
+            original.call(manager, world, creator);
+            return;
+        }
+
+        Angle previous = RotationController.getForcedInteractAngle();
+        Angle resume = RotationController.INSTANCE.getRotation();
+        RotationController.setForcedInteractAngle(shot);
+        try {
+            original.call(manager, world, creator);
+        } finally {
+            RotationController.setForcedInteractAngle(previous);
+            if (client.getNetworkHandler() != null) {
+                recoin$sendProjectileLook(client.getNetworkHandler(), player, resume);
+            }
+        }
+    }
+
+    @Unique
+    private static void recoin$sendProjectileLook(ClientPlayNetworkHandler network, PlayerEntity player, Angle angle) {
+        network.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(angle.getYaw(), angle.getPitch(),
+                player.isOnGround(), player.horizontalCollision));
     }
 
     @Inject(method = "interactItem", at = @At(value = "HEAD"), cancellable = true)

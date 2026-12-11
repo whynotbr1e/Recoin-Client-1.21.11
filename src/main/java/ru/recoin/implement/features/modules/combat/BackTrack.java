@@ -29,7 +29,8 @@ public final class BackTrack extends Module {
     private static final String SMOOTH_MODE = "Новые";
     private static final String FUNTIME_MODE = "FunTime";
     private static final double SLOWDOWN_DISTANCE_SQUARED = 3.0D * 3.0D;
-    private static final double MAX_SLOWDOWN_GAP_SQUARED = 1.5D * 1.5D;
+    private static final double MAX_MODEL_LAG = 1.5D;
+    private static final long MAX_RENDER_GAP_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
 
     private final SelectSetting mode = new SelectSetting("Режим BackTrack", "Классика сохраняет прошлую позицию цели. Новые замедляет её модель при удалении. FunTime задерживает обновления позиции")
             .value("Классика", SMOOTH_MODE, FUNTIME_MODE);
@@ -72,6 +73,9 @@ public final class BackTrack extends Module {
     private Box snapshot;
     private Vec3d snapshotPosition;
     private long capturedAt;
+    private Vec3d lastModelPosition;
+    private Vec3d modelOffset = Vec3d.ZERO;
+    private long lastModelRenderAt;
     private final FunTimeBackTrackPackets packetQueue = new FunTimeBackTrackPackets();
 
     public BackTrack() {
@@ -149,9 +153,12 @@ public final class BackTrack extends Module {
         LivingEntity target = currentTarget();
         if (!showGhost.isValue() || target == null) return;
         Box ghost;
-        if (!isClassicMode()) {
+        if (mode.isSelected(SMOOTH_MODE)) {
+            if (target != trackedTarget || isPositionFrozen(target) || modelOffset.lengthSquared() < 0.0001D) return;
+            ghost = target.getBoundingBox();
+        } else if (isFunTimeMode()) {
             if (isPositionFrozen(target)) return;
-            Vec3d actual = isFunTimeMode() ? packetQueue.realPosition() : null;
+            Vec3d actual = packetQueue.realPosition();
             if (actual == null) actual = target.getTrackedPosition().getPos();
             Vec3d lag = actual.subtract(target.getEntityPos());
             if (lag.lengthSquared() < 1.0E-6D) return;
@@ -232,13 +239,44 @@ public final class BackTrack extends Module {
                 && trackedPlayer == mc.player && entity == currentTarget() && !isPositionFrozen(entity);
     }
 
-    public int interpolationTicks(Entity entity, Vec3d nextPosition, int original) {
-        if (original <= 0 || !mode.isSelected(SMOOTH_MODE) || !isTrackedTarget(entity)) return original;
-        Vec3d gap = nextPosition.subtract(entity.getEntityPos());
-        if (gap.lengthSquared() > MAX_SLOWDOWN_GAP_SQUARED) return original;
-        Box actualBox = entity.getBoundingBox().offset(gap);
-        if (actualBox.squaredMagnitude(mc.player.getEyePos()) < SLOWDOWN_DISTANCE_SQUARED) return original;
-        return Math.max(original, 16);
+    public Vec3d smoothModelOffset(Entity entity, double x, double y, double z) {
+        if (entity != trackedTarget || !isTrackedTarget(entity)) return Vec3d.ZERO;
+        if (!mode.isSelected(SMOOTH_MODE)) {
+            resetModelOffset();
+            return Vec3d.ZERO;
+        }
+
+        long now = System.nanoTime();
+        long elapsed = now - lastModelRenderAt;
+        Vec3d actual = new Vec3d(x, y, z);
+        Vec3d previous = lastModelPosition;
+        lastModelPosition = actual;
+        lastModelRenderAt = now;
+        if (previous == null || elapsed > MAX_RENDER_GAP_NANOS
+                || previous.squaredDistanceTo(actual) > MAX_MODEL_LAG * MAX_MODEL_LAG) {
+            modelOffset = Vec3d.ZERO;
+            return modelOffset;
+        }
+
+        Vec3d movement = new Vec3d(x - previous.x, 0.0D, z - previous.z);
+        Vec3d eye = mc.player.getEyePos();
+        Vec3d away = new Vec3d(x - eye.x, 0.0D, z - eye.z);
+        boolean retreating = movement.dotProduct(away) > 0.0D;
+        if (retreating && entity.getBoundingBox().squaredMagnitude(eye) >= SLOWDOWN_DISTANCE_SQUARED) {
+            modelOffset = modelOffset.subtract(movement.multiply(0.5D));
+            double lag = modelOffset.length();
+            if (lag > MAX_MODEL_LAG) modelOffset = modelOffset.multiply(MAX_MODEL_LAG / lag);
+        } else {
+            modelOffset = modelOffset.multiply(Math.exp(-elapsed / 100_000_000.0D));
+            if (modelOffset.lengthSquared() < 0.0001D) modelOffset = Vec3d.ZERO;
+        }
+        return modelOffset;
+    }
+
+    private void resetModelOffset() {
+        lastModelPosition = null;
+        lastModelRenderAt = 0L;
+        modelOffset = Vec3d.ZERO;
     }
 
     public boolean interceptFunTimePacket(net.minecraft.network.packet.Packet<?> packet,
@@ -293,6 +331,7 @@ public final class BackTrack extends Module {
 
     private void reset() {
         packetQueue.reset();
+        resetModelOffset();
         trackedTarget = null;
         trackedWorld = null;
         trackedPlayer = null;

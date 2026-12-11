@@ -40,7 +40,7 @@ public final class ModuleDescriptionProvider {
             case "Attack Aura" -> "Автоматически наводится и атакует подходящие цели";
             case "BackTrack" -> "Сохраняет прошлую позицию цели, замедляет её модель или задерживает обновления позиции — в зависимости от выбранного режима. Рамка показывает сохранённую или реальную позицию";
             case "AimAssist" -> "Плавно помогает наводить прицел на противника";
-            case "AimBot" -> "Наводит выбранным луком, арбалетом или трезубцем; Show Target отмечает точку прицела; при цели Attack Aura её коррекция главнее";
+            case "AimBot" -> "Помогает попасть из лука, арбалета и трезубца. Пакетный режим рассчитывает направление в момент выстрела и сохраняет положение камеры";
             case "AutoSwap" -> "Быстро переключает выбранные предметы через колесо свапа";
             case "SpearBoost" -> "Выполняет рывки копьём из хотбара, пока удерживается кнопка ускорения";
             case "Velocity" -> "Изменяет получаемое от ударов отбрасывание";
@@ -251,7 +251,7 @@ public final class ModuleDescriptionProvider {
             case "TotemEffect" -> "A ghost flies out of a player when their totem pops";
             case "Attack Aura" -> "Automatically targets and attacks valid targets";
             case "AimAssist" -> "Smoothly assists crosshair aiming towards enemies";
-            case "AimBot" -> "Aims with selected bows, crossbows, or tridents; Show Target marks the aim point; Attack Aura correction takes priority while it has a target";
+            case "AimBot" -> "Helps aim bows, crossbows, and tridents. Packet mode adjusts the shot at release while keeping the camera in place";
             case "AutoSwap" -> "Quickly switches selected items via swap wheel";
             case "SpearBoost" -> "Lunges with a spear from the hotbar while the boost key is held";
             case "Velocity" -> "Modifies knockback received from damage";

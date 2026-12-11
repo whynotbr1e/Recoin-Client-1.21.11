@@ -35,6 +35,7 @@ public final class AuctionQuickBuyPanel {
     private final OfferButton perUnit;
     private final OfferButton cheapest;
     private final OfferButton durable;
+    private final OfferButton knockback;
     private long lastClick = System.nanoTime() - CLICK_INTERVAL_NANOS;
 
     public AuctionQuickBuyPanel(HandledScreen<?> screen, ScreenWidgetAccessor widgets) {
@@ -43,6 +44,7 @@ public final class AuctionQuickBuyPanel {
         cheapest = addButton(widgets, "Самый дешёвый лот", 0xFFBC6680, Kind.LOT);
         durable = addButton(widgets, "Прочность " + AuctionHelper.QUICK_BUY_ARMOR_DURABILITY + "%+",
                 0xFFB39456, Kind.ARMOR);
+        knockback = addButton(widgets, "Самый дешёвый с КБ", 0xFF9191DC, Kind.KNOCKBACK);
     }
 
     public boolean update(HandledScreenAccessor container) {
@@ -54,23 +56,29 @@ public final class AuctionQuickBuyPanel {
         int height = compact ? 36 : 29;
         boolean showOffers = offers != null && width >= 40 && offers.cheapestLot() != null;
         boolean showArmor = showOffers && offers.hasArmor();
-        int panelHeight = showArmor ? 3 * height + 2 * GAP : 2 * height + GAP;
+        boolean showKnockback = offers != null && width >= 40 && offers.crusherSwordPage();
+        int baseRows = (showOffers ? 2 : 0) + (showArmor ? 1 : 0);
+        int rows = baseRows + (showKnockback ? 1 : 0);
+        int panelHeight = rows * height + Math.max(0, rows - 1) * GAP;
         int bottomLimit = screen.height - panelHeight - GAP;
         int y = Math.max(GAP, Math.min(container.recoin$getY() + 16, bottomLimit - TOOLTIP_HEIGHT - GAP));
-        boolean canBuy = showOffers && helper.canQuickBuy(screen);
+        boolean canBuy = rows > 0 && helper.canQuickBuy(screen);
 
         perUnit.update(showOffers, canBuy, compact, x, y, width, height, showOffers ? offers.cheapestUnit() : null);
         cheapest.update(showOffers, canBuy, compact, x, y + height + GAP, width, height,
                 showOffers ? offers.cheapestLot() : null);
         durable.update(showArmor, canBuy, compact, x, y + 2 * (height + GAP), width, height,
                 showArmor ? offers.durableArmor() : null);
+        knockback.update(showKnockback, canBuy, compact, x, y + baseRows * (height + GAP), width, height,
+                showKnockback ? offers.knockbackCrusherSword() : null);
         return offers != null;
     }
 
     public void renderTooltip(DrawContext context) {
         OfferButton hovered = perUnit.isHovered() && perUnit.visible ? perUnit
                 : cheapest.isHovered() && cheapest.visible ? cheapest
-                : durable.isHovered() && durable.visible ? durable : null;
+                : durable.isHovered() && durable.visible ? durable
+                : knockback.isHovered() && knockback.visible ? knockback : null;
         if (hovered == null || hovered.offer == null) return;
 
         FontRenderer titleFont = Fonts.getSize(20, Fonts.Type.INTER_BOLD);
@@ -79,7 +87,8 @@ public final class AuctionQuickBuyPanel {
         boolean hasDetail = !hovered.tooltipDetail.isEmpty();
         int height = hasDetail ? TOOLTIP_HEIGHT : 33;
         int x = Math.min(hovered.getX(), screen.width - GAP - width);
-        int panelBottom = durable.visible ? durable.getBottom() : cheapest.getBottom();
+        int panelBottom = knockback.visible ? knockback.getBottom()
+                : durable.visible ? durable.getBottom() : cheapest.getBottom();
         int y = panelBottom + GAP;
         if (y + height > screen.height - GAP) {
             x = Math.max(GAP, hovered.getX() - width - GAP);
@@ -117,7 +126,7 @@ public final class AuctionQuickBuyPanel {
         helper.quickBuy(screen, button.offer);
     }
 
-    private enum Kind { UNIT, LOT, ARMOR }
+    private enum Kind { UNIT, LOT, ARMOR, KNOCKBACK }
 
     private static void drawFitted(DrawContext context, MatrixStack matrix, FontRenderer font, String text,
                                    int x, int y, int width, int color) {
@@ -193,7 +202,7 @@ public final class AuctionQuickBuyPanel {
                     String pattern = amount.stripTrailingZeros().scale() <= 0 ? "$%,.0f / шт." : "$%,.2f / шт.";
                     yield String.format(Locale.US, pattern, amount);
                 }
-                case LOT -> "";
+                case LOT, KNOCKBACK -> "";
                 case ARMOR -> item.armorDurability() + "%";
             };
             detail = secondary.isEmpty() ? fullPrice : fullPrice + " · " + secondary;
@@ -201,7 +210,7 @@ public final class AuctionQuickBuyPanel {
             lotSummary = item.count() + " шт. за " + fullPrice;
             tooltipDetail = switch (kind) {
                 case UNIT -> item.count() > 1 ? secondary : "";
-                case LOT -> "";
+                case LOT, KNOCKBACK -> "";
                 case ARMOR -> "Прочность " + secondary;
             };
         }
