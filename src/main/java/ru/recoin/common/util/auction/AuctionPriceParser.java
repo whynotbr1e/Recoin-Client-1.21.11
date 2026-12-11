@@ -101,6 +101,19 @@ public class AuctionPriceParser {
         return unitPrice;
     }
 
+    public static long getMarketTotalPrice(List<Text> tooltip) {
+        for (Text text : tooltip) {
+            String line = Formatting.strip(text.getString());
+            if (line == null) continue;
+            line = line.toLowerCase(Locale.ROOT).replace('ё', 'е')
+                    .replace('\u00a0', ' ').replace('\u202f', ' ').trim();
+            if (isPerItemLine(line)) continue;
+            long price = parseMarketPrice(line, MARKET_PRICE);
+            if (price > 0L) return price;
+        }
+        return getTooltipTotal(tooltip);
+    }
+
     private static long parseMarketPrice(String line, Pattern pattern) {
         Matcher matcher = pattern.matcher(line);
         if (!matcher.find()) return -1L;

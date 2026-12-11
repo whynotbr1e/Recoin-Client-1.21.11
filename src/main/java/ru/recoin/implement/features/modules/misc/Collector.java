@@ -1,0 +1,496 @@
+package ru.recoin.implement.features.modules.misc;
+
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.screen.GenericContainerScreenHandler;
+import net.minecraft.screen.slot.Slot;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
+import ru.recoin.api.event.EventHandler;
+import ru.recoin.api.feature.module.Module;
+import ru.recoin.api.feature.module.ModuleCategory;
+import ru.recoin.api.feature.module.setting.implement.ButtonSetting;
+import ru.recoin.common.util.auction.AuctionListingUtil;
+import ru.recoin.common.util.auction.AuctionPriceParser;
+import ru.recoin.common.util.entity.EntityCompat;
+import ru.recoin.common.util.world.ServerUtil;
+import ru.recoin.implement.events.keyboard.KeyEvent;
+import ru.recoin.implement.events.player.InputEvent;
+import ru.recoin.implement.events.player.TickEvent;
+import ru.recoin.implement.features.modules.misc.collector.CollectorCatalog;
+import ru.recoin.implement.features.modules.misc.collector.CollectorItem;
+import ru.recoin.implement.features.modules.player.AntiAFK;
+import ru.recoin.implement.features.modules.player.AutoBuy;
+import ru.recoin.implement.features.modules.render.AuctionHelper;
+import ru.recoin.implement.screens.autobuy.CollectorScreen;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
+
+import static ru.recoin.implement.features.modules.misc.collector.CollectorItem.normalize;
+
+public final class Collector extends Module {
+    private static final Pattern PAGE_NUMBER = Pattern.compile("(\\d{1,5})\\s*/\\s*(\\d{1,5})");
+    private static final int MAX_SEARCH_ATTEMPTS = 3;
+    private static final long RESPONSE_TIMEOUT = 4_000L;
+    private static final Comparator<Offer> BY_PRICE = Comparator.comparingLong(Offer::price);
+    private final Path config = FabricLoader.getInstance().getConfigDir().resolve("recoin/collect.json");
+    private List<CollectorItem> catalog = CollectorCatalog.defaults();
+
+    private int itemIndex;
+    private int attempts;
+    private int skipped;
+    private int lastPageScanned;
+    private int expectedPage;
+    private boolean wokeForSearch;
+    private long nextAction;
+    private long deadline;
+    private CollectorItem current;
+    private GenericContainerScreen ownedScreen;
+    private Offer cheapest;
+    private Offer selectedOffer;
+    private Purchase purchase;
+    private String status = "Готов к запуску";
+
+    public Collector() {
+        super("Collector", ModuleCategory.MISC);
+        try {
+            CollectorCatalog.load(config, catalog);
+        } catch (IOException invalid) {
+            catalog = CollectorCatalog.defaults();
+            status = "Ошибка чтения collect.json";
+        }
+        setup(new ButtonSetting("Запустить работу", "Собрать инвентарь через аукцион SpookyTime")
+                        .setButtonName("Запустить").setRunnable(this::start),
+                new ButtonSetting("Открыть редактор", "Предметы, количество и фильтры закупки")
+                        .setButtonName("Открыть").setRunnable(() -> mc.setScreen(new CollectorScreen(this, mc.currentScreen))),
+                new ButtonSetting("Остановить работу", "Прервать текущий сбор")
+                        .setButtonName("Остановить").setRunnable(this::stop).visible(this::isCollecting));
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (current != null) onGameMessage(normalize(message.getString()));
+        });
+    }
+
+    public List<CollectorItem> items() { return catalog; }
+    public boolean isCollecting() { return current != null; }
+    public String status() { return status; }
+
+    public void stop() { if (isCollecting()) finish("Сбор остановлен"); }
+
+    public boolean save() {
+        try {
+            CollectorCatalog.save(config, catalog);
+            return true;
+        } catch (IOException failure) {
+            report("Не удалось записать настройки Collector");
+            return false;
+        }
+    }
+
+    public void start() {
+        if (isCollecting()) return;
+        if (!ServerUtil.isSpookyTime() || mc.player == null || ServerUtil.getAnarchy() <= 0) {
+            report("Войдите на анархию SpookyTime");
+            return;
+        }
+        if (otherAuctionRunning() || mc.currentScreen instanceof GenericContainerScreen) {
+            report("Закройте аукцион и остановите другие закупки");
+            return;
+        }
+        if (catalog.stream().noneMatch(CollectorItem::enabled)) {
+            report("Выберите предметы в редакторе");
+            return;
+        }
+        if (!isState()) setState(true);
+        itemIndex = skipped = 0;
+        mc.setScreen(null);
+        advance(false);
+    }
+
+    @Override
+    public void clearWorldState() {
+        if (isCollecting()) finish("Сбор остановлен при смене мира");
+    }
+
+    @EventHandler
+    public void onKey(KeyEvent event) {
+        if (isCollecting() && event.isKeyDown(GLFW.GLFW_KEY_ESCAPE, true)) finish("Сбор прерван");
+    }
+
+    @EventHandler
+    public void onInput(InputEvent event) {
+        if (isCollecting() && ownedScreen != null && mc.currentScreen == ownedScreen) {
+            event.setDirectional(false, false, false, false);
+        }
+    }
+
+    @EventHandler
+    public void onTick(TickEvent event) {
+        if (!isCollecting() || mc.player == null || mc.interactionManager == null) return;
+        if (!ServerUtil.isSpookyTime() || otherAuctionRunning()) {
+            finish("Сбор остановлен: аукцион занят или изменился сервер");
+            return;
+        }
+        long now = System.currentTimeMillis();
+        int count = countInInventory(current);
+        if (purchase != null) {
+            tickPurchase(now, count);
+            return;
+        }
+        if (!current.enabled() || count >= current.target()) {
+            advance(false);
+            return;
+        }
+        if (mc.player.getInventory().getEmptySlot() < 0) {
+            finish("В инвентаре нет свободных слотов");
+            return;
+        }
+        if (now < nextAction) return;
+        if (deadline != 0L && now >= deadline) {
+            retrySearch("Аукцион не ответил вовремя");
+            return;
+        }
+        if (mc.currentScreen instanceof GenericContainerScreen screen) {
+            String title = normalize(screen.getTitle().getString());
+            if (screen != ownedScreen) {
+                if (deadline == 0L || !isResults(title)) return;
+                ownedScreen = screen;
+            }
+            if (isResults(title)) tickResults(screen.getScreenHandler(), title, count);
+        } else if (mc.currentScreen == null && deadline == 0L && mc.player.age >= 200
+                && mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
+            mc.player.networkHandler.sendChatCommand("ah search " + searchName(current));
+            attempts++;
+            deadline = now + RESPONSE_TIMEOUT;
+            delay(1000, 150);
+        }
+    }
+
+    private void tickResults(GenericContainerScreenHandler menu, String title, int count) {
+        if (!menu.getCursorStack().isEmpty()) return;
+        Page page = page(title, menu);
+        if (expectedPage != 0 && page.number != expectedPage) return;
+        expectedPage = 0;
+        deadline = 0L;
+        List<Offer> offers = offers(menu, page.number);
+        if (current.scanPages()) {
+            scan(menu, page, offers, count);
+            return;
+        }
+        long minimum = offers.stream().mapToLong(Offer::price).min().orElse(0L);
+        int missing = current.target() - count;
+        int room = missing + Math.round(current.target() * 0.2F);
+        List<Offer> affordable = offers.stream().filter(offer -> offer.price - minimum <= minimum
+                && offer.stack.getCount() <= room).toList();
+        Offer preferred = affordable.stream().filter(offer -> offer.stack.getCount() >= missing).min(BY_PRICE)
+                .orElseGet(() -> affordable.stream().min(BY_PRICE).orElse(null));
+        if (preferred != null) {
+            beginPurchase(menu, preferred, count);
+        } else if (page.number < page.total && page.number < 2 && turn(menu, page.number, true)) {
+            delay(550, 120);
+        } else {
+            advance(true);
+        }
+    }
+
+    private void scan(GenericContainerScreenHandler menu, Page page, List<Offer> offers, int count) {
+        if (selectedOffer == null) {
+            if (page.number > lastPageScanned) {
+                Offer local = offers.stream().min(BY_PRICE).orElse(null);
+                if (local != null && (cheapest == null || local.price < cheapest.price)) cheapest = local;
+                lastPageScanned = page.number;
+            }
+            if (page.number < Math.min(4, page.total) && turn(menu, page.number, true)) {
+                delay(400, 120);
+                return;
+            }
+            selectedOffer = cheapest;
+            if (selectedOffer == null) {
+                advance(true);
+                return;
+            }
+        }
+        if (page.number == selectedOffer.page) {
+            Offer found = offers.stream().filter(offer -> offer.price == selectedOffer.price).findFirst()
+                    .orElseGet(() -> offers.stream().min(BY_PRICE).orElse(null));
+            if (found == null) retrySearch("Лот исчез, повторяю поиск");
+            else beginPurchase(menu, found, count);
+        } else if (turn(menu, page.number, page.number < selectedOffer.page)) {
+            delay(400, 120);
+        } else {
+            retrySearch("Не удалось открыть страницу с лотом");
+        }
+    }
+
+    private List<Offer> offers(GenericContainerScreenHandler menu, int page) {
+        List<Offer> offers = new ArrayList<>();
+        ItemStack held = inventoryStacks().stream().filter(stack -> matches(current, stack)).findFirst().orElse(ItemStack.EMPTY);
+        for (int i = 0; i < menu.getInventory().size(); i++) {
+            Slot slot = menu.getSlot(i);
+            ItemStack stack = slot.getStack();
+            if (!stack.isOf(current.item())) continue;
+            List<Text> tooltip = tooltip(stack);
+            if (!current.matches(stack, tooltip) || AuctionListingUtil.isUnavailable(stack, tooltip)
+                    || tooltip.stream().anyMatch(line -> normalize(line.getString()).contains("нажмите, чтобы забрать"))) continue;
+            if (!held.isEmpty() && (!normalize(held.getName().getString()).equals(normalize(stack.getName().getString()))
+                    || hasPotion(stack) && !Objects.equals(held.get(DataComponentTypes.POTION_CONTENTS),
+                    stack.get(DataComponentTypes.POTION_CONTENTS)))) continue;
+            if (stack.isOf(Items.TOTEM_OF_UNDYING) && stack.hasGlint()) continue;
+            double durability = stack.getMaxDamage() <= 0 ? 1.0
+                    : (stack.getMaxDamage() - stack.getDamage()) / (double) stack.getMaxDamage();
+            if (stack.isOf(Items.ELYTRA) && durability < 0.5 || stack.contains(DataComponentTypes.EQUIPPABLE)
+                    && current.requiresMending() && durability < 0.7) continue;
+            long price = AuctionPriceParser.getMarketTotalPrice(tooltip);
+            if (price > 0L) offers.add(new Offer(page, slot.id, price, stack.copy()));
+        }
+        return offers;
+    }
+
+    private void beginPurchase(GenericContainerScreenHandler menu, Offer offer, int count) {
+        long balance = AuctionHelper.readScoreboardBalance();
+        if (balance != Long.MAX_VALUE && offer.price > balance) {
+            finish("Недостаточно монет для покупки «" + current.name() + "»");
+            return;
+        }
+        purchase = new Purchase(offer, count, System.currentTimeMillis() + RESPONSE_TIMEOUT, false);
+        click(menu, offer.slot);
+        delay(200, 90);
+    }
+
+    private void tickPurchase(long now, int count) {
+        GenericContainerScreen confirmation = null;
+        if (mc.currentScreen instanceof GenericContainerScreen screen) {
+            String title = normalize(screen.getTitle().getString());
+            if (isConfirmation(title)) confirmation = screen;
+            if (confirmation != null || isResults(title)) ownedScreen = screen;
+        }
+        if (count > purchase.inventoryBefore) {
+            purchase = null;
+            attempts = 0;
+            closeAuction();
+            resetScan();
+            delay(300, 80);
+            return;
+        }
+        if (now >= purchase.deadline) {
+            finish("Сервер не подтвердил покупку «" + current.name() + "». Проверьте инвентарь");
+            return;
+        }
+        if (purchase.confirmed || now < nextAction || confirmation == null) return;
+        var menu = confirmation.getScreenHandler();
+        Slot confirm = confirmationButton(menu);
+        if (confirm == null || !menu.getCursorStack().isEmpty()) return;
+        long price = confirmationPrice(menu, confirm, purchase.offer.stack);
+        if (price <= 0L || price > purchase.offer.price) {
+            finish("Покупка отменена: цена в подтверждении выросла или не читается");
+            return;
+        }
+        click(menu, confirm.id);
+        purchase = new Purchase(purchase.offer, purchase.inventoryBefore, now + RESPONSE_TIMEOUT, true);
+    }
+
+    private static Slot confirmationButton(GenericContainerScreenHandler menu) {
+        Slot green = null;
+        for (int i = 0; i < menu.getInventory().size(); i++) {
+            Slot slot = menu.getSlot(i);
+            ItemStack item = slot.getStack();
+            if (item.isEmpty()) continue;
+            String name = normalize(item.getName().getString()).replace('y', 'у').replace('k', 'к');
+            if (name.contains("купить") || name.contains("подтвердить")) return slot;
+            if ((item.isOf(Items.LIME_STAINED_GLASS_PANE) || item.isOf(Items.GREEN_STAINED_GLASS_PANE)
+                    || item.isOf(Items.LIME_STAINED_GLASS) || item.isOf(Items.GREEN_STAINED_GLASS))
+                    && (green == null || i == 10)) green = slot;
+        }
+        return green;
+    }
+
+    private static long confirmationPrice(GenericContainerScreenHandler menu, Slot button, ItemStack expected) {
+        long price = AuctionPriceParser.getMarketTotalPrice(tooltip(button.getStack()));
+        for (int i = 0; i < menu.getInventory().size(); i++) {
+            ItemStack stack = menu.getSlot(i).getStack();
+            if (stack.isOf(expected.getItem()) && stack.getCount() == expected.getCount()
+                    && normalize(stack.getName().getString()).equals(normalize(expected.getName().getString()))) {
+                price = Math.max(price, AuctionPriceParser.getMarketTotalPrice(tooltip(stack)));
+            }
+        }
+        return price;
+    }
+
+    private void onGameMessage(String message) {
+        if (message.contains("не хватает монет") || message.contains("недостаточно монет")) {
+            if (purchase != null) finish("Недостаточно монет для продолжения сбора");
+        } else if (purchase != null && (message.contains("товар уже купили") || message.contains("товар не актуален")
+                || message.contains("лот уже куплен"))) {
+            retrySearch("Лот уже куплен, повторяю поиск");
+        } else if (deadline != 0L && (message.contains("недоступна в режиме afk") || message.contains("недоступна в режиме афк"))) {
+            if (wokeForSearch || mc.currentScreen != null) finish("Аукцион недоступен в режиме AFK");
+            else {
+                wokeForSearch = true;
+                AntiAFK.wakeForInteraction();
+                retrySearch("Повторяю поиск после выхода из AFK");
+            }
+        }
+    }
+
+    private void advance(boolean unavailable) {
+        if (current != null) {
+            if (unavailable) {
+                skipped++;
+                report("Пропущено: " + current.name() + " — подходящих лотов нет");
+            } else if (current.enabled()) report("Собрано: " + current.name());
+        }
+        closeAuction();
+        resetScan();
+        attempts = 0;
+        wokeForSearch = false;
+        current = null;
+        while (itemIndex < catalog.size()) {
+            CollectorItem item = catalog.get(itemIndex++);
+            if (item.enabled() && countInInventory(item) < item.target()) {
+                current = item;
+                report("Ищу: " + item.name());
+                delay(1000, 300);
+                return;
+            }
+        }
+        finish(skipped == 0 ? "Все выбранные предметы собраны" : "Сбор завершён. Пропущено: " + skipped);
+    }
+
+    private void retrySearch(String reason) {
+        if (attempts >= MAX_SEARCH_ATTEMPTS) {
+            finish(reason + ". Сбор остановлен после повторных попыток");
+            return;
+        }
+        closeAuction();
+        resetScan();
+        report(reason);
+        delay(1000, 300);
+    }
+
+    private void resetScan() {
+        lastPageScanned = expectedPage = 0;
+        deadline = 0L;
+        cheapest = selectedOffer = null;
+        purchase = null;
+    }
+
+    private void finish(String message) {
+        closeAuction();
+        resetScan();
+        current = null;
+        report(message);
+    }
+
+    private void closeAuction() {
+        if (ownedScreen != null && mc.currentScreen == ownedScreen && mc.player != null) mc.player.closeHandledScreen();
+        ownedScreen = null;
+    }
+
+    private boolean turn(GenericContainerScreenHandler menu, int currentPage, boolean forward) {
+        for (int i = Math.max(0, menu.getInventory().size() - 9); i < menu.getInventory().size(); i++) {
+            String name = normalize(menu.getSlot(i).getStack().getName().getString());
+            if (forward ? name.contains("следующ") || name.contains("вперед") || name.contains("next")
+                    : name.contains("предыдущ") || name.contains("назад") || name.contains("previous")) {
+                click(menu, i);
+                expectedPage = currentPage + (forward ? 1 : -1);
+                deadline = System.currentTimeMillis() + RESPONSE_TIMEOUT;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public int countInInventory(CollectorItem item) {
+        if (mc.player == null) return 0;
+        return inventoryStacks().stream().filter(stack -> matches(item, stack)).mapToInt(ItemStack::getCount).sum();
+    }
+
+    private static List<ItemStack> inventoryStacks() {
+        var inventory = mc.player.getInventory();
+        List<ItemStack> stacks = new ArrayList<>(inventory.getMainStacks());
+        stacks.addAll(EntityCompat.getArmorItems(mc.player));
+        return stacks;
+    }
+
+    private static boolean matches(CollectorItem item, ItemStack stack) {
+        return stack.isOf(item.item()) && (!stack.isOf(Items.TOTEM_OF_UNDYING) || !stack.hasGlint())
+                && item.matches(stack, tooltip(stack));
+    }
+
+    private static List<Text> tooltip(ItemStack stack) {
+        return stack.getTooltip(Item.TooltipContext.DEFAULT, mc.player, TooltipType.BASIC);
+    }
+
+    private static boolean hasPotion(ItemStack stack) { return stack.contains(DataComponentTypes.POTION_CONTENTS); }
+
+    private static String searchName(CollectorItem item) {
+        return switch (item.name()) {
+            case "Зелье Палладина" -> "Зелье Паладина";
+            case "Перка" -> "Эндер-жемчуг";
+            default -> item.name();
+        };
+    }
+
+    private boolean isResults(String title) {
+        return !isConfirmation(title) && !title.contains("хранилищ") && !title.contains("продан")
+                && (title.contains(normalize(searchName(current))) || title.contains("поиск")
+                || title.contains("аукцион") || title.contains("auction") || title.contains("товары"));
+    }
+
+    private static boolean isConfirmation(String title) {
+        return title.contains("подтвержден") || title.contains("подозрительная цена") || title.contains("confirm");
+    }
+
+    private static Page page(String title, GenericContainerScreenHandler menu) {
+        var match = PAGE_NUMBER.matcher(title);
+        if (match.find()) return new Page(Integer.parseInt(match.group(1)), Integer.parseInt(match.group(2)));
+        for (int i = Math.max(0, menu.getInventory().size() - 9); i < menu.getInventory().size(); i++) {
+            ItemStack stack = menu.getSlot(i).getStack();
+            if (stack.isEmpty()) continue;
+            for (Text line : tooltip(stack)) {
+                match = PAGE_NUMBER.matcher(line.getString());
+                if (match.find()) return new Page(Integer.parseInt(match.group(1)), Integer.parseInt(match.group(2)));
+            }
+        }
+        return new Page(1, 1);
+    }
+
+    private static void click(GenericContainerScreenHandler handler, int slot) {
+        if (mc.player.currentScreenHandler == handler && handler.getCursorStack().isEmpty()) {
+            mc.interactionManager.clickSlot(handler.syncId, slot, 0, SlotActionType.QUICK_MOVE, mc.player);
+        }
+    }
+
+    private static boolean otherAuctionRunning() {
+        AutoBuy buyer = AutoBuy.getInstance();
+        if (buyer != null && buyer.isState() && (buyer.isAuctionEnabled() || buyer.isPriceParseActive())) return true;
+        AuctionHelper helper = AuctionHelper.getInstance();
+        return helper != null && helper.isState() && helper.isAutoSellActive();
+    }
+
+    private void delay(long base, long jitter) {
+        nextAction = System.currentTimeMillis() + base + ThreadLocalRandom.current().nextLong(jitter + 1L);
+    }
+
+    private void report(String message) {
+        status = message;
+        if (mc.player != null) mc.player.sendMessage(Text.literal("§7[Collector] §f" + message), false);
+    }
+
+    private record Page(int number, int total) {}
+    private record Offer(int page, int slot, long price, ItemStack stack) {}
+    private record Purchase(Offer offer, int inventoryBefore, long deadline, boolean confirmed) {}
+}

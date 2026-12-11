@@ -61,6 +61,7 @@ public class ModuleRepository {
                 new Hud(),
                 new CooldownHotbar(),
                 new AuctionHelper(),
+                new Collector(),
                 new AutoSell(),
                 new FunPay(),
                 new TelegramAPI(),

@@ -184,6 +184,7 @@ public final class ModuleDescriptionProvider {
             case "TelegramAPI" -> "Позволяет управлять клиентом через Telegram-бота";
             case "AuctionRelist" -> "Повторно выставляет непроданные аукционные лоты";
             case "AutoBuy" -> "Автоматически покупает подходящие предметы на аукционе";
+            case "Collector" -> "Собирает инвентарь из подходящих лотов аукциона SpookyTime";
             case "AncientXRay" -> "Подсвечивает древние обломки после взрывов";
             case "ElytraHelper" -> "Автоматизирует использование и замену элитр";
             case "ClanUpgrade" -> "Автоматизирует улучшение серверного клана";
@@ -394,6 +395,7 @@ public final class ModuleDescriptionProvider {
             case "TelegramAPI" -> "Allows controlling client via Telegram bot";
             case "AuctionRelist" -> "Relists expired auction lots";
             case "AutoBuy" -> "Automatically buys matching auction listings";
+            case "Collector" -> "Assembles an inventory loadout from SpookyTime auction listings";
             case "AncientXRay" -> "Highlights ancient debris after explosions";
             case "ElytraHelper" -> "Automates elytra flight and swaps";
             case "ClanUpgrade" -> "Automates clan upgrades";
