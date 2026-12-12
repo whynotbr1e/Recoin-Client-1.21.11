@@ -44,18 +44,23 @@ import static ru.recoin.implement.features.modules.misc.collector.CollectorItem.
 
 public final class Collector extends Module {
     private static final Pattern PAGE_NUMBER = Pattern.compile("(\\d{1,5})\\s*/\\s*(\\d{1,5})");
-    private static final int MAX_SEARCH_ATTEMPTS = 3;
     private static final long RESPONSE_TIMEOUT = 4_000L;
+    private static final long PURCHASE_TIMEOUT = 8_000L;
     private static final Comparator<Offer> BY_PRICE = Comparator.comparingLong(Offer::price);
     private final Path config = FabricLoader.getInstance().getConfigDir().resolve("recoin/collect.json");
     private List<CollectorItem> catalog = CollectorCatalog.defaults();
+    private List<CollectorItem> queue = List.of();
+    private java.util.function.LongConsumer priceCallback;
+    private long quoteTotal;
+    private boolean missingQuote;
 
     private int itemIndex;
-    private int attempts;
-    private int skipped;
+    private int retryFailures;
     private int lastPageScanned;
     private int expectedPage;
     private boolean wokeForSearch;
+    private boolean refreshRequested;
+    private boolean purchaseRetryRequested;
     private long nextAction;
     private long deadline;
     private CollectorItem current;
@@ -101,6 +106,18 @@ public final class Collector extends Module {
     }
 
     public void start() {
+        start(catalog.stream().filter(CollectorItem::enabled).toList());
+    }
+
+    public void start(List<CollectorItem> items) {
+        begin(items, null);
+    }
+
+    public void quote(List<CollectorItem> items, java.util.function.LongConsumer callback) {
+        begin(items, callback);
+    }
+
+    private void begin(List<CollectorItem> items, java.util.function.LongConsumer callback) {
         if (isCollecting()) return;
         if (!ServerUtil.isSpookyTime() || mc.player == null || ServerUtil.getAnarchy() <= 0) {
             report("Войдите на анархию SpookyTime");
@@ -110,14 +127,18 @@ public final class Collector extends Module {
             report("Закройте аукцион и остановите другие закупки");
             return;
         }
-        if (catalog.stream().noneMatch(CollectorItem::enabled)) {
+        if (items.isEmpty()) {
             report("Выберите предметы в редакторе");
             return;
         }
         if (!isState()) setState(true);
-        itemIndex = skipped = 0;
+        queue = List.copyOf(items);
+        priceCallback = callback;
+        quoteTotal = 0;
+        missingQuote = false;
+        itemIndex = retryFailures = 0;
         mc.setScreen(null);
-        advance(false);
+        advance();
     }
 
     @Override
@@ -150,32 +171,37 @@ public final class Collector extends Module {
             tickPurchase(now, count);
             return;
         }
-        if (!current.enabled() || count >= current.target()) {
-            advance(false);
+        if (priceCallback == null && (!current.enabled() || count >= current.target())) {
+            advance();
             return;
         }
-        if (mc.player.getInventory().getEmptySlot() < 0) {
+        if (priceCallback == null && mc.player.getInventory().getEmptySlot() < 0) {
             finish("В инвентаре нет свободных слотов");
             return;
         }
         if (now < nextAction) return;
         if (deadline != 0L && now >= deadline) {
+            if (priceCallback != null) {
+                missingQuote = true;
+                advance();
+                return;
+            }
             retrySearch("Аукцион не ответил вовремя");
             return;
         }
         if (mc.currentScreen instanceof GenericContainerScreen screen) {
             String title = normalize(screen.getTitle().getString());
             if (screen != ownedScreen) {
-                if (deadline == 0L || !isResults(title)) return;
+                if ((!refreshRequested && deadline == 0L)
+                        || (!isResults(title) && !(refreshRequested && isConfirmation(title)))) return;
                 ownedScreen = screen;
             }
-            if (isResults(title)) tickResults(screen.getScreenHandler(), title, count);
+            if (refreshRequested) {
+                refreshAuction(screen);
+            } else if (isResults(title)) tickResults(screen.getScreenHandler(), title, count);
         } else if (mc.currentScreen == null && deadline == 0L && mc.player.age >= 200
                 && mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
-            mc.player.networkHandler.sendChatCommand("ah search " + searchName(current));
-            attempts++;
-            deadline = now + RESPONSE_TIMEOUT;
-            delay(1000, 150);
+            openSearch();
         }
     }
 
@@ -186,6 +212,14 @@ public final class Collector extends Module {
         expectedPage = 0;
         deadline = 0L;
         List<Offer> offers = offers(menu, page.number);
+        if (priceCallback != null) {
+            long unit = offers.stream().mapToLong(offer -> Math.ceilDiv(offer.price, offer.stack.getCount()))
+                    .min().orElse(0L);
+            if (unit == 0L) missingQuote = true;
+            else quoteTotal += unit * current.target();
+            advance();
+            return;
+        }
         if (current.scanPages()) {
             scan(menu, page, offers, count);
             return;
@@ -202,7 +236,7 @@ public final class Collector extends Module {
         } else if (page.number < page.total && page.number < 2 && turn(menu, page.number, true)) {
             delay(550, 120);
         } else {
-            advance(true);
+            retrySearch("Подходящих лотов пока нет, продолжаю поиск");
         }
     }
 
@@ -219,7 +253,7 @@ public final class Collector extends Module {
             }
             selectedOffer = cheapest;
             if (selectedOffer == null) {
-                advance(true);
+                retrySearch("Подходящих лотов пока нет, продолжаю поиск");
                 return;
             }
         }
@@ -241,14 +275,13 @@ public final class Collector extends Module {
         for (int i = 0; i < menu.getInventory().size(); i++) {
             Slot slot = menu.getSlot(i);
             ItemStack stack = slot.getStack();
-            if (!stack.isOf(current.item())) continue;
+            if (!current.acceptsType(stack)) continue;
             List<Text> tooltip = tooltip(stack);
             if (!current.matches(stack, tooltip) || AuctionListingUtil.isUnavailable(stack, tooltip)
                     || tooltip.stream().anyMatch(line -> normalize(line.getString()).contains("нажмите, чтобы забрать"))) continue;
             if (!held.isEmpty() && (!normalize(held.getName().getString()).equals(normalize(stack.getName().getString()))
                     || hasPotion(stack) && !Objects.equals(held.get(DataComponentTypes.POTION_CONTENTS),
                     stack.get(DataComponentTypes.POTION_CONTENTS)))) continue;
-            if (stack.isOf(Items.TOTEM_OF_UNDYING) && stack.hasGlint()) continue;
             double durability = stack.getMaxDamage() <= 0 ? 1.0
                     : (stack.getMaxDamage() - stack.getDamage()) / (double) stack.getMaxDamage();
             if (stack.isOf(Items.ELYTRA) && durability < 0.5 || stack.contains(DataComponentTypes.EQUIPPABLE)
@@ -265,7 +298,8 @@ public final class Collector extends Module {
             finish("Недостаточно монет для покупки «" + current.name() + "»");
             return;
         }
-        purchase = new Purchase(offer, count, System.currentTimeMillis() + RESPONSE_TIMEOUT, false);
+        purchaseRetryRequested = false;
+        purchase = new Purchase(offer, count, System.currentTimeMillis() + PURCHASE_TIMEOUT, false);
         click(menu, offer.slot);
         delay(200, 90);
     }
@@ -279,17 +313,23 @@ public final class Collector extends Module {
         }
         if (count > purchase.inventoryBefore) {
             purchase = null;
-            attempts = 0;
-            closeAuction();
+            retryFailures = 0;
             resetScan();
+            refreshRequested = count < current.target();
             delay(300, 80);
             return;
         }
         if (now >= purchase.deadline) {
-            finish("Сервер не подтвердил покупку «" + current.name() + "». Проверьте инвентарь");
+            retrySearch("Покупка не подтверждена, повторяю поиск «" + current.name() + "»");
             return;
         }
-        if (purchase.confirmed || now < nextAction || confirmation == null) return;
+        if (now < nextAction) return;
+        if (purchaseRetryRequested && confirmation == null) {
+            resetScan();
+            refreshRequested = true;
+            return;
+        }
+        if (purchase.confirmed || confirmation == null) return;
         var menu = confirmation.getScreenHandler();
         Slot confirm = confirmationButton(menu);
         if (confirm == null || !menu.getCursorStack().isEmpty()) return;
@@ -299,7 +339,8 @@ public final class Collector extends Module {
             return;
         }
         click(menu, confirm.id);
-        purchase = new Purchase(purchase.offer, purchase.inventoryBefore, now + RESPONSE_TIMEOUT, true);
+        purchaseRetryRequested = false;
+        purchase = new Purchase(purchase.offer, purchase.inventoryBefore, now + PURCHASE_TIMEOUT, true);
     }
 
     private static Slot confirmationButton(GenericContainerScreenHandler menu) {
@@ -330,7 +371,19 @@ public final class Collector extends Module {
     }
 
     private void onGameMessage(String message) {
-        if (message.contains("не хватает монет") || message.contains("недостаточно монет")) {
+        if (message.contains("не так быстро") || message.contains("слишком быстро")) {
+            long wait = retryWait();
+            if (purchase != null) {
+                purchase = new Purchase(purchase.offer, purchase.inventoryBefore,
+                        System.currentTimeMillis() + wait + PURCHASE_TIMEOUT, false);
+                purchaseRetryRequested = true;
+            } else {
+                resetScan();
+                refreshRequested = true;
+            }
+            status = "Сервер просит подождать, повторю покупку";
+            delay(wait, 250);
+        } else if (message.contains("не хватает монет") || message.contains("недостаточно монет")) {
             if (purchase != null) finish("Недостаточно монет для продолжения сбора");
         } else if (purchase != null && (message.contains("товар уже купили") || message.contains("товар не актуален")
                 || message.contains("лот уже куплен"))) {
@@ -345,39 +398,79 @@ public final class Collector extends Module {
         }
     }
 
-    private void advance(boolean unavailable) {
-        if (current != null) {
-            if (unavailable) {
-                skipped++;
-                report("Пропущено: " + current.name() + " — подходящих лотов нет");
-            } else if (current.enabled()) report("Собрано: " + current.name());
+    private void advance() {
+        if (current != null && priceCallback == null) {
+            if (current.enabled()) report("Собрано: " + current.name());
         }
         closeAuction();
         resetScan();
-        attempts = 0;
+        retryFailures = 0;
         wokeForSearch = false;
         current = null;
-        while (itemIndex < catalog.size()) {
-            CollectorItem item = catalog.get(itemIndex++);
-            if (item.enabled() && countInInventory(item) < item.target()) {
+        while (itemIndex < queue.size()) {
+            CollectorItem item = queue.get(itemIndex++);
+            if (item.enabled() && (priceCallback != null || countInInventory(item) < item.target())) {
                 current = item;
                 report("Ищу: " + item.name());
                 delay(1000, 300);
                 return;
             }
         }
-        finish(skipped == 0 ? "Все выбранные предметы собраны" : "Сбор завершён. Пропущено: " + skipped);
+        if (priceCallback != null) {
+            long result = missingQuote ? 0L : quoteTotal;
+            var callback = priceCallback;
+            priceCallback = null;
+            finish(result > 0L ? "Стоимость сборки рассчитана" : "Для части предметов цены не найдены");
+            callback.accept(result);
+        } else finish("Все выбранные предметы собраны");
     }
 
     private void retrySearch(String reason) {
-        if (attempts >= MAX_SEARCH_ATTEMPTS) {
-            finish(reason + ". Сбор остановлен после повторных попыток");
-            return;
-        }
-        closeAuction();
         resetScan();
-        report(reason);
-        delay(1000, 300);
+        refreshRequested = true;
+        status = reason;
+        delay(retryWait(), 250);
+    }
+
+    private long retryWait() {
+        long wait = Math.min(8_000L, 1_500L << Math.min(retryFailures, 3));
+        retryFailures = Math.min(retryFailures + 1, 3);
+        return wait;
+    }
+
+    private void openSearch() {
+        refreshRequested = false;
+        mc.player.networkHandler.sendChatCommand("ah search " + searchName(current));
+        deadline = System.currentTimeMillis() + RESPONSE_TIMEOUT;
+        delay(1000, 150);
+    }
+
+    private void refreshAuction(GenericContainerScreen screen) {
+        var menu = screen.getScreenHandler();
+        if (!menu.getCursorStack().isEmpty()) return;
+        String title = normalize(screen.getTitle().getString());
+        if (isResults(title)) {
+            // Restart from page one when scanning several pages for the cheapest listing.
+            if (page(title, menu).number > 1) {
+                if (turn(menu, page(title, menu).number, false)) {
+                    delay(1000, 150);
+                    return;
+                }
+            } else {
+                for (int i = Math.max(0, menu.getInventory().size() - 9); i < menu.getInventory().size(); i++) {
+                    String name = normalize(menu.getSlot(i).getStack().getName().getString());
+                    if (name.contains("обнов") || name.contains("refresh") || name.contains("перезагруз")) {
+                        click(menu, menu.getSlot(i).id);
+                        refreshRequested = false;
+                        deadline = System.currentTimeMillis() + RESPONSE_TIMEOUT;
+                        delay(1000, 150);
+                        return;
+                    }
+                }
+            }
+        }
+        // The server replaces the menu; keep the auction open throughout the retry.
+        openSearch();
     }
 
     private void resetScan() {
@@ -385,12 +478,15 @@ public final class Collector extends Module {
         deadline = 0L;
         cheapest = selectedOffer = null;
         purchase = null;
+        refreshRequested = purchaseRetryRequested = false;
     }
 
     private void finish(String message) {
         closeAuction();
         resetScan();
         current = null;
+        queue = List.of();
+        priceCallback = null;
         report(message);
     }
 
@@ -422,12 +518,12 @@ public final class Collector extends Module {
         var inventory = mc.player.getInventory();
         List<ItemStack> stacks = new ArrayList<>(inventory.getMainStacks());
         stacks.addAll(EntityCompat.getArmorItems(mc.player));
+        stacks.add(mc.player.getOffHandStack());
         return stacks;
     }
 
     private static boolean matches(CollectorItem item, ItemStack stack) {
-        return stack.isOf(item.item()) && (!stack.isOf(Items.TOTEM_OF_UNDYING) || !stack.hasGlint())
-                && item.matches(stack, tooltip(stack));
+        return item.acceptsType(stack) && item.matches(stack, tooltip(stack));
     }
 
     private static List<Text> tooltip(ItemStack stack) {
@@ -439,6 +535,7 @@ public final class Collector extends Module {
     private static String searchName(CollectorItem item) {
         return switch (item.name()) {
             case "Зелье Палладина" -> "Зелье Паладина";
+            case "Мешок опыта", "Мешок зелий Паладина" -> "Мешок";
             case "Перка" -> "Эндер-жемчуг";
             default -> item.name();
         };

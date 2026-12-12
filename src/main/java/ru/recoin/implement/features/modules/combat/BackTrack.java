@@ -28,11 +28,12 @@ import java.util.concurrent.TimeUnit;
 public final class BackTrack extends Module {
     private static final String SMOOTH_MODE = "Новые";
     private static final String FUNTIME_MODE = "FunTime";
-    private static final double SLOWDOWN_DISTANCE_SQUARED = 3.0D * 3.0D;
+    private static final double SLOWDOWN_DISTANCE_SQUARED = 2.5D * 2.5D;
+    private static final double MODEL_LAG_FRACTION = 0.75D;
     private static final double MAX_MODEL_LAG = 1.5D;
     private static final long MAX_RENDER_GAP_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
 
-    private final SelectSetting mode = new SelectSetting("Режим BackTrack", "Классика сохраняет прошлую позицию цели. Новые замедляет её модель при удалении. FunTime задерживает обновления позиции")
+    private final SelectSetting mode = new SelectSetting("Режим BackTrack", "Классика сохраняет прошлую позицию цели. В режиме «Новые» с 2,5 блока отстаёт только модель удаляющейся цели. FunTime задерживает обновления позиции")
             .value("Классика", SMOOTH_MODE, FUNTIME_MODE);
     private final ValueSetting delay = new ValueSetting("Задержка, мс", "Через сколько миллисекунд обновлять сохранённую позицию и область попадания цели")
             .setValue(200.0F).range(10.0F, 1000.0F).step(10.0F).visible(this::isClassicMode);
@@ -262,8 +263,8 @@ public final class BackTrack extends Module {
         Vec3d eye = mc.player.getEyePos();
         Vec3d away = new Vec3d(x - eye.x, 0.0D, z - eye.z);
         boolean retreating = movement.dotProduct(away) > 0.0D;
-        if (retreating && entity.getBoundingBox().squaredMagnitude(eye) >= SLOWDOWN_DISTANCE_SQUARED) {
-            modelOffset = modelOffset.subtract(movement.multiply(0.5D));
+        if (retreating && mc.player.squaredDistanceTo(entity) >= SLOWDOWN_DISTANCE_SQUARED) {
+            modelOffset = modelOffset.subtract(movement.multiply(MODEL_LAG_FRACTION));
             double lag = modelOffset.length();
             if (lag > MAX_MODEL_LAG) modelOffset = modelOffset.multiply(MAX_MODEL_LAG / lag);
         } else {

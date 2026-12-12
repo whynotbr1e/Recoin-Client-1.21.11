@@ -1657,6 +1657,11 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private void drawBoolean(MatrixStack matrix, BooleanSetting bool, float sx, float sy, float sw) {
+        if (bool.isLockedOff()) {
+            MenuKit.leftCentered(matrix, MenuStyle.font(12), MenuStyle.fit(displayName(bool), sw - 27, 12), sx, sy + 12.5F, MUTED);
+            drawCosmeticLock(matrix, sx + sw - 10, sy + 12.5F);
+            return;
+        }
         MenuKit.leftCentered(matrix, MenuStyle.font(12), MenuStyle.fit(displayName(bool), sw - 27, 12), sx, sy + 12.5F, TEXT);
         drawSettingToggle(matrix, bool, bool.isValue(), sx + sw - 20, sy + 5.5F);
     }
@@ -2125,7 +2130,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         }
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
         if (setting instanceof BooleanSetting bool) {
-            bool.setValue(!bool.isValue());
+            if (!bool.isLockedOff()) bool.setValue(!bool.isValue());
             return true;
         }
         if (setting instanceof SelectSetting || setting instanceof MultiSelectSetting) {

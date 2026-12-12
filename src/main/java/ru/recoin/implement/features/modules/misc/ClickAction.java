@@ -4,6 +4,9 @@ import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.player.ItemCooldownManager;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import ru.recoin.common.util.item.PotionTrackerUtil;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
@@ -65,6 +68,13 @@ import ru.recoin.implement.features.modules.misc.clickaction.WindHopSmoothMode;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ClickAction extends Module {
     BindSetting expBind = new BindSetting("EXP Bottle", "Throw Experience Bottle");
+    BindSetting autoDebuffBind = new BindSetting("AutoDebuff", "Снотворное, Божья аура и Зелье Ассасина");
+    private enum DebuffStage {
+        IDLE, SLEEPING, AURA, ASSASSIN
+    }
+    @NonFinal DebuffStage debuffStage = DebuffStage.IDLE;
+    @NonFinal int debuffTicks = 0;
+    @NonFinal transient ClientWorld debuffWorld;
     BindSetting friendBind = new BindSetting("Friend Add", "add/remove Friend");
     BooleanSetting windChargeUnderSelf = new BooleanSetting("Wind Charge Under Self", "Throw wind charges straight down").setValue(true);
     SelectSetting windChargeType = new SelectSetting("Wind Charge Type", "Rotation for an underfoot wind charge on FunTime")
@@ -116,7 +126,7 @@ public class ClickAction extends Module {
         keyBindings.add(new KeyBind(Items.ENDER_PEARL, new BindSetting("Ender Pearl", "Throw Ender Pearl"), new BooleanSettable()));
         keyBindings.add(new KeyBind(Items.WIND_CHARGE, new BindSetting("Wind Charge", "Throw Wind Charge"), new BooleanSettable()));
         keyBindings.forEach(bind -> setup(bind.setting));
-        setup(expBind, friendBind, windChargeUnderSelf, windChargeType, windChargeJump, windChargeDebug);
+        setup(expBind, friendBind, autoDebuffBind, windChargeUnderSelf, windChargeType, windChargeJump, windChargeDebug);
     }
 
     @EventHandler
@@ -131,6 +141,10 @@ public class ClickAction extends Module {
 
     @EventHandler
     public void onKey(KeyEvent e) {
+        if (ServerUtil.isFunTime() && e.isKeyDown(autoDebuffBind.getKey())) {
+            useAutoDebuff();
+            return;
+        }
         if (e.isKeyDown(friendBind.getKey()) && mc.crosshairTarget instanceof EntityHitResult result && result.getEntity() instanceof PlayerEntity player) {
             if (FriendUtils.isFriend(player)) FriendUtils.removeFriend(player);
             else FriendUtils.addFriend(player);
@@ -374,6 +388,7 @@ public class ClickAction extends Module {
 
     @EventHandler
     public void onTick(TickEvent e) {
+        if (debuffStage != DebuffStage.IDLE) handleAutoDebuffTick();
         if (mc.player == null || mc.world == null) {
             windThrowRequested = false;
             windAwaitingUse = false;
@@ -669,6 +684,7 @@ public class ClickAction extends Module {
 
     @Override
     public void deactivate() {
+        super.deactivate();
         ScreenWalkInventorySync.whenIdle(script::update);
         clearPendingUse();
         clearWindHop();
@@ -682,6 +698,152 @@ public class ClickAction extends Module {
         windLogActive = false;
         windChargeJumpInput = false;
         PlayerInventoryComponent.setAutomatedJump(false);
+    }
+
+    private void useAutoDebuff() {
+        if (mc.player == null || mc.interactionManager == null) return;
+        if (debuffStage != DebuffStage.IDLE) return;
+
+        Slot sleepingPotionSlot = findSleepingPotionSlot();
+        Slot auraSlot = findAuraSlot();
+        Slot assassinPotionSlot = findAssassinPotionSlot();
+
+        ItemCooldownManager cooldowns = mc.player.getItemCooldownManager();
+        boolean hasSleeping = sleepingPotionSlot != null && !cooldowns.isCoolingDown(sleepingPotionSlot.getStack());
+        boolean hasAura = auraSlot != null && !cooldowns.isCoolingDown(auraSlot.getStack());
+        boolean hasAssassin = assassinPotionSlot != null && !cooldowns.isCoolingDown(assassinPotionSlot.getStack());
+
+        if (!hasSleeping && !hasAura && !hasAssassin) {
+            boolean none = sleepingPotionSlot == null && auraSlot == null && assassinPotionSlot == null;
+            PlayerInventoryUtil.notifyUseFail(Items.SPLASH_POTION, "AutoDebuff",
+                    none ? "нет снотворного, ауры и зелья ассасина в инвентаре" : "все дебаффы в кулдауне");
+            return;
+        }
+
+        debuffTicks = 0;
+
+        debuffWorld = mc.world;
+        if (hasSleeping) {
+            debuffStage = DebuffStage.SLEEPING;
+        } else if (hasAura) {
+            debuffStage = DebuffStage.AURA;
+        } else {
+            debuffStage = DebuffStage.ASSASSIN;
+        }
+        handleAutoDebuffTick();
+    }
+
+    private void handleAutoDebuffTick() {
+        if (mc.player == null || mc.interactionManager == null || mc.world != debuffWorld || !ServerUtil.isFunTime()) {
+            resetAutoDebuff();
+            return;
+        }
+        if (PlayerInventoryComponent.isInventoryActionBusy()) return;
+
+        if (debuffTicks > 0) {
+            debuffTicks--;
+            return;
+        }
+
+        ItemCooldownManager cooldowns = mc.player.getItemCooldownManager();
+        int delay = 2;
+
+        switch (debuffStage) {
+            case SLEEPING -> {
+                Slot slot = findSleepingPotionSlot();
+                if (slot != null && !cooldowns.isCoolingDown(slot.getStack())) {
+                    useSlotPacketDirect(slot, 90.0F);
+                }
+                debuffStage = DebuffStage.AURA;
+                debuffTicks = delay;
+            }
+            case AURA -> {
+                Slot slot = findAuraSlot();
+                if (slot != null && !cooldowns.isCoolingDown(slot.getStack())) {
+                    useSlotPacketDirect(slot, null);
+                }
+                debuffStage = DebuffStage.ASSASSIN;
+                debuffTicks = delay;
+            }
+            case ASSASSIN -> {
+                Slot slot = findAssassinPotionSlot();
+                if (slot != null && !cooldowns.isCoolingDown(slot.getStack())) {
+                    useSlotPacketDirect(slot, 90.0F);
+                }
+                resetAutoDebuff();
+            }
+            case IDLE -> {}
+        }
+    }
+
+    @Override
+    public void clearWorldState() {
+        resetAutoDebuff();
+    }
+
+    private void resetAutoDebuff() {
+        debuffStage = DebuffStage.IDLE;
+        debuffWorld = null;
+        debuffTicks = 0;
+    }
+
+    private Slot findSleepingPotionSlot() {
+        return PlayerInventoryUtil.getSlot(Items.SPLASH_POTION, slot ->
+                slot.inventory instanceof net.minecraft.entity.player.PlayerInventory
+                        && PotionTrackerUtil.matchesDonationPotion("\u0421\u043d\u043e\u0442\u0432\u043e\u0440\u043d\u043e\u0435", slot.getStack()));
+    }
+
+    private Slot findAuraSlot() {
+        return PlayerInventoryUtil.getSlot(Items.PHANTOM_MEMBRANE, slot ->
+                slot.inventory instanceof net.minecraft.entity.player.PlayerInventory);
+    }
+
+    private Slot findAssassinPotionSlot() {
+        return PlayerInventoryUtil.getSlot(Items.SPLASH_POTION, slot ->
+                slot.inventory instanceof net.minecraft.entity.player.PlayerInventory
+                        && PotionTrackerUtil.matchesDonationPotion("\u0417\u0435\u043b\u044c\u0435 \u0410\u0441\u0441\u0430\u0441\u0438\u043d\u0430", slot.getStack()));
+    }
+
+    private void useSlotPacketDirect(Slot rawSlot, Float pitch) {
+        if (rawSlot == null || mc.player == null) return;
+        boolean offhand = rawSlot.inventory instanceof net.minecraft.entity.player.PlayerInventory && rawSlot.getIndex() == 40;
+        Hand hand = offhand ? Hand.OFF_HAND : Hand.MAIN_HAND;
+        var player = mc.player;
+        var world = mc.world;
+        Runnable useAction = () -> {
+            if (isState() && mc.player == player && mc.world == world && ServerUtil.isFunTime()) {
+                interactWithPitch(hand, pitch);
+            }
+        };
+        if (offhand) {
+            PlayerInventoryComponent.runInventoryAction(useAction);
+        } else if (PlayerInventoryUtil.isBundleBackedSlot(rawSlot)) {
+            ScreenWalkInventorySync.bundleUseFromHandRestore(rawSlot, useAction);
+        } else {
+            ScreenWalkInventorySync.swapUseRestore(rawSlot, useAction);
+        }
+    }
+
+    private void interactWithPitch(Hand hand, Float pitch) {
+        if (mc.player == null || mc.interactionManager == null) return;
+        float originalYaw = mc.player.getYaw();
+        float originalPitch = mc.player.getPitch();
+        Angle previous = RotationController.getForcedInteractAngle();
+        if (pitch != null) {
+            RotationController.setForcedInteractAngle(new Angle(originalYaw, pitch));
+            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                    originalYaw, pitch, mc.player.isOnGround(), mc.player.horizontalCollision));
+        }
+        try {
+            PlayerIntersectionUtil.interactItem(hand);
+            mc.player.swingHand(hand);
+        } finally {
+            if (pitch != null) {
+                RotationController.setForcedInteractAngle(previous);
+                mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                        originalYaw, originalPitch, mc.player.isOnGround(), mc.player.horizontalCollision));
+            }
+        }
     }
 
     private boolean needsAuraUseRotation() {

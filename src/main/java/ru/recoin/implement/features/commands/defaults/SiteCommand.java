@@ -8,7 +8,6 @@ import ru.recoin.api.feature.command.exception.CommandException;
 import ru.recoin.common.site.SiteService;
 import ru.recoin.common.site.IrcTags;
 import ru.recoin.common.site.IrcChatStyle;
-import ru.recoin.core.client.UserProfile;
 
 import java.net.URI;
 import java.util.List;
@@ -48,9 +47,11 @@ public final class SiteCommand extends Command {
                 report(site.selectIrcTag(parts[1]), tag -> logDirect("Тег IRC: " + tag.label()));
             } else {
                 logDirect("Теги IRC — нажми на нужный или введи .irc tags <название>");
-                for (IrcTags.Tag tag : IrcTags.ALL) logDirect(IrcChatStyle.tagChoice(tag,
-                        tag.equals(site.ircTag()), tag.allowed(UserProfile.getRole())));
-                logDirect(IrcChatStyle.tagChoice(IrcTags.NONE, site.ircTag().equals(IrcTags.NONE), true));
+                IrcTags.Tag selected = site.ircTag();
+                for (IrcTags.Tag tag : IrcTags.ALL) {
+                    logDirect(IrcChatStyle.tagChoice(tag, tag.equals(selected), site.canChooseIrcTag(tag)));
+                }
+                logDirect(IrcChatStyle.tagChoice(IrcTags.NONE, selected.equals(IrcTags.NONE), true));
             }
             return;
         }
@@ -153,7 +154,8 @@ public final class SiteCommand extends Command {
         String prefix = args.rawRest().toLowerCase(Locale.ROOT);
         if (kind.equals("irc") && (prefix.startsWith("tags ") || prefix.startsWith("tag "))) {
             String tagPrefix = prefix.substring(prefix.indexOf(' ') + 1);
-            return Stream.concat(IrcTags.ALL.stream().filter(tag -> tag.allowed(UserProfile.getRole())).map(IrcTags.Tag::id), Stream.of("none"))
+            Stream<String> tags = IrcTags.ALL.stream().filter(site::canChooseIrcTag).map(IrcTags.Tag::id);
+            return Stream.concat(tags, Stream.of("none"))
                     .filter(tag -> tag.startsWith(tagPrefix));
         }
         return choices.stream().filter(c -> c.startsWith(prefix));

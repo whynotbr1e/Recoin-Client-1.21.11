@@ -1,5 +1,7 @@
 package ru.recoin.implement.features.modules.combat;
 
+import ru.recoin.common.util.world.ServerUtil;
+
 import net.minecraft.entity.attribute.EntityAttributes;
 import ru.recoin.api.event.types.Priority;
 import net.minecraft.util.math.Vec3d;
@@ -128,9 +130,6 @@ public class Aura extends Module {
     SelectSetting correctionType = new SelectSetting("Correction Type", "Selects the type of correction")
             .value("Free", "Focused", "Target").selected("Focused");
 
-    GroupSetting correctionGroup = new GroupSetting("Move correction", "Prevents detection by movement sensitive anti-cheats")
-            .settings(correctionType).setValue(true);
-
     SelectSetting pvpMode = new SelectSetting("PvP Mode", "Combat attack style")
             .value("1.9", "1.8").selected("1.9");
 
@@ -141,7 +140,7 @@ public class Aura extends Module {
             .setValue(14.0F).range(1.0F, 20.0F).step(1.0F).visible(() -> pvpMode.isSelected("1.8"));
 
     SelectSetting aimMode = new SelectSetting("Rotation Type", "Allows you to select the rotation type")
-            .value("ReallyWorld", "Polar", "Snap", "Smooth", "FunTime", PidorasSmoothMode.NAME, SpookyTestSmoothMode.NAME,
+            .value("ReallyWorld", "Polar", "Snap", "Smooth", "FunTime", PidorasSmoothMode.NAME, SpookyTestSmoothMode.NAME, SpookyTimeTestSmoothMode.NAME,
                     "HVH", "Custom", "AI", "Legit / Funtime")
             .selected("ReallyWorld");
 
@@ -211,7 +210,9 @@ public class Aura extends Module {
 
     public final BooleanSetting otvodka = new BooleanSetting("Отводка прицела",
             "Когда цель пропадает, прицел плавно возвращается туда, куда ты смотрел")
-            .setValue(true).visible(() -> !aimMode.isSelected("FunTime"));
+            .setValue(true)
+            .lockedOffWhen(ServerUtil::isSpookyTime)
+            .visible(() -> ServerUtil.isSpookyTime() || !aimMode.isSelected("FunTime"));
 
     ru.recoin.api.feature.module.setting.implement.ButtonSetting rotationBuilder = new ru.recoin.api.feature.module.setting.implement.ButtonSetting("Настроить ротацию", "Открывает конструктор ротаций")
             .setButtonName("Открыть")
@@ -223,7 +224,7 @@ public class Aura extends Module {
 
         priority.setVisible(() -> !aimMode.isSelected("FunTime"));
         sprintResetMode.setVisible(() -> !aimMode.isSelected("FunTime"));
-        setup(targetType, priority, aimMode, rotationBuilder, legitSpeed, pidorasRaycast,
+        setup(targetType, priority, aimMode, correctionType, rotationBuilder, legitSpeed, pidorasRaycast,
                 attackDistance, extraAimDistance,
                 attackSetting, fullMaceCooldown, onlyThroughPartialBlocks,
                 customPointMode,
@@ -257,6 +258,7 @@ public class Aura extends Module {
         super.activate();
         funTimeCombat.reset();
         if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.reset();
+        if (cachedSmoothMode instanceof SpookyTimeTestSmoothMode spookyTest) spookyTest.onResetComplete();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
         target = null;
@@ -539,6 +541,10 @@ public class Aura extends Module {
         Pair<Vec3d, Box> computedPoint;
         if (smoothMode instanceof FunTimeSmoothMode funTime) {
             computedPoint = new Pair<>(funTime.aimPoint(target, targetBox, ignoreWalls()), targetBox);
+        } else if (smoothMode instanceof SpookyTimeTestSmoothMode spookyTest) {
+            targetBox = target.getBoundingBox();
+            computedPoint = new Pair<>(spookyTest.aimPoint(target,
+                    getAttackDistance() + extraAimDistance.getValue(), ignoreWalls()), targetBox);
         } else if (smoothMode instanceof PidorasSmoothMode floating) {
             computedPoint = new Pair<>(floating.aimPoint(target, targetBox, ignoreWalls(),
                     pidorasRaycast.isSelected("Центр")), targetBox);
@@ -627,11 +633,11 @@ public class Aura extends Module {
     }
 
     public RotationConfig getRotationConfig() {
-        return new RotationConfig(getSmoothMode(), correctionGroup.isValue(), correctionType.isSelected("Free"), correctionType.isSelected("Target"));
+        return new RotationConfig(getSmoothMode(), true, correctionType.isSelected("Free"), correctionType.isSelected("Target"));
     }
 
     public boolean isTargetCorrectionEnabled() {
-        return correctionGroup.isValue() && correctionType.isSelected("Target");
+        return correctionType.isSelected("Target");
     }
     public AngleSmoothMode getSmoothMode() {
         String selected = aimMode.getSelected();
@@ -658,6 +664,7 @@ public class Aura extends Module {
             case "Snap" -> new SnapSmoothMode();
             case "Smooth" -> new SmoothMode();
             case SpookyTestSmoothMode.NAME -> new SpookyTestSmoothMode();
+            case SpookyTimeTestSmoothMode.NAME -> new SpookyTimeTestSmoothMode();
             case "HVH" -> new HvhSmoothMode();
             case "AI" -> new AiRotationSmoothMode();
             case "Custom" -> new CustomSmoothMode();

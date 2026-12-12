@@ -25,6 +25,7 @@ import ru.recoin.implement.events.item.HandAnimationEvent;
 import ru.recoin.implement.events.item.HandOffsetEvent;
 import ru.recoin.implement.features.modules.render.HandsShader;
 import ru.recoin.implement.features.modules.render.HoldMyItems;
+import ru.recoin.implement.features.modules.render.holdmyitems.HeldArmRenderer;
 import ru.recoin.implement.features.modules.render.SwingAnimations;
 import ru.recoin.implement.features.modules.movement.PitBike;
 
@@ -136,6 +137,9 @@ public abstract class HeldItemRendererMixin {
         matrices.push();
         try {
             HoldMyItems.getInstance().getAnimator().apply(matrices, item, hand, swingProgress, tickProgress);
+            if (player instanceof AbstractClientPlayerEntity local && !local.isInvisible()) {
+                HeldArmRenderer.render(local, hand, item, matrices, queue, light);
+            }
             original.call(renderer, player, item, displayContext, matrices, queue, light);
         } finally {
             matrices.pop();

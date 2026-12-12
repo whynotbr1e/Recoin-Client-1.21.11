@@ -81,6 +81,7 @@ public class ModuleRepository {
                 new ru.recoin.implement.features.modules.render.MusicPulse(),
                 new ShulkerPreview(),
                 new Trails(),
+                new Particles(),
                 new XRay(),
                 new MineHelper(),
                 new ItemSearcher(),

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "recoin_vehicles_server",
+  "version": "1.0.0",
+  "name": "Recoin Vehicles Server",
+  "description": "Multiplayer vehicle support for Recoin clients.",
+  "environment": "server",
+  "entrypoints": {
+    "main": ["ru.recoin.implement.features.modules.movement.pitbike.VehicleNetwork"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "fabric": "*",
+    "minecraft": "~1.21.11"
+  }
+}

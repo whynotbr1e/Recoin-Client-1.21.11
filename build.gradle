@@ -252,6 +252,20 @@ tasks.named("remapJar") {
     }
 }
 
+tasks.register("vehiclesServerJar", Jar) {
+    def clientJar = tasks.named("remapJar")
+    dependsOn(clientJar)
+    archiveBaseName = "Recoin-Vehicles-Server"
+    archiveVersion = "1.0.0"
+    from("src/vehicleServer/resources")
+    from({ zipTree(clientJar.get().archiveFile.get().asFile) }) {
+        include "ru/recoin/implement/features/modules/movement/pitbike/VehicleNetwork*.class"
+        include "ru/recoin/implement/features/modules/movement/pitbike/PitBikeRegistry.class"
+        include "ru/recoin/implement/features/modules/movement/pitbike/PitBikeEntity*.class"
+        include "ru/recoin/implement/features/modules/movement/pitbike/BikeModel.class"
+    }
+}
+
 publishing {
     publications {
         mavenJava(MavenPublication) {

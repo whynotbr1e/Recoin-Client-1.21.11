@@ -11,11 +11,14 @@ import net.minecraft.item.Items;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
+import ru.recoin.implement.features.modules.player.AutoBuy;
+import ru.recoin.implement.screens.autobuy.SpecialItemIconRenderer;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 public final class CollectorItem {
@@ -26,14 +29,32 @@ public final class CollectorItem {
     private List<Effect> effects = List.of();
     private int color;
     private final boolean scanPages;
+    private final AutoBuy.CatalogItem accessory;
+    private Predicate<ItemStack> bundleItem;
     private boolean enabled;
     private int target;
 
     CollectorItem(Item item, String name, int target, boolean scanPages) {
+        this(item, name, target, scanPages, null);
+    }
+
+    static CollectorItem bundle(String name, int quantity, Predicate<ItemStack> contents) {
+        var bundle = new CollectorItem(Items.BUNDLE, name, quantity, false).enabled(false);
+        bundle.bundleItem = contents;
+        return bundle;
+    }
+
+    CollectorItem(AutoBuy.CatalogItem accessory) {
+        this(accessory.item(), accessory.name(), 1, false, accessory);
+        enabled = false;
+    }
+
+    private CollectorItem(Item item, String name, int target, boolean scanPages, AutoBuy.CatalogItem accessory) {
         this.item = item;
         this.name = name;
         this.target = target;
         this.scanPages = scanPages;
+        this.accessory = accessory;
         enabled = true;
     }
 
@@ -55,10 +76,25 @@ public final class CollectorItem {
     public boolean scanPages() { return scanPages; }
     public List<Filter> filters() { return List.copyOf(filters); }
 
+    public CollectorItem withTarget(int quantity) {
+        var copy = new CollectorItem(item, name, target, scanPages, accessory);
+        copy.effects = effects;
+        copy.color = color;
+        copy.bundleItem = bundleItem;
+        for (Filter filter : filters) {
+            copy.filters.add(new Filter(filter.id, filter.enchantment, filter.level,
+                    filter.maxLevel, filter.enabled, filter.excluded));
+        }
+        copy.setTarget(quantity);
+        return copy;
+    }
+
     public CollectorItem enabled(boolean value) { enabled = value; return this; }
     public void setTarget(int value) { target = Math.clamp(value, 1, maxTarget()); }
 
     public int maxTarget() {
+        if (accessory != null) return 1;
+        if (bundleItem != null) return 36;
         if (item == Items.POTION) return 16;
         if (item == Items.TOTEM_OF_UNDYING || item == Items.SPLASH_POTION) return 6;
         return item.getMaxCount();
@@ -70,6 +106,7 @@ public final class CollectorItem {
     }
 
     public ItemStack icon() {
+        if (accessory != null) return SpecialItemIconRenderer.resolve(accessory);
         ItemStack stack = new ItemStack(item);
         if (!effects.isEmpty()) {
             var preview = effects.stream().map(effect -> new StatusEffectInstance(effect.type,
@@ -81,7 +118,15 @@ public final class CollectorItem {
     }
 
     public boolean matches(ItemStack stack, List<Text> tooltip) {
+        if (bundleItem != null) {
+            var contents = stack.get(DataComponentTypes.BUNDLE_CONTENTS);
+            return contents != null && !contents.isEmpty()
+                    && contents.stream().allMatch(bundleItem);
+        }
         if (!stack.isOf(item)) return false;
+        if (accessory != null) return AutoBuy.matchesSpookyListing(accessory, stack, tooltip);
+        if (item == Items.TOTEM_OF_UNDYING
+                && (stack.hasGlint() || normalize(stack.getName().getString()).contains("талисман"))) return false;
         List<String> lore = filters.stream().anyMatch(rule -> rule.enchantment == null)
                 ? tooltip.stream().skip(1).map(line -> normalize(line.getString())).toList() : List.of();
         for (Filter filter : filters) {
@@ -102,6 +147,10 @@ public final class CollectorItem {
             if (!found) return false;
         }
         return true;
+    }
+
+    public boolean acceptsType(ItemStack stack) {
+        return bundleItem != null ? stack.contains(DataComponentTypes.BUNDLE_CONTENTS) : stack.isOf(item);
     }
 
     public static String normalize(String value) {

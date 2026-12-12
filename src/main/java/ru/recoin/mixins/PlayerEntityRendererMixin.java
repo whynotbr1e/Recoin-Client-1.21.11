@@ -113,7 +113,7 @@ public class PlayerEntityRendererMixin {
     private void recoin$applyCapeTextures(PlayerLikeEntity entity, PlayerEntityRenderState state,
                                           float tickDelta, CallbackInfo ci) {
         IPitBikeRiderState bikeState = (IPitBikeRiderState) state;
-        if (entity.getVehicle() instanceof PitBikeEntity bike) {
+        if (entity.getVehicle() instanceof PitBikeEntity bike && !bike.model().car()) {
             bikeState.recoin$setBikePose(true, bike.getWheelieAngle(tickDelta) + bike.getTerrainPitch(tickDelta),
                     bike.getLeanAngle(tickDelta), bike.getSteeringAngle(tickDelta), bike.getSuspension(tickDelta));
             state.bodyYaw = bike.getLerpedYaw(tickDelta);

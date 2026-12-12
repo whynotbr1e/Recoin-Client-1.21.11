@@ -1,7 +1,9 @@
 package ru.recoin.common.site;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
 import ru.kotopushka.protection.cloudconfig.config.CloudConfig;
 import ru.kotopushka.protection.cloudconfig.error.CloudConfigException;
 import ru.kotopushka.protection.friends.FriendLists;
@@ -16,14 +18,13 @@ import ru.recoin.api.repository.friend.FriendUtils;
 import ru.recoin.core.Main;
 import ru.recoin.core.client.UserProfile;
 import ru.recoin.implement.events.player.TickEvent;
+import ru.recoin.implement.features.modules.movement.pitbike.GarageFrame;
+import ru.recoin.implement.features.modules.movement.pitbike.VehicleShare;
 
-import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -38,11 +39,10 @@ public final class SiteService {
         thread.setDaemon(true);
         return thread;
     });
-    private record IrcEntry(ChatMessage message, String role) {}
-    private record SenderRole(String role, long expiresAt) {}
-    private final ArrayDeque<IrcEntry> chatQueue = new ArrayDeque<>();
-    private final Map<Long, SenderRole> senderRoles = new LinkedHashMap<>();
-    private volatile IrcTags.Tag ircTag = IrcTags.find("recoin");
+    private record IrcEntry(ChatMessage message, String server) {}
+    private record IrcGameSession(ClientPlayNetworkHandler handler, long joinedAt) {}
+    private volatile IrcGameSession ircGameSession;
+    private volatile IrcTags.Tag ircTag = IrcTags.OWNER;
     private Path ircTagFile;
     private SiteConnection connection;
     private Main main;
@@ -67,6 +67,14 @@ public final class SiteService {
         ircTagFile = main.getClientInfoProvider().clientDir().toPath().resolve("irc-tag.json");
         connection = new SiteConnection(main.getClientInfoProvider().clientDir().toPath());
         main.getEventManager().register(this);
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+                ircGameSession = new IrcGameSession(handler, System.currentTimeMillis()));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            VehicleShare.withdraw();
+            VehicleShare.reset();
+            IrcGameSession active = ircGameSession;
+            if (active != null && active.handler() == handler) ircGameSession = null;
+        });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> close());
         worker.scheduleWithFixedDelay(this::poll, 1, 3, TimeUnit.SECONDS);
         worker.execute(() -> {
@@ -82,12 +90,16 @@ public final class SiteService {
     public FriendLists friends() { return friends; }
     public boolean ircEnabled() { return ircEnabled; }
     public void setIrcEnabled(boolean value) { ircEnabled = value; }
-    public IrcTags.Tag ircTag() { return ircTag; }
+    public boolean canChooseIrcTag(IrcTags.Tag tag) { return IrcTags.canChoose(tag, UserProfile.getUsername()); }
+    public IrcTags.Tag ircTag() {
+        IrcTags.Tag selected = ircTag;
+        return canChooseIrcTag(selected) ? selected : IrcTags.NONE;
+    }
 
     public CompletableFuture<IrcTags.Tag> selectIrcTag(String value) {
         IrcTags.Tag tag = IrcTags.find(value);
-        if (!tag.allowed(UserProfile.getRole())) return CompletableFuture.failedFuture(
-                new IllegalArgumentException("Тег " + tag.label() + " доступен только соответствующей роли"));
+        if (!canChooseIrcTag(tag)) return CompletableFuture.failedFuture(
+                new IllegalArgumentException("Этот тег IRC доступен только владельцам"));
         return CompletableFuture.supplyAsync(() -> {
             try { SafeFile.writeString(ircTagFile, new com.google.gson.Gson().toJson(tag.id())); }
             catch (java.io.IOException error) { throw new java.util.concurrent.CompletionException(error); }
@@ -99,14 +111,10 @@ public final class SiteService {
     public void reconnect() {
         worker.execute(() -> {
             connection.reset();
-            senderRoles.clear();
-            cursor = nextFriends = nextPresence = retryAt = 0;
+            nextFriends = nextPresence = retryAt = 0;
             failures = 0;
             status = "Подключение…";
-            MinecraftClient.getInstance().execute(() -> {
-                chatQueue.clear();
-                FriendUtils.setCloudFriends(List.of());
-            });
+            MinecraftClient.getInstance().execute(() -> FriendUtils.setCloudFriends(List.of()));
             friends = new FriendLists(List.of(), List.of(), List.of());
             poll();
         });
@@ -165,7 +173,7 @@ public final class SiteService {
     }
     public CompletableFuture<ChatMessage> sendMessage(String text) {
         if (!ircEnabled) return CompletableFuture.failedFuture(new IllegalStateException("IRC выключен: .irc on"));
-        String encoded = IrcTags.encode(ircTag, text, UserProfile.getRole());
+        String encoded = IrcTags.encode(ircTag(), text, UserProfile.getUsername());
         return request(s -> s.irc.send(encoded));
     }
 
@@ -197,21 +205,37 @@ public final class SiteService {
             return;
         }
         boolean failed = false;
-        if (ircEnabled) {
+        IrcGameSession gameSession = ircGameSession;
+        if (ircEnabled && gameSession != null) {
             try {
                 List<ChatMessage> messages = session.irc.messages(cursor).stream()
                         .sorted(Comparator.comparingLong(ChatMessage::id)).filter(m -> m.id() > cursor).toList();
-                if (!messages.isEmpty()) {
+                if (!messages.isEmpty() && ircGameSession == gameSession) {
                     cursor = messages.getLast().id();
-                    List<ChatMessage> recent = messages.subList(Math.max(0, messages.size() - 30), messages.size());
-                    List<IrcEntry> entries = recent.stream().map(message -> new IrcEntry(message, senderRole(session, message))).toList();
-                    MinecraftClient.getInstance().execute(() -> {
-                        if (stopped || !ircEnabled) return;
-                        for (IrcEntry message : entries) {
-                            if (chatQueue.size() >= 100) chatQueue.removeFirst();
-                            chatQueue.addLast(message);
-                        }
-                    });
+                    List<ChatMessage> live = messages.stream()
+                            .filter(message -> message.timestamp() >= gameSession.joinedAt())
+                            .toList();
+                    var groups = live.stream().collect(java.util.stream.Collectors.partitioningBy(
+                            message -> GarageFrame.parse(message.text()) != null));
+                    List<ChatMessage> frames = groups.get(true);
+                    List<ChatMessage> chat = groups.get(false);
+                    List<ChatMessage> recent = chat.subList(Math.max(0, chat.size() - 30), chat.size());
+                    List<Player> knownPlayers = friends.friends();
+                    int localUid = UserProfile.getUid();
+                    List<IrcEntry> entries = recent.stream()
+                            .map(message -> new IrcEntry(message, senderServer(message.uid(), localUid, session.shareServer, knownPlayers)))
+                            .toList();
+                    if (!entries.isEmpty() || !frames.isEmpty()) {
+                        MinecraftClient client = MinecraftClient.getInstance();
+                        client.execute(() -> {
+                            if (stopped || !ircEnabled || ircGameSession != gameSession
+                                    || client.getNetworkHandler() != gameSession.handler()) return;
+                            frames.forEach(VehicleShare::accept);
+                            for (IrcEntry entry : entries) {
+                                client.inGameHud.getChatHud().addMessage(IrcChatStyle.message(entry.message(), entry.server()));
+                            }
+                        });
+                    }
                 }
             } catch (Exception error) { handleFailure(error); failed = true; }
         }
@@ -241,7 +265,6 @@ public final class SiteService {
         System.out.println("[Recoin-Site] Request failed status=" + code + " source=" + source + " error=" + error.getClass().getSimpleName());
         if (code == 401) {
             connection.reset();
-            senderRoles.clear();
             friends = new FriendLists(List.of(), List.of(), List.of());
             MinecraftClient.getInstance().execute(() -> FriendUtils.setCloudFriends(List.of()));
         }
@@ -283,38 +306,20 @@ public final class SiteService {
         return cleaned.substring(0, Math.min(256, cleaned.length()));
     }
 
-    private String senderRole(SiteConnection.Session session, ChatMessage message) {
-        String role = IrcTags.normalizeRole(message.role());
-        if (!role.isEmpty()) return role;
-        IrcTags.Tag tag = IrcTags.transmittedTag(message.text());
-        if (tag.role().isEmpty()) return "";
-        long now = System.currentTimeMillis();
-        SenderRole cached = senderRoles.get(message.uid());
-        if (cached != null && cached.expiresAt() > now) return cached.role();
-        try {
-            Player player = session.friends.search(Long.toString(message.uid())).stream()
-                    .filter(p -> p.uid() == message.uid()).findFirst().orElse(null);
-            if (player != null) {
-                role = IrcTags.normalizeRole(player.role());
-                if (role.isEmpty() && player.rank() != null) role = IrcTags.normalizeRole(player.rank().name());
-            }
-        } catch (InterruptedException error) { Thread.currentThread().interrupt(); }
-        catch (Exception ignored) {}
-        if (senderRoles.size() >= 128) senderRoles.remove(senderRoles.keySet().iterator().next());
-        senderRoles.put(message.uid(), new SenderRole(role, now + (role.isEmpty() ? 30_000 : 300_000)));
-        return role;
+    private String senderServer(long uid, int localUid, boolean shareServer, List<Player> knownPlayers) {
+        if (uid == localUid) return shareServer ? server : null;
+        for (Player player : knownPlayers) {
+            if (player.uid() == uid && player.online() && player.game() != null) return player.game().server();
+        }
+        return null;
     }
 
     @EventHandler
     public void onTick(TickEvent event) {
         MinecraftClient client = MinecraftClient.getInstance();
+        VehicleShare.tick(client);
         activity = client.world == null ? "В меню" : client.isInSingleplayer() ? "Одиночная игра" : "В игре";
-        server = client.getCurrentServerEntry() == null ? null : client.getCurrentServerEntry().address;
-        if (client.player == null || stopped || !ircEnabled) return;
-        while (!chatQueue.isEmpty()) {
-            IrcEntry entry = chatQueue.removeFirst();
-            client.inGameHud.getChatHud().addMessage(IrcChatStyle.message(entry.message(), entry.role()));
-        }
+        server = client.world == null || client.getCurrentServerEntry() == null ? null : client.getCurrentServerEntry().address;
     }
 
     private void close() {

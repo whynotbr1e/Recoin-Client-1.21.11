@@ -83,7 +83,7 @@ public final class ModuleDescriptionProvider {
             case "Spider" -> "Позволяет подниматься по вертикальным стенам";
             case "AirStuck" -> "Фиксирует игрока в воздухе. Полубесконечный SpookyTime ненадолго возвращает движение через 4,1 секунды";
             case "GodMode" -> "На 7 секунд создаёт копию игрока, блокирует пакеты движения, способностей и ввода, отменяет серверные коррекции позиции. Затем выключается, возвращает в исходную точку и оставляет бокс копии. Для выхода из серверной рассинхронизации используй хорус";
-            case "PITBIKE" -> "Питбайк в одиночном мире: физика, подвеска, заезд на блоки, wheelie; ручные передачи, спидометр и тахометр, пыль, следы шин, брызги и вид от руля с руками. После слезания остаётся";
+            case "PITBIKE" -> "Гараж с машинами и питбайками, управление, подвеска, двери и приборная панель";
 
             case "Interface" -> "Настраивает элементы интерфейса, эффекты и оформление";
             case "AuctionHelper" -> "Добавляет инструменты поиска и работы с аукционом";
@@ -97,6 +97,7 @@ public final class ModuleDescriptionProvider {
             case "MusicPulse" -> "Цвет темы, камера, сияние и рамка экрана качаются под бас системного звука";
             case "ShulkerPreview", "Shulker Preview" -> "Показывает содержимое шалкеров и мешочков в инвентаре и в мире";
             case "Trails" -> "Рисует визуальный след за движущимся игроком";
+            case "Particles" -> "Добавляет светящиеся частицы вокруг игрока, при беге, полёте снарядов, критах и срабатывании тотема";
             case "XRay" -> "Делает обычные блоки прозрачными для поиска руд";
             case "ItemSearcher" -> "Ищет выбранный предмет в ближайших контейнерах";
             case "Saturation" -> "Меняет насыщенность цветов экрана: 0 — чёрно-белое, 1 — обычные цвета";
@@ -127,7 +128,7 @@ public final class ModuleDescriptionProvider {
             case "CPVPHelper" -> "Показывает тотемы и направление на противников, запас своих тотемов и хост DonutSMP";
             case "WorldTweaks" -> "Меняет туман, небо, время и визуальные параметры мира";
             case "Animations" -> "Анимирует Tab, инвентарь, зум, появление чанков и смену перспективы";
-            case "HoldMyItems" -> "Анимации взмахов, смены и покачивания предметов в руках";
+            case "HoldMyItems" -> "Показывает руки с предметами от первого лица и анимирует взмахи и смену предметов";
             case "MineHelper" -> "Ищет выбранные руды в заданном радиусе";
             case "NoRender" -> "Скрывает выбранные эффекты, сенсоры, жилы и частицы скалка, сохраняя непрозрачные поверхности блоков";
             case "NoEatAnimation" -> "Убирает покачивание еды и зелий вверх-вниз при употреблении";
@@ -294,7 +295,7 @@ public final class ModuleDescriptionProvider {
             case "Spider" -> "Allows climbing vertical walls";
             case "AirStuck" -> "Holds the player in mid-air. Semi-infinite SpookyTime briefly restores movement after 4.1 seconds";
             case "GodMode" -> "For 7 seconds, creates a player copy, blocks movement, abilities and input packets, and cancels server position corrections. Then disables, returns to the starting position and leaves the copy's box. Use chorus fruit to exit server desync";
-            case "PITBIKE" -> "Singleplayer pit bike with suspension, block climbing, wheelies and persistent parking; manual gears, speedometer, tachometer, dust, tire tracks, splashes and handlebar view with hands";
+            case "PITBIKE" -> "Drive cars and pit bikes with suspension, opening doors, garage and dashboard";
 
             case "Interface" -> "Customizes HUD elements, effects, and theme appearance";
             case "AuctionHelper" -> "Adds auction search and sniping tools";
@@ -308,6 +309,7 @@ public final class ModuleDescriptionProvider {
             case "MusicPulse" -> "Theme color, camera, aurora and screen frame pulse to the bass of system audio";
             case "ShulkerPreview", "Shulker Preview" -> "Shows preview of shulker boxes and bundles in inventory and in world";
             case "Trails" -> "Draws trails behind moving players";
+            case "Particles" -> "Adds glowing particles around you, during sprints, behind projectiles, on critical hits and totem pops";
             case "XRay" -> "Makes blocks transparent to locate ores";
             case "ItemSearcher" -> "Finds specified items in nearby containers";
             case "Saturation" -> "Adjusts screen saturation: 0 is grayscale, 1 keeps the original colors";
@@ -316,7 +318,7 @@ public final class ModuleDescriptionProvider {
             case "CameraTweaks" -> "Camera zoom and third-person perspective adjustments";
             case "HandTweaks" -> "Adjusts hand positions and item swing offsets";
             case "SwingAnimations" -> "Customizes item swing animation";
-            case "HoldMyItems" -> "Animates held item swings, switching and sway";
+            case "HoldMyItems" -> "Shows hands holding items in first person and animates swings and item swaps";
             case "ViewModel" -> "Adjusts held item position and scale";
             case "ItemHelper" -> "Uses items while holding configured key";
             case "FakePlayer" -> "Spawns a client-side player for testing";

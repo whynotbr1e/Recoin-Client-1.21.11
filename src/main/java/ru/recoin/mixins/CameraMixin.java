@@ -90,8 +90,17 @@ public abstract class CameraMixin {
                                            boolean inverseView, float tickDelta, CallbackInfo ci) {
         PitBike module = PitBike.getInstance();
         MinecraftClient client = MinecraftClient.getInstance();
-        if (thirdPerson || focusedEntity != client.player || module == null || !module.isHandlebarViewActive()
+        if (thirdPerson || focusedEntity != client.player || module == null
                 || !(focusedEntity.getVehicle() instanceof PitBikeEntity bike)) return;
+        if (bike.model().car()) {
+            if (!bike.onHood()) {
+                Vec3d eye = new Vec3d(.41, bike.model().roof - .22 - bike.getSuspension(tickDelta), -.15)
+                        .rotateY((float) Math.toRadians(-bike.getLerpedYaw(tickDelta)));
+                setPos(bike.getLerpedPos(tickDelta).add(eye));
+            }
+            return;
+        }
+        if (!module.isHandlebarViewActive()) return;
         float tilt = bike.getWheelieAngle(tickDelta) + bike.getTerrainPitch(tickDelta);
         Vec3d eye = new Vec3d(0, 1.64, -0.30)
                 .rotateZ((float) Math.toRadians(-bike.getLeanAngle(tickDelta)))

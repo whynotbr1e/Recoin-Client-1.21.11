@@ -5,6 +5,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.math.MatrixStack;
@@ -64,11 +65,18 @@ public final class Fx3D {
     }
 
     public static void end() {
+        end(null);
+    }
+
+    public static void end(RenderLayer layer) {
         if (!active) return;
         active = false;
         try {
             BuiltBuffer built = buffer.endNullable();
-            if (built != null) BufferRenderer.drawWithGlobalProgram(built);
+            if (built != null) {
+                if (layer == null) BufferRenderer.drawWithGlobalProgram(built);
+                else layer.draw(built);
+            }
         } finally {
             LegacyRenderSystem.depthMask(true);
             LegacyRenderSystem.enableDepthTest();

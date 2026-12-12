@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import ru.recoin.implement.features.modules.player.AutoBuy;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.effect.StatusEffect;
@@ -24,7 +25,7 @@ public final class CollectorCatalog {
     private CollectorCatalog() {}
 
     public static List<CollectorItem> defaults() {
-        return List.of(
+        var catalog = new java.util.ArrayList<>(List.of(
                 gear(Items.NETHERITE_SWORD, "Незеритовый меч", enchant(Enchantments.SHARPNESS, 7, 7),
                         enchant(Enchantments.FIRE_ASPECT, 2, 2)).filters(deniedLore("Попрыгун"), deniedLore("Нестабильный"),
                         lore("Яд", 3, 3), lore("Вампиризм", 2, 2), lore("Окисление", 2, 2),
@@ -83,7 +84,15 @@ public final class CollectorCatalog {
                 item(Items.TIPPED_ARROW, "Стрела обледенения", 64).enabled(false).potion(0,
                         effect(StatusEffects.SLOWNESS, 10, 100), effect(StatusEffects.MINING_FATIGUE, 3, 40)),
                 item(Items.TIPPED_ARROW, "Мучительная стрела", 64).enabled(false).potion(0,
-                        effect(StatusEffects.SLOWNESS, 3, 100), effect(StatusEffects.WITHER, 3, 100), effect(StatusEffects.POISON, 3, 100)));
+                        effect(StatusEffects.SLOWNESS, 3, 100), effect(StatusEffects.WITHER, 3, 100), effect(StatusEffects.POISON, 3, 100))));
+        AutoBuy.spookyAccessories().forEach(item -> catalog.add(new CollectorItem(item)));
+        catalog.add(new CollectorItem(AutoBuy.spookyItem("Меч Крушителя")));
+        catalog.add(new CollectorItem(AutoBuy.spookyItem("Булава Крушителя")));
+        catalog.add(CollectorItem.bundle("Мешок опыта", 2, stack -> stack.isOf(Items.EXPERIENCE_BOTTLE)));
+        CollectorItem paladin = catalog.stream().filter(item -> item.name().equals("Зелье Палладина"))
+                .findFirst().orElseThrow();
+        catalog.add(CollectorItem.bundle("Мешок зелий Паладина", 1, stack -> paladin.matches(stack, List.of())));
+        return List.copyOf(catalog);
     }
 
     private static CollectorItem item(Item item, String name, int target) {

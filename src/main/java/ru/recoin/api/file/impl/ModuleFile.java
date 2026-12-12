@@ -148,7 +148,7 @@ public class ModuleFile extends ClientFile {
     private void addSettingToJsonObject(JsonObject moduleObject, Setting setting) {
         if (setting instanceof BooleanSetting booleanSetting) {
             JsonObject booleanObject = new JsonObject();
-            booleanObject.addProperty("value", booleanSetting.isValue());
+            booleanObject.addProperty("value", booleanSetting.getConfiguredValue());
             booleanObject.addProperty("bind", booleanSetting.getKey());
             booleanObject.addProperty("type", booleanSetting.getType());
             moduleObject.add(setting.getName(), booleanObject);
@@ -271,6 +271,22 @@ public class ModuleFile extends ClientFile {
     private JsonObject getModuleObject(JsonObject functionObject, Module module) {
         String moduleName = module.getName().toLowerCase();
         JsonObject moduleObject = functionObject.getAsJsonObject(moduleName);
+        if ("attack aura".equals(moduleName) && moduleObject != null
+                && !moduleObject.has("Correction Type") && moduleObject.has("Move correction")
+                && moduleObject.get("Move correction").isJsonObject()) {
+            JsonObject previousCorrection = moduleObject.getAsJsonObject("Move correction");
+            if (previousCorrection.has("Correction Type")) {
+                moduleObject = moduleObject.deepCopy();
+                moduleObject.add("Correction Type", previousCorrection.get("Correction Type").deepCopy());
+            }
+        }
+        if ("clickaction".equals(moduleName) && (moduleObject == null || !moduleObject.has("AutoDebuff"))) {
+            JsonObject previous = functionObject.getAsJsonObject("serverhelper");
+            if (previous != null && previous.has("AutoDebuff")) {
+                moduleObject = moduleObject == null ? new JsonObject() : moduleObject.deepCopy();
+                moduleObject.add("AutoDebuff", previous.get("AutoDebuff").deepCopy());
+            }
+        }
         if (moduleObject == null && "interface".equals(moduleName)) {
             moduleObject = functionObject.getAsJsonObject("hud");
         }

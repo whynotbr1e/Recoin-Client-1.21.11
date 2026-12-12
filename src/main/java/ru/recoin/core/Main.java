@@ -99,6 +99,7 @@ public class Main implements ModInitializer {
         instance = this;
 
         PitBikeRegistry.initialize();
+        ru.recoin.implement.features.modules.movement.pitbike.VehicleNetwork.register();
         EntityRendererRegistry.register(PitBikeRegistry.TYPE, PitBikeRenderer::new);
 
         initClientInfoProvider();

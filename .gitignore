@@ -57,7 +57,10 @@ out/
 run/main/files/autoCfg.json
 .idea/workspace.xml
 *.txt
+!/src/main/resources/VEHICLE-CREDITS.txt
+**/__pycache__/
 *.gz
+!src/main/resources/assets/recoin/models/*.mesh.gz
 *.log
 *.mca
 *.mca

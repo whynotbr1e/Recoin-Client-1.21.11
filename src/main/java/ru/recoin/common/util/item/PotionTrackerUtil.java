@@ -8,6 +8,7 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.SplashPotionItem;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -17,6 +18,28 @@ import java.util.Map;
 @UtilityClass
 public class PotionTrackerUtil {
     private final Map<Integer, String> DONATION_BY_COLOR = new HashMap<>();
+
+    public boolean matchesDonationPotion(String expectedName, ItemStack stack) {
+        String display = stack.getName().getString().toLowerCase(Locale.ROOT);
+        String expected = expectedName.toLowerCase(Locale.ROOT);
+        String keyword = expected
+                .replace("\u0437\u0435\u043b\u044c\u0435 ", "")
+                .replace("\u0441\u0432\u044f\u0442\u0430\u044f ", "")
+                .replace("\u0445\u043b\u043e\u043f\u0443\u0448\u043a\u0430", "\u0445\u043b\u043e\u043f\u0443\u0448")
+                .replace("\u0441\u043d\u043e\u0442\u0432\u043e\u0440\u043d\u043e\u0435", "\u0441\u043d\u043e\u0442\u0432\u043e\u0440")
+                .replace("\u0430\u0441\u0441\u0430\u0441\u0438\u043d\u0430", "\u0430\u0441\u0441\u0430\u0441\u0438\u043d");
+        if (display.contains(keyword)) return true;
+
+        String resolved = resolveDonationPotionNameStrict(stack);
+        if (expectedName.equals(resolved)) return true;
+        if (resolved == null) return false;
+        try {
+            String repaired = new String(resolved.getBytes("windows-1251"), StandardCharsets.UTF_8);
+            return expectedName.equals(repaired);
+        } catch (java.io.UnsupportedEncodingException ignored) {
+            return false;
+        }
+    }
 
     public boolean isSplashLikePotion(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;

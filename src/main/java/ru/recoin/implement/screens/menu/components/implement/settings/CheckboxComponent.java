@@ -6,6 +6,7 @@ import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.api.system.font.Fonts;
 import ru.recoin.common.util.other.StringUtil;
 import ru.recoin.implement.screens.menu.MenuDescriptionLocalizer;
+import ru.recoin.implement.screens.menu.MenuStyle;
 import ru.recoin.implement.screens.menu.components.implement.other.CheckComponent;
 
 import static ru.recoin.api.system.font.Fonts.Type.INTER_SEMI;
@@ -31,6 +32,12 @@ public class CheckboxComponent extends AbstractSettingComponent {
         Fonts.getMenuSize(11, INTER_SEMI).drawString(matrix, ru.recoin.implement.screens.menu.components.implement.other.DropdownMenuComponent.settingName(setting.getName()), textX, y + 11, 0xFFE9EDF4);
         Fonts.getMenuSize(9).drawString(matrix, description, textX, y + 21, 0xFF5D6678);
 
+        if (setting.isLockedOff()) {
+            float cx = checkX + 12;
+            MenuStyle.outline(matrix, cx - 2.5F, y + 11, 5, 5, 2, 0xFF8590A3);
+            MenuStyle.outline(matrix, cx - 4, y + 14, 8, 5.5F, 1.5F, 0xFF8590A3);
+            return;
+        }
         ((CheckComponent) checkComponent.position(checkX, y + 9))
                 .setRunnable(() -> setting.setValue(!setting.isValue()))
                 .setState(setting.isValue())
@@ -39,6 +46,7 @@ public class CheckboxComponent extends AbstractSettingComponent {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (setting.isLockedOff()) return false;
         checkComponent.mouseClicked(mouseX, mouseY, button);
         return super.mouseClicked(mouseX, mouseY, button);
     }

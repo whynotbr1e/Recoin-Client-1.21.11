@@ -1,5 +1,6 @@
 package ru.recoin.implement.features.modules.render;
 
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import ru.recoin.api.feature.module.Module;
@@ -7,6 +8,7 @@ import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.implement.features.modules.render.holdmyitems.HoldMyItemsAnimator;
 
 public final class HoldMyItems extends Module {
+    private static final boolean EXTERNAL_HMI = FabricLoader.getInstance().isModLoaded("holdmyitems");
     private static HoldMyItems instance;
     private final transient HoldMyItemsAnimator animator = new HoldMyItemsAnimator();
 
@@ -20,7 +22,7 @@ public final class HoldMyItems extends Module {
     }
 
     public static boolean enabled() {
-        return instance != null && instance.isState();
+        return !EXTERNAL_HMI && instance != null && instance.isState();
     }
 
     public static boolean animates(ItemStack stack) {
@@ -37,7 +39,7 @@ public final class HoldMyItems extends Module {
     }
 
     @Override
-    public void deactivate() {
+    public void clearWorldState() {
         animator.reset();
     }
 }

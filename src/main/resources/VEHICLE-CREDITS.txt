@@ -1,0 +1,24 @@
+Vehicle mesh credits — Recoin
+Adapted from Sketchfab via Objaverse (https://huggingface.co/datasets/allenai/objaverse).
+Models licensed under Creative Commons Attribution 4.0 — https://creativecommons.org/licenses/by/4.0/
+Changes: mesh reduction, recolouring, scaling, articulated doors, glazing, replacement wheels, added brand emblems.
+BMW M3 and Nissan GT-R: adapted original rims, detailed brakes, lighting and grille trim.
+All cars: added cabin panels, dark window tint and two reduced render meshes per vehicle.
+
+BMW M3 Sedan 2013 — David_Holiday (@David_Holiday)
+https://sketchfab.com/models/3be9ac82a47e4639b7d0698e1697feb9
+
+( FREE ) Dodge Challenger SRT — SDC PERFORMANCE™️ (@Lambo_SC04)
+https://sketchfab.com/models/38a1fd572beb433fa2d26d8c1070c8fa
+
+Toyota GR Supra — 3dmodels.cars (@3dcarsmodels)
+https://sketchfab.com/models/86f609515557438e93bd3c6145ef99ca
+
+Nissan GTR Nismo — JandroS (@JandroS)
+https://sketchfab.com/models/3b9783a52c754dbba6f7e08bb27c89a3
+
+Mercedes G63 AMG Mansory — RADMATTER12 (@RADMATTER12)
+https://sketchfab.com/models/c92158ae4faf422e870319d0e92703ac
+
+Toyota Land Cruiser J200 2017 — 506609 (@506609)
+https://sketchfab.com/models/83c6c2d57b5f4e8386100e18ca1bd9ef

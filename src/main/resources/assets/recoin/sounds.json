@@ -1,4 +1,12 @@
 {
+    "bike.idle": {"sounds":["recoin:bike/idle"]},
+    "bike.drive": {"sounds":["recoin:bike/drive"]},
+    "bike.rev": {"sounds":["recoin:bike/rev"]},
+    "bike.start": {"sounds":["recoin:bike/start"]},
+    "bike.stop": {"sounds":["recoin:bike/stop"]},
+    "bike.shift": {"sounds":["recoin:bike/shift"]},
+    "bike.landing": {"sounds":["recoin:bike/landing"]},
+
     "function_on1":  {
                          "sounds":  [
                                         "recoin:function_on1"

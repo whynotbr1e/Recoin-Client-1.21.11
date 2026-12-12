@@ -478,6 +478,19 @@ public final class AutoBuy extends Module {
 
     private boolean matchesListing(CatalogItem item, ItemStack stack, List<Text> tooltip) {
         if (serverMode.isSelected("FunTime")) return FunTimeItemMatcher.matches(item, stack, tooltip);
+        return matchesSpookyListing(item, stack, tooltip);
+    }
+
+    public static List<CatalogItem> spookyAccessories() {
+        return SPOOKY.stream().filter(item -> item.name().startsWith("Сфера ")
+                || item.name().startsWith("Талисман ")).toList();
+    }
+
+    public static CatalogItem spookyItem(String name) {
+        return SPOOKY.stream().filter(item -> item.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    public static boolean matchesSpookyListing(CatalogItem item, ItemStack stack, List<Text> tooltip) {
         if (stack.getItem() != item.item()) return false;
         if (!FunTimeItemMatcher.matchesSpooky(item.name(), stack, tooltip)) return false;
         String expected = normalize(item.name());

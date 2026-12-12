@@ -1,0 +1,337 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="1000" viewBox="0 0 1440 1000"><title>Recoin — Collector / Inventory setup</title><defs>
+<linearGradient id="canvas" x2="1" y2="1"><stop stop-color="#0E1017"/><stop offset="1" stop-color="#080A10"/></linearGradient>
+<linearGradient id="panel" x2=".8" y2="1"><stop stop-color="#111319"/><stop offset=".65" stop-color="#10131E"/><stop offset="1" stop-color="#0E1830"/></linearGradient>
+<linearGradient id="blue" x2="1" y2="1"><stop stop-color="#347AFF"/><stop offset="1" stop-color="#1856E4"/></linearGradient>
+<linearGradient id="selected" x2="0" y2="1"><stop stop-color="#172746"/><stop offset="1" stop-color="#15203A"/></linearGradient>
+<radialGradient id="glow"><stop stop-color="#183E8C" stop-opacity=".19"/><stop offset="1" stop-color="#183E8C" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x="0" y="0" width="1440" height="1000" rx="0" fill="url(#canvas)" stroke="none" stroke-width="1"/>
+<ellipse cx="920" cy="680" rx="620" ry="390" fill="url(#glow)"/>
+<text x="160" y="77" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#66718A" text-anchor="start">RECOIN / COLLECTOR</text>
+<text x="160" y="109" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="23" font-weight="600" fill="#E7ECF8" text-anchor="start">Ваш инвентарь. В один запуск.</text>
+<text x="1280" y="104" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#657089" text-anchor="end">Дизайн интерфейса · 01</text>
+<rect x="150" y="145" width="1140" height="760" rx="28" fill="#0000001A" stroke="none" stroke-width="1"/>
+<rect x="160" y="136" width="1120" height="748" rx="24" fill="url(#panel)" stroke="#2A2F3D" stroke-width="1"/>
+<g id="Header">
+<rect x="192" y="166" width="48" height="48" rx="14" fill="#10234B" stroke="#1E3764" stroke-width="1"/>
+<image x="199" y="179" width="34" height="22" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4NzUgNDQ1IiB3aWR0aD0iODc1IiBoZWlnaHQ9IjQ0NSI+DQogIDxwYXRoIGZpbGw9IiMzNDdBRkYiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTY2Mi4xNyA0QzY4NS4zMyAzLjE3IDcxNS42OSAzLjA0IDczNiAzLjM4Qzc1Ni4zMSAzLjcxIDc2OC4xNyA0LjUgNzg0IDYuMDJDNzk5LjgzIDcuNTQgODE4LjYxIDEwLjMyIDgzMSAxMi40OEM4NDMuMzkgMTQuNjUgODUxLjc1IDE3LjA4IDg1OC4zMyAxOUM4NjQuOTIgMjAuOTIgODcwLjUgMjQgODcwLjUgMjRDODcwLjUgMjQgODY5LjI4IDI3Ljg2IDg2NiAzMi4xOUM4NjIuNzIgMzYuNTMgODU3Ljc3IDQzLjAzIDg1MC44NSA1MEM4NDMuOTIgNTYuOTcgODM0Ljc2IDY1LjY3IDgyNC40MyA3NEM4MTQuMTEgODIuMzMgODAwLjQ3IDkyLjA5IDc4OC44OSAxMDBDNzc3LjMyIDEwNy45MSA3NjYuNDQgMTE0LjY1IDc1NSAxMjEuNDlDNzQzLjU2IDEyOC4zMiA3MzEuNTggMTM0LjkxIDcyMC4yNiAxNDFDNzA4Ljk0IDE0Ny4wOSA3MDAuMjggMTUxLjYxIDY4Ny4wNyAxNThDNjczLjg2IDE2NC4zOSA2NTkuMDEgMTcxLjQ2IDY0MSAxNzkuMzVDNjIyLjk5IDE4Ny4yNCA1OTguMTcgMTk3Ljc1IDU3OSAyMDUuMzRDNTU5LjgzIDIxMi45MiA1MzUuMDYgMjIxLjc2IDUyNiAyMjQuODdDNTE2Ljk0IDIyNy45OCA1MjQuNjQgMjI0IDUyNC42NCAyMjRDNTI0LjY0IDIyNCA1NDYuMjUgMjEyLjgzIDU1NiAyMDcuMTZDNTY1Ljc1IDIwMS41IDU3NS42MSAxOTUuMDIgNTgzLjExIDE5MEM1OTAuNjEgMTg0Ljk4IDU5NS4wMyAxODEuNzIgNjAxIDE3Ny4wNUM2MDYuOTcgMTcyLjM5IDYxMy40MiAxNjcuMDEgNjE4LjkyIDE2MkM2MjQuNDEgMTU2Ljk5IDYyOS43NCAxNTEuNjcgNjMzLjk1IDE0N0M2MzguMTYgMTQyLjMzIDY0MS4zMiAxMzguMTcgNjQ0LjE2IDEzNEM2NDcuMDEgMTI5LjgzIDY0OS41MiAxMjUgNjUxLjA0IDEyMkM2NTIuNTYgMTE5IDY1Mi42OCAxMTguNSA2NTMuMjYgMTE2QzY1My44NCAxMTMuNSA2NTQuNTYgMTEwLjE3IDY1NC41MyAxMDdDNjU0LjUxIDEwMy44MyA2NTQuMTMgMTAwIDY1My4xMSA5N0M2NTIuMDkgOTQgNjUxLjI1IDkyLjAzIDY0OC40IDg5QzY0NS41NCA4NS45NyA2NDAuNCA4MS41NyA2MzYgNzguODNDNjMxLjYgNzYuMDkgNjI2LjgzIDc0LjM0IDYyMiA3Mi41NUM2MTcuMTcgNzAuNzcgNjEzLjE3IDY5LjUzIDYwNyA2OC4xM0M2MDAuODMgNjYuNzIgNTkxLjgzIDY1LjE2IDU4NSA2NC4xNUM1NzguMTcgNjMuMTUgNTc3IDYyLjY2IDU2NiA2Mi4wOUM1NTUgNjEuNTIgNTM0LjgzIDYwLjc3IDUxOSA2MC43NEM1MDMuMTcgNjAuNzEgNDg1LjY3IDYxLjI3IDQ3MSA2MS45MUM0NTYuMzMgNjIuNTUgNDUxIDYyLjczIDQzMSA2NC41NkM0MTEgNjYuMzkgMzgwIDY5LjM0IDM1MSA3Mi45QzMyMiA3Ni40NiAyODMuNjcgODEuOTkgMjU3IDg1Ljk0QzIzMC4zMyA4OS44OSAyMjAuNSA5MS4zOCAxOTEgOTYuNThDMTYxLjUgMTAxLjc5IDk5LjYzIDExMy43NyA4MCAxMTcuMThDNjAuMzcgMTIwLjU4IDczLjIgMTE3IDczLjIgMTE3QzczLjIgMTE3IDY4LjY1IDExNy42MyA3NSAxMTUuNjNDODEuMzUgMTEzLjYzIDg2LjMxIDExMS44MiAxMTEuMzEgMTA1QzEzNi4zMSA5OC4xOCAxOTAuNzIgODMuMzMgMjI1IDc0LjcyQzI1OS4yOCA2Ni4xMiAyOTEuMTcgNTkuMSAzMTcgNTMuMzZDMzQyLjgzIDQ3LjYxIDM1Ny44MyA0NC41NiAzODAgNDAuMjVDNDAyLjE3IDM1Ljk1IDQyNi4xNyAzMS40NiA0NTAgMjcuNTJDNDczLjgzIDIzLjU3IDQ5OC41IDE5Ljc2IDUyMyAxNi41N0M1NDcuNSAxMy4zNyA1NzMuODEgMTAuNDUgNTk3IDguMzZDNjIwLjE5IDYuMjYgNjM5IDQuODMgNjYyLjE3IDRaTTQ3MC44NiAxMjZDNDgzLjAyIDEyNS40OCA1MDAuMTQgMTI1LjMgNTEyIDEyNS4zN0M1MjMuODYgMTI1LjQ0IDUzMC44MyAxMjUuNTYgNTQyIDEyNi40M0M1NTMuMTcgMTI3LjI5IDU2OC4wNCAxMjguOTcgNTc5IDEzMC41N0M1ODkuOTYgMTMyLjE2IDYwNy43NSAxMzYgNjA3Ljc1IDEzNkM2MDcuNzUgMTM2IDYxMi43NCAxMzYuODYgNjA2IDEzOC4yQzU5OS4yNiAxMzkuNTMgNTc4LjMzIDE0MS45NyA1NjcuMzMgMTQ0QzU1Ni4zMyAxNDYuMDMgNTQ4Ljg5IDE0Ny44OCA1NDAgMTUwLjM1QzUzMS4xMSAxNTIuODIgNTIyLjE3IDE1NS41OCA1MTQgMTU4LjgzQzUwNS44MyAxNjIuMDggNDk3LjY3IDE2NS43NyA0OTEgMTY5Ljg3QzQ4NC4zMyAxNzMuOTcgNDc4LjMzIDE3OC45MSA0NzQgMTgzLjQzQzQ2OS42NyAxODcuOTQgNDY2Ljg3IDE5My4zNyA0NjUgMTk2Ljk2QzQ2My4xMyAyMDAuNTYgNDYzLjIgMjAyLjY2IDQ2Mi43NiAyMDVDNDYyLjMyIDIwNy4zNCA0NjIuMyAyMDguNSA0NjIuMzMgMjExQzQ2Mi4zNyAyMTMuNSA0NjIuNTMgMjE3LjI5IDQ2Mi45NyAyMjBDNDYzLjQyIDIyMi43MSA0NjIuODMgMjIyLjY0IDQ2NSAyMjcuMjVDNDY3LjE3IDIzMS44NiA0NzEuNjcgMjQxLjMyIDQ3NiAyNDcuNjhDNDgwLjMzIDI1NC4wMyA0ODUgMjU5LjIxIDQ5MSAyNjUuMzdDNDk3IDI3MS41MiA1MDMuMyAyNzcuNDkgNTEyIDI4NC41OUM1MjAuNyAyOTEuNyA1MzIuMjIgMzAwLjQ0IDU0My4yMiAzMDhDNTU0LjIyIDMxNS41NiA1NjUuNyAzMjIuNzIgNTc4IDMyOS45M0M1OTAuMyAzMzcuMTQgNjAwLjYxIDM0My4wOCA2MTcgMzUxLjI2QzYzMy4zOSAzNTkuNDQgNjU5LjE2IDM3MS41NCA2NzYuMzQgMzc5QzY5My41MiAzODYuNDYgNzIwLjA4IDM5NiA3MjAuMDggMzk2QzcyMC4wOCAzOTYgNzE4LjM1IDM5Ni43OCA3MTYgMzk2LjQ2QzcxMy42NSAzOTYuMTQgNzIxLjUgMzk4LjQgNzA2IDM5NC4wOUM2OTAuNSAzODkuNzcgNjQ3LjUgMzc4LjA5IDYyMyAzNzAuNTlDNTk4LjUgMzYzLjA4IDU4MS45NyAzNTcuNjcgNTU5IDM0OS4wN0M1MzYuMDMgMzQwLjQ3IDUwNC43IDMyNy41OCA0ODUuMiAzMTlDNDY1LjcgMzEwLjQyIDQ1Ni44NCAzMDUuNzUgNDQyIDI5Ny41OUM0MjcuMTYgMjg5LjQyIDQwNi40MSAyNzYuNDMgMzk2LjE2IDI3MEMzODUuOTEgMjYzLjU3IDM4Ni41OSAyNjMuNjcgMzgwLjUxIDI1OUMzNzQuNDQgMjU0LjMzIDM2Ni4yOCAyNDcuODUgMzU5LjcgMjQyQzM1My4xMSAyMzYuMTUgMzQ2LjA1IDIyOS4yMSAzNDEgMjIzLjg4QzMzNS45NSAyMTguNTQgMzMzLjEgMjE0Ljk4IDMyOS4zOCAyMTBDMzI1LjY1IDIwNS4wMiAzMjEuNTMgMTk5IDMxOC42NCAxOTRDMzE1Ljc0IDE4OSAzMTMuNTEgMTgzLjY3IDMxMiAxODBDMzEwLjQ5IDE3Ni4zMyAzMTAuMDggMTc0LjE3IDMwOS41OSAxNzJDMzA5LjEgMTY5LjgzIDMwOSAxNjguMjMgMzA5LjA2IDE2N0MzMDkuMTMgMTY1Ljc3IDMwNC4xMyAxNjcuNDcgMzEwIDE2NC42NEMzMTUuODcgMTYxLjggMzMzLjggMTUzLjkgMzQ0LjMgMTUwQzM1NC44IDE0Ni4xIDM2Mi4wOSAxNDQuMDggMzczIDE0MS4yNEMzODMuOTEgMTM4LjQxIDM5OC43NSAxMzUuMTMgNDA5Ljc1IDEzM0M0MjAuNzUgMTMwLjg3IDQyOC44MiAxMjkuNjQgNDM5IDEyOC40OEM0NDkuMTggMTI3LjMxIDQ1OC42OSAxMjYuNTIgNDcwLjg2IDEyNlpNMjM3LjEzIDIwNkMyNzMuNDYgMTY5Ljg4IDIzOCAyMDUuNDMgMjM4IDIwNS40M0MyMzggMjA1LjQzIDIzOS4yNSAyMDUuNTcgMjM4LjU0IDIwN0MyMzcuODIgMjA4LjQzIDI0OS42NiAxOTIgMjMzLjcyIDIxNEMyMTcuNzggMjM2IDE1OS41OCAzMTYgMTQyLjkyIDMzOUMxMjYuMjUgMzYyIDEzNS4yMSAzNDkuNTkgMTMzLjczIDM1MkMxMzIuMjQgMzU0LjQxIDEzNCAzNTMuNDkgMTM0IDM1My40OUMxMzQgMzUzLjQ5IDExNi44IDM1OC41NSAxNDggMzUxLjE0QzE3OS4yIDM0My43MiAyOTAuMzUgMzE2LjQxIDMyMS4xOCAzMDlDMzUyLjAyIDMwMS41OSAzMzAuNTkgMzA2Ljk5IDMzMyAzMDYuNjZDMzM1LjQxIDMwNi4zMiAzMzUuNjcgMzA3IDMzNS42NyAzMDdDMzM1LjY3IDMwNyAzNjEuMDYgMjk3LjYxIDMzNS42MiAzMDhDMzEwLjE3IDMxOC4zOSAyMzYuNiAzNDcuNzUgMTgzIDM2OS4zMkMxMjkuNCAzOTAuODkgNDMuMzEgNDI1LjYzIDE0IDQzNy40MUMtMTUuMzEgNDQ5LjE5IDguNzggNDM5LjU5IDcuMTIgNDQwQzUuNDUgNDQwLjQxIDQgNDM5Ljg3IDQgNDM5Ljg3QzQgNDM5Ljg3IDEuNiA0NDAuOTUgNC4yNyA0MzhDNi45NCA0MzUuMDUgLTE4LjgxIDQ2MC44MSAyMCA0MjIuMTRDNTguODEgMzgzLjQ4IDIwMC43OSAyNDIuMTIgMjM3LjEzIDIwNloiLz4NCjwvc3ZnPg0K"/>
+<text x="256" y="185" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="23" font-weight="600" fill="#F5F7FF" text-anchor="start">Collector</text>
+<text x="256" y="207" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#8E99B1" text-anchor="start">Автоматический сбор инвентаря</text>
+<rect x="1066" y="174" width="138" height="32" rx="16" fill="#171E2A" stroke="#2B3547" stroke-width="1"/>
+<circle cx="1083" cy="190" r="3" fill="#60D4A1"/>
+<text x="1095" y="195" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#D6E1F7" text-anchor="start">SpookyTime</text>
+<rect x="1220" y="174" width="28" height="32" rx="8" fill="#191E2A" stroke="none" stroke-width="1"/>
+<path d="M1230 186l8 8m0-8-8 8" stroke="#8A97AE" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M192 234H1248" stroke="#252936"/>
+</g>
+<g id="Item-catalog">
+<text x="192" y="264" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" fill="#F5F7FF" text-anchor="start">Предметы</text>
+<rect x="278" y="246" width="64" height="24" rx="7" fill="#1C2945" stroke="none" stroke-width="1"/>
+<text x="310" y="262" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#94B5FF" text-anchor="middle">26 / 35</text>
+<text x="756" y="264" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#799CDF" text-anchor="end">Выбрать всё</text>
+<rect x="192" y="280" width="564" height="38" rx="10" fill="#161A24" stroke="#2A303F" stroke-width="1"/>
+<circle cx="211" cy="298" r="5" fill="none" stroke="#6F7D98" stroke-width="1.5"/><path d="m215 302 4 4" stroke="#6F7D98" stroke-width="1.5" stroke-linecap="round"/>
+<text x="231" y="304" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#73819A" text-anchor="start">Найти предмет…</text>
+<rect x="192" y="330" width="54" height="28" rx="8" fill="#203867" stroke="#33518C" stroke-width="1"/>
+<text x="219" y="349" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#BCD0FF" text-anchor="middle">Все</text>
+<rect x="254" y="330" width="110" height="28" rx="8" fill="#171B25" stroke="#252B38" stroke-width="1"/>
+<text x="309" y="349" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#8794AB" text-anchor="middle">Экипировка</text>
+<rect x="372" y="330" width="112" height="28" rx="8" fill="#171B25" stroke="#252B38" stroke-width="1"/>
+<text x="428" y="349" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#8794AB" text-anchor="middle">Расходники</text>
+<rect x="492" y="330" width="72" height="28" rx="8" fill="#171B25" stroke="#252B38" stroke-width="1"/>
+<text x="528" y="349" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#8794AB" text-anchor="middle">Зелья</text>
+<g id="Item-1-netherite_sword">
+<rect x="192" y="374" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="250" cy="387" r="5" fill="#253B58"/>
+<path d="M247 389l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="208" y="388" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABg0lEQVR4nO3aMUsDQRCG4SktRcRerwipDoKNREJAbaZQbOwCdrYHKe3zt88+O8Xqx+2ee+8L0x0pHoZMjDEj8/V+/OvAZwDKsYFiAIoBKGKdvk9Z011eJWNLywHUAlAMQDEAJ8AavoZkOCIGoBwbKAagGIATYL0/vybDwTAA5dhAMQDFABSxor8mooMRPbe4r6kcQC0AxQAUA1DEOnwckokORvQcB2MN4K9iA8UAFGsGsMSvlTx4vQhms1ol8/a4S2ZWBwNAMQDFABQDsNA19MzD0vTBiAJQDEAxAMUArPi9nAfPRYegmYORmwMIYNWcDQTwX2zgEMziDkaUAwhg1ZwNBLCpfwJ1LR+M3BxAAKvmbCCAxepv78bz+bzfJBMdh9yvs5o+LD2AAFatZwMBrLptx5enZHLf9KPnomnmsAAoBqAYgGIAij9b2z5sk+kKvJnnHhurFYBiAIoBKAbgBIDNfPovEYBiAIoBKAag2M3F9Xg+s//0P6cAFANQDEAxAE3qByTp6TcdeLMrAAAAAElFTkSuQmCC"/>
+</g>
+<g id="Item-2-netherite_pickaxe">
+<rect x="274" y="374" width="72" height="72" rx="11" fill="#171B25" stroke="#252B39" stroke-width="1"/>
+<image x="290" y="388" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABUklEQVR4nO3ZsYrCQBRG4XkE8Q3UyuqC2EhEhGAzjZ2dYGcrWNr72vEB5hYxvyaTyfngdrsqZye5ZA0BAAAAACYjro/NvyeULBKQgJzAMYtcwlqs9+vdeR73RzLXyzWZtn8kWyyTCTmJBCTgoCInkIDZic6pXM3mnee8PyTjLZbnqU7Ge72Qu0hAAnICT1zCzWTvgb/mPU20jUrAQEAZJ1BEQBEBxVi37SYZ5Yml6MViBNQQUERAEQHFWMrjmPdz3ncsxSwRI6CGgCICigjY03Zt+x7e73pf3o9yiRgBNQQUEVBEwAG36+SWiBGQgJzAGZfwNO6B5tzvql2VTB8fmoAiAooIKCJg6QHNWRj1sU4mpy2X02cJBCRgwwn8EpewKKuFUQ30hDFKRkACDso4gQQs/l/wxSCgiIAiAooIKPKWw4qFQcDecAJFBBQREACA8FsfJMTbZolzKmoAAAAASUVORK5CYII="/>
+</g>
+<g id="Item-3-trident">
+<rect x="356" y="374" width="72" height="72" rx="11" fill="#171B25" stroke="#252B39" stroke-width="1"/>
+<image x="372" y="388" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABR0lEQVR4nO3aMZKCMBhA4ZyCY6S3287W0mp7JyfYS1im817chu3hL2CemIDvm/k7RpxnIIOakiRJ36TWOs0n0vp9dqsakDEgZEDIgDvEGsdxMdHrRcedegOqBmQMCBkQMuABYkXnTUdUDcgYEDIgZMAdArphbGBAyICQASEDQqWUaT7597aYdz9hnOYrrmJAxoCQASEDQtGGcX89FxMd9+4NI/owU++yARkDQgaEDLhDwJ+/x6ohTyyH3DAiBoQMCBkQMuAGw/UyzSfaHKLjook2grWTjmgwoAFdgcVLePqKe2Be+YQR3Rdbv/cuZAMasKnsCjRgd9/pDW4YBnQF9ih7CRvwY7KrzYBNZVegAZvKrkBjfYyrDTIgZEDIgBsYCzIgZEDIgJABN/AXM8iAkAEhA0IGhNb+hZae57QMCBkQMiBkwIT8A7JzxA6Blm19AAAAAElFTkSuQmCC"/>
+</g>
+<g id="Item-4-netherite_helmet">
+<rect x="438" y="374" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="496" cy="387" r="5" fill="#253B58"/>
+<path d="M493 389l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="454" y="388" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABEUlEQVR4nO3ZsU7DMBAGYL+CJ4/NcGtHVhgRQ1a2vgAPkNcPWwVyBiMCjpvvk25sKv063zV1SgAAAADAV3GZ1h6VHkUIUIBdhQ4UYNdue31+qWp+m3etp+u1qpJzVenoQoAC7Cp0oACH6LblY6nq9n6rqnWJbH3v4RdLCFCARQfOjvBiBk73JbL3G0brwmitwy+RWYAC/DehAwVYRpiB0fiHauubSOvzHmaJhAAF+CdCBwqwjDoDy8Ywb/0RvvXZ0y2RIkAB6sDsCK+nmIHzL+Ziaw152R4CFGDRgdkRDjNw+vHF+t5L5HQX6yFAAerA7AivQ8/ALa2zLe2sddmkowsBCrCr0IECBAAAAAAAIH3zCXCk7z33CbNsAAAAAElFTkSuQmCC"/>
+</g>
+<g id="Item-5-netherite_chestplate">
+<rect x="520" y="374" width="72" height="72" rx="11" fill="#171B25" stroke="#252B39" stroke-width="1"/>
+<image x="536" y="388" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABr0lEQVR4nO2aPW6EMBCFuQLVNFlBESnVlsgdKVEKt+m4QA6w1yddUvhFmsgODOR70nRr7ePT/IDtrkMIIYQQQgihEHoexu2vo7uy51Bmzug5lJkzeg5l5oyeQ5k5o2e1OL/lIpb5tYg0pSKOAqi8KM/q2QA4APBXIgMrBcCrA/QOjOw08/J0K8LrT631Dj4vVAAOAPxRZOBACdMDW0y06X4vombKqdKsKVflRXlu/vUEwATATAbeKOGFHvjdQNf3tYjHx6MI1ZC9a737cmqt+g/lxbu2+RAB4AjARAaOlPD6X3ug9X0Rk/OtXn0ReHuq94G9223Ks3o2FQCcALiRgTMlTA9sJRON1jsw1PaT+l3NWuWlaji0lgEQgEYGZko40wP7r4as3v5rtrhqPttUhB8iCYAA3E1GBgLQovXARbz9e7eaasL7v+GHyAJAAO4mIwMBaNF6YAp+JhJ+iCQAAnA3GRkIQIvWAydxcO29Cuw9E/Fe3fUeogNwBuBGBvaUMD0wgsx508l7s+uwG1ZHyQAIwENlZCAAT5uV1ji6q8gACMBDZWQgABFCCKGutT4BzaADFda4XXMAAAAASUVORK5CYII="/>
+</g>
+<g id="Item-6-netherite_leggings">
+<rect x="602" y="374" width="72" height="72" rx="11" fill="#171B25" stroke="#252B39" stroke-width="1"/>
+<image x="618" y="388" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABTElEQVR4nO2bPQ6DMAxGuUImj2Twyti1HaMOWbtxgR6A66cHIEKRMPkp70keUcqT7a+iZZoAAAAAAACGR2efeilxbldT72gH4hA4IzC17j5GeL6BQM186PWz7mr7bkWVuzZX8R2L6rEsu+pKqiIQgUIHRkZ4Ywf6wxA5EwRnKjxfuxoyRFYEIvASlA5EoIywA+OJpZ+r24VIRCACL0HpQATKqDswFC74XOUeU90uRAICEUgHOkY4/d0OjIVfms/cSO5aBDoEJjqQEa6LsgPrCAzGadjqXHMUgQgUOtAzwsIO9IQIIdIAJYURKKSw/68UDoU/jls/zqpxrjmKQAQKHegYYWEH+sMQsX5fozREhnxPJCAQgdVQOhCB0nIHSuE/p2qESI1zzREEIlDoQMcICzvQmVTv55ojjW4EgQ6BdKAFwggDAAAAAABM9fkBy9nsFA2zSZUAAAAASUVORK5CYII="/>
+</g>
+<g id="Item-7-netherite_boots">
+<rect x="684" y="374" width="72" height="72" rx="11" fill="url(#selected)" stroke="#347AFF" stroke-width="1.5"/>
+<circle cx="742" cy="387" r="5" fill="#347AFF"/>
+<path d="M739 389l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="700" y="388" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABPklEQVR4nO3ZMW6DQBBGYa5AtWUotnBDkcItLlEKt+m4QA7g6xMpZXYTYbF4wf6eNK139DQzv4SbBgAAAAAAAHgN3k+n+XfFty6pWv3lesn1XKu/hkACZxP4D1b42QXGTIO3r1tSjwiWpb2Etk2qdC/Fm44EErgJ0QQSGPZ2A6fPKalaN/D6cU1q9yEyEUjgw4gmkMBwhBs4Dpek1hzz3Lu5N54mREYCCdyEaAIJDHu7gdfM4S59zGu9W5xIIIHBBHZWOLiBnRARIhWIUpjAIIW7Y6TwmnUdd/Q1pnQvBA4EziawtcKzG7hhYJz7PqnSIZJ7o1qwEHgh8GwC/8YK9y94A3OPjCsCY02DS3+vdM8EDgT+YAJbK+wG3hsiS9cm7OiP6zU9Fw8RAlsCgwm8Dyt8VIEAAAAAAABAs0u+AceiUwHmWxssAAAAAElFTkSuQmCC"/>
+<rect x="708" y="442" width="24" height="2" rx="1" fill="#347AFF" stroke="none" stroke-width="1"/>
+</g>
+<g id="Item-8-popped_chorus_fruit">
+<rect x="192" y="456" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="250" cy="469" r="5" fill="#253B58"/>
+<path d="M247 471l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="208" y="470" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABhklEQVR4nO2Z0W3DMAwFPU/QEbqCICAzcAf9eIWCS2iHjKcOIKF9CBUrju8A/qVxciD5qmjbAAAAzoZ9W3t1bZ+MIRCBdOCZMUY4JsbNu6p7lUr921OGjSEQgUsxOhCBS7utDpZ5SaUr9XWRsFGfsSxYDIEILHRgZYTrFXaguu+qeHJQZamvU0s9sSDQENjowJ0RZgc+Q+TnJxeD4PHz6CqSpGqIHJLCCDQEOh1YGWFnB/596nBxSUdOLGpFLqmmB4t6bHMEItDoQGeE6xV24OghRXzw7MBQBaqfb/R+9697VwhMCGx04M4IswP/Q13INXBpc0RgRO5YDgmRikAEFjrQGGH/tB14xC80NvnoNVt+vuWuEGgIbHRgYoTZgc8Q+efaJ196z36/ZSFSEIhAowOdEfYr7MARefCQyJEqInC2LAQmBDY6MDHC7MDbC0MkEiyRpa+WGg6HBIZKRiACMx1YGGG76g4cMfqAo0ubyBd+ewkRMgIRuJRMByIQAAAAAABgext+AemqVoqo9ZI7AAAAAElFTkSuQmCC"/>
+<rect x="235" y="508" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="247" y="520" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">8</text>
+</g>
+<g id="Item-9-glowstone_dust">
+<rect x="274" y="456" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="332" cy="469" r="5" fill="#253B58"/>
+<path d="M329 471l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="290" y="470" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABT0lEQVR4nO2ZsZHCQAxFtxASGriczCER4QUK6IEGVAIVUAEx4ZVxXbgCIlPAKtD4G3ax35tR5vXYb7T7ES4FAAAAAAAAAAAA5uDH/ZSpWTffAo5ADQSKIFAEgaKs8X6qavo7V0WwFATKOB2IwKY4HajJisLh+X+rKrrucRmqssOuqrIWHIEIbIrTgQj82m4bg+kkWruaYHEEIrApTgcisLtum5KlTCLRs3QfLI5ABBodOLCFpy2cgdn/757ChBG9cHQ/Ze3196eqj0hFoAgCRRAogsAP/Wgekx/Hlw6b7pMZgSIIFEGgCAJFooP2ERzI2cCI1mYDQwmWZpMIAkUQKIJAEQS+AROCJRsE2WkiGzZdfRMxBCLQ6MCBLTxu9QyMiB4wqmgiWHqa6F5WBAJFjA5EYFOMDuxLtK0lHJbGEIhAOvCbMbYwAAAAAABAmccLYnId7ECCzEcAAAAASUVORK5CYII="/>
+<rect x="317" y="508" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="329" y="520" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">12</text>
+</g>
+<g id="Item-10-phantom_membrane">
+<rect x="356" y="456" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="414" cy="469" r="5" fill="#253B58"/>
+<path d="M411 471l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="372" y="470" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABpElEQVR4nO2bvWrDMBRG/Yp9hc4OhmxxwQF1MITgzVO7ZNQjeAv4KQp6F3fLIg3X/ZSI2ufA3RI5PtyfyD9VBQAAAAAAAAbc4bj8NSzrbx6HQA0EiiBQZHcCnXByqc/N0y2K8HM3xb+U7xCIQEcG3ilht4ce6IxNPxW5B8ZwbqOwrpf6bvNWR4HACYELGThRwg/ogStwmZv+9+UzilQz9199FMrAKDZEHAIRGMjAnhIO9MDjY4goTdo6CFJhXS/Vt7v3D1O8ZIgEBCKwIwNbSnjYWg+0/mn2wi5B2Tmkjmtdb7yeoii26/AIROBIBvaU8LyHHjhk3k0ol70UWQi8IHAhA8+UMD3wmmmIKJfqvTANrettZtsWEIjAjgxsKeGwhx5ova/hEyesRO6dTbFdBwJXgMCaDJwp4X5bPVC5dBWM0zX3w0oIPCBwIQMp4fXQA2ttiKSmkjIwnPFFFmVgWO91vOSpKwTWCBzJwBslHPbaA619ccz8o1OhvF1ZTBYCnwAZKIJAEQQ+gcY4CJTGrRyj2MCw0iAQgUVpyEAEAgAAVKX4BY8iXhIMkDFwAAAAAElFTkSuQmCC"/>
+<rect x="399" y="508" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="411" y="520" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">4</text>
+</g>
+<g id="Item-11-potion">
+<rect x="438" y="456" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="496" cy="469" r="5" fill="#253B58"/>
+<path d="M493 471l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="454" y="470" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABcElEQVR4nO2YMU7EMBBFfQpuwBk4AuIQ06XlJBQ0kZAPkCIF2sI3IC0SFHMFOnrK0K+n8DJLHDvvSb/blaKnb38lIQAAAAAAABwafXxYSzLf32ap/ey7QBHoA4FOEOgEgRegXz/red5P05+TPr6zhJ5RBCKQBraMcoR9WJe+9YZh5eXuJsvhRiQhEIE0sGUSR3gbqdbv5PltPc8/PE57JAT6QKATBDpBoBMEOkGgEwQ6QaATBDq/BwYHh3s7UQQikAa2jHKEfbIsrBWOMRZlGIYs3QyLIhCBVVEaiMCqbRuMC94aDItlWYrSzbAoAhFYFaWBCNxdA6NxwZeOyDzPWTzD0uSIRAQicDOUBiKwKqnwk1TpEIzjmMX63dPrZ5ZpmrLsfkQSAhFYlUQDEVgVMS5p67NS6bBYQ2D91xqRJj9nCQIRWBWhgQjcHeJoZdeDUQoCnQgNRGBVhAZuI1WunNAzgkAE0sCWEY4wAACEg/MLYlEmndTra0IAAAAASUVORK5CYII="/>
+<rect x="481" y="508" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="493" y="520" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">16</text>
+</g>
+<g id="Item-12-wind_charge">
+<rect x="520" y="456" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="578" cy="469" r="5" fill="#253B58"/>
+<path d="M575 471l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="536" y="470" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABZklEQVR4nO3ZsYrCQBDG8X34PILsC1xpIVbHEdIJIpZzcIXNNdpY3COsvfuBA5NkE+//g+kkxo/JjrtJCQAAAAAAAMAr+eOrjFnpv8kESIB04JplHmHNLqU81/2vrp/L1VXH83dVn/2hqrcZLEaABNiU0YEE2FQWi7m3K39vdXkHy3bfV6W+Q91LWpJMgATYVKYDCXASw6mU5+o2u6rUYu4dBN5S1/MOJXXP0yRGgOOiA4MIMIgAg9Q/+E4syOqoyTsIIsNBfa8aaOqeVXNE8yLAsdGBQQQYRIBBauG+iwVeLebeweIt78BQ+3L1O2Y54iLAIAIMIsAgApyAzfCuwzsw1PWaDQwCnInRgQRoPML9etdAxfueJLJjUWGpYGY5phpbR4AE2FRHBxJgU4NYuNWxknewqM9533WkNRoIkACbGuhAAlwcE7sE785BDaC3GRheBBhkdCABNmV0IAAAAAAAAJAW4AHOkvvkFjBZ8QAAAABJRU5ErkJggg=="/>
+<rect x="563" y="508" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="575" y="520" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">32</text>
+</g>
+<g id="Item-13-dried_kelp">
+<rect x="602" y="456" width="72" height="72" rx="11" fill="#171B25" stroke="#252B39" stroke-width="1"/>
+<image x="618" y="470" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABqklEQVR4nO2bO27DMBBEVQvmFdSYYB+kJZBSrQ/ghvc/hIwAKQJ7kwyy0ur3BthOAMnn3RlboLsOIYQQOoLa/TY9V7r0L7X2PjerBkCfAOgUAJ0CoBPW+PH2UipUT9jU9zw9V7d1NQACkA78EiN8ObgHNsPvrE1bZYGxnrMCqFyHf9emfgE1AAIw0YEDI5zO4IFVPJzli+rh5oalhlcI1ApAAFY6cGCEyxk8sAb4nbWGClXdi/WcejYA3gE40YFXRnjCA/+QavBNDAzV9NV11cBQS33dJocIADMAGx04MMLlDB4Y4Xdt5oNY63rWcL0jBGAGYKEDb4xwOYMHet6PjeJroAhY6oe0WmAAsAdgowMzI9yO5oERflfFTau1GiwAZgAWOjAzwnjgN6mBoZpvDQgMzxqz3y4AYA/ASgcOjHDCA383Vcsri+M2VUQohVzJVRcB4A8CoFMAdAqAC0j9cj0apd4tjgigJdgAMEJ0oFMAdAqAC0gNhyQGhvrc5gNDFQCdAqBTAHQKgDsAnSL+Ibl1JQACcFUlOhCAu1AiMABIB+5ZiREG4CeBB29fErUG4CKsAAAAAElFTkSuQmCC"/>
+<rect x="645" y="508" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="657" y="520" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#67758D" text-anchor="middle">16</text>
+</g>
+<g id="Item-14-snowball">
+<rect x="684" y="456" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="742" cy="469" r="5" fill="#253B58"/>
+<path d="M739 471l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="700" y="470" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABUUlEQVR4nO2YKw7DMAxAc2/fZ9R3CAwK7glKy8I2MA3VwJrbJG3fk8yarXrzZ05KAAAAAAAAj0FLeR8Z6WkoAhFIBl4ZpYRjYuq27WJtzRXWWes75PXaRZodRSACh6JkIAK7oYHhYGGdtbjNYFEEIlDIwEYJ/6AHluIeGN7nImetH2T6IbIiEIHdUDIQgdKrB3qzrTq3iR4Dwzo7bDtBYBAEBkFgEAR2unkZhXeg5WXZxbAhUhGIwEwGfqGEg9xG4HrwbYxXjPWcJWvYFRcCgyAwCAKDIPAEgdlo0lb0GCzegTHVdVZGIAKVDGyU8CN6oLcvVuf65B02kc8btrYhsBNKBiJQKOHluj1QjJeJ/OGOxPQTF4EnIGQgAoUSXq7bAy2sF/SWunfr8IqZXpYFAoMIGYjAoQgZOJdouctwOBpBIALJwCsjlDAAAAAAAED6jw9AIFywYH71SAAAAABJRU5ErkJggg=="/>
+<rect x="727" y="508" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="739" y="520" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">4</text>
+</g>
+<g id="Item-15-ender_pearl">
+<rect x="192" y="538" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="250" cy="551" r="5" fill="#253B58"/>
+<path d="M247 553l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="208" y="552" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABm0lEQVR4nO2bMWrDQBBFBQtutIX6NGrWlQobBMGt+hS5gC+QNl3aFCl0gRwjB8klcob0zgF2CINH2h2k92BKm/VjZr7tRU0DAAAAAACwa+Lj6XZv1T67CyICbSDQCAKNINAoZvz8UFV6f81q02ETEYjAqkQ6EIHFiAuHQ3d9VpX0WqnCsc+q8UREIAKrEulABLrrtiQs8/n3J6vh+yur9mlSlSVsqgVLRCACEx04McIzO/D0b4hoA+NwOd9dlrBxHyIzAhG4CpEORGBXagdavjQPysCQPoi23AcLAnsEtnRgzwgPe92B0huOQohIh5EOXUug9t4FgRcE3ujAKyPMDjyuGCJJuZA9hYg2+IqESEIgAkc6sGeED3vYgZa92Cp/Ui19JyL9jSYJLCILgSsQ6EAEjozwefs7sFP+OrGUJEu6j3Z1sR4QiMCODpwY4XavO1BCOszD20tW2mCRQkn73Il7WRIINBLoQARWJdCBZaQGobTPemjDwX1gaEGgkUAHIrAqgQ70JTpsJRyWBoFGEGgEgUYQCAAAzZ74A7LyYDezodONAAAAAElFTkSuQmCC"/>
+<rect x="235" y="590" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="247" y="602" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">16</text>
+</g>
+<g id="Item-16-totem_of_undying">
+<rect x="274" y="538" width="72" height="72" rx="11" fill="#171B25" stroke="#252B39" stroke-width="1"/>
+<image x="290" y="552" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABnElEQVR4nO2bvU0EMRBG3QFFXCMsAU2gq4XkRrThBFEE8RbgmJyA4GIktDpyzkKfNMjjHd6TJvWdnr71rH+2FAAAgJmpD4dLRJUsVAQiMJRKAhEYmraPt1NI7bKxVAQiMJRKAhEYit3eXH5Wb4Lfvs5SfZ6fper9Ru+/lNkxBCIwFCOBCJwuge3lKJXaHNTx0jSRhkAEDsNIIAKnS+DWWWEs749Xpc6V6nhpmsiGQAQOw0ggAqdL4NKZ4Mvr/VWp21nqeGmayIJABA7DSCACp0vg+nR3VX+9ndX7jTRNZEUgAodhJBCB093nMzGV6q0rtWGEXRlG4AGBRgJPPMKVOfD3a7pNPMz2rCbUl3C1sajjuVYx6iXJhkAEriTwyCPcss2BPXoDmvj239umUs8/1NVJT4K6Khqy7YVAJwh0gkAnCBxEdbyEeyrNmUhFIAJDqSQQgaHYgLMJz1lMmR1DIAJDMRKIwN1+vbSK+4FpVh0qCHRiJBCBoRgJnEtgy/J1ugoCnRgJRGAoRgLHSDVHlf+GIRCBJHDPWJJH+BsrTEz0mLk9GAAAAABJRU5ErkJggg=="/>
+</g>
+<g id="Item-17-crossbow_standby">
+<rect x="356" y="538" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="414" cy="551" r="5" fill="#253B58"/>
+<path d="M411 553l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="372" y="552" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAAByklEQVR4nO2bsU7DMBRFPVVCCIkyIZYwMBUJNpZulQeW7vxEJn6Eqf2Sfl8QYovfcOEmcZqeI92tlZxTx7eO25QujP3Luuun9pjOCgSaINAEgSYXJ3AfXLCazcNVkXZ3X2TRUvcI9ECgCQJNFi3weDx2/bRtW0QV8/XRSIkkqFHlI3CHwI4Z2HILswaOWRhJJOfc9XP6fC2yfbr5d6LGVceSpgCBJgg0QaAJAk2cHcZJLIzmblXEGXO1wohAoAkCTRBogsARyMEiHT0AiApDfaykFov6Ac+KjEAEViUzAxE4GeoZxtYoDPUM43A4FElzB4EmCDRBoAkCTaIF/v35tki0cxi6MJwdSzUQaIJAEwSaIHCExt2Ih9lqsaiFoRZQtWJBoAkCTRBogsCZCYwYujBmVSwINEGgCQJNEGiiLtJJRD30HvpRWPS6t8frImloEGiCQBMEmiDQJNphRDuRNMHPaqcolsF3JwhcIbBlBv7CLZwXvgY6g8mV/ocRXXC0w1CvI3qvLBWBawQ2zMC/wS28JIHqF2nn/KMWqujB2xqBawT+wAw0QeC5ClwyTSBBlYXAhEAbZqAJAk0QOAIUhgkCTRBogsBUT+A3FkqccC/6hD0AAAAASUVORK5CYII="/>
+</g>
+<g id="Item-18-golden_apple">
+<rect x="438" y="538" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="496" cy="551" r="5" fill="#253B58"/>
+<path d="M493 553l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="454" y="552" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABlUlEQVR4nO2bsY3CMBSGo+soOVa44hbJBpZuAVbwIoxwI3iNG8E9BUKU6CpCj1/x0G/shHyf9HeRQZ9e/JMgDwMAAMCaiN8f02N6f6dFERGogUARBIog8AnSfjs9Jnxtijyz5qpICNRAoAgCRRAoQuOKIFAEgSIIFEHgYDepFUuW9dRhXffWohMCEdiVxAQisNlk5d9dkdt0LGJdZxWG9Rnnv7GItd7syyYhEIGRCRy5hfMa9kDvfne6/BS5/h+KWMXijbWe9bmzkopAEQSKIFAEgR0FnhrEamalWFRfCKwNEyiCQBEENhJ4dm7mynXeeNcLn5siqi8E1oYJFEGgCAJFrF/r2SgRb7F43+l51/M+FXUrEQSKIFAEgSII7CgwC1HKxvs6a/YlkhGIQBkmUASBLyBWfjppsVc2KQwENiIygQgM3MK799oDk/O/kxavwsyTnggcEZiZQG7hKkT2wPoEY5P2Fov3RNMiC8NLQCACuxKYQAQuYiqj87yGeYrdWG+RheEFgSKBCURgVwITCAAAMBTcAQbRNEgKynnNAAAAAElFTkSuQmCC"/>
+<rect x="481" y="590" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="493" y="602" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">16</text>
+</g>
+<g id="Item-19-golden_apple">
+<rect x="520" y="538" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="578" cy="551" r="5" fill="#253B58"/>
+<path d="M575 553l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="536" y="552" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABlUlEQVR4nO2bsY3CMBSGo+soOVa44hbJBpZuAVbwIoxwI3iNG8E9BUKU6CpCj1/x0G/shHyf9HeRQZ9e/JMgDwMAAMCaiN8f02N6f6dFERGogUARBIog8AnSfjs9Jnxtijyz5qpICNRAoAgCRRAoQuOKIFAEgSIIFEHgYDepFUuW9dRhXffWohMCEdiVxAQisNlk5d9dkdt0LGJdZxWG9Rnnv7GItd7syyYhEIGRCRy5hfMa9kDvfne6/BS5/h+KWMXijbWe9bmzkopAEQSKIFAEgR0FnhrEamalWFRfCKwNEyiCQBEENhJ4dm7mynXeeNcLn5siqi8E1oYJFEGgCAJFrF/r2SgRb7F43+l51/M+FXUrEQSKIFAEgSII7CgwC1HKxvs6a/YlkhGIQBkmUASBLyBWfjppsVc2KQwENiIygQgM3MK799oDk/O/kxavwsyTnggcEZiZQG7hKkT2wPoEY5P2Fov3RNMiC8NLQCACuxKYQAQuYiqj87yGeYrdWG+RheEFgSKBCURgVwITCAAAMBTcAQbRNEgKynnNAAAAAElFTkSuQmCC"/>
+<path d="M544 565l17 15m-22-9 22 15" stroke="#B68BFF" stroke-opacity=".5" stroke-width="3"/>
+<rect x="563" y="590" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="575" y="602" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">8</text>
+</g>
+<g id="Item-20-golden_carrot">
+<rect x="602" y="538" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="660" cy="551" r="5" fill="#253B58"/>
+<path d="M657 553l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="618" y="552" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABl0lEQVR4nO2ZvW0CQRBGN0ImxJbcgzMaIHRu6U7aBtwALVHCtOESyB2cLJfgdeKIHVkjfQd77L0nTcbP8ZidjzlSAgAA6IHj20OJVD5sqmp97YvgiEANBIogUASBV8ALDE/08LKpynu91YVSRqAGAkUQKILApElo9dy0JDICEdiUTAcicHFkpyu9YT53YHSzdWQEIpAOPHCEy2pn4Pi4LZf19fFa1fn0VJUXItFg2T+nqha/iXggUGSkAxHYlJEOjGPvu3JZXmBM3zlUXrB4X0g0MKI/6q/YT/+DQBGjAxE4cIRTXzNwcsLhp3xW5T0uurEowbKojcUQiMA9HbjlCE9rmIHmzDvvw3mB4VVUlve+nsDorbDZxSDwRhgdiMCBI7zrawZOwdtU0cBQEte7ZgSeEFjowD84wiLGDNRknZ0BrwRGdMNI94ghEIFNMToQgU2x4N+VyjbRTWB4GAIR2BSjAxF4F91mPW8TURAogkARBIog8EZ777i2bSIKAkUQKIJAEQSKEA4iCBRBoAgCRRAIAACQ5uUXuOlERanbEEIAAAAASUVORK5CYII="/>
+<rect x="645" y="590" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="657" y="602" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">64</text>
+</g>
+<g id="Item-21-chorus_fruit">
+<rect x="684" y="538" width="72" height="72" rx="11" fill="#171B25" stroke="#252B39" stroke-width="1"/>
+<image x="700" y="552" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABjklEQVR4nO2awW3DMAxFNUTm6ACaICsEKHyK4BV0zQDpAr61W3CRnL1DAB/Ve8wDWwaWZL8H8BYn8QPJH9sJAQAAAAAA4NDIJOW1an+nrhAE+kCgEwQ6OZxAcZzw/JjLayFwQiAduCXCCCOwuQ6clXBYnouptPdL5+u/K7SOIBCBVRE6EIFddOXiCJGv8W6qfMmr0oJl+PhcVWgJQSACqyJ0IAK7+GkzG29naUHwc/s2lRY22vvFU1wVAm8ILHTgxAizA1tAlHCwBoZ25aBddVhDRDu2y6sTQSAC6cALI1x2twOT4xmGdnKaBE2W9djmr04SAhGY6MDMCOcj7MCkfLDnhD23qd797ASBIwILHTgywuzA08Yhko1pqL3Ok6TWdLVWtRDJCERgogPvjHA+wg7U8Ny68uzUd/9jC4EjAgsdeGaE/0xiB/oYlIVslWp9iG4Nh+YDQwOBTgY6EIGREb72uwM1tC+onYi1dhMYVhDoJNKBCKxKpAO3kRo3qLAXIgIRSAf2TGSEAQAgHJxfEogq+U/vMPUAAAAASUVORK5CYII="/>
+<rect x="727" y="590" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="739" y="602" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#67758D" text-anchor="middle">64</text>
+</g>
+<g id="Item-22-elytra">
+<rect x="192" y="620" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="250" cy="633" r="5" fill="#253B58"/>
+<path d="M247 635l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="208" y="634" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABgklEQVR4nO2YQY7CMAxFcymfIifJpkLKAXKBomy5xxywSDPLGuTiDnHU9yQvIa9fjg1NCQAAAAAAYHpyztunJSKm8pyRopMJkACHkulAAhzaWbXWXbX22JWnU7XSztBchi0bAnRCgE4I0AkBHsCzHHr/MZX2D8PjZz3Xs2wIsBPgL3Rg5wozA99h/aW/rqupRi0Rq5/2bB4/AmwEuNGBb+AK9wvOQI9MO1nQuuQ8i48AGwG+hA5sXGFm4H+9zmpK3Zb7rs5eItoZVj/t2U5fIgQoBNjowD+4wssFZ6D14KrUqCVi9Rv2OqsSIAFWOjBzheUKM7CUsqtqXBijlog1VO37CHAhwJfQgQtXmBl4FOtiuRkHt2dIa5+1LjTN2bUwCLAQoNCBwhUuzMDjg7sYl8jZgzuSS5pRWgK5EGAhwI0OlAtcYc+DyBcEI7lMKS2BXKaUlkAuU0pLIJcppSWQi0taAglG90vRBaP7peiC0f1SdMHofim6YHQ/AAAAAACA9BFP4bR4ajE+6FMAAAAASUVORK5CYII="/>
+</g>
+<g id="Item-23-firework_rocket">
+<rect x="274" y="620" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="332" cy="633" r="5" fill="#253B58"/>
+<path d="M329 635l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="290" y="634" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABK0lEQVR4nO3YMQrCQBBA0W3thRSeIIJH8xZeItew2zvY2HiS9Gu/GWXlayDrfzBdYOGTZEhSkiRJkiRV8jiWeupr9IYBIQNCBoQM+IFpHEs9j+NxMedhWMwn53RrMiBjQMiAkAFhrGjjRtdFS+TvFstkQAN6B27Z5CPMRAujdYlEczkcFpN6lg1oQO/ALcs+wt93vd1Ly/zdwmhlQMiAkAEhA0LzPJd6Wr9O6NldmA3IGBAyIGTAlT7vom1Nz+5CNiBjQMiAkAF/EDDazC6RFwwIGRAyIGRAKFoY0fg76wUDQgaEDAgZEPJ/IGRAyICQASEDbuB/4Gm/Ky2TtigbkDEgZEDIgD8IGL3gW5dIN8uhlQEhA0IGhAy4kq6/JtZgQMiAkAEhA0qSUg+emc55us7xCT4AAAAASUVORK5CYII="/>
+<rect x="317" y="672" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="329" y="684" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">64</text>
+</g>
+<g id="Item-24-splash_potion">
+<rect x="356" y="620" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="414" cy="633" r="5" fill="#253B58"/>
+<path d="M411 635l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="372" y="634" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABcklEQVR4nO2ZIW7EMBBFfYreoGfYI1Q9hJHxnqSgIFIKI4UtKDIM6wW2YK5QVl6Y8njARJPGifue9NlakZ5+/KVsCAAAAAAAALAhcn2eLdnymU0hCPSBQCcIdILAP5B1e3ossuY5zSII9IFAJwh0gsAVxNePeZm3y0MRbTAYkYBANzTQCQKdIHAF+f49L2M9qw2LltAyGYE+EOgEgU4QuJMs7SyDcUfgKmigEwQ6QeAK5OtnXiZUkn9KBIEIpIFnRniFfbI0tCHo+96UlFKRZoZFEIjAqggNRGDVtiXjBa8xTZMp1mHR/pAKR0IQiMCqCA1E4OEa2CsXvHVExnEs4hmWU45Ij0AE7obQQARWJRs/SVmHoOu6ItrvXt4/iwzDUOTwI5IRiMCqZBqIwMM1MCmflazDog2BdlYbkVN+zsoIRGBVMg1E4OGIysVtHZamB8MKAp1EGojAqkQauI/UuHFCy0QEIpAGnpnIKwwAAOGf8wvbqBNDlDFi8AAAAABJRU5ErkJggg=="/>
+</g>
+<g id="Item-25-splash_potion">
+<rect x="438" y="620" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="496" cy="633" r="5" fill="#253B58"/>
+<path d="M493 635l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="454" y="634" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABcklEQVR4nO2ZsWnEQBBFtwp34BquBOMiNtr4KnHgRGBQAYITONoODIrPwbTgzLlDOddOMGJkrbR+D352i+DxtR90IQAAAAAAAMCGyPV5tmTLZzaFINAHAp0g0AkC/0DW7emxyJrnNIsg0AcCnSDQCQJXEF8/5mXeLg9FtMFgRAIC3dBAJwh0gsAV5Pv3vIz1rDYsWkLLZAT6QKATBDpB4E6ytLMMxh2Bq6CBThDoBIErkK+feZlQSf4pEQQikAaeGeEV9snS0Iag73tTUkpFmhkWQSACqyI0EIFV25aMF7zGNE2mWIdF+0MqHAlBIAKrIjQQgYdrYK9c8NYRGcexiGdYTjkiPQIRuBtCAxFYlWz8JGUdgq7rimi/e3n/LDIMQ5HDj0hGIAKrkmkgAg/XwKR8VrIOizYE2lltRE75OSsjEIFVyTQQgYcjKhe3dViaHgwrCHQSaSACqxJp4D5S48YJLRMRiEAaeGYirzAAAIR/zi8a8j0ob+BdVwAAAABJRU5ErkJggg=="/>
+</g>
+<g id="Item-26-splash_potion">
+<rect x="520" y="620" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="578" cy="633" r="5" fill="#253B58"/>
+<path d="M575 635l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="536" y="634" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABcElEQVR4nO2Zu03FQBBFtwo6oAZKQBSxkWMqISCxRODcEpaItgM38AimBTJyQpN7JxhrjPfDOdLN3srS0fVeyS8EAAAAAAAAOBF5ftosOfOZXSEI9IFAJwh0gsA/kPX+eJ/lyHO6RRDoA4FOEOgEgQeIr+u2z9vDXRZtMBiRgEA3NNAJAp0g8ADp9r3tYz2rDYuW0DMJgT4Q6ASBThB4kSztLINxQ+AhaKATBDpB4AHk62fbJxSS3ySCQATSwJYRXmGfLA1tCKZpMmUYhizdDIsgEIFFERqIwKJtG4wXvMa6rqZYh0X7QyrUhCAQgUURGojA6ho4KRe8dUSWZcniGZYmR2RCIAIvQ2ggAouSjJ+krEMwjmMW7XcvH59Z5nnOUv2IJAQisCiJBiKwugYOymcl67BoQ6Cd1Uakyc9ZCYEILEqigQisjqhc3NZh6XowrCDQSaSBCCxKpIHXSI0nJ/RMRCACaWDLRF5hAAAI/5xfa1c5Dlw1q24AAAAASUVORK5CYII="/>
+</g>
+<g id="Item-27-splash_potion">
+<rect x="602" y="620" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="660" cy="633" r="5" fill="#253B58"/>
+<path d="M657 635l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="618" y="634" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABcklEQVR4nO2ZsU3EQBBFtwo6oIYrAVHEFrDBVUJAZgIXYJ0lou0AyfERTAtk5IQm904w1hivvbwn/exWlp6+90u+EAAAAAAAAGBD5Po8W7LlM5tCEOgDgU4Q6ASBfyDr9vRYZM1zmkUQ6AOBThDoBIEriK8f8zJvl4ci2mAwIgGBbmigEwQ6QeAK8v17XsZ6VhsWLaFlMgJ9INAJAp0gcCdZ2lkG447AVdBAJwh0gsAVyNfPvEyoJP+UCAIRSAPPjPAK+2RpaEPQ970pKaUizQyLIBCBVREaiMCqbUvGC15jmiZTrMOi/SEVjoQgEIFVERqIwMM1sFcueOuIjONYxDMspxyRHoEI3A2hgQisSjZ+krIOQdd1RbTfvbx/FhmGocjhRyQjEIFVyTQQgYdrYFI+K1mHRRsC7aw2Iqf8nJURiMCqZBqIwMMRlYvbOixND4YVBDqJNBCBVYk0cB+pceOElokIRCANPDORVxgAAMI/5xe0/02Q5N7reAAAAABJRU5ErkJggg=="/>
+</g>
+<g id="Item-28-splash_potion">
+<rect x="684" y="620" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="742" cy="633" r="5" fill="#253B58"/>
+<path d="M739 635l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="700" y="634" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABcklEQVR4nO2ZsWnEQBBFtwp34BquBOMiNtv0KnHgRGBQA+IEjrYDg+JzMC04c+5QzrUTjBhZK63fg5/dInh87QddCAAAAAAAALAhcn2eLdnymU0hCPSBQCcIdILAP5B1e3ossuY5zSII9IFAJwh0gsAVxNePeZm3y0MRbTAYkYBANzTQCQKdIHAF+f49L2M9qw2LltAyGYE+EOgEgU4QuJMs7SyDcUfgKmigEwQ6QeAK5OtnXiZUkn9KBIEIpIFnRniFfbI0tCHo+96UlFKRZoZFEIjAqggNRGDVtiXjBa8xTZMp1mHR/pAKR0IQiMCqCA1E4OEa2CsXvHVExnEs4hmWU45Ij0AE7obQQARWJRs/SVmHoOu6ItrvXt4/iwzDUOTwI5IRiMCqZBqIwMM1MCmflazDog2BdlYbkVN+zsoIRGBVMg1E4OGIysVtHZamB8MKAp1EGojAqkQauI/UuHFCy0QEIpAGnpnIKwwAAOGf8wtMoz/L2yUxcgAAAABJRU5ErkJggg=="/>
+</g>
+<g id="Item-29-splash_potion">
+<rect x="192" y="702" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="250" cy="715" r="5" fill="#253B58"/>
+<path d="M247 717l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="208" y="716" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABcklEQVR4nO2ZMWrEMBBFdYrcIGfYI4QcQrWqPUmKNIYU7g1rSKUbBFxvirlCuvQpnd6aYsw4lq28B79bYXh864M3BAAAAAAAANgQuT7Plmz5zKYQBPpAoBMEOkHgH8i6PT0WWfOcZhEE+kCgEwQ6QeAK4uvHvMzb5aGINhiMSECgGxroBIFOELiCfP+el7Ge1YZFS2iZjEAfCHSCQCcI3EmWdpbBuCNwFTTQCQKdIHAF8vUzLxMqyT8lgkAE0sAzI7zCPlka2hD0fW9KSqlIM8MiCERgVYQGIrBq25LxgteYpskU67Bof0iFIyEIRGBVhAYi8HAN7JUL3joi4zgW8QzLKUekRyACd0NoIAKrko2fpKxD0HVdEe13L++fRYZhKHL4EckIRGBVMg1E4OEamJTPStZh0YZAO6uNyCk/Z2UEIrAqmQYi8HBE5eK2DkvTg2EFgU4iDURgVSIN3Edq3DihZSICEUgDz0zkFQYAgPDP+QVptEhKBpJgqwAAAABJRU5ErkJggg=="/>
+</g>
+<g id="Item-30-splash_potion">
+<rect x="274" y="702" width="72" height="72" rx="11" fill="#171B25" stroke="#252B39" stroke-width="1"/>
+<image x="290" y="716" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABcklEQVR4nO2ZsWnEQBBFtwp34BquBOMiNtr4KnHgRGBQAYITONoODIrPwbTgzLlDOddOMGJkrbR+D352i+DxtR90IQAAAAAAAMCGyPV5tmTLZzaFINAHAp0g0AkC/0DW7emxyJrnNIsg0AcCnSDQCQJXEF8/5mXeLg9FtMFgRAIC3dBAJwh0gsAV5Pv3vIz1rDYsWkLLZAT6QKATBDpB4E6ytLMMxh2Bq6CBThDoBIErkK+feZlQSf4pEQQikAaeGeEV9snS0Iag73tTUkpFmhkWQSACqyI0EIFV25aMF7zGNE2mWIdF+0MqHAlBIAKrIjQQgYdrYK9c8NYRGcexiGdYTjkiPQIRuBtCAxFYlWz8JGUdgq7rimi/e3n/LDIMQ5HDj0hGIAKrkmkgAg/XwKR8VrIOizYE2lltRE75OSsjEIFVyTQQgYcjKhe3dViaHgwrCHQSaSACqxJp4D5S48YJLRMRiEAaeGYirzAAAIR/zi8a8j0ob+BdVwAAAABJRU5ErkJggg=="/>
+</g>
+<g id="Item-31-splash_potion">
+<rect x="356" y="702" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="414" cy="715" r="5" fill="#253B58"/>
+<path d="M411 717l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="372" y="716" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABcklEQVR4nO2ZsWnEQBBFtwp34BquBOMiNtr4KnHgRGBQAYITONoODIrPwbTgzLlDOddOMGJkrbR+D352i+DxtR90IQAAAAAAAMCGyPV5tmTLZzaFINAHAp0g0AkC/0DW7emxyJrnNIsg0AcCnSDQCQJXEF8/5mXeLg9FtMFgRAIC3dBAJwh0gsAV5Pv3vIz1rDYsWkLLZAT6QKATBDpB4E6ytLMMxh2Bq6CBThDoBIErkK+feZlQSf4pEQQikAaeGeEV9snS0Iag73tTUkpFmhkWQSACqyI0EIFV25aMF7zGNE2mWIdF+0MqHAlBIAKrIjQQgYdrYK9c8NYRGcexiGdYTjkiPQIRuBtCAxFYlWz8JGUdgq7rimi/e3n/LDIMQ5HDj0hGIAKrkmkgAg/XwKR8VrIOizYE2lltRE75OSsjEIFVyTQQgYcjKhe3dViaHgwrCHQSaSACqxJp4D5S48YJLRMRiEAaeGYirzAAAIR/zi8a8j0ob+BdVwAAAABJRU5ErkJggg=="/>
+</g>
+<g id="Item-32-splash_potion">
+<rect x="438" y="702" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="496" cy="715" r="5" fill="#253B58"/>
+<path d="M493 717l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="454" y="716" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABcklEQVR4nO2ZIW7EMBBFfYreoGfYI1Q9hJHxnqSgJFJDI4UsKDIN6gW2YK5QVl6Y8njARJPGifue9NlakZ5+/KVsCAAAAAAAALAhcn2eLdnymU0hCPSBQCcIdILAP5B1e3ossuY5zSII9IFAJwh0gsAVxNePeZm3y0MRbTAYkYBANzTQCQKdIHAF+f49L2M9qw2LltAyGYE+EOgEgU4QuJMs7SyDcUfgKmigEwQ6QeAK5OtnXiZUkn9KBIEIpIFnRniFfbI0tCHo+96UlFKRZoZFEIjAqggNRGDVtiXjBa8xTZMp1mHR/pAKR0IQiMCqCA1E4OEa2CsXvHVExnEs4hmWU45Ij0AE7obQQARWJRs/SVmHoOu6ItrvXt4/iwzDUOTwI5IRiMCqZBqIwMM1MCmflazDog2BdlYbkVN+zsoIRGBVMg1E4OGIysVtHZamB8MKAp1EGojAqkQauI/UuHFCy0QEIpAGnpnIKwwAAOGf8wumox2E88BHCwAAAABJRU5ErkJggg=="/>
+</g>
+<g id="Item-33-arrow">
+<rect x="520" y="702" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="578" cy="715" r="5" fill="#253B58"/>
+<path d="M575 717l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="536" y="716" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABEklEQVR4nO3ZsW3DMBRFUfbZIa2zBRvtklm0gEbSDCq5idNbDGDlhRYMnQP8zgKMiy8ThEsBAABgsGVZ7o/TM03TbkZ/t7cgYEjAkIAhAQ+E2bbtqek9e7lDZBEwI2BIwJCAod6P/vx9203vELncgdEjYEjAkIAhAUO9A+Pr82M3bh2/EDAkYEjAkIADYvWedesoAsZsYEjAkIAvikURMGYDQwKGBDxArJCAIQFDAoYEPECs0OyKJuCpZhsooG17F7PXVcBTzTZQwCFaa/fHWdd1N/7DEHCMZgMFPFWzgf8fq3U+V2vdTbkaAUMChgQMCRjqHQTNgSHgy9jAkIAhAQeobhgCnqraQAFPVW0gAJQ/+wEraJ0QBf4nfAAAAABJRU5ErkJggg=="/>
+<rect x="563" y="754" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="575" y="766" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">32</text>
+</g>
+<g id="Item-34-spectral_arrow">
+<rect x="602" y="702" width="72" height="72" rx="11" fill="#1B2230" stroke="#2B374D" stroke-width="1"/>
+<circle cx="660" cy="715" r="5" fill="#253B58"/>
+<path d="M657 717l3 3 6-7" fill="none" stroke="#80A5D7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<image x="618" y="716" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABBElEQVR4nO3bwWnDQBCG0b2kFl/TQcryQS24oVShu5pZ360xZPOjrILegz0azMfgQZLVGgAAAAfbvj/766ksXx+7c/R3+xcEDAkYEjAk4FCY+49O9dnLLZFNwIyAIQFDAoaqH/31cdudaolcbmFUBAwJGBIwJGCoWhhVVFcdbwgYEjAkYEjAAckicNXRBIyZwJCAIQEHuP0UEjAkYEjAkIADxAoJGBIwJGBIwAGeTYQ2fykTcKrNBAp4ugc+jZqAodUECjjVagJr3TsXmS6ggFN1Eyjg6aatew9DwEOYwJCAIQFD1e2nbmEI+GdMYEjAkIAHWDzXEHCqxQQKONViAgGg/doT+OI04Ylr6IMAAAAASUVORK5CYII="/>
+<rect x="645" y="754" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="657" y="766" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#D8E5FF" text-anchor="middle">64</text>
+</g>
+<g id="Item-35-tipped_arrow_base">
+<rect x="684" y="702" width="72" height="72" rx="11" fill="#171B25" stroke="#252B39" stroke-width="1"/>
+<image x="700" y="716" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAAA2klEQVR4nO3asQ2DMBRFUffZIW2yhcfJLF6MObwJ6SGN80IsxDnS7xBCVx8hBKUAAAAAAABwau31WLcz+5pOpQmYETAkYEjAMNbzftvNyDkvpQmYETAkYEjAAWKFBAwJGBIwJOAAsUIChgQMCRgScIBYIQFDAoYEDAk4QKxQ8w1DwKmaDRTQtp1Fc7sKOFWzgQIeove+bmdZlt34S0rAY3QbKOBU3Qb+Plb/cFytdTflagQMCRgSMCRg6NODoHtgCPg3NjAkYEjAA1RvGAJOVW2ggFNVGwgA5WtvY40QZHGiJNcAAAAASUVORK5CYII="/>
+<rect x="727" y="754" width="24" height="16" rx="5" fill="#0E1420" stroke="none" stroke-width="1"/>
+<text x="739" y="766" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" fill="#67758D" text-anchor="middle">64</text>
+</g>
+<text x="192" y="802" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" fill="#707F99" text-anchor="start">Синие отметки — предметы для сбора</text>
+</g>
+<path d="M790 258V788" stroke="#262D3D"/>
+<g id="Selected-item-settings">
+<rect x="824" y="254" width="64" height="64" rx="14" fill="#1A2233" stroke="#2E3D59" stroke-width="1"/>
+<image x="832" y="262" width="48" height="48" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAsSAAALEgHS3X78AAABPklEQVR4nO3ZMW6DQBBGYa5AtWUotnBDkcItLlEKt+m4QA7g6xMpZXYTYbF4wf6eNK139DQzv4SbBgAAAAAAAHgN3k+n+XfFty6pWv3lesn1XKu/hkACZxP4D1b42QXGTIO3r1tSjwiWpb2Etk2qdC/Fm44EErgJ0QQSGPZ2A6fPKalaN/D6cU1q9yEyEUjgw4gmkMBwhBs4Dpek1hzz3Lu5N54mREYCCdyEaAIJDHu7gdfM4S59zGu9W5xIIIHBBHZWOLiBnRARIhWIUpjAIIW7Y6TwmnUdd/Q1pnQvBA4EziawtcKzG7hhYJz7PqnSIZJ7o1qwEHgh8GwC/8YK9y94A3OPjCsCY02DS3+vdM8EDgT+YAJbK+wG3hsiS9cm7OiP6zU9Fw8RAlsCgwm8Dyt8VIEAAAAAAABAs0u+AceiUwHmWxssAAAAAElFTkSuQmCC"/>
+<text x="906" y="278" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="19" font-weight="600" fill="#F3F6FF" text-anchor="start">Незеритовые ботинки</text>
+<text x="906" y="303" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#7F8DA7" text-anchor="start">В инвентаре</text>
+<text x="1003" y="303" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#C6D5F4" text-anchor="start">0 / 1</text>
+<path d="M824 342H1248" stroke="#252936"/>
+<text x="824" y="381" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="500" fill="#DCE5F8" text-anchor="start">Собирать предмет</text>
+<rect x="1212" y="365" width="36" height="20" rx="10" fill="#2468FF" stroke="none" stroke-width="1"/>
+<circle cx="1238" cy="375" r="6" fill="#FFFFFF"/>
+<text x="824" y="432" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="500" fill="#DCE5F8" text-anchor="start">Количество</text>
+<rect x="1120" y="411" width="128" height="32" rx="8" fill="#171D2B" stroke="#2A3244" stroke-width="1"/>
+<text x="1135" y="432" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="500" fill="#8090AF" text-anchor="middle">−</text>
+<text x="1184" y="432" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#ECF1FF" text-anchor="middle">1</text>
+<text x="1233" y="432" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="500" fill="#7CA6FF" text-anchor="middle">+</text>
+<path d="M824 465H1248" stroke="#252936"/>
+<text x="824" y="494" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" fill="#F0F4FF" text-anchor="start">Зачарования</text>
+<text x="1248" y="494" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" fill="#6F7E99" text-anchor="end">Мин. уровень</text>
+<rect x="824" y="510" width="424" height="44" rx="9" fill="#191F2D" stroke="none" stroke-width="1"/>
+<text x="840" y="537" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" fill="#BFCBE1" text-anchor="start">Защита</text>
+<rect x="1098" y="516" width="84" height="32" rx="8" fill="#171D2B" stroke="#2A3244" stroke-width="1"/>
+<text x="1113" y="537" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="500" fill="#8090AF" text-anchor="middle">−</text>
+<text x="1140" y="537" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#ECF1FF" text-anchor="middle">V</text>
+<text x="1167" y="537" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="500" fill="#7CA6FF" text-anchor="middle">+</text>
+<rect x="1196" y="522" width="36" height="20" rx="10" fill="#2468FF" stroke="none" stroke-width="1"/>
+<circle cx="1222" cy="532" r="6" fill="#FFFFFF"/>
+<rect x="824" y="562" width="424" height="44" rx="9" fill="#151B28" stroke="none" stroke-width="1"/>
+<text x="840" y="589" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" fill="#BFCBE1" text-anchor="start">Прочность</text>
+<rect x="1098" y="568" width="84" height="32" rx="8" fill="#171D2B" stroke="#2A3244" stroke-width="1"/>
+<text x="1113" y="589" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="500" fill="#8090AF" text-anchor="middle">−</text>
+<text x="1140" y="589" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#ECF1FF" text-anchor="middle">V</text>
+<text x="1167" y="589" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="500" fill="#7CA6FF" text-anchor="middle">+</text>
+<rect x="1196" y="574" width="36" height="20" rx="10" fill="#2468FF" stroke="none" stroke-width="1"/>
+<circle cx="1222" cy="584" r="6" fill="#FFFFFF"/>
+<rect x="824" y="614" width="424" height="44" rx="9" fill="#191F2D" stroke="none" stroke-width="1"/>
+<text x="840" y="641" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" fill="#BFCBE1" text-anchor="start">Починка</text>
+<rect x="1196" y="626" width="36" height="20" rx="10" fill="#2468FF" stroke="none" stroke-width="1"/>
+<circle cx="1222" cy="636" r="6" fill="#FFFFFF"/>
+<rect x="824" y="666" width="424" height="44" rx="9" fill="#151B28" stroke="none" stroke-width="1"/>
+<text x="840" y="693" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" fill="#BFCBE1" text-anchor="start">Подводная ходьба</text>
+<rect x="1098" y="672" width="84" height="32" rx="8" fill="#171D2B" stroke="#2A3244" stroke-width="1"/>
+<text x="1113" y="693" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="500" fill="#8090AF" text-anchor="middle">−</text>
+<text x="1140" y="693" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#ECF1FF" text-anchor="middle">III</text>
+<text x="1167" y="693" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="500" fill="#7CA6FF" text-anchor="middle">+</text>
+<rect x="1196" y="678" width="36" height="20" rx="10" fill="#2468FF" stroke="none" stroke-width="1"/>
+<circle cx="1222" cy="688" r="6" fill="#FFFFFF"/>
+<rect x="824" y="735" width="424" height="52" rx="10" fill="#15223A" stroke="#253958" stroke-width="1"/>
+<circle cx="845" cy="761" r="7" fill="#243F6C"/>
+<text x="845" y="765" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#9EBEFF" text-anchor="middle">i</text>
+<text x="861" y="758" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#A9BFEB" text-anchor="start">Купит только подходящие предметы</text>
+<text x="861" y="775" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" fill="#7185A8" text-anchor="start">Количество и зачарования будут проверены</text>
+</g>
+<g id="Footer">
+<path d="M192 820H1248" stroke="#252936"/>
+<circle cx="198" cy="850" r="3" fill="#5EC99D"/>
+<text x="210" y="854" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" fill="#CAD6ED" text-anchor="start">Готов к запуску</text>
+<text x="210" y="873" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" fill="#6C7D9C" text-anchor="start">Выбрано 26 предметов для сбора</text>
+<rect x="898" y="836" width="96" height="36" rx="9" fill="#1A2232" stroke="#2B374D" stroke-width="1"/>
+<text x="946" y="859" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" fill="#B3C1DC" text-anchor="middle">Назад</text>
+<rect x="1010" y="836" width="238" height="36" rx="9" fill="url(#blue)" stroke="#4F8BFF" stroke-width="1"/>
+<text x="1120" y="859" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">Начать сбор</text>
+<path d="m1220 849 6 5-6 5" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="160" y="933" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#53627E" text-anchor="start">Тёмные поверхности · Синий акцент · Inter · Сетка 8 px</text>
+<text x="1280" y="933" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#53627E" text-anchor="end">RECOIN</text>
+</svg>

@@ -15,8 +15,9 @@ import ru.recoin.common.util.render.Render3DUtil;
 import ru.recoin.implement.events.render.DrawEvent;
 import ru.recoin.implement.events.render.WorldRenderEvent;
 import net.minecraft.client.util.math.MatrixStack;
-import ru.recoin.api.system.font.Fonts;
-import ru.recoin.common.util.other.StringUtil;
+import ru.recoin.implement.features.draggables.HudStyle;
+import ru.recoin.implement.features.draggables.HudKit;
+
 import ru.recoin.implement.screens.menu.MenuDescriptionLocalizer;
 
 import java.util.ArrayDeque;
@@ -129,36 +130,31 @@ public final class PitBikeEffects {
         }
     }
 
-    public void drawDashboard(DrawEvent event, PitBikeEntity bike, boolean manual, String downBind, String upBind) {
+    public void drawDashboard(DrawEvent event, PitBikeEntity bike, boolean manual, String downBind, String upBind, String garageBind) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.options.hudHidden || client.currentScreen != null) return;
         DrawContext draw = event.getDrawContext();
-        int x = client.getWindow().getScaledWidth() / 2 - 110;
-        int y = client.getWindow().getScaledHeight() - 130;
-        draw.fill(x, y, x + 220, y + 75, 0xD9161B22);
-        draw.fill(x, y, x + 220, y + 2, 0xFFF04B26);
-        String speed = Integer.toString((int) Math.round(displayedSpeed));
-        boolean russian = MenuDescriptionLocalizer.isRussian();
-        Fonts.getSize(10, Fonts.Type.INTER_SEMI).drawString(hudMatrices, "PITBIKE", x + 10, y + 10, 0xFFB9C2CF);
-        Fonts.getSize(32, Fonts.Type.INTER_SEMI).drawString(hudMatrices, speed, x + 10, y + 30, 0xFFFFFFFF);
-        Fonts.getSize(11, Fonts.Type.INTER_SEMI).drawString(hudMatrices,
-                russian ? "км/ч" : "km/h", x + 64, y + 37, 0xFF8F9BAB);
-        int rpm = Math.round(bike.getEngineRpm() / 100) * 100;
-        Fonts.getSize(12, Fonts.Type.INTER_SEMI).drawString(hudMatrices, rpm + " RPM", x + 100, y + 32, 0xFFB9C2CF);
-        String gear = manual ? bike.getGear() == 0 ? "N" : Integer.toString(bike.getGear()) : "AUTO";
-        Fonts.getSize(9, Fonts.Type.INTER_SEMI).drawString(hudMatrices,
-                russian ? "ПЕРЕДАЧА" : "GEAR", x + 170, y + 10, 0xFF8F9BAB);
-        Fonts.getSize(manual ? 28 : 14, Fonts.Type.INTER_SEMI).drawString(hudMatrices,
-                gear, x + 175, y + 31, bike.getGear() == 0 && manual ? 0xFF70CF9D : 0xFFFFFFFF);
-        int filled = MathHelper.clamp(Math.round(bike.getEngineRpm() / 9500 * 20), 0, 20);
-        for (int i = 0; i < 20; i++) {
-            int color = i >= filled ? 0xFF303844 : i < 13 ? 0xFF70CF9D : i < 17 ? 0xFFF1C75B : 0xFFEF6653;
-            draw.fill(x + 10 + i * 10, y + 49, x + 18 + i * 10, y + 55, color);
-        }
-        String hint = manual ? downBind + " - / " + upBind + " +     N  1  2  3  4"
-                : russian ? "АВТОМАТИЧЕСКИЙ ПРИВОД" : "AUTOMATIC DRIVE";
-        Fonts.getSize(10, Fonts.Type.INTER_SEMI).drawString(hudMatrices,
-                StringUtil.ellipsize(hint, 200, 10), x + 10, y + 66, 0xFF8F9BAB);
+        float x = client.getWindow().getScaledWidth() / 2f - 104;
+        float y = client.getWindow().getScaledHeight() - 128;
+        var m = hudMatrices;
+        boolean ru = MenuDescriptionLocalizer.isRussian();
+        int accent = HudStyle.accent();
+        HudKit.panel(m, x, y, 208, 73);
+        HudKit.iconCenter(draw, HudKit.LOGO, x+13, y+11, 9, accent);
+        HudStyle.text(m,HudStyle.label(),bike.model().title,x+24,y+4,14,HudStyle.TEXT);
+        HudKit.textRight(m,HudKit.font(10),10,Math.round(bike.getEngineRpm()/100)*100+" RPM",x+198,y+8,HudStyle.MUTED);
+        HudKit.rect(m,x+9,y+20,190,.6f,.3f,HudStyle.BORDER);
+        String speed = Integer.toString((int)Math.round(displayedSpeed));
+        float w = HudStyle.text(m,HudKit.font(28),speed,x+9,y+23,24,HudStyle.TEXT);
+        HudStyle.text(m,HudStyle.small(11),ru ? "км/ч" : "km/h",x+13+w,y+30,14,HudStyle.MUTED);
+        HudKit.rect(m,x+163,y+25,35,20,5,HudStyle.accent(.18f));
+        String gear = !manual ? "AUTO" : bike.getGear() == 0 ? "N" : Integer.toString(bike.getGear());
+        HudKit.textCenter(m,HudKit.font(manual ? 17 : 11),manual ? 17 : 11,gear,x+180.5f,y+(manual ? 30 : 32),accent);
+        HudKit.bar(m,x+10,y+49,188,3,bike.getEngineRpm()/9500f,HudStyle.BORDER,
+                accent);
+        String hint = manual ? downBind+" −    "+upBind+" +" : ru ? "Автомат" : "Automatic";
+        HudStyle.text(m,HudStyle.small(10),hint,x+10,y+55,13,HudStyle.MUTED);
+        HudKit.textRight(m,HudKit.font(10),10,garageBind+(ru ? "   Гараж" : "   Garage"),x+198,y+58,HudStyle.TEXT);
     }
 
     private record Track(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int born) {}

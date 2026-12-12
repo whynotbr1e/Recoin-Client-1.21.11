@@ -1,6 +1,10 @@
 package ru.recoin.implement.features.modules.movement.pitbike;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityDimensions;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.data.DataTracker;
@@ -13,8 +17,23 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 
 public final class PitBikeEntity extends BoatEntity {
+    private static final TrackedData<Integer> MODEL = DataTracker.registerData(PitBikeEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Boolean> WHEELIE = DataTracker.registerData(PitBikeEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Integer> GEAR = DataTracker.registerData(PitBikeEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final TrackedData<Boolean> DOORS = DataTracker.registerData(PitBikeEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final TrackedData<Boolean> HOOD = DataTracker.registerData(PitBikeEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final TrackedData<Boolean> BOUNCE = DataTracker.registerData(PitBikeEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private boolean networkVehicle;
+
+    public void markNetworkVehicle() { networkVehicle = true; }
+
+    @Override
+    public boolean shouldSave() { return !networkVehicle && super.shouldSave(); }
+
+    private float doorTravel, lastDoorTravel, bounceBlend, lastBounceBlend;
+
+    public enum CarAction { DOORS, HOOD, BOUNCE }
+
     private static final float[] GEAR_LIMITS = {0.0F, 0.34F, 0.55F, 0.77F, 1.0F};
     private static final double REVERSE_SPEED = 0.14D;
     private static final double MANEUVER_SPEED = 0.065D;
@@ -42,8 +61,131 @@ public final class PitBikeEntity extends BoatEntity {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
+        builder.add(MODEL, 0);
         builder.add(WHEELIE, false);
         builder.add(GEAR, 1);
+        builder.add(DOORS, false);
+        builder.add(HOOD, false);
+        builder.add(BOUNCE, false);
+    }
+
+    public BikeModel model() { return BikeModel.byId(dataTracker.get(MODEL)); }
+    public void setModel(BikeModel model) { dataTracker.set(MODEL, model.ordinal()); }
+
+    @Override
+    public EntityDimensions getDimensions(EntityPose pose) {
+        if (dataTracker != null && model().car()) {
+            return EntityDimensions.fixed(model().width * 2, model().roof);
+        }
+        return super.getDimensions(pose);
+    }
+
+    @Override
+    public void onTrackedDataSet(TrackedData<?> data) {
+        super.onTrackedDataSet(data);
+        if (data == MODEL) calculateDimensions();
+    }
+
+    public boolean onHood() { return dataTracker.get(HOOD); }
+
+    private boolean replica;
+
+    public int visualFlags() {
+        return (hasPassengers() ? 1 : 0) | (dataTracker.get(DOORS) ? 2 : 0)
+                | (dataTracker.get(BOUNCE) ? 4 : 0) | (onHood() ? 8 : 0);
+    }
+
+    public void showReplica(int flags, Vec3d position, float yaw) {
+        replica = true;
+        noClip = true;
+        dataTracker.set(DOORS, (flags & 2) != 0);
+        dataTracker.set(BOUNCE, (flags & 4) != 0);
+        dataTracker.set(HOOD, (flags & 8) != 0);
+        setOnGround(true);
+        if (age == 0 || squaredDistanceTo(position) > 16) {
+            refreshPositionAndAngles(position, yaw, 0);
+        } else {
+            double distance = Math.hypot(getX() - position.x, getZ() - position.z);
+            previousWheelPhase = wheelPhase;
+            wheelPhase += (float)(distance / model().radius);
+            setPosition(position);
+            setYaw(getYaw() + MathHelper.wrapDegrees(yaw - getYaw()));
+        }
+    }
+
+    @Override public boolean canHit() { return !replica && super.canHit(); }
+    @Override public boolean isPushable() { return !replica && super.isPushable(); }
+    @Override public boolean isCollidable(Entity other) { return !replica && super.isCollidable(other); }
+    @Override public boolean isAttackable() { return !replica && super.isAttackable(); }
+
+    public void useCarAction(PlayerEntity player, CarAction action) {
+        if (!model().car() || player.squaredDistanceTo(this) > 25
+                || (hasPassengers() && getFirstPassenger() != player)) return;
+        boolean stopped = Math.abs(driveSpeed) < .04 && getVelocity().horizontalLength() < .06
+                && Math.hypot(getX() - lastX, getZ() - lastZ) < .08;
+        switch (action) {
+            case DOORS -> {
+                if (stopped) dataTracker.set(DOORS, !dataTracker.get(DOORS));
+            }
+            case HOOD -> {
+                if (!stopped) return;
+                if (player.getVehicle() == this || (!player.hasVehicle() && player.startRiding(this, true, false))) {
+                    dataTracker.set(HOOD, !onHood());
+                }
+            }
+            case BOUNCE -> dataTracker.set(BOUNCE, !dataTracker.get(BOUNCE));
+        }
+    }
+
+    public float doorProgress(float delta) {
+        float t = MathHelper.lerp(delta, lastDoorTravel, doorTravel);
+        return t * t * (3 - 2 * t);
+    }
+
+    public float suspensionDance(float delta) {
+        return MathHelper.sin((age + delta) * .47F) * MathHelper.lerp(delta, lastBounceBlend, bounceBlend);
+    }
+
+    @Override
+    protected Vec3d getPassengerAttachmentPos(Entity passenger, EntityDimensions dimensions, float scale) {
+        BikeModel spec = model();
+        if (!spec.car()) return super.getPassengerAttachmentPos(passenger, dimensions, scale);
+        Vec3d seat = onHood()
+                ? new Vec3d(0, spec.hood + .02, spec.length - .50)
+                : new Vec3d(.41, (spec.suv() ? .69 : .29) - suspension, -.19);
+        return seat.rotateY((float) Math.toRadians(-getYaw()));
+    }
+
+    private void updateCarAnimation() {
+        boolean authority = !replica && (!getEntityWorld().isClient() || getId() < 0);
+        if (authority && !hasPassengers()) dataTracker.set(HOOD, false);
+        if (authority && Math.abs(driveSpeed) > .07) dataTracker.set(DOORS, false);
+        lastDoorTravel = doorTravel;
+        doorTravel = MathHelper.clamp(doorTravel + (dataTracker.get(DOORS) ? .093F : -.093F), 0, 1);
+        lastBounceBlend = bounceBlend;
+        boolean dancing = dataTracker.get(BOUNCE) && isOnGround() && getVelocity().horizontalLength() < .28;
+        bounceBlend += ((dancing ? 1 : 0) - bounceBlend) * .21F;
+    }
+
+    @Override
+    protected void writeCustomData(net.minecraft.storage.WriteView view) {
+        super.writeCustomData(view);
+        view.putInt("BikeModel", model().ordinal());
+    }
+
+    @Override
+    protected void readCustomData(net.minecraft.storage.ReadView view) {
+        super.readCustomData(view);
+        setModel(BikeModel.byId(view.getInt("BikeModel", 0)));
+    }
+
+    @Override
+    public net.minecraft.util.ActionResult interact(net.minecraft.entity.player.PlayerEntity player, net.minecraft.util.Hand hand) {
+        if (replica) return net.minecraft.util.ActionResult.PASS;
+        if (getEntityWorld().isClient() && getId() < 0 && !hasPassengers() && !player.hasVehicle()
+                && !player.isSneaking() && player.startRiding(this, true, false))
+            return net.minecraft.util.ActionResult.SUCCESS;
+        return super.interact(player, hand);
     }
 
     public void setDriveSettings(float speed, float acceleration) {
@@ -99,6 +241,10 @@ public final class PitBikeEntity extends BoatEntity {
 
     @Override
     public void tick() {
+        if (replica) {
+            if (model().car()) updateCarAnimation();
+            return;
+        }
         previousWheelieAngle = wheelieAngle;
         previousSteeringAngle = steeringAngle;
         previousLeanAngle = leanAngle;
@@ -108,21 +254,27 @@ public final class PitBikeEntity extends BoatEntity {
         double previousX = getX(), previousZ = getZ();
         if (shiftTicks > 0) shiftTicks--;
         int gear = getGear();
-        double gearLimit = manualTransmission ? topSpeed * GEAR_LIMITS[gear] : topSpeed;
+        BikeModel spec = model();
+        if (spec.car()) updateCarAnimation();
+        double gearLimit = topSpeed * spec.speed * (manualTransmission ? GEAR_LIMITS[gear] : 1);
+        double previousSpeed = Math.abs(driveSpeed);
         double torque = manualTransmission ? 1.5D - gear * 0.2D : 1.0D;
         boolean driving = isLogicalSideForUpdatingMovement() && !isTouchingWater();
         if (driving) {
             Entity rider = getFirstPassenger();
-            if (rider == null) {
+            if (rider == null || onHood()) {
                 throttleForward = throttleBack = steerLeft = steerRight = false;
             }
             int steering = (steerRight ? 1 : 0) - (steerLeft ? 1 : 0);
-            if (rider == null) driveSpeed *= 0.78D;
-            else if (isOnGround()) updateGroundSpeed(gearLimit, torque, steering);
+            if (rider == null || onHood()) driveSpeed *= 0.78D;
+            else if (isOnGround()) updateGroundSpeed(gearLimit, torque * spec.torque, steering);
             else driveSpeed *= 0.998D;
             if (Math.abs(driveSpeed) < 0.002D) driveSpeed = 0.0D;
-            float turnRate = (float) Math.min(Math.abs(driveSpeed) * 12.0D, 3.5D);
-            if (isOnGround()) turnRate = Math.max(turnRate, 1.25F);
+            // Limit steering lock at speed, and reduce tyre authority on ice.
+            float slip = getEntityWorld().getBlockState(getVelocityAffectingPos()).getBlock().getSlipperiness();
+            float traction = MathHelper.clamp((1.05F - slip) / .45F, .22F, 1F);
+            float turnRate = (float) (Math.min(Math.abs(driveSpeed) * 18, 5.6) / (1 + Math.abs(driveSpeed) * .95)) * traction;
+            if (!spec.car() && isOnGround()) turnRate = Math.max(turnRate, 1.25F);
             float turn = steering * turnRate
                     * (driveSpeed < 0.0D ? -1.0F : 1.0F) * (wheelieAngle > 10.0F ? 0.45F : 1.0F)
                     * (isOnGround() ? 1.0F : 0.12F);
@@ -131,16 +283,17 @@ public final class PitBikeEntity extends BoatEntity {
                 rider.setYaw(rider.getYaw() + turn);
                 rider.setHeadYaw(rider.getHeadYaw() + turn);
             }
-            steeringAngle += (steering * 25.0F - steeringAngle) * 0.3F;
-            leanAngle += (-steering * (float) Math.min(Math.abs(driveSpeed) * 22.0D, 14.0D) - leanAngle) * 0.2F;
+            steeringAngle += (steering * (25.0F - (float) Math.min(17, 19 * Math.abs(driveSpeed))) - steeringAngle) * 0.3F;
+            leanAngle += (-steering * (float) Math.min(Math.abs(driveSpeed) * 32.0D * traction, 22.0D) - leanAngle) * 0.2F;
         }
-        float desiredWheelie = hasPassengers() && dataTracker.get(WHEELIE) && isOnGround()
+        float desiredWheelie = !spec.car() && hasPassengers() && dataTracker.get(WHEELIE) && isOnGround()
                 && (driving ? driveSpeed > 0.10D : getVelocity().horizontalLength() > 0.10D) ? 38.0F : 0.0F;
         wheelieAngle += MathHelper.clamp(desiredWheelie - wheelieAngle, -5.0F, 3.0F);
         double speedRatio = Math.min(1.2D, Math.abs(driveSpeed) / Math.max(0.05D, gearLimit));
         float desiredRpm = hasPassengers() ? Math.min(9500.0F, 1500.0F + (float) speedRatio * 5800.0F
                 + (throttleForward ? 1200.0F : 0.0F) + (!isOnGround() && throttleForward ? 900.0F : 0.0F)) : 0.0F;
         if (manualTransmission && gear == 0) desiredRpm = hasPassengers() ? throttleForward ? 6500.0F : 1500.0F : 0.0F;
+        if (shiftTicks > 0) desiredRpm *= .72F;
         engineRpm += (desiredRpm - engineRpm) * 0.15F;
         super.tick();
         if (isOnGround() && airborneVelocity < -0.12D) {
@@ -148,17 +301,25 @@ public final class PitBikeEntity extends BoatEntity {
             if (driving) driveSpeed *= Math.max(0.8D, 1.0D + airborneVelocity * 0.08D);
         }
         airborneVelocity = isOnGround() ? 0.0D : getVelocity().y;
-        suspensionVelocity = (suspensionVelocity - suspension * 0.35F) * 0.68F;
+        double accelerationDelta = Math.abs(driveSpeed) - previousSpeed;
+        if (isOnGround()) suspensionVelocity += (float) Math.max(0, -accelerationDelta) * .12F;
+        suspensionVelocity = (suspensionVelocity - suspension * .35F * spec.spring) * .68F;
         suspension = MathHelper.clamp(suspension + suspensionVelocity, -0.035F, 0.12F);
-        float desiredPitch = isOnGround() ? 0.0F : (float) MathHelper.clamp(getVelocity().y * 30.0D, -20.0D, 20.0D);
+        float desiredPitch = isOnGround() ? (float) MathHelper.clamp(accelerationDelta * 86, -4, 3) : (float) MathHelper.clamp(getVelocity().y * 30.0D, -20.0D, 20.0D);
         terrainPitch += (desiredPitch - terrainPitch) * 0.2F;
         if (driving && horizontalCollision) driveSpeed *= 0.25D;
         double traveled = Math.hypot(getX() - previousX, getZ() - previousZ);
-        if (traveled < 2.0D) wheelPhase += (float) (traveled / 0.34D) * (driveSpeed < 0.0D ? -1.0F : 1.0F);
+        if (traveled < 2.0D) wheelPhase += (float) (traveled / spec.radius) * (driveSpeed < 0.0D ? -1.0F : 1.0F);
         if (!hasPassengers() && !getEntityWorld().isClient()) setWheelieRequested(false);
     }
 
     private void updateGroundSpeed(double gearLimit, double torque, int steering) {
+        boolean sand = model().car() && getEntityWorld().getBlockState(getVelocityAffectingPos()).isIn(BlockTags.SAND);
+        if (sand) {
+            boolean rocking = dataTracker.get(BOUNCE) && Math.abs(driveSpeed) < .28;
+            torque *= rocking ? 1.12 : .56;
+            gearLimit *= rocking ? .83 : .64;
+        }
         if ((throttleBack && driveSpeed > 0.0D) || (throttleForward && driveSpeed < 0.0D)) {
             driveSpeed -= Math.copySign(Math.min(Math.abs(driveSpeed), BRAKE_DECELERATION), driveSpeed);
         } else if (throttleBack && !throttleForward) {
@@ -169,11 +330,13 @@ public final class PitBikeEntity extends BoatEntity {
             } else {
                 driveSpeed = Math.min(gearLimit, driveSpeed + acceleration * torque * (1.0D - 0.55D * driveSpeed / gearLimit));
             }
-        } else if (!throttleForward && !throttleBack && steering != 0 && gearLimit > 0.0D
+        } else if (!model().car() && !throttleForward && !throttleBack && steering != 0 && gearLimit > 0.0D
                 && shiftTicks == 0 && driveSpeed >= 0.0D && driveSpeed < MANEUVER_SPEED) {
             driveSpeed = Math.min(Math.min(gearLimit, MANEUVER_SPEED), driveSpeed + acceleration * MANEUVER_ACCELERATION_SCALE);
         } else {
-            driveSpeed *= 0.97D;
+            double drag = .002 + .016 * driveSpeed * driveSpeed;
+            if (manualTransmission && getGear() != 0) drag += .0025 * (5 - getGear());
+            driveSpeed -= Math.copySign(Math.min(Math.abs(driveSpeed), drag), driveSpeed);
         }
     }
 
@@ -184,7 +347,8 @@ public final class PitBikeEntity extends BoatEntity {
         if (type == MovementType.SELF && isLogicalSideForUpdatingMovement() && !isTouchingWater()) {
             double yaw = Math.toRadians(getYaw());
             float slipperiness = getEntityWorld().getBlockState(getVelocityAffectingPos()).getBlock().getSlipperiness();
-            double grip = grounded ? MathHelper.clamp(0.27D / slipperiness, 0.15D, 0.6D) : 0.025D;
+            double grip = grounded ? MathHelper.clamp((1.05D - slipperiness) * (throttleBack ? .72 : 1.1), .06, .66) : .025;
+            if (grounded && !hasPassengers()) grip = .85;
             motionX += (-Math.sin(yaw) * driveSpeed - motionX) * grip;
             motionZ += (Math.cos(yaw) * driveSpeed - motionZ) * grip;
             movement = new Vec3d(motionX, movement.y, motionZ);

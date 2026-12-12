@@ -98,7 +98,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
-import java.nio.charset.StandardCharsets;
 
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ServerHelper extends Module {
@@ -169,19 +168,12 @@ public class ServerHelper extends Module {
     @NonFinal transient boolean trapPlastBusy;
     @NonFinal transient int trapPlastGeneration;
     @NonFinal transient int trapPlastStarted;
-    BindSetting autoDebuffBind = new BindSetting("AutoDebuff", "Снотворное, Божья аура и Зелье Ассасина")
-            .visible(() -> serverSelect.isSelected("FunTime"));
     BooleanSetting donationPotionsUnderSelf = new BooleanSetting("Кидать под себя донки",
             "Бросает выбранные донатные зелья под игрока")
             .setValue(false).visible(() -> serverSelect.isSelected("FunTime")
                     && donationThrowMode.isSelected("Бинды"));
     @NonFinal transient RotationConfig donationPotionRotation = new RotationConfig(new DonationPotionSmoothMode(), true, true);
 
-    private enum DebuffStage {
-        IDLE, SLEEPING, AURA, ASSASSIN
-    }
-    @NonFinal DebuffStage debuffStage = DebuffStage.IDLE;
-    @NonFinal int debuffTicks = 0;
     @NonFinal transient Slot autoShulkerSource;
     @NonFinal transient int autoShulkerHotbar = -1;
     @NonFinal transient ItemStack autoShulkerDisplaced;
@@ -244,7 +236,7 @@ public class ServerHelper extends Module {
         setup(funTimeWheel.getWheelBind(), funTimeWheel.getSavedLayout());
         keyBindings.forEach(bind -> setup(bind.setting));
         setup(autoLootSetting, consumablesSetting, autoPointSetting, autoShulkerSetting, autoRepairSetting,
-                trapAndPlastBind, autoDebuffBind, donationPotionsUnderSelf);
+                trapAndPlastBind, donationPotionsUnderSelf);
     }
 
     public ServerHelper() {
@@ -289,7 +281,6 @@ public class ServerHelper extends Module {
         finishAutoShulker();
         structures.clear();
         blockStateMap.clear();
-        resetAutoDebuff();
         pendingDonationPotionSlot = null;
         pendingDonationPotionAngle = null;
         pendingDonationPotionScheduled = false;
@@ -310,10 +301,6 @@ public class ServerHelper extends Module {
             }
             return;
         }
-        if (e.isKeyDown(autoDebuffBind.getKey()) && autoDebuffBind.isVisible()) {
-            useAutoDebuff();
-            return;
-        }
         if (e.isKeyDown(trapAndPlastBind.getKey()) && trapAndPlastBind.isVisible()) {
             useTrapAndPlast();
             return;
@@ -324,7 +311,7 @@ public class ServerHelper extends Module {
                 .forEach(bind -> {
                     if (bind.donationPotionName != null
                             && !(donationPotionsUnderSelf.isValue() && isDonationPotionUnderSelf(bind))) {
-                        if (funTimeWheel.getPotionUseHandler().use(stack -> matchesDonationPotion(bind.donationPotionName, stack))) {
+                        if (funTimeWheel.getPotionUseHandler().use(stack -> PotionTrackerUtil.matchesDonationPotion(bind.donationPotionName, stack))) {
                             return;
                         }
                     }
@@ -352,8 +339,7 @@ public class ServerHelper extends Module {
     }
 
     private boolean isAnyBindDown(KeyEvent e) {
-        return (e.isKeyDown(autoDebuffBind.getKey()) && autoDebuffBind.isVisible())
-                || (e.isKeyDown(trapAndPlastBind.getKey()) && trapAndPlastBind.isVisible())
+        return (e.isKeyDown(trapAndPlastBind.getKey()) && trapAndPlastBind.isVisible())
                 || keyBindings.stream().anyMatch(bind -> e.isKeyDown(bind.setting.getKey()) && bind.setting.isVisible());
     }
 
@@ -406,138 +392,6 @@ public class ServerHelper extends Module {
             ScreenWalkInventorySync.bundleUseFromHandRestore(slot, useAction);
         } else {
             ScreenWalkInventorySync.swapUseRestore(slot, useAction);
-        }
-    }
-
-    private void useAutoDebuff() {
-        if (mc.player == null || mc.interactionManager == null) return;
-        if (debuffStage != DebuffStage.IDLE) return;
-
-        Slot sleepingPotionSlot = findSleepingPotionSlot();
-        Slot auraSlot = findAuraSlot();
-        Slot assassinPotionSlot = findAssassinPotionSlot();
-
-        ItemCooldownManager cooldowns = mc.player.getItemCooldownManager();
-        boolean hasSleeping = sleepingPotionSlot != null && !cooldowns.isCoolingDown(sleepingPotionSlot.getStack());
-        boolean hasAura = auraSlot != null && !cooldowns.isCoolingDown(auraSlot.getStack());
-        boolean hasAssassin = assassinPotionSlot != null && !cooldowns.isCoolingDown(assassinPotionSlot.getStack());
-
-        if (!hasSleeping && !hasAura && !hasAssassin) {
-            boolean none = sleepingPotionSlot == null && auraSlot == null && assassinPotionSlot == null;
-            PlayerInventoryUtil.notifyUseFail(Items.SPLASH_POTION, "AutoDebuff",
-                    none ? "нет снотворного, ауры и зелья ассасина в инвентаре" : "все дебаффы в кулдауне");
-            return;
-        }
-
-        debuffTicks = 0;
-
-        if (hasSleeping) {
-            debuffStage = DebuffStage.SLEEPING;
-        } else if (hasAura) {
-            debuffStage = DebuffStage.AURA;
-        } else {
-            debuffStage = DebuffStage.ASSASSIN;
-        }
-        handleAutoDebuffTick();
-    }
-
-    private void handleAutoDebuffTick() {
-        if (mc.player == null || mc.interactionManager == null) {
-            resetAutoDebuff();
-            return;
-        }
-        if (PlayerInventoryComponent.isInventoryActionBusy()) return;
-
-        if (debuffTicks > 0) {
-            debuffTicks--;
-            return;
-        }
-
-        ItemCooldownManager cooldowns = mc.player.getItemCooldownManager();
-        int delay = 2;
-
-        switch (debuffStage) {
-            case SLEEPING -> {
-                Slot slot = findSleepingPotionSlot();
-                if (slot != null && !cooldowns.isCoolingDown(slot.getStack())) {
-                    useSlotPacketDirect(slot, 90.0F);
-                }
-                debuffStage = DebuffStage.AURA;
-                debuffTicks = delay;
-            }
-            case AURA -> {
-                Slot slot = findAuraSlot();
-                if (slot != null && !cooldowns.isCoolingDown(slot.getStack())) {
-                    useSlotPacketDirect(slot, null);
-                }
-                debuffStage = DebuffStage.ASSASSIN;
-                debuffTicks = delay;
-            }
-            case ASSASSIN -> {
-                Slot slot = findAssassinPotionSlot();
-                if (slot != null && !cooldowns.isCoolingDown(slot.getStack())) {
-                    useSlotPacketDirect(slot, 90.0F);
-                }
-                resetAutoDebuff();
-            }
-            case IDLE -> {}
-        }
-    }
-
-    private void resetAutoDebuff() {
-        debuffStage = DebuffStage.IDLE;
-        debuffTicks = 0;
-    }
-
-    private Slot findSleepingPotionSlot() {
-        return PlayerInventoryUtil.getSlot(Items.SPLASH_POTION, slot ->
-                slot.inventory instanceof net.minecraft.entity.player.PlayerInventory
-                        && matchesDonationPotion("\u0421\u043d\u043e\u0442\u0432\u043e\u0440\u043d\u043e\u0435", slot.getStack()));
-    }
-
-    private Slot findAuraSlot() {
-        return PlayerInventoryUtil.getSlot(Items.PHANTOM_MEMBRANE, slot ->
-                slot.inventory instanceof net.minecraft.entity.player.PlayerInventory);
-    }
-
-    private Slot findAssassinPotionSlot() {
-        return PlayerInventoryUtil.getSlot(Items.SPLASH_POTION, slot ->
-                slot.inventory instanceof net.minecraft.entity.player.PlayerInventory
-                        && matchesDonationPotion("\u0417\u0435\u043b\u044c\u0435 \u0410\u0441\u0441\u0430\u0441\u0438\u043d\u0430", slot.getStack()));
-    }
-
-    private void useSlotPacketDirect(Slot rawSlot, Float pitch) {
-        if (rawSlot == null || mc.player == null) return;
-        boolean offhand = rawSlot.inventory instanceof net.minecraft.entity.player.PlayerInventory && rawSlot.getIndex() == 40;
-        Hand hand = offhand ? Hand.OFF_HAND : Hand.MAIN_HAND;
-        Runnable useAction = () -> interactWithPitch(hand, pitch);
-        if (offhand) {
-            PlayerInventoryComponent.runInventoryAction(useAction);
-        } else if (PlayerInventoryUtil.isBundleBackedSlot(rawSlot)) {
-            ScreenWalkInventorySync.bundleUseFromHandRestore(rawSlot, useAction);
-        } else {
-            ScreenWalkInventorySync.swapUseRestore(rawSlot, useAction);
-        }
-    }
-
-    private void interactWithPitch(Hand hand, Float pitch) {
-        if (mc.player == null || mc.interactionManager == null) return;
-        float originalYaw = mc.player.getYaw();
-        float originalPitch = mc.player.getPitch();
-        if (pitch != null) {
-            RotationController.setForcedInteractAngle(new Angle(originalYaw, pitch));
-            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
-                    originalYaw, pitch, mc.player.isOnGround(), mc.player.horizontalCollision));
-        }
-        try {
-            PlayerIntersectionUtil.interactItem(hand);
-            mc.player.swingHand(hand);
-        } finally {
-            if (pitch != null) {
-                RotationController.setForcedInteractAngle(null);
-                mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
-                        originalYaw, originalPitch, mc.player.isOnGround(), mc.player.horizontalCollision));
-            }
         }
     }
 
@@ -692,10 +546,6 @@ public class ServerHelper extends Module {
 
         if (pendingDonationPotionSlot != null) {
             return;
-        }
-
-        if (debuffStage != DebuffStage.IDLE) {
-            handleAutoDebuffTick();
         }
 
         handleAutoRepair();
@@ -1440,7 +1290,7 @@ public class ServerHelper extends Module {
                 slot.inventory instanceof net.minecraft.entity.player.PlayerInventory
                         && (bind.item != Items.DRIED_KELP || isFunTimePlast(slot.getStack()))
                         && (bind.donationPotionName == null
-                        || matchesDonationPotion(bind.donationPotionName, slot.getStack())));
+                        || PotionTrackerUtil.matchesDonationPotion(bind.donationPotionName, slot.getStack())));
     }
 
     private Slot findFunTimePlastSlot() {
@@ -1451,28 +1301,6 @@ public class ServerHelper extends Module {
 
     private boolean isFunTimePlast(ItemStack stack) {
         return stack.isOf(Items.DRIED_KELP) && stack.getName().getString().contains("Пласт");
-    }
-
-    private boolean matchesDonationPotion(String expectedName, ItemStack stack) {
-        String display = stack.getName().getString().toLowerCase(Locale.ROOT);
-        String expected = expectedName.toLowerCase(Locale.ROOT);
-        String keyword = expected
-                .replace("\u0437\u0435\u043b\u044c\u0435 ", "")
-                .replace("\u0441\u0432\u044f\u0442\u0430\u044f ", "")
-                .replace("\u0445\u043b\u043e\u043f\u0443\u0448\u043a\u0430", "\u0445\u043b\u043e\u043f\u0443\u0448")
-                .replace("\u0441\u043d\u043e\u0442\u0432\u043e\u0440\u043d\u043e\u0435", "\u0441\u043d\u043e\u0442\u0432\u043e\u0440")
-                .replace("\u0430\u0441\u0441\u0430\u0441\u0438\u043d\u0430", "\u0430\u0441\u0441\u0430\u0441\u0438\u043d");
-        if (display.contains(keyword)) return true;
-
-        String resolved = PotionTrackerUtil.resolveDonationPotionNameStrict(stack);
-        if (expectedName.equals(resolved)) return true;
-        if (resolved == null) return false;
-        try {
-            String repaired = new String(resolved.getBytes("windows-1251"), StandardCharsets.UTF_8);
-            return expectedName.equals(repaired);
-        } catch (java.io.UnsupportedEncodingException ignored) {
-            return false;
-        }
     }
 
     public record KeyBind(Item item, BindSetting setting, float distance, String donationPotionName) {

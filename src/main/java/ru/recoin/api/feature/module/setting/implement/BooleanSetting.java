@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 @Accessors(chain = true)
 public class BooleanSetting extends Setting {
     private boolean value;
+    private Supplier<Boolean> lockedOff = () -> false;
     private int key = GLFW.GLFW_KEY_UNKNOWN;
     private int type = 1;
 
@@ -22,6 +23,23 @@ public class BooleanSetting extends Setting {
 
     public BooleanSetting visible(Supplier<Boolean> visible) {
         setVisible(visible);
+        return this;
+    }
+
+    public boolean isValue() {
+        return value && !isLockedOff();
+    }
+
+    public boolean getConfiguredValue() {
+        return value;
+    }
+
+    public boolean isLockedOff() {
+        return lockedOff.get();
+    }
+
+    public BooleanSetting lockedOffWhen(Supplier<Boolean> condition) {
+        lockedOff = condition;
         return this;
     }
 }

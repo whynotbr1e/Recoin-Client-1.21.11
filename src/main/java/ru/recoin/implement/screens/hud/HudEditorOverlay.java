@@ -51,7 +51,6 @@ public final class HudEditorOverlay implements QuickImports {
     private static long openedAt;
     private static long lastGridFrame;
     private static float gridStrength;
-    private static GridDent lastDent;
     private static float editorAlpha;
     private static float hintAlpha;
     private static AbstractDraggable lastHovered;
@@ -75,7 +74,6 @@ public final class HudEditorOverlay implements QuickImports {
             openedAt = now;
             lastGridFrame = now;
             gridStrength = 0.0F;
-            lastDent = null;
         }
         float opening = Math.min(1.0F, (now - openedAt) / 180_000_000.0F);
         editorAlpha = opening * (2.0F - opening);
@@ -97,28 +95,29 @@ public final class HudEditorOverlay implements QuickImports {
             dragged.render(context, mouseX, mouseY, tickDelta);
             dragged.validPosition();
             float scale = dragged.getRenderedScale();
-            lastDent = new GridDent(dragged.getX() + dragged.getWidth() * 0.5F,
+            GridDent dent = new GridDent(dragged.getX() + dragged.getWidth() * 0.5F,
                     dragged.getY() + dragged.getHeight() * 0.5F,
                     dragged.getWidth() * scale * 0.5F + 36.0F,
                     dragged.getHeight() * scale * 0.5F + 36.0F);
+            float delta = Math.min(0.05F, (now - lastGridFrame) / 1_000_000_000.0F);
+            float blend = 1.0F - (float) Math.exp(-delta * 18.0F);
+            gridStrength += (1.0F - gridStrength) * blend;
+            drawGrid(context, width, height, dent);
+        } else {
+            gridStrength = 0.0F;
         }
-        float delta = Math.min(0.05F, (now - lastGridFrame) / 1_000_000_000.0F);
         lastGridFrame = now;
-        float blend = 1.0F - (float) Math.exp(-delta * 18.0F);
-        gridStrength += ((dragged == null ? 0.0F : 1.0F) - gridStrength) * blend;
-        if (dragged == null && gridStrength < 0.005F) lastDent = null;
-        drawGrid(context, width, height);
         renderHintBehind(context);
         GuiRenderFlusher.flush();
     }
 
-    private static void drawGrid(DrawContext context, int width, int height) {
+    private static void drawGrid(DrawContext context, int width, int height, GridDent dent) {
         int minor = ColorUtil.multAlpha(0x0DE5DBF6, editorAlpha);
         int major = ColorUtil.multAlpha(0x1DE5DBF6, editorAlpha);
         Matrix3x2f matrix = new Matrix3x2f(context.getMatrices());
         ScreenRect bounds = new ScreenRect(0, 0, width, height).transformEachVertex(matrix);
         ((DrawContextAccessor) context).recoin$getState().addSimpleElement(
-                new GridElement(matrix, bounds, width, height, minor, major, lastDent, gridStrength));
+                new GridElement(matrix, bounds, width, height, minor, major, dent, gridStrength));
     }
 
     private record GridDent(float x, float y, float radiusX, float radiusY) {
