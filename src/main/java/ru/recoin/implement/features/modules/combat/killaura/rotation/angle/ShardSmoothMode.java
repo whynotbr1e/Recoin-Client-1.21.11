@@ -15,12 +15,14 @@ import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationCon
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class ShardSmoothMode extends AngleSmoothMode {
+    private static final int AIM_WINDOW_TICKS = 2;
+
     private final ShardMotion motion = new ShardMotion(ThreadLocalRandom.current());
     private LivingEntity tracked;
     private LivingEntity armed;
     private Vec3d localPoint;
     private boolean approaching, returning;
-    private int approachAge;
+    private int approachStartTick;
 
     public ShardSmoothMode() {
         super("Shard");
@@ -35,7 +37,7 @@ public final class ShardSmoothMode extends AngleSmoothMode {
     }
 
     public int leadTicks() {
-        return motion.leadTicks();
+        return AIM_WINDOW_TICKS - 1;
     }
 
     public boolean beginTick(LivingEntity target, int ticksToHit) {
@@ -50,11 +52,12 @@ public final class ShardSmoothMode extends AngleSmoothMode {
             motion.observeTarget(delta.horizontalLengthSquared() < 1e-8 ? Double.NaN : bearing.getYaw(),
                     bearing.getPitch(), changed);
         }
-        if (approaching && (changed || ticksToHit < 0 || approachAge >= 18)) startReturn();
+        int tick = mc.player.age;
+        if (approaching && (changed || ticksToHit < 0 || tick - approachStartTick >= AIM_WINDOW_TICKS)) startReturn();
         if (approaching) return true;
         if (!motion.beginTick(changed, returning ? -1 : ticksToHit)) return false;
         motion.startStroke(false);
-        approachAge = 0;
+        approachStartTick = tick;
         approaching = true;
         return true;
     }
@@ -73,7 +76,8 @@ public final class ShardSmoothMode extends AngleSmoothMode {
     }
 
     public boolean armedFor(LivingEntity target) {
-        return armed != null && armed == target;
+        return approaching && armed != null && armed == target && mc.player != null
+                && mc.player.age - approachStartTick < AIM_WINDOW_TICKS;
     }
 
     public Angle idle(LivingEntity target) {
@@ -88,18 +92,17 @@ public final class ShardSmoothMode extends AngleSmoothMode {
             desired = delta.horizontalLengthSquared() < 1e-8 ? current : AngleUtil.fromVec3d(delta).getYaw();
         }
         float yaw = motion.follow(current, desired, target != null);
-        float pitch = motion.idlePitch(rotation.getPitch(), yaw - current, camera, returning);
+        float pitch = motion.idlePitch(yaw - current, camera);
         if (returning) {
             double fraction = motion.strokeFraction(0, pitch - rotation.getPitch(), MathUtil.computeGcd());
             pitch = (float) (rotation.getPitch() + (pitch - rotation.getPitch()) * fraction);
             returning = fraction < 1;
         }
-        return new Angle(yaw, pitch);
+        return new Angle(yaw, Math.min(pitch, -1.0F));
     }
 
     public Angle snap(LivingEntity target, Box box, float range, PointFinder finder,
                       boolean ignoreWalls, boolean partialOnly, boolean readyNow) {
-        approachAge++;
         Vec3d eye = mc.player.getEyePos();
         Angle current = RotationController.INSTANCE.getRotation();
         Angle end = null;
@@ -113,17 +116,15 @@ public final class ShardSmoothMode extends AngleSmoothMode {
             startReturn();
             return null;
         }
+        if (readyNow) {
+            armed = target;
+            return end;
+        }
         float dx = MathHelper.wrapDegrees(end.getYaw() - current.getYaw());
         float dy = end.getPitch() - current.getPitch();
         double fraction = motion.strokeFraction(dx, dy, MathUtil.computeGcd());
-        // A rounded intermediate step can already intersect the box. Conversely,
-        // reaching the endpoint early must not cancel the pending attack.
-        Angle next = fraction >= 1 ? end : new Angle((float) (current.getYaw() + dx * fraction),
+        return fraction >= 1 ? end : new Angle((float) (current.getYaw() + dx * fraction),
                 (float) (current.getPitch() + dy * fraction)).adjustSensitivity();
-        if (readyNow && (fraction >= 1 || hitsTarget(eye, next, box, range, finder, ignoreWalls, partialOnly))) {
-            armed = target;
-        }
-        return next;
     }
 
     private Angle chooseEndpoint(LivingEntity target, Box box, float range, PointFinder finder,
@@ -187,8 +188,8 @@ public final class ShardSmoothMode extends AngleSmoothMode {
     public Angle limitAngleChange(Angle current, Angle requested, Vec3d vector, Entity entity) {
         // Approach steps and the final ray are already quantized.
         Angle adjusted = entity != null ? requested : requested.adjustSensitivity();
-        // Reset plans pass no vector and may return to any camera pitch.
-        if (entity == null && vector != null && !returning && !motion.flipping()) {
+        // Reset plans pass no vector and return control to the camera.
+        if (entity == null && vector != null && !returning) {
             adjusted.setPitch(motion.varyPitch(adjusted.getPitch(), MathUtil.computeGcd()));
         }
         motion.recordStep(adjusted.getYaw() - current.getYaw(), adjusted.getPitch() - current.getPitch());

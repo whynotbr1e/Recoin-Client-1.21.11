@@ -1,27 +1,20 @@
 package ru.recoin.implement.features.modules.combat.killaura.rotation.angle;
 
-import java.util.function.LongSupplier;
 import java.util.random.RandomGenerator;
 
 /** One update per Aura tick. Angles exposed to the controller are in degrees. */
 final class ShardMotion {
+    private static final double TURN_SPEED_MULTIPLIER = 1.65;
     private final RandomGenerator random;
-    private final LongSupplier nanoTime;
-    private long nextFlip;
-    private boolean lookingDown;
-    private int recovery, wait = -1, sampleTicks, curveTicks;
+    private int recovery, sampleTicks, curveTicks;
     private double bearing, speedLimit, gain, phase, modulation, frequency, depth;
     private double previousCamera = Double.NaN;
     private double elevation = 0.8;
     private final Axis yaw = new Axis(12, 0.016, 0.035);
     private final Axis pitch = new Axis(18, 0.023, 0.041);
-    private final double[] flipPath = new double[26];
-    private int flipIndex, flipLength;
-    private float flipStart, flipEnd;
-    private int previousFlipLength;
     private final int[] pitchHistory = new int[32];
     private int historySize;
-    private int lastDelay = -1, lastRecovery = -1;
+    private int lastRecovery = -1;
     private int duration, elapsed, approachTicks;
     private double skew, bend, peakSpeed, progress;
     private long previousStepSquared;
@@ -79,30 +72,17 @@ final class ShardMotion {
     }
 
     ShardMotion(RandomGenerator random) {
-        this(random, System::nanoTime);
-    }
-
-    ShardMotion(RandomGenerator random, LongSupplier nanoTime) {
         this.random = random;
-        this.nanoTime = nanoTime;
         reset();
     }
 
-    private void scheduleFlip(long now) {
-        nextFlip = now + random.nextLong(10_000_000_000L, 20_000_000_001L);
-    }
-
     void reset() {
-        lookingDown = random.nextBoolean();
-        scheduleFlip(nanoTime.getAsLong());
         historySize = 0;
         yaw.reset();
         pitch.reset();
-        flipLength = flipIndex = previousFlipLength = 0;
-        approachTicks = random.nextInt(1, 6);
-        lastDelay = lastRecovery = -1;
+        approachTicks = random.nextInt(1, 4);
+        lastRecovery = -1;
         recovery = sampleTicks = curveTicks = 0;
-        wait = -1;
         previousCamera = Double.NaN;
         elevation = random.nextDouble(0.25, 1.5);
         phase = random.nextDouble(Math.TAU);
@@ -111,37 +91,17 @@ final class ShardMotion {
 
     void afterHit() {
         lastRecovery = differentDelay(lastRecovery);
-        recovery = 1 + lastRecovery;
-        wait = -1;
+        recovery = lastRecovery / 2;
         sampleTicks = curveTicks = 0;
     }
 
     boolean beginTick(boolean changed, int ticksToHit) {
-        if (changed) {
-            sampleTicks = 0;
-            wait = -1;
-        }
+        if (changed) sampleTicks = 0;
         if (recovery > 0) {
             recovery--;
             return false;
         }
-        if (ticksToHit < 0) {
-            wait = -1;
-            return false;
-        }
-        // Spend the random delay during cooldown, never after the hit is ready.
-        if (wait < 0) {
-            lastDelay = differentDelay(lastDelay);
-            wait = lastDelay;
-        }
-        int approach = approachTicks + fatigueDelay();
-        if (ticksToHit > approach && wait > 0) {
-            wait--;
-            return false;
-        }
-        if (ticksToHit > approach + 1) return false;
-        wait = -1;
-        return true;
+        return ticksToHit >= 0;
     }
 
     private int differentDelay(int previous) {
@@ -158,22 +118,18 @@ final class ShardMotion {
                 || error * wrap(bearing - current) < 0) {
             bearing = desired;
             sampleTicks = random.nextInt(1, 4);
-            speedLimit = 23 + 56 * sampleArc();
+            speedLimit = (23 + 56 * sampleArc()) * TURN_SPEED_MULTIPLIER;
             gain = 0.42 + 0.54 * sampleArc();
         }
         sampleTicks--;
         double delta = wrap(bearing - current);
         double demand = yaw.demand(delta);
         double limit = speedLimit * (0.75 + 0.31 * demand) * (1 - 0.32 * yaw.load);
-        double response = gain * (0.84 + 0.39 * demand) * (1 - 0.21 * yaw.load);
+        double response = gain * TURN_SPEED_MULTIPLIER * (0.84 + 0.39 * demand) * (1 - 0.21 * yaw.load);
         double step = limit * Math.tanh(response * delta / limit)
                 * (0.95 + 0.05 * Math.sin(phase + modulation + Math.atan2(yaw.velocity, limit)));
         step = Math.copySign(Math.min(Math.abs(step), Math.abs(delta)), delta);
         return (float) (current + step);
-    }
-
-    int leadTicks() {
-        return approachTicks + fatigueDelay() + 2;
     }
 
     private int fatigueDelay() {
@@ -182,18 +138,14 @@ final class ShardMotion {
 
     void startStroke(boolean returning) {
         duration = returning ? 1 : approachTicks;
-        if (!returning) {
-            // An attack takes priority over a vertical sweep. Return to its new side.
-            flipIndex = flipLength;
-            approachTicks = random.nextInt(1, 3);
-        }
-        duration += returning ? (int) Math.round(2 * pitch.load) : fatigueDelay();
+        if (!returning) approachTicks = random.nextInt(1, 3);
+        duration += returning ? (int) Math.round(pitch.load) : fatigueDelay();
         elapsed = 0;
         previousStepSquared = -1;
         progress = 0;
         skew = random.nextDouble(-0.25, 0.25);
         bend = random.nextDouble(-0.18, 0.18);
-        peakSpeed = returning ? 47 + 27 * sampleArc() : 58 + 27 * sampleArc();
+        peakSpeed = (returning ? 47 + 27 * sampleArc() : 58 + 27 * sampleArc()) * TURN_SPEED_MULTIPLIER;
     }
 
     // Integrate a warped cosine curve against the remaining angle so that a
@@ -234,53 +186,12 @@ final class ShardMotion {
         return x * x + y * y;
     }
 
-    boolean flipping() {
-        return flipIndex < flipLength;
-    }
-
-    private void startFlip(float current, long now) {
-        lookingDown = !lookingDown;
-        scheduleFlip(now);
-        historySize = 0;
-        flipIndex = 0;
-        flipLength = random.nextInt(14, 23) + (int) Math.round(3 * pitch.load);
-        if (flipLength == previousFlipLength) flipLength++;
-        previousFlipLength = flipLength;
-        flipStart = current;
-        flipEnd = (lookingDown ? 1 : -1) * (float) (88.3 + 1.4 * sampleArc());
-
-        // Integrate positive angular speeds, then normalize the cumulative path.
-        // This keeps the sweep monotone even with asymmetric acceleration.
-        double skew = random.nextDouble(-0.45, 0.45);
-        double shift = random.nextDouble(Math.TAU);
-        double harmonic = random.nextDouble(2.1, 4.7);
-        double sum = 0;
-        for (int i = 0; i < flipLength; i++) {
-            double a = Math.PI * (i + 0.5) / flipLength;
-            double warp = harmonic * a + shift + 0.35 * Math.sin(2 * a + phase);
-            double envelope = Math.sin(a);
-            sum += envelope * envelope * Math.exp(skew * Math.cos(a) + 0.24 * Math.sin(warp));
-            flipPath[i] = sum;
-        }
-        for (int i = 0; i < flipLength; i++) flipPath[i] /= sum;
-    }
-
-    float idlePitch(float current, float yawStep, float camera, boolean returning) {
-        long now = nanoTime.getAsLong();
-        if (!returning && !flipping() && now - nextFlip >= 0) startFlip(current, now);
-        if (flipping()) {
-            previousCamera = camera;
-            return (float) (flipStart + (flipEnd - flipStart) * flipPath[flipIndex++]);
-        }
-        return pitch(yawStep, camera);
-    }
-
-    float pitch(float yawStep, float camera) {
+    float idlePitch(float yawStep, float camera) {
         double manual = Double.isNaN(previousCamera) ? 0 : wrap(camera - previousCamera);
         previousCamera = camera;
         if (curveTicks == 0) {
             curveTicks = random.nextInt(3, 12);
-            frequency = random.nextDouble(0.18, 0.84);
+            frequency = random.nextDouble(0.18, 0.84) * TURN_SPEED_MULTIPLIER;
             depth = random.nextDouble(0.35, 1.45);
         }
         curveTicks--;
@@ -292,13 +203,10 @@ final class ShardMotion {
         double tremor = pitch.load * 0.12 * Math.sin(3.7 * phase + modulation);
         double goal = 0.78 + 0.69 * wave + 0.52 * turn + tremor;
         elevation += (goal - elevation) * random.nextDouble(0.26, 0.71) * (1 - 0.22 * pitch.load);
-        float magnitude = (float) Math.clamp(90 - elevation, 88, 90);
-        return lookingDown ? magnitude : -magnitude;
+        return (float) Math.clamp(elevation - 90, -90, -88);
     }
 
     float varyPitch(float adjusted, double gcd) {
-        // Mirror the same GCD grid and history for both vertical directions.
-        if (lookingDown) adjusted = -adjusted;
         // Consider nearby mouse steps only. With coarse sensitivity the same
         // short sequence may be unavoidable, so prefer the least recent one.
         float best = adjusted;
@@ -321,7 +229,7 @@ final class ShardMotion {
         System.arraycopy(pitchHistory, 0, pitchHistory, 1, kept);
         pitchHistory[0] = (int) Math.round((best + 90.0) / gcd);
         historySize = kept + 1;
-        return lookingDown ? -best : best;
+        return best;
     }
 
     private int repeatCost(int level) {
