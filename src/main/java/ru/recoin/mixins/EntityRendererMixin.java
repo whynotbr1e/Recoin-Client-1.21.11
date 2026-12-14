@@ -4,6 +4,8 @@ import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.decoration.ArmorStandEntity;
+import net.minecraft.entity.decoration.DisplayEntity;
 import net.minecraft.util.math.Box;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -12,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.recoin.implement.features.modules.combat.BackTrack;
+import ru.recoin.implement.features.modules.render.EntityESP;
 import ru.recoin.implement.features.modules.render.PlayerGlass;
 import ru.recoin.implement.features.modules.render.ShaderESP;
 
@@ -28,6 +31,13 @@ public abstract class EntityRendererMixin {
                 && frustum.isVisible(getBoundingBox(entity).expand(0.5D))) {
             cir.setReturnValue(true);
         }
+    }
+
+    @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "shouldRender", at = @At("RETURN"))
+    private boolean recoin$hideServerNametag(boolean visible, Entity entity, Frustum frustum, double x, double y, double z) {
+        if (!visible || !(entity instanceof DisplayEntity.TextDisplayEntity display)) return visible;
+        EntityESP esp = EntityESP.getInstance();
+        return esp == null || !esp.replacesServerTag(display, display.getText(), display.getY());
     }
 
     @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "hasLabel", at = @At("RETURN"), require = 0)
@@ -47,6 +57,15 @@ public abstract class EntityRendererMixin {
             require = 0
     )
     private void recoin$shaderEspOutline(Entity entity, EntityRenderState state, float tickDelta, CallbackInfo ci) {
+        if (state.displayName != null && entity instanceof ArmorStandEntity stand
+                && (stand.isInvisible() || stand.isMarker())) {
+            EntityESP esp = EntityESP.getInstance();
+            double labelY = stand.getY() + (state.nameLabelPos == null ? stand.getHeight() : state.nameLabelPos.y);
+            if (esp != null && esp.replacesServerTag(stand, state.displayName, labelY)) {
+                state.displayName = null;
+                state.nameLabelPos = null;
+            }
+        }
         ShaderESP shader = ShaderESP.getInstance();
         if (shader != null && shader.shouldHighlight(entity)) {
             state.outlineColor = shader.getOutlineColor(entity);

@@ -43,7 +43,7 @@ public final class MotionBlurPipeline {
     private static final Vector3f MODEL_OFFSET = new Vector3f();
     private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
 
-    private final ScreenEffectResources resources = new ScreenEffectResources("recoin:motion_blur", BUFFER_SIZE, false);
+    private final ScreenEffectResources resources = new ScreenEffectResources("recoin:motion_blur", BUFFER_SIZE);
 
     public void draw(Matrix4f mvInverse, Matrix4f projInverse,
                      Matrix4f prevModelView, Matrix4f prevProjection,

@@ -15,6 +15,7 @@ import ru.recoin.common.util.render.MatrixStackCompat;
 import net.minecraft.util.math.MathHelper;
 import ru.recoin.common.QuickImports;
 import org.lwjgl.glfw.GLFW;
+import ru.recoin.common.util.render.GuiLayer;
 import ru.recoin.common.util.render.ItemGuiAlpha;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.Render2DUtil;
@@ -92,6 +93,7 @@ public class MenuScreen extends Screen implements QuickImports {
         worldHandedOff = false;
         closeEffect.close();
         playerPreview.reset();
+        GuiLayer.invalidate();
         dropdownMenuComponent.rebuildIfNeeded();
         components.addAll(Arrays.asList(dropdownMenuComponent, searchComponent));
     }
@@ -135,95 +137,122 @@ public class MenuScreen extends Screen implements QuickImports {
             if (closing && closingWorld && worldHandedOff) {
                 return;
             }
-            width = BASE_WIDTH;
-            height = BASE_HEIGHT;
-            y = window.getScaledHeight() / 2 - height / 2;
-            var gameWindow = mc.getWindow();
-            viewportScale = Math.min(gameWindow.getFramebufferWidth() / DESIGN_VIEWPORT_WIDTH,
-                    gameWindow.getFramebufferHeight() / DESIGN_VIEWPORT_HEIGHT) / (float) gameWindow.getScaleFactor();
-
-            if (smoothConfiguredScale < 0.0F) smoothConfiguredScale = dropdownMenuComponent.getAppliedGuiScale();
-            smoothConfiguredScale += (dropdownMenuComponent.getAppliedGuiScale() - smoothConfiguredScale)
-                    * Math.min(1.0F, Math.max(0.08F, delta * 0.18F));
-            float configuredScale = smoothConfiguredScale * viewportScale * getScaleAnimation();
-            renderedScale = configuredScale;
-            float previewOffset = playerPreview.update(closing ? null : dropdownMenuComponent.getPlayerPreviewModule());
-            x = Math.round((window.getScaledWidth() - width) * 0.5F - previewOffset * configuredScale);
-            float centerX = x + width / 2.0F;
-            float centerY = y + height / 2.0F;
-            dropdownMenuComponent.position(x, y).size(width, height);
-            searchComponent.position(x + MenuStyle.SIDEBAR_INSET, y + 47.0F);
-            blur.beginFrame();
-            int guiMouseX = (int) Math.round(transformMouseX(mouseX));
-            int guiMouseY = (int) Math.round(transformMouseY(mouseY));
-            context.getMatrices().pushMatrix();
-            context.getMatrices().translate(centerX, centerY);
-            context.getMatrices().scale(configuredScale, configuredScale);
-            context.getMatrices().translate(-centerX, -centerY);
+            boolean allowCache = !(closing && (closing3D || closingWorld));
+            GuiLayer.Mode layerMode = GuiLayer.beginFrame(mc, allowCache);
+            if (layerMode == GuiLayer.Mode.REUSE) {
+                GuiLayer.composite(mc);
+                return;
+            }
+            boolean layered = layerMode == GuiLayer.Mode.REFRESH;
+            if (layered) {
+                GuiLayer.beginDraw(mc);
+            }
             try {
-                FontRenderer.setMenuTextBatchActive(true);
-                Render2DUtil.setRenderAlpha(guiAlpha);
-                ItemGuiAlpha.render(guiAlpha, () -> {
-                    components.forEach(component -> component.render(context, guiMouseX, guiMouseY, delta));
-                    boolean overlayVisible = dropdownMenuComponent.hasProfileSettingsOverlay();
-                    boolean windowsVisible = !windowManager.getWindows().isEmpty();
-                    boolean pressVisible = pressedAt != 0L && (System.nanoTime() - pressedAt) < 180_000_000L;
-                    if (overlayVisible || windowsVisible || pressVisible) {
-                        Render2DUtil.onRender(context);
-                        context.drawDeferredElements();
-                        FontRenderer.flushQueuedText(context);
-                        ru.recoin.common.util.render.GuiRenderFlusher.flush();
-                    }
+                width = BASE_WIDTH;
+                height = BASE_HEIGHT;
+                y = window.getScaledHeight() / 2 - height / 2;
+                var gameWindow = mc.getWindow();
+                viewportScale = Math.min(gameWindow.getFramebufferWidth() / DESIGN_VIEWPORT_WIDTH,
+                        gameWindow.getFramebufferHeight() / DESIGN_VIEWPORT_HEIGHT) / (float) gameWindow.getScaleFactor();
 
-                    if (overlayVisible && dropdownMenuComponent.renderProfileSettingsOverlay(context, guiMouseX, guiMouseY)) {
-                        if (windowsVisible || pressVisible) {
+                if (smoothConfiguredScale < 0.0F) smoothConfiguredScale = dropdownMenuComponent.getAppliedGuiScale();
+                smoothConfiguredScale += (dropdownMenuComponent.getAppliedGuiScale() - smoothConfiguredScale)
+                        * Math.min(1.0F, Math.max(0.08F, delta * 0.18F));
+                float configuredScale = smoothConfiguredScale * viewportScale * getScaleAnimation();
+                renderedScale = configuredScale;
+                float previewOffset = playerPreview.update(closing ? null : dropdownMenuComponent.getPlayerPreviewModule());
+                x = Math.round((window.getScaledWidth() - width) * 0.5F - previewOffset * configuredScale);
+                float centerX = x + width / 2.0F;
+                float centerY = y + height / 2.0F;
+                dropdownMenuComponent.position(x, y).size(width, height);
+                searchComponent.position(x + MenuStyle.SIDEBAR_INSET, y + 47.0F);
+                if (!layered) {
+                    blur.beginFrame();
+                }
+                int guiMouseX = (int) Math.round(transformMouseX(mouseX));
+                int guiMouseY = (int) Math.round(transformMouseY(mouseY));
+                context.getMatrices().pushMatrix();
+                context.getMatrices().translate(centerX, centerY);
+                context.getMatrices().scale(configuredScale, configuredScale);
+                context.getMatrices().translate(-centerX, -centerY);
+                try {
+                    FontRenderer.setMenuTextBatchActive(true);
+                    Render2DUtil.setRenderAlpha(guiAlpha);
+                    ItemGuiAlpha.render(guiAlpha, () -> {
+                        components.forEach(component -> component.render(context, guiMouseX, guiMouseY, delta));
+                        boolean overlayVisible = dropdownMenuComponent.hasProfileSettingsOverlay();
+                        boolean windowsVisible = !windowManager.getWindows().isEmpty();
+                        boolean pressVisible = pressedAt != 0L && (System.nanoTime() - pressedAt) < 180_000_000L;
+                        if (overlayVisible || windowsVisible || pressVisible) {
                             Render2DUtil.onRender(context);
                             context.drawDeferredElements();
                             FontRenderer.flushQueuedText(context);
                             ru.recoin.common.util.render.GuiRenderFlusher.flush();
                         }
-                    }
 
-                    if (windowsVisible) {
-                        windowManager.render(context, guiMouseX, guiMouseY, delta);
-                    }
-                    if (pressVisible) {
-                        drawPress(context);
-                    }
+                        if (overlayVisible && dropdownMenuComponent.renderProfileSettingsOverlay(context, guiMouseX, guiMouseY)) {
+                            if (windowsVisible || pressVisible) {
+                                Render2DUtil.onRender(context);
+                                context.drawDeferredElements();
+                                FontRenderer.flushQueuedText(context);
+                                ru.recoin.common.util.render.GuiRenderFlusher.flush();
+                            }
+                        }
+
+                        if (windowsVisible) {
+                            windowManager.render(context, guiMouseX, guiMouseY, delta);
+                        }
+                        if (pressVisible) {
+                            drawPress(context);
+                        }
+                        Render2DUtil.onRender(context);
+                        context.drawDeferredElements();
+                        FontRenderer.flushQueuedText(context);
+                        ru.recoin.common.util.render.GuiRenderFlusher.flush();
+                        Render2DUtil.setRenderAlpha(1.0F);
+                    });
+                } finally {
+                    FontRenderer.setMenuTextBatchActive(false);
+                    context.getMatrices().popMatrix();
+                }
+                playerPreview.render(context, centerX + width * configuredScale * 0.5F, centerY,
+                        configuredScale, guiAlpha, mouseX, mouseY);
+                super.render(context, mouseX, mouseY, delta);
+                if (layered) {
                     Render2DUtil.onRender(context);
                     context.drawDeferredElements();
                     FontRenderer.flushQueuedText(context);
                     ru.recoin.common.util.render.GuiRenderFlusher.flush();
-                    Render2DUtil.setRenderAlpha(1.0F);
-                });
+                }
+                if (closing && closing3D) {
+                    Render2DUtil.onRender(context);
+                    context.drawDeferredElements();
+                    FontRenderer.flushQueuedText(context);
+                    ru.recoin.common.util.render.GuiRenderFlusher.flush();
+                    float snapshotScale = configuredScale;
+                    closeEffect.capture(centerX - width * snapshotScale * 0.5F,
+                            centerY - height * snapshotScale * 0.5F,
+                            width * snapshotScale, height * snapshotScale, MenuStyle.FRAME_RADIUS * snapshotScale);
+                }
+                if (closing && closingWorld && !worldHandedOff) {
+                    Render2DUtil.onRender(context);
+                    context.drawDeferredElements();
+                    FontRenderer.flushQueuedText(context);
+                    ru.recoin.common.util.render.GuiRenderFlusher.flush();
+                    MenuWorldPanel.spawn(centerX - width * configuredScale * 0.5F,
+                            centerY - height * configuredScale * 0.5F,
+                            width * configuredScale, height * configuredScale, MenuStyle.FRAME_RADIUS * configuredScale);
+                    worldHandedOff = true;
+                    TextComponent.typing = false;
+                    super.close();
+                }
             } finally {
-                FontRenderer.setMenuTextBatchActive(false);
-                context.getMatrices().popMatrix();
+                if (layered) {
+                    GuiLayer.endDraw();
+                }
             }
-            playerPreview.render(context, centerX + width * configuredScale * 0.5F, centerY,
-                    configuredScale, guiAlpha, mouseX, mouseY);
-            super.render(context, mouseX, mouseY, delta);
-            if (closing && closing3D) {
-                Render2DUtil.onRender(context);
-                context.drawDeferredElements();
-                FontRenderer.flushQueuedText(context);
-                ru.recoin.common.util.render.GuiRenderFlusher.flush();
-                float snapshotScale = configuredScale;
-                closeEffect.capture(centerX - width * snapshotScale * 0.5F,
-                        centerY - height * snapshotScale * 0.5F,
-                        width * snapshotScale, height * snapshotScale, MenuStyle.FRAME_RADIUS * snapshotScale);
-            }
-            if (closing && closingWorld && !worldHandedOff) {
-                Render2DUtil.onRender(context);
-                context.drawDeferredElements();
-                FontRenderer.flushQueuedText(context);
-                ru.recoin.common.util.render.GuiRenderFlusher.flush();
-                MenuWorldPanel.spawn(centerX - width * configuredScale * 0.5F,
-                        centerY - height * configuredScale * 0.5F,
-                        width * configuredScale, height * configuredScale, MenuStyle.FRAME_RADIUS * configuredScale);
-                worldHandedOff = true;
-                TextComponent.typing = false;
-                super.close();
+            if (layered) {
+                GuiLayer.composite(mc);
             }
         } finally {
             blur.setLiveMode(false);
@@ -243,6 +272,7 @@ public class MenuScreen extends Screen implements QuickImports {
         closeEffect.close();
         playerPreview.reset();
         openAnimStart = System.currentTimeMillis();
+        GuiLayer.invalidate();
         dropdownMenuComponent.rebuildIfNeeded();
         pressedAt = 0;
         mc.setScreen(this);
@@ -284,6 +314,7 @@ public class MenuScreen extends Screen implements QuickImports {
     @Override
     public boolean mouseClicked(Click click, boolean doubleClick) {
         if (closing) return true;
+        GuiLayer.invalidate();
         double mouseX = click.x();
         double mouseY = click.y();
         int button = click.buttonInfo().button();
@@ -323,6 +354,7 @@ public class MenuScreen extends Screen implements QuickImports {
 
     @Override
     public boolean mouseReleased(Click click) {
+        GuiLayer.invalidate();
         double mouseX = click.x();
         double mouseY = click.y();
         int button = click.buttonInfo().button();
@@ -357,6 +389,7 @@ public class MenuScreen extends Screen implements QuickImports {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (closing) return true;
+        GuiLayer.invalidate();
         double guiMouseX = transformMouseX(mouseX);
         double guiMouseY = transformMouseY(mouseY);
 
@@ -375,6 +408,7 @@ public class MenuScreen extends Screen implements QuickImports {
     @Override
     public boolean keyPressed(KeyInput input) {
         if (closing) return true;
+        GuiLayer.invalidate();
         int keyCode = input.key();
         int scanCode = input.scancode();
         int modifiers = input.modifiers();

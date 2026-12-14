@@ -73,8 +73,8 @@ public final class BlockESP extends Module {
         if (mask != lastBlockMask || mask != 0 && now - lastEntityScan >= 300) {
             lastBlockMask = mask;
             lastEntityScan = now;
-            markedBlocks.clear();
             if (mask != 0) scanBlockEntities(mask);
+            else markedBlocks.clear();
         }
 
         if (!blockTypes.isSelected("Приваты")) {
@@ -91,7 +91,7 @@ public final class BlockESP extends Module {
             pendingRegionBlocks.clear();
             regionScan = new RegionScan(mc.player.getBlockPos(), radius, world);
         }
-        if (regionScan != null && regionScan.advance(world, pendingRegionBlocks)) {
+        if (regionScan != null && regionScan.advance(world, pendingRegionBlocks, regionBlocks)) {
             List<Box> previous = regionBlocks;
             regionBlocks = pendingRegionBlocks;
             pendingRegionBlocks = previous;
@@ -101,6 +101,7 @@ public final class BlockESP extends Module {
     }
 
     private void scanBlockEntities(int mask) {
+        int count = 0;
         int cx = mc.player.getBlockX() >> 4;
         int cz = mc.player.getBlockZ() >> 4;
         for (int x = cx - 8; x <= cx + 8; x++) {
@@ -109,15 +110,32 @@ public final class BlockESP extends Module {
                 if (chunk == null) continue;
                 for (BlockEntity entity : chunk.getBlockEntities().values()) {
                     int type = type(entity);
-                    if (type >= 0 && (mask & 1 << type) != 0) markedBlocks.add(new Marked(new Box(entity.getPos()), type));
+                    if (type < 0 || (mask & 1 << type) == 0) continue;
+                    BlockPos pos = entity.getPos();
+                    if (count == markedBlocks.size()) {
+                        markedBlocks.add(new Marked(new Box(pos), type));
+                    } else {
+                        Marked old = markedBlocks.get(count);
+                        if (old.type() != type || !sameBlock(old.box(), pos.getX(), pos.getY(), pos.getZ())) {
+                            markedBlocks.set(count, new Marked(new Box(pos), type));
+                        }
+                    }
+                    count++;
                 }
             }
         }
+        while (markedBlocks.size() > count) markedBlocks.removeLast();
+    }
+
+    private static boolean sameBlock(Box box, int x, int y, int z) {
+        return box.minX == x && box.minY == y && box.minZ == z;
     }
 
     @EventHandler
     public void onRender(WorldRenderEvent event) {
         if (mc.world == null || mc.player == null || world != mc.world) return;
+        boolean regions = !regionBlocks.isEmpty() && blockTypes.isSelected("Приваты");
+        if (markedBlocks.isEmpty() && !regions) return;
         Frustum frustum = Render3DUtil.getWorldFrustum();
         int mask = selectedBlockMask();
         for (Marked marked : markedBlocks) {
@@ -125,7 +143,7 @@ public final class BlockESP extends Module {
                 Render3DUtil.drawBox(marked.box(), color(marked.type()), 1.5F, true, false, false);
             }
         }
-        if (blockTypes.isSelected("Приваты")) {
+        if (regions) {
             long now = System.currentTimeMillis();
             int playerY = mc.player.getBlockY();
             regionColorCache.clear();
@@ -204,7 +222,7 @@ public final class BlockESP extends Module {
             sectionZ = minZ >> 4;
         }
 
-        private boolean advance(ClientWorld world, List<Box> results) {
+        private boolean advance(ClientWorld world, List<Box> results, List<Box> previous) {
             if (maxY < minY) return true;
             int scanned = 0;
             for (int visited = 0; visited < REGION_SECTIONS_PER_TICK && scanned < REGION_MATCHING_SECTIONS_PER_TICK; visited++) {
@@ -212,7 +230,7 @@ public final class BlockESP extends Module {
                 if (chunk != null) {
                     ChunkSection section = chunk.getSectionArray()[sectionY - (world.getBottomY() >> 4)];
                     if (!section.isEmpty() && section.hasAny(BlockESP::isRegionBlock)) {
-                        scanSection(section, results);
+                        scanSection(section, results, previous);
                         scanned++;
                     }
                 }
@@ -221,13 +239,17 @@ public final class BlockESP extends Module {
             return false;
         }
 
-        private void scanSection(ChunkSection section, List<Box> results) {
+        private void scanSection(ChunkSection section, List<Box> results, List<Box> previous) {
             int x0 = sectionX << 4, y0 = sectionY << 4, z0 = sectionZ << 4;
             for (int z = Math.max(z0, minZ); z <= Math.min(z0 + 15, maxZ); z++) {
                 for (int y = Math.max(y0, minY); y <= Math.min(y0 + 15, maxY); y++) {
                     for (int x = Math.max(x0, minX); x <= Math.min(x0 + 15, maxX); x++) {
                         if (isRegionBlock(section.getBlockState(x - x0, y - y0, z - z0))) {
-                            results.add(new Box(x, y, z, x + 1, y + 1, z + 1));
+                            // Reuse immutable boxes only when both position and scan order match.
+                            int index = results.size();
+                            Box old = index < previous.size() ? previous.get(index) : null;
+                            results.add(old != null && sameBlock(old, x, y, z)
+                                    ? old : new Box(x, y, z, x + 1, y + 1, z + 1));
                         }
                     }
                 }

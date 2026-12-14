@@ -5,9 +5,8 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.MathHelper;
 import ru.recoin.api.feature.module.setting.implement.ColorSetting;
-import ru.recoin.api.system.font.Fonts;
-import ru.recoin.api.system.shape.ShapeProperties;
-import ru.recoin.common.util.color.ColorUtil;
+import ru.recoin.implement.screens.menu.MenuKit;
+import ru.recoin.implement.screens.menu.MenuStyle;
 import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.implement.screens.menu.components.AbstractComponent;
 
@@ -20,45 +19,23 @@ public class ColorEditorComponent extends AbstractComponent {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         MatrixStack matrix = ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices());
 
-        int chipFill = 0x60383B40;
-        int chipOutline = 0xFF252B36;
-        int labelColor = 0xFF9297A2;
-        int valueColor = 0xFFF1F3FF;
-
-        float Y = y + 90.5F;
-
-        rectangle.render(ShapeProperties.create(matrix, x + 6, Y, 31, 14)
-                .round(4.0F).thickness(1.0F).outlineColor(chipOutline).color(chipFill).build());
-        Fonts.getMenuSize(11).drawCenteredString(matrix, "HEX", x + 21.5F, Y + 3.0F, labelColor);
-
-        rectangle.render(ShapeProperties.create(matrix, x + 40, Y, 80, 14)
-                .round(4.0F).thickness(1.0F).outlineColor(chipOutline).color(chipFill).build());
-        String hexString = "#" + String.format("%06X", (0xFFFFFF & setting.getColor()));
-        Fonts.getMenuSize(11).drawCenteredString(matrix, hexString, x + 80.0F, Y + 3.0F, valueColor);
-
-        rectangle.render(ShapeProperties.create(matrix, x + 122, Y, 22, 14)
-                .round(4.0F).thickness(1.0F).outlineColor(chipOutline).color(chipFill).build());
-        int displayValue = (int) (setting.getAlpha() * 100);
-        Fonts.getMenuSize(11).drawCenteredString(matrix, displayValue + "%", x + 133.0F, Y + 3.0F, valueColor);
+        float top = y + 119;
+        MenuStyle.fill(matrix, x + 10, top, width - 46, 19, 6, 0x10FFFFFF);
+        MenuStyle.fill(matrix, x + width - 32, top, 42, 19, 6, 0x10FFFFFF);
+        var font = MenuStyle.medium(10);
+        MenuKit.leftCentered(matrix, font, "HEX", x + 17, top + 9.5F, MenuStyle.MUTED);
+        String hex = String.format("#%06X", setting.getColor() & 0xFFFFFF);
+        MenuKit.centered(matrix, font, hex, x + 84, top + 9.5F, MenuStyle.TEXT);
+        MenuKit.centered(matrix, font, Math.round(setting.getAlpha() * 100) + "%",
+                x + width - 11, top + 9.5F, MenuStyle.TEXT);
     }
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
-        if (MathUtil.isHovered(mouseX, mouseY, x + 122, y + 90.5F, 22, 14)) {
-            setting.setAlpha(MathHelper.clamp((float) (setting.getAlpha() - (amount * 2) / 100), 0, 1));
+        if (MathUtil.isHovered(mouseX, mouseY, x + width - 32, y + 119, 42, 19)) {
+            setting.setAlpha(MathHelper.clamp((float) (setting.getAlpha() - amount * 0.02), 0, 1));
+            return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, amount);
-    }
-
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return super.mouseReleased(mouseX, mouseY, button);
+        return false;
     }
 }
-
-

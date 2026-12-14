@@ -4,6 +4,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
 import ru.recoin.api.feature.draggable.AbstractDraggable;
 import ru.recoin.api.feature.module.Module;
+import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.system.animation.Direction;
 import ru.recoin.api.system.font.FontRenderer;
 import ru.recoin.common.util.color.ColorUtil;
@@ -11,6 +12,7 @@ import ru.recoin.common.util.entity.PlayerIntersectionUtil;
 import ru.recoin.common.util.render.MatrixStackCompat;
 import ru.recoin.core.Main;
 import ru.recoin.implement.features.modules.render.Hud;
+import ru.recoin.implement.screens.menu.MenuIcon;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -24,15 +26,22 @@ public final class ModuleArrayList extends AbstractDraggable {
     private static final float ROW_HEIGHT = 11.0F;
     private static final float ROW_GAP = 1.25F;
     private static final float ROW_STEP = ROW_HEIGHT + ROW_GAP;
-    private static final float PADDING = 6.0F;
+    private static final float PADDING = 5.5F;
+    private static final float ICON_SIZE = 6.5F;
+    private static final float ICON_SCALE = ICON_SIZE / 10.0F;
+    private static final float ICON_GAP = 3.5F;
     private static final float RADIUS = 3.5F;
-    private static final Comparator<Row> ROW_ORDER = Comparator.comparingDouble(Row::width).reversed()
+    private static final Comparator<Row> ROW_ORDER = Comparator.comparingDouble(Row::boxWidth).reversed()
             .thenComparing(Row::label);
-    private static final List<String> PREVIEW = List.of("FullBright", "AutoSprint", "HUD");
+    private static final List<PreviewEntry> PREVIEW = List.of(
+            new PreviewEntry("AttackAura", ModuleCategory.COMBAT),
+            new PreviewEntry("AutoSprint", ModuleCategory.MOVEMENT),
+            new PreviewEntry("AutoSwap", ModuleCategory.COMBAT)
+    );
 
     private final List<Module> modules = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
-    private final List<String> preview = new ArrayList<>(3);
+    private final List<PreviewEntry> preview = new ArrayList<>(3);
 
     public ModuleArrayList() {
         super(NAME, AUTO_RIGHT, 18, 70, (int) ROW_HEIGHT, true);
@@ -52,8 +61,9 @@ public final class ModuleArrayList extends AbstractDraggable {
         preview.clear();
         boolean allCategories = hud.arrayListCategory.isSelected("Все");
         for (Module module : Main.getInstance().getModuleProvider().getModules()) {
+            if (module.getCategory() == ModuleCategory.RENDER) continue;
             if (!allCategories && !hud.arrayListCategory.isSelected(module.getCategory().getReadableName())) continue;
-            if (preview.size() < 3) preview.add(module.getVisibleName());
+            if (preview.size() < 3) preview.add(new PreviewEntry(module.getVisibleName(), module.getCategory()));
             if (module.isState() || !module.getAnimation().isFinished(Direction.BACKWARDS)) {
                 modules.add(module);
             }
@@ -79,17 +89,19 @@ public final class ModuleArrayList extends AbstractDraggable {
 
     private void updateLayout(float scale) {
         FontRenderer font = HudKit.font(FONT_SIZE);
-        float maxLabelWidth = Math.max(0.0F, (window.getScaledWidth() - MARGIN * 2.0F) / scale - PADDING * 2.0F);
+        float maxLabelWidth = Math.max(0.0F, (window.getScaledWidth() - MARGIN * 2.0F) / scale - PADDING * 2.0F - ICON_SIZE - ICON_GAP);
         rows.clear();
         for (Module module : modules) {
             float progress = HudStyle.clamp01((float) module.getAnimation().getOutputValue());
             if (progress > 0.0F) {
-                rows.add(createRow(font, module.getVisibleName(), maxLabelWidth, progress));
+                rows.add(createRow(font, module.getVisibleName(), categoryIcon(module.getCategory()), maxLabelWidth, progress));
             }
         }
         if (rows.isEmpty() && PlayerIntersectionUtil.isChat(mc.currentScreen)) {
-            List<String> labels = Hud.getInstance().arrayListCategory.isSelected("Все") ? PREVIEW : preview;
-            for (String label : labels) rows.add(createRow(font, label, maxLabelWidth, 1.0F));
+            List<PreviewEntry> entries = Hud.getInstance().arrayListCategory.isSelected("Все") ? PREVIEW : preview;
+            for (PreviewEntry entry : entries) {
+                rows.add(createRow(font, entry.label, categoryIcon(entry.category), maxLabelWidth, 1.0F));
+            }
         }
         rows.sort(ROW_ORDER);
 
@@ -98,13 +110,13 @@ public final class ModuleArrayList extends AbstractDraggable {
             int kept = capacity - 1;
             int hidden = rows.size() - kept;
             rows.subList(kept, rows.size()).clear();
-            rows.add(createRow(font, "+" + hidden, maxLabelWidth, 1.0F));
+            rows.add(createRow(font, "+" + hidden, null, maxLabelWidth, 1.0F));
         }
 
         float width = PADDING * 2.0F;
         float height = 0.0F;
         for (Row row : rows) {
-            width = Math.max(width, row.width + PADDING * 2.0F);
+            width = Math.max(width, row.boxWidth());
             height += ROW_STEP * row.progress;
         }
         if (!rows.isEmpty()) height -= ROW_GAP * rows.getLast().progress;
@@ -112,9 +124,16 @@ public final class ModuleArrayList extends AbstractDraggable {
         setHeight((int) Math.ceil(Math.max(ROW_HEIGHT, height)));
     }
 
-    private static Row createRow(FontRenderer font, String label, float maxWidth, float progress) {
+    private static Row createRow(FontRenderer font, String label, MenuIcon icon, float maxWidth, float progress) {
         String fitted = HudKit.fit(font, label, maxWidth);
-        return new Row(fitted, HudKit.width(font, fitted), progress);
+        return new Row(fitted, HudKit.width(font, fitted), icon, progress);
+    }
+
+    private boolean isRightAligned() {
+        if (getPreferredX() == AUTO_RIGHT) return true;
+        if (!window.isAvailable()) return true;
+        float centerX = getX() + getWidth() * 0.5F;
+        return centerX >= window.getScaledWidth() * 0.5F;
     }
 
     @Override
@@ -123,28 +142,67 @@ public final class ModuleArrayList extends AbstractDraggable {
 
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
         FontRenderer font = HudKit.font(FONT_SIZE);
-        float right = getX() + getWidth();
+        boolean rightAligned = isRightAligned();
+        float anchorX = rightAligned ? getX() + getWidth() : getX();
         float top = getY();
 
         for (Row row : rows) {
-            drawRow(matrix, font, row, right, top);
+            drawRow(matrix, font, row, anchorX, top, rightAligned);
             top += ROW_STEP * row.progress;
         }
     }
 
-    private static void drawRow(MatrixStack matrix, FontRenderer font, Row row, float right, float top) {
-        float width = row.width + PADDING * 2.0F;
+    private static void drawRow(MatrixStack matrix, FontRenderer font, Row row, float anchorX, float top, boolean rightAligned) {
+        float width = row.boxWidth();
         float height = ROW_HEIGHT * row.progress;
-        float left = right - width;
+        float left = rightAligned ? (anchorX - width) : anchorX;
         HudStyle.withAlpha(row.progress, () -> HudKit.panel(matrix, left, top, width, height, RADIUS, 0, 0.0F));
 
         if (height < 4.0F) return;
 
         float labelAlpha = HudStyle.clamp01((height - 4.0F) / 5.0F);
-        int text = ColorUtil.multAlpha(HudKit.TEXT, labelAlpha);
-        HudStyle.text(matrix, font, row.label, left + PADDING, top, height, text);
+        int textColor = ColorUtil.multAlpha(HudKit.TEXT, labelAlpha);
+        int iconColor = ColorUtil.multAlpha(HudKit.accent(), labelAlpha);
+        float centerY = top + height * 0.5F;
+
+        if (row.icon == null) {
+            HudStyle.text(matrix, font, row.label, left + PADDING, top, height, textColor);
+            return;
+        }
+
+        if (rightAligned) {
+            float textX = left + PADDING;
+            float iconCenterX = textX + row.textWidth + ICON_GAP + ICON_SIZE * 0.5F;
+            HudStyle.text(matrix, font, row.label, textX, top, height, textColor);
+            row.icon.draw(matrix, iconCenterX, centerY, ICON_SCALE, iconColor);
+        } else {
+            float iconCenterX = left + PADDING + ICON_SIZE * 0.5F;
+            float textX = left + PADDING + ICON_SIZE + ICON_GAP;
+            row.icon.draw(matrix, iconCenterX, centerY, ICON_SCALE, iconColor);
+            HudStyle.text(matrix, font, row.label, textX, top, height, textColor);
+        }
     }
 
-    private record Row(String label, float width, float progress) {
+    private static MenuIcon categoryIcon(ModuleCategory category) {
+        if (category == null) return null;
+        return switch (category) {
+            case COMBAT -> MenuIcon.COMBAT;
+            case MOVEMENT -> MenuIcon.MOVEMENT;
+            case PLAYER -> MenuIcon.PLAYER;
+            case MISC -> MenuIcon.MISC;
+            case SCRIPTS -> MenuIcon.SCRIPTS;
+            case RENDER -> MenuIcon.VISUALS;
+            default -> MenuIcon.MISC;
+        };
+    }
+
+    private record PreviewEntry(String label, ModuleCategory category) {
+    }
+
+    private record Row(String label, float textWidth, MenuIcon icon, float progress) {
+        float boxWidth() {
+            float iconExtra = icon != null ? (ICON_SIZE + ICON_GAP) : 0.0F;
+            return PADDING * 2.0F + textWidth + iconExtra;
+        }
     }
 }

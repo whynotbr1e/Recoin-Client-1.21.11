@@ -530,7 +530,7 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_EN.put("Время жизни стеклянного круга в миллисекундах", "Glass circle lifetime in milliseconds");
         DESCRIPTIONS_EN.put("Вскапывать всю шахту 21x21, а не только выбранные руды", "Mine the entire 21x21 shaft instead of only selected ores");
         DESCRIPTIONS_EN.put("Второй вид показывает иконки предметов на общей плашке", "Second style shows item icons on a shared bar");
-        DESCRIPTIONS_EN.put("Выбор анимаций", "Select animations");
+        DESCRIPTIONS_EN.put("Выбор анимаций", "Choose which animations to enable");
         DESCRIPTIONS_EN.put("Выбор модели арбалета", "Select crossbow model");
         DESCRIPTIONS_EN.put("Выбор ножа от первого лица", "Select first-person knife");
         DESCRIPTIONS_EN.put("Выбор скина тотема", "Select totem skin");
@@ -603,7 +603,6 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_EN.put("Кидать перл в дальнюю дыру", "Throw ender pearl into a distant hole");
         DESCRIPTIONS_EN.put("Кинематографичное замедление картинки при убийстве", "Cinematic slow-motion effect on kill");
         DESCRIPTIONS_EN.put("Клавиша анимации осмотра", "Inspect animation key");
-        DESCRIPTIONS_EN.put("Клавиша для плавного приближения", "Key for smooth zoom");
         DESCRIPTIONS_EN.put("Клавиша: рельса, ТНТ-вагонетка и выстрел огненным луком", "Keybind for rail, TNT minecart and flame bow shot");
         DESCRIPTIONS_EN.put("Клики идут туда, куда смотрит камера, а не модель игрока", "Clicks go where the camera aims instead of the player model");
         DESCRIPTIONS_EN.put("Когда не работать", "When to pause");

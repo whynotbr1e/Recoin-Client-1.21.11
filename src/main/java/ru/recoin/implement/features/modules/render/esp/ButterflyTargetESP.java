@@ -12,6 +12,7 @@ import ru.recoin.common.util.render.Fx3D;
 public final class ButterflyTargetESP extends TargetFx {
     private static final Identifier WING = Identifier.of("recoin", "textures/fx/fx_butterfly_wing.png");
     private static final int COUNT = 7;
+    private final Matrix4f wing = new Matrix4f();
     private final Butterfly[] butterflies = new Butterfly[COUNT];
 
     @Override
@@ -101,9 +102,10 @@ public final class ButterflyTargetESP extends TargetFx {
                 int color = tint(theme, b);
                 float span = b.size;
                 float chord = b.size * 0.95F;
-                Matrix4f right = new Matrix4f(Fx3D.at(b.x, b.y, b.z)).rotateY(heading).rotateX(-0.35F).rotateZ(flap);
+                Matrix4f body = Fx3D.at(b.x, b.y, b.z).rotateY(heading).rotateX(-0.35F);
+                Matrix4f right = wing.set(body).rotateZ(flap);
                 Fx3D.quadXZ(right, 0.0F, span, chord * 0.5F, -chord * 0.5F, 0.0F, 1.0F, color, b.alpha);
-                Matrix4f left = new Matrix4f(Fx3D.at(b.x, b.y, b.z)).rotateY(heading).rotateX(-0.35F).rotateZ(-flap);
+                Matrix4f left = body.rotateZ(-flap);
                 Fx3D.quadXZ(left, 0.0F, -span, chord * 0.5F, -chord * 0.5F, 0.0F, 1.0F, color, b.alpha);
             }
             Fx3D.end();

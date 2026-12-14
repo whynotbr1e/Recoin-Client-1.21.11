@@ -19,7 +19,7 @@ public final class DeliverySession {
     private volatile boolean gameReady;
     private volatile String status = "Подключение к FunPay";
 
-    public DeliverySession(Path folder, DeliverySettings settings, String key, MinecraftDelivery gameAdapter)
+    public DeliverySession(Path folder, DeliverySettings settings, GoldenKeySetting key, MinecraftDelivery gameAdapter)
             throws IOException {
         Files.createDirectories(folder);
         orders = folder.resolve("orders.json");
@@ -31,7 +31,7 @@ public final class DeliverySession {
             lock = channel.tryLock();
             if (lock == null) throw new IOException("Выдача уже запущена в другом клиенте.");
             game = new GameDelivery(payments, gameAdapter);
-            FunPayClient client = new FunPayClient(key);
+            FunPayClient client = new FunPayClient(key.read());
             FileLock ownedLock = lock;
             worker = Thread.ofPlatform().daemon(true).name("Recoin-FunPay").start(() -> {
                 try (channel; ownedLock) {

@@ -35,8 +35,8 @@ final class FunPayClient implements AutoCloseable, DeliveryQueue.Transport {
     private String csrf;
 
     FunPayClient(String key) {
-        if (!key.matches("[A-Za-z0-9_-]{16,256}")) {
-            throw new IllegalArgumentException("Проверьте ключ в файле golden_key.txt.");
+        if (!GoldenKeySetting.FORMAT.matcher(key).matches()) {
+            throw new IllegalArgumentException("Проверьте поле Golden Key.");
         }
         CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER);
         HttpCookie session = new HttpCookie("golden_key", key);

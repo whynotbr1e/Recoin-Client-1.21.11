@@ -22,12 +22,12 @@ public class AlphaComponent extends AbstractComponent {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         MatrixStack matrix = ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices());
 
-        X = x + 6;
-        Y = y + 83.5F;
-        W = 138;
-        H = 4;
+        X = x + 10;
+        Y = y + 107;
+        W = width;
+        H = 5;
 
-        float clampedX = X + (W - 3.5F) * setting.getAlpha();
+        float clampedX = X + (W - 4.5F) * setting.getAlpha();
         float min = clamp((mouseX - X) / W, 0, 1);
 
         image.setTexture("recoin:textures/alpha.png").render(ShapeProperties.create(matrix, X, Y, W, H).build());
@@ -35,8 +35,8 @@ public class AlphaComponent extends AbstractComponent {
         rectangle.render(ShapeProperties.create(matrix, X, Y - 0.2, W + 0.5, H)
                 .round(1.5F).color(0x00000000, 0x00000000, setting.getColorWithAlpha(), setting.getColorWithAlpha()).build());
 
-        rectangle.render(ShapeProperties.create(matrix, clampedX, Y + 0.25F, 3.5F, 3.5F)
-                .round(1.75F).thickness(1.0F).outlineColor(0xFF000000).color(0xFFFFFFFF).build());
+        rectangle.render(ShapeProperties.create(matrix, clampedX, Y + 0.25F, 4.5F, 4.5F)
+                .round(2.25F).thickness(1.0F).outlineColor(0xFF000000).color(0xFFFFFFFF).build());
 
         if (alphaDragging) {
             setting.setAlpha(min);

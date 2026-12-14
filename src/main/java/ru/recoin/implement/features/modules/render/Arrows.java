@@ -87,7 +87,7 @@ public class Arrows extends Module {
         boolean showItems = targetsSetting.isSelected("Items");
         boolean showOtherEntities = showVillagers || showAnimals || showMobs || showItems;
         boolean showEntities = showOtherEntities || showPlayers || showNaked;
-        Iterable<? extends Entity> entities = showOtherEntities ? mc.world.getEntities()
+        Iterable<? extends Entity> entities = showOtherEntities ? RenderEntityIndex.HUD.forWorld(mc.world).targets
                 : showEntities ? mc.world.getPlayers() : java.util.List.of();
         boolean showItemDistance = itemDistanceSetting.isValue(), showTargetDistance = targetDistanceSetting.isValue();
         boolean hasTargets = false;

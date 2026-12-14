@@ -110,6 +110,13 @@ public class ProjectionUtil implements QuickImports {
             float minZ = (float) (box.minZ - z + lerpedZ - 0.1F - camZ);
             float maxZ = (float) (box.maxZ - z + lerpedZ + 0.1F - camZ);
 
+            // The corner maximizing clip W bounds all eight corners. Keep the same
+            // float operation order as the loop, including for boxes crossing the camera.
+            float maxW = m03 * (m03 < 0 ? minX : maxX)
+                    + m13 * (m13 < 0 ? minY : maxY)
+                    + m23 * (m23 < 0 ? minZ : maxZ) + m33;
+            if (maxW <= 0.0F) return false;
+
             boolean projected = false;
             float halfW = scaledWidth * 0.5F;
             float halfH = scaledHeight * 0.5F;

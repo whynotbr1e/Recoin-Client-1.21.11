@@ -18,10 +18,10 @@ import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 
 public final class Sounds extends Module {
     public final SelectSetting type = new SelectSetting("Type", "Module toggle sound pack")
-            .value("Type 1", "Type 2", "Type 3", "Default", "Puk", "Pum",
-                    "DeltaPuk", "Cin", "Tutu", "Bubbles", "Classic",
-                    "Slide", "Droplet", "Heavy", "Pop", "VL",
-                    "On-Off", "Client", "Custom").selected("Type 1");
+            .value("Type 1", "Type 2", "Type 3", "Type 4", "Type 5", "Type 6",
+                    "Type 7", "Type 8", "Type 9", "Type 10", "Type 11",
+                    "Type 12", "Type 13", "Type 14", "Type 15", "Type 16",
+                    "Type 17", "Type 18", "Custom").selected("Type 1");
     public final TextSetting enableSound = new TextSetting("Enable Sound File", "Selected audio file for module enable")
             .setText("");
     public final TextSetting disableSound = new TextSetting("Disable Sound File", "Selected audio file for module disable")
@@ -96,21 +96,21 @@ public final class Sounds extends Module {
     public String toggleWaveFile(boolean enabled) {
         return switch (type.getSelected()) {
             case "Type 3" -> enabled ? "winenable.wav" : "windisable.wav";
-            case "Default" -> enabled ? "enable.wav" : "disable.wav";
-            case "Puk" -> enabled ? "enable1.wav" : "disable1.wav";
-            case "Pum" -> enabled ? "enable2.wav" : "disable2.wav";
-            case "DeltaPuk" -> enabled ? "enableD.wav" : "disableD.wav";
-            case "Cin" -> enabled ? "enable3.wav" : "disable3.wav";
-            case "Tutu" -> enabled ? "enable4.wav" : "disable4.wav";
-            case "Bubbles" -> enabled ? "enableBubbles.wav" : "disableBubbles.wav";
-            case "Classic" -> enabled ? "classic_off.wav" : "classic_on.wav";
-            case "Slide" -> enabled ? "slideenable.wav" : "slidedisable.wav";
-            case "Droplet" -> enabled ? "dropletenable.wav" : "dropletdisable.wav";
-            case "Heavy" -> enabled ? "heavyenable.wav" : "heavydisable.wav";
-            case "Pop" -> enabled ? "popenable.wav" : "popdisable.wav";
-            case "VL" -> enabled ? "enablevl.wav" : "disablevl.wav";
-            case "On-Off" -> enabled ? "on.wav" : "off.wav";
-            case "Client" -> enabled ? "clientSounds/enable.wav" : "clientSounds/disable.wav";
+            case "Type 4" -> enabled ? "enable.wav" : "disable.wav";
+            case "Type 5" -> enabled ? "enable1.wav" : "disable1.wav";
+            case "Type 6" -> enabled ? "enable2.wav" : "disable2.wav";
+            case "Type 7" -> enabled ? "enableD.wav" : "disableD.wav";
+            case "Type 8" -> enabled ? "enable3.wav" : "disable3.wav";
+            case "Type 9" -> enabled ? "enable4.wav" : "disable4.wav";
+            case "Type 10" -> enabled ? "enableBubbles.wav" : "disableBubbles.wav";
+            case "Type 11" -> enabled ? "classic_off.wav" : "classic_on.wav";
+            case "Type 12" -> enabled ? "slideenable.wav" : "slidedisable.wav";
+            case "Type 13" -> enabled ? "dropletenable.wav" : "dropletdisable.wav";
+            case "Type 14" -> enabled ? "heavyenable.wav" : "heavydisable.wav";
+            case "Type 15" -> enabled ? "popenable.wav" : "popdisable.wav";
+            case "Type 16" -> enabled ? "enablevl.wav" : "disablevl.wav";
+            case "Type 17" -> enabled ? "on.wav" : "off.wav";
+            case "Type 18" -> enabled ? "clientSounds/enable.wav" : "clientSounds/disable.wav";
             default -> null;
         };
     }

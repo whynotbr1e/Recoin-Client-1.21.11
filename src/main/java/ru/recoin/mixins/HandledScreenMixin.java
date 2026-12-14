@@ -1,5 +1,7 @@
 package ru.recoin.mixins;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
@@ -24,6 +26,7 @@ import ru.recoin.common.util.entity.ContainerSortUtil;
 import ru.recoin.implement.events.container.DrawSlotsEvent;
 import ru.recoin.implement.events.container.HandledScreenEvent;
 import ru.recoin.implement.features.modules.player.AutoBuy;
+import ru.recoin.implement.features.modules.render.Animations;
 import ru.recoin.implement.screens.autobuy.AuctionControlOverlay;
 import ru.recoin.implement.screens.autobuy.AuctionQuickBuyPanel;
 import ru.recoin.implement.screens.autobuy.ParserDiscountSlider;
@@ -401,6 +404,27 @@ public abstract class HandledScreenMixin implements ContainerButtonHost {
                         client.player
                 );
             }
+        }
+    }
+
+    // Sample once here so Screen.render uses the same offset for the slots.
+    @WrapOperation(method = "renderBackground", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;drawBackground(Lnet/minecraft/client/gui/DrawContext;FII)V"))
+    private void recoin$animateInventoryBackground(HandledScreen<?> screen, DrawContext context, float delta,
+                                                   int mouseX, int mouseY, Operation<Void> original) {
+        Animations animations = Animations.getInstance();
+        int offset = animations == null ? 0 : animations.updateInventoryOffset(screen);
+        if (offset == 0) {
+            original.call(screen, context, delta, mouseX, mouseY);
+            return;
+        }
+        var matrices = context.getMatrices();
+        matrices.pushMatrix();
+        try {
+            matrices.translate(0.0F, offset);
+            original.call(screen, context, delta, mouseX, mouseY - offset);
+        } finally {
+            matrices.popMatrix();
         }
     }
 }

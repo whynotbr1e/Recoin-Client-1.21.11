@@ -162,8 +162,6 @@ public final class ShapeShaderRenderer {
                 rBL,
                 rBR,
                 shape.getThickness(),
-                shape.getSoftness(),
-                Render2DUtil.applyRenderAlpha(shape.getOutlineColor()),
                 Render2DUtil.applyRenderAlpha(shape.getColor().x),
                 Render2DUtil.applyRenderAlpha(shape.getColor().y),
                 Render2DUtil.applyRenderAlpha(shape.getColor().z),
@@ -215,8 +213,6 @@ public final class ShapeShaderRenderer {
                 Math.min(Math.max(0.0F, rBL * shapeScale), maxCornerRadius),
                 Math.min(Math.max(0.0F, rBR * shapeScale), maxCornerRadius),
                 thickness,
-                0.0F,
-                -1,
                 tl,
                 bl,
                 tr,
@@ -331,7 +327,7 @@ public final class ShapeShaderRenderer {
         float offset = (progress * 2.0F - 1.0F) * span;
         ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new RoundGuiElement(
                 DARK_TAG_PIPELINE, minX, minY, width, height, radius, radius, radius, radius,
-                offset, 0.0F, 0, color, color, color, color, currentScissor()));
+                offset, color, color, color, color, currentScissor()));
         return true;
     }
 
@@ -382,7 +378,7 @@ public final class ShapeShaderRenderer {
             Bounds r = surface.rect();
             state.addSimpleElement(new RoundGuiElement(HUD_SHIMMER_PIPELINE, r.x(), r.y(), r.width(), r.height(),
                     surface.radiusTL(), surface.radiusTR(), surface.radiusBL(), surface.radiusBR(),
-                    offset, 0.0F, 0, color, color, color, color, surface.scissor()));
+                    offset, color, color, color, color, surface.scissor()));
         }
     }
 
@@ -408,7 +404,8 @@ public final class ShapeShaderRenderer {
         int end = Math.round(Math.max(0.0F, Math.min(1.0F, to)) * 65535.0F);
 
         ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new RingPathGuiElement(
-                bounds, packedRadius * 4096 + packedThickness, start, end, color, currentScissor()));
+                bounds, packedRadius * 4096 + packedThickness, start, end, color, currentScissor(),
+                paddedBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height())));
         return true;
     }
 
@@ -464,7 +461,8 @@ public final class ShapeShaderRenderer {
                 Render2DUtil.applyRenderAlpha(shape.getColor().x),
                 textureView,
                 currentScissor(),
-                shapeScale(shape, bounds)
+                shapeScale(shape, bounds),
+                bounds.screenRect()
         ));
         return true;
     }
@@ -506,7 +504,8 @@ public final class ShapeShaderRenderer {
                 Math.min(maxRadius(shape) * shapeScale(shape, bounds), Math.min(bounds.width(), bounds.height()) / 2.0F),
                 shape.getColor().x,
                 textureView,
-                currentScissor()
+                currentScissor(),
+                bounds.screenRect()
         ));
         return true;
     }
@@ -534,7 +533,8 @@ public final class ShapeShaderRenderer {
                 u2,
                 v2,
                 currentScissor(),
-                shapeScale(shape, bounds)
+                shapeScale(shape, bounds),
+                bounds.screenRect()
         ));
         return true;
     }
@@ -568,7 +568,8 @@ public final class ShapeShaderRenderer {
                 v2,
                 currentScissor(),
                 shapeScale(shape, bounds),
-                Math.max(0.0F, Math.min(1.0F, blurStrength))
+                Math.max(0.0F, Math.min(1.0F, blurStrength)),
+                bounds.screenRect()
         ));
         return true;
     }
@@ -736,12 +737,27 @@ public final class ShapeShaderRenderer {
                                   float center, float extent, float opacity, ScreenRect scissor) {
     }
 
+    // GUI sorting asks for the same bounds repeatedly while checking layer overlap.
+    private static ScreenRect paddedBounds(float x, float y, float width, float height) {
+        int left = (int) Math.floor(x - 0.75F);
+        int top = (int) Math.floor(y - 0.75F);
+        return new ScreenRect(left, top,
+                (int) Math.ceil(x + width + 0.75F) - left,
+                (int) Math.ceil(y + height + 0.75F) - top);
+    }
+
     private record RoundGuiElement(RenderPipeline pipeline, float x, float y, float width, float height,
                                    float radiusTL, float radiusTR, float radiusBL, float radiusBR,
-                                   float thickness, float softness, int outlineColor,
-                                   int colorTopLeft, int colorBottomLeft, int colorTopRight, int colorBottomRight,
-                                   ScreenRect scissor)
+                                   float thickness, int colorTopLeft, int colorBottomLeft, int colorTopRight,
+                                   int colorBottomRight, ScreenRect scissor, ScreenRect bounds)
             implements SimpleGuiElementRenderState {
+        private RoundGuiElement(RenderPipeline pipeline, float x, float y, float width, float height,
+                                float radiusTL, float radiusTR, float radiusBL, float radiusBR,
+                                float thickness, int tl, int bl, int tr, int br, ScreenRect scissor) {
+            this(pipeline, x, y, width, height, radiusTL, radiusTR, radiusBL, radiusBR,
+                    thickness, tl, bl, tr, br, scissor, paddedBounds(x, y, width, height));
+        }
+
         @Override
         public void setupVertices(VertexConsumer vertexConsumer) {
             float x0 = x;
@@ -778,18 +794,9 @@ public final class ShapeShaderRenderer {
         public ScreenRect scissorArea() {
             return scissor;
         }
-
-        @Override
-        public ScreenRect bounds() {
-            int left = (int) Math.floor(x - 0.75F);
-            int top = (int) Math.floor(y - 0.75F);
-            return new ScreenRect(left, top,
-                    (int) Math.ceil(x + width + 0.75F) - left,
-                    (int) Math.ceil(y + height + 0.75F) - top);
-        }
     }
 
-    private record RingPathGuiElement(Bounds rect, int packedShape, int from, int to, int color, ScreenRect scissor)
+    private record RingPathGuiElement(Bounds rect, int packedShape, int from, int to, int color, ScreenRect scissor, ScreenRect bounds)
             implements SimpleGuiElementRenderState {
         @Override
         public void setupVertices(VertexConsumer vertexConsumer) {
@@ -820,19 +827,10 @@ public final class ShapeShaderRenderer {
         public ScreenRect scissorArea() {
             return scissor;
         }
-
-        @Override
-        public ScreenRect bounds() {
-            int left = (int) Math.floor(rect.x() - 0.75F);
-            int top = (int) Math.floor(rect.y() - 0.75F);
-            return new ScreenRect(left, top,
-                    (int) Math.ceil(rect.x() + rect.width() + 0.75F) - left,
-                    (int) Math.ceil(rect.y() + rect.height() + 0.75F) - top);
-        }
     }
 
     private record RoundGpuTextureGuiElement(Bounds rect, float radius, int color, GpuTextureView textureView,
-                                             float u1, float v1, float u2, float v2, ScreenRect scissor, float sdfScale)
+                                             float u1, float v1, float u2, float v2, ScreenRect scissor, float sdfScale, ScreenRect bounds)
             implements SimpleGuiElementRenderState {
         @Override
         public void setupVertices(VertexConsumer vertexConsumer) {
@@ -865,16 +863,11 @@ public final class ShapeShaderRenderer {
         public ScreenRect scissorArea() {
             return scissor;
         }
-
-        @Override
-        public ScreenRect bounds() {
-            return rect.screenRect();
-        }
     }
 
     private record RoundTextureGuiElement(Bounds rect, float radius, int color, Identifier texture,
                                           float u1, float v1, float u2, float v2, ScreenRect scissor, float sdfScale,
-                                          float blurStrength)
+                                          float blurStrength, ScreenRect bounds)
             implements SimpleGuiElementRenderState {
         @Override
         public void setupVertices(VertexConsumer vertexConsumer) {
@@ -908,14 +901,9 @@ public final class ShapeShaderRenderer {
         public ScreenRect scissorArea() {
             return scissor;
         }
-
-        @Override
-        public ScreenRect bounds() {
-            return rect.screenRect();
-        }
     }
 
-    private record BlurGuiElement(Bounds rect, float radius, int tintColor, GpuTextureView source, ScreenRect scissor, float sdfScale)
+    private record BlurGuiElement(Bounds rect, float radius, int tintColor, GpuTextureView source, ScreenRect scissor, float sdfScale, ScreenRect bounds)
             implements SimpleGuiElementRenderState {
         @Override
         public void setupVertices(VertexConsumer vertexConsumer) {
@@ -951,14 +939,9 @@ public final class ShapeShaderRenderer {
         public ScreenRect scissorArea() {
             return scissor;
         }
-
-        @Override
-        public ScreenRect bounds() {
-            return rect.screenRect();
-        }
     }
 
-    private record LiquidGlassGuiElement(Bounds rect, float radius, int tintColor, GpuTextureView source, ScreenRect scissor)
+    private record LiquidGlassGuiElement(Bounds rect, float radius, int tintColor, GpuTextureView source, ScreenRect scissor, ScreenRect bounds)
             implements SimpleGuiElementRenderState {
         @Override
         public void setupVertices(VertexConsumer vertexConsumer) {
@@ -988,11 +971,6 @@ public final class ShapeShaderRenderer {
         @Override
         public ScreenRect scissorArea() {
             return scissor;
-        }
-
-        @Override
-        public ScreenRect bounds() {
-            return rect.screenRect();
         }
     }
 

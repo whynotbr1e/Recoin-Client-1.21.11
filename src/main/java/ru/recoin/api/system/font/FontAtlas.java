@@ -27,6 +27,10 @@ public class FontAtlas {
     private final Int2ObjectOpenHashMap<MsdfGlyph> glyphs = new Int2ObjectOpenHashMap<>();
     private final MsdfGlyph[] asciiGlyphs = new MsdfGlyph[128];
     private final MsdfGlyph[] cyrillicGlyphs = new MsdfGlyph[256];
+    // Printable ASCII and Cyrillic U+0400..U+045F cover the common menu/chat pairs.
+    // Allocate rows only for first characters that actually have kerning.
+    private static final int KERNING_ROW_SIZE = 192;
+    private float[][] commonKerning;
     private final Long2FloatOpenHashMap kerning = new Long2FloatOpenHashMap();
     private final AtomicBoolean loaded = new AtomicBoolean(false);
     private volatile boolean failed;
@@ -112,10 +116,24 @@ public class FontAtlas {
                 if (!pair.has("unicode1") || !pair.has("unicode2")) continue;
                 float advance = getFloat(pair, "advance", 0) * fontSize / emSize;
                 if (advance != 0) {
-                    kerning.put(kerningKey(pair.get("unicode1").getAsInt(), pair.get("unicode2").getAsInt()), advance);
+                    int first = pair.get("unicode1").getAsInt();
+                    int second = pair.get("unicode2").getAsInt();
+                    int row = kerningIndex(first), column = kerningIndex(second);
+                    if (row >= 0 && column >= 0) {
+                        if (commonKerning == null) commonKerning = new float[KERNING_ROW_SIZE][];
+                        if (commonKerning[row] == null) commonKerning[row] = new float[KERNING_ROW_SIZE];
+                        commonKerning[row][column] = advance;
+                    } else {
+                        kerning.put(kerningKey(first, second), advance);
+                    }
                 }
             }
         }
+    }
+
+    private static int kerningIndex(int codePoint) {
+        if (codePoint >= 32 && codePoint < 128) return codePoint - 32;
+        return codePoint >= 0x0400 && codePoint < 0x0460 ? 96 + codePoint - 0x0400 : -1;
     }
 
     private static long kerningKey(int first, int second) {
@@ -123,8 +141,15 @@ public class FontAtlas {
     }
 
     float getKerning(int first, int second) {
-        if (first < 0 || kerning.isEmpty()) return 0.0F;
-        return kerning.get(kerningKey(first, second));
+        if (first < 0) return 0.0F;
+        if (commonKerning != null) {
+            int row = kerningIndex(first), column = kerningIndex(second);
+            if (row >= 0 && column >= 0) {
+                float[] advances = commonKerning[row];
+                return advances == null ? 0.0F : advances[column];
+            }
+        }
+        return kerning.isEmpty() ? 0.0F : kerning.get(kerningKey(first, second));
     }
 
     private void parseGlyph(JsonObject glyphJson, float emSize) {

@@ -29,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import ru.recoin.api.event.EventManager;
+import ru.recoin.implement.features.modules.render.RenderEntityIndex;
 import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.common.util.render.HudFinalPass;
@@ -169,7 +169,7 @@ public abstract class InGameHudMixin implements QuickImports {
         Render2DUtil.setTextYOffset(-2.5F);
         try {
             DrawEvent event = new DrawEvent(context, drawEngine, tickCounter.getTickProgress(false));
-            EventManager.callEvent(event);
+            RenderEntityIndex.HUD.dispatch(event);
 
             Render2DUtil.onRender(context);
             context.drawDeferredElements();

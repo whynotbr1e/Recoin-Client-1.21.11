@@ -221,8 +221,7 @@ public final class ScriptsPanel {
         }
         total += 2;
         if (headerAlpha >= 0.5F) header = new Rect(segX, segY, total, 26);
-        MenuStyle.fill(matrix, segX, segY, total, 26, 7, SOFT);
-        MenuStyle.outline(matrix, segX, segY, total, 26, 7, 0.6F, CARD_LINE);
+        MenuStyle.frame(matrix, segX, segY, total, 26, 7);
         float cx = segX + 2;
         float targetX = cx;
         for (int i = 0; i < tab; i++) targetX += widths[i] + 2;

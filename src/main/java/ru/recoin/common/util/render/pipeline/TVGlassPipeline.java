@@ -28,7 +28,6 @@ import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
-import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
 public final class TVGlassPipeline {
@@ -93,11 +92,14 @@ public final class TVGlassPipeline {
         if (framebuffer == null || framebuffer.getColorAttachment() == null || framebuffer.getDepthAttachment() == null
                 || framebuffer.getColorAttachmentView() == null
                 || framebuffer.textureWidth <= 0 || framebuffer.textureHeight <= 0) return;
-        ensure(framebuffer.textureWidth, framebuffer.textureHeight);
+        GpuTextureView directDepth = ScreenEffectResources.sampleableDepth(framebuffer);
+        ensure(framebuffer.textureWidth, framebuffer.textureHeight, directDepth == null);
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(framebuffer.getColorAttachment(), scene, 0, 0, 0, 0, 0, width, height);
-        encoder.copyTextureToTexture(framebuffer.getDepthAttachment(), depth, 0, 0, 0, 0, 0, width, height);
+        if (directDepth == null) {
+            encoder.copyTextureToTexture(framebuffer.getDepthAttachment(), depth, 0, 0, 0, 0, 0, width, height);
+        }
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                 .write(RenderSystem.getModelViewMatrix(), WHITE, OFFSET, TEXTURE_MATRIX);
         float time = (System.currentTimeMillis() % 3_600_000L) / 1000.0F;
@@ -110,7 +112,8 @@ public final class TVGlassPipeline {
         BuiltBuffer built = buildBox(view, frame);
         if (built == null) return;
         writeData(frame, strength, time);
-        drawBox(encoder, framebuffer, built, transforms, EffectUniforms.write(data));
+        drawBox(encoder, framebuffer, built, transforms, EffectUniforms.write(data),
+                directDepth != null ? directDepth : depthView);
     }
 
     private BuiltBuffer buildBox(Matrix4f view, Frame frame) {
@@ -176,21 +179,20 @@ public final class TVGlassPipeline {
     }
 
     private void drawBox(CommandEncoder encoder, Framebuffer framebuffer, BuiltBuffer built,
-                         GpuBufferSlice transforms, GpuBufferSlice uniform) {
+                         GpuBufferSlice transforms, GpuBufferSlice uniform, GpuTextureView sampledDepth) {
         try (built) {
             BuiltBuffer.DrawParameters parameters = built.getDrawParameters();
             GpuBuffer vertices = parameters.format().uploadImmediateVertexBuffer(built.getBuffer());
             RenderSystem.ShapeIndexBuffer indices = RenderSystem.getSequentialBuffer(parameters.mode());
             GpuBuffer indexBuffer = indices.getIndexBuffer(parameters.indexCount());
             try (RenderPass pass = encoder.createRenderPass(() -> "recoin:tv_glass",
-                    framebuffer.getColorAttachmentView(), OptionalInt.empty(),
-                    framebuffer.useDepthAttachment ? framebuffer.getDepthAttachmentView() : null, OptionalDouble.empty())) {
+                    framebuffer.getColorAttachmentView(), OptionalInt.empty())) {
                 pass.setPipeline(PIPELINE);
                 pass.disableScissor();
                 pass.setVertexBuffer(0, vertices);
                 pass.setIndexBuffer(indexBuffer, indices.getIndexType());
                 pass.bindTexture("SceneSampler", sceneView, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
-                pass.bindTexture("DepthSampler", depthView, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
+                pass.bindTexture("DepthSampler", sampledDepth, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", transforms);
                 pass.setUniform("TVGlassData", uniform);
@@ -214,9 +216,9 @@ public final class TVGlassPipeline {
         height = 0;
     }
 
-    private void ensure(int targetWidth, int targetHeight) {
+    private void ensure(int targetWidth, int targetHeight, boolean copyDepth) {
         if (data == null) data = MemoryUtil.memAlloc(256);
-        if (scene != null && width == targetWidth && height == targetHeight) return;
+        if (scene != null && width == targetWidth && height == targetHeight && (depthView != null) == copyDepth) return;
         if (sceneView != null) sceneView.close();
         if (scene != null) scene.close();
         if (depthView != null) depthView.close();
@@ -225,10 +227,14 @@ public final class TVGlassPipeline {
                 GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8,
                 targetWidth, targetHeight, 1, 1);
         sceneView = RenderSystem.getDevice().createTextureView(scene);
-        depth = RenderSystem.getDevice().createTexture(() -> "recoin:tv_glass_depth",
-                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.DEPTH32,
-                targetWidth, targetHeight, 1, 1);
-        depthView = RenderSystem.getDevice().createTextureView(depth);
+        depth = null;
+        depthView = null;
+        if (copyDepth) {
+            depth = RenderSystem.getDevice().createTexture(() -> "recoin:tv_glass_depth",
+                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.DEPTH32,
+                    targetWidth, targetHeight, 1, 1);
+            depthView = RenderSystem.getDevice().createTextureView(depth);
+        }
         width = targetWidth;
         height = targetHeight;
     }

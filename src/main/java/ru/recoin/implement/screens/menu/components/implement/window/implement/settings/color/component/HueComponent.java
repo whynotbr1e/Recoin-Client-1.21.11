@@ -24,10 +24,10 @@ public class HueComponent extends AbstractComponent {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         MatrixStack matrix = ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices());
 
-        X = x + 6;
-        Y = y + 18.5F;
-        W = 138;
-        H = 50;
+        X = x + 10;
+        Y = y + 26;
+        W = width;
+        H = 62;
 
         int[] color = {
                 0xFFFFFFFF,
@@ -45,8 +45,8 @@ public class HueComponent extends AbstractComponent {
         float dotX = X + W * setting.getSaturation();
         float dotY = Y + H * (1.0F - setting.getBrightness());
 
-        rectangle.render(ShapeProperties.create(matrix, dotX - 1.75F, dotY - 1.75F, 3.5F, 3.5F)
-                .round(1.75F)
+        rectangle.render(ShapeProperties.create(matrix, dotX - 2.25F, dotY - 2.25F, 4.5F, 4.5F)
+                .round(2.25F)
                 .thickness(1.0F)
                 .outlineColor(0xFF000000)
                 .color(0xFFFFFFFF)

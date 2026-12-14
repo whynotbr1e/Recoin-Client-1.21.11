@@ -190,32 +190,30 @@ public class ShulkerPreview extends Module {
     public void onDraw(DrawEvent event) {
         if (!inWorld.isValue() || mc.world == null || mc.player == null) return;
 
-        for (var entity : mc.world.getEntities()) {
-            if (entity instanceof ItemEntity itemEntity) {
-                if (mc.player.squaredDistanceTo(itemEntity) > 4096.0D) continue;
-                ItemStack stack = itemEntity.getStack();
-                List<ItemStack> items = previewItems(stack);
-                if (items == null || items.isEmpty()) continue;
+        for (ItemEntity itemEntity : RenderEntityIndex.HUD.forWorld(mc.world).items) {
+            if (mc.player.squaredDistanceTo(itemEntity) > 4096.0D) continue;
+            ItemStack stack = itemEntity.getStack();
+            List<ItemStack> items = previewItems(stack);
+            if (items == null || items.isEmpty()) continue;
 
-                Vec3d pos = MathUtil.interpolate(itemEntity).add(0.0D, 0.85D, 0.0D);
-                Vec3d screen = ProjectionUtil.worldSpaceToScreenSpace(pos);
-                if (screen.z <= 0.0D) continue;
+            Vec3d pos = MathUtil.interpolate(itemEntity).add(0.0D, 0.85D, 0.0D);
+            Vec3d screen = ProjectionUtil.worldSpaceToScreenSpace(pos);
+            if (screen.z <= 0.0D) continue;
 
-                boolean bundle = isBundle(stack);
-                float scale = bundle ? 1.0F : 0.45F;
-                float width = (bundle ? 56.0F : 175.0F) * scale;
-                float height = (bundle ? 17.0F : 70.0F) * scale;
+            boolean bundle = isBundle(stack);
+            float scale = bundle ? 1.0F : 0.45F;
+            float width = (bundle ? 56.0F : 175.0F) * scale;
+            float height = (bundle ? 17.0F : 70.0F) * scale;
 
-                float x = (float) screen.x - (width * 0.5F);
-                float y = (float) screen.y - height;
-                if (bundle) {
-                    float pixelScale = (float) mc.getWindow().getScaleFactor();
-                    x = Math.round(x * pixelScale) / pixelScale;
-                    y = Math.round(y * pixelScale) / pixelScale;
-                }
-
-                renderPreview(event.getDrawContext(), stack, items, x, y, scale);
+            float x = (float) screen.x - (width * 0.5F);
+            float y = (float) screen.y - height;
+            if (bundle) {
+                float pixelScale = (float) mc.getWindow().getScaleFactor();
+                x = Math.round(x * pixelScale) / pixelScale;
+                y = Math.round(y * pixelScale) / pixelScale;
             }
+
+            renderPreview(event.getDrawContext(), stack, items, x, y, scale);
         }
     }
 

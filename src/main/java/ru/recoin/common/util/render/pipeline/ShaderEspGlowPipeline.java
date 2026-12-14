@@ -84,6 +84,9 @@ public final class ShaderEspGlowPipeline {
         return RenderPipelines.register(builder.build());
     }
 
+    private boolean capturedCustomColor;
+    private int capturedColor;
+
     public void beginFrame() {
         modelCaptured = false;
     }
@@ -95,16 +98,29 @@ public final class ShaderEspGlowPipeline {
         int height = outline.textureHeight;
         if (width <= 0 || height <= 0) return;
         ensure();
-        if (modelMaskView == null || modelMaskView.getWidth(0) != width || modelMaskView.getHeight(0) != height
-                || blurDivisor != divisor) {
+        if (modelMaskView == null || modelMaskView.getWidth(0) != width || modelMaskView.getHeight(0) != height) {
             releaseModelTextures();
-            blurDivisor = divisor;
-            int blurWidth = Math.ceilDiv(width, divisor);
-            int blurHeight = Math.ceilDiv(height, divisor);
             modelMask = RenderSystem.getDevice().createTexture(() -> "recoin:shader_esp_model_mask",
                     GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
                     TextureFormat.RGBA8, width, height, 1, 1);
             modelMaskView = RenderSystem.getDevice().createTextureView(modelMask);
+        }
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        encoder.copyTextureToTexture(outline.getColorAttachment(), modelMask, 0, 0, 0, 0, 0, width, height);
+        if (blurDivisor != divisor) releaseBlurTextures();
+        blurDivisor = divisor;
+        capturedColor = color;
+        capturedCustomColor = customColor;
+        drawModelSource(encoder, MODEL_STRIP, outline.getColorAttachmentView(), null);
+        modelCaptured = true;
+    }
+
+    // The mask is immutable until composition. Build the glow source only if sampled.
+    private void prepareGlowSource(CommandEncoder encoder, int width, int height) {
+        int divisor = blurDivisor;
+        if (modelSourceView == null) {
+            int blurWidth = Math.ceilDiv(width, divisor);
+            int blurHeight = Math.ceilDiv(height, divisor);
             modelSource = RenderSystem.getDevice().createTexture(() -> "recoin:shader_esp_model_source",
                     GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,
                     TextureFormat.RGBA8, blurWidth, blurHeight, 1, 1);
@@ -114,8 +130,8 @@ public final class ShaderEspGlowPipeline {
                     TextureFormat.RGBA8, blurWidth, blurHeight, 1, 1);
             modelBlurView = RenderSystem.getDevice().createTextureView(modelBlur);
         }
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(outline.getColorAttachment(), modelMask, 0, 0, 0, 0, 0, width, height);
+        int color = capturedColor;
+        boolean customColor = capturedCustomColor;
         data.clear();
         data.putFloat(((color >> 16) & 0xFF) / 255.0F);
         data.putFloat(((color >> 8) & 0xFF) / 255.0F);
@@ -123,8 +139,6 @@ public final class ShaderEspGlowPipeline {
         data.putFloat(((color >>> 24) & 0xFF) / 255.0F);
         data.putFloat(customColor ? 1.0F : 0.0F).putFloat(divisor).putFloat(0.0F).putFloat(0.0F).flip();
         drawModelSource(encoder, divisor == 1 ? MODEL_SOURCE : MODEL_REDUCED_SOURCE, modelSourceView, EffectUniforms.write(data));
-        drawModelSource(encoder, MODEL_STRIP, outline.getColorAttachmentView(), null);
-        modelCaptured = true;
     }
 
     private void drawModelSource(CommandEncoder encoder, RenderPipeline pipeline, GpuTextureView target, GpuBufferSlice sourceUniforms) {
@@ -144,10 +158,16 @@ public final class ShaderEspGlowPipeline {
         int height = main.textureHeight;
         if (modelMaskView.getWidth(0) != width || modelMaskView.getHeight(0) != height) return;
         float intensity = shader.getGlowIntensity();
-        if (intensity > 0.0F) updateBlurKernel(shader.getGlowRadius(), blurDivisor);
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        if (intensity > 0.0F) {
+            prepareGlowSource(encoder, width, height);
+            updateBlurKernel(shader.getGlowRadius(), blurDivisor);
+        } else if (modelSourceView != null) {
+            releaseBlurTextures();
+        }
         int color = shader.getGlowColor();
         data.clear();
-        data.putFloat(modelBlurView.getWidth(0)).putFloat(modelBlurView.getHeight(0)).putFloat(0.0F).putFloat(intensity);
+        data.putFloat(Math.ceilDiv(width, blurDivisor)).putFloat(Math.ceilDiv(height, blurDivisor)).putFloat(0.0F).putFloat(intensity);
         data.putFloat(shader.getFillOpacity()).putFloat(centerWeight).putFloat(pairCount).putFloat(blurDivisor);
         float phase = Math.floorMod(System.nanoTime(), 4_000_000_000L) / 4e9F;
         data.putFloat(shader.hasOutline() ? 1.0F : 0.0F).putFloat(shader.getBrightness())
@@ -158,7 +178,6 @@ public final class ShaderEspGlowPipeline {
         data.flip();
         GpuBufferSlice uniforms = EffectUniforms.write(data);
         GpuSampler sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         boolean reduced = blurDivisor != 1;
         if (intensity > 0.0F) {
             drawBlur(encoder, MODEL_BLUR, modelSourceView, modelBlurView, sampler, uniforms);
@@ -169,7 +188,7 @@ public final class ShaderEspGlowPipeline {
             pass.setPipeline(reduced ? MODEL_RESOLVED_BLOOM : MODEL_BLOOM);
             pass.setVertexBuffer(0, vertex);
             pass.bindTexture("MaskSampler", modelMaskView, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
-            pass.bindTexture("GlowSampler", reduced || intensity <= 0.0F ? modelSourceView : modelBlurView, sampler);
+            pass.bindTexture("GlowSampler", intensity > 0.0F ? (reduced ? modelSourceView : modelBlurView) : modelMaskView, sampler);
             pass.setUniform("GlowData", uniforms);
             pass.draw(0, 6);
         }
@@ -211,17 +230,21 @@ public final class ShaderEspGlowPipeline {
     private void releaseModelTextures() {
         if (modelMaskView != null) modelMaskView.close();
         if (modelMask != null) modelMask.close();
+        modelMaskView = null;
+        modelMask = null;
+        modelCaptured = false;
+        releaseBlurTextures();
+    }
+
+    private void releaseBlurTextures() {
         if (modelSourceView != null) modelSourceView.close();
         if (modelSource != null) modelSource.close();
         if (modelBlurView != null) modelBlurView.close();
         if (modelBlur != null) modelBlur.close();
-        modelMaskView = null;
-        modelMask = null;
         modelSourceView = null;
         modelSource = null;
         modelBlurView = null;
         modelBlur = null;
-        modelCaptured = false;
     }
 
     public void close() {

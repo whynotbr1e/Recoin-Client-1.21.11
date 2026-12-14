@@ -85,3 +85,6 @@ rakedayn/
 .codex-tmp/
 !/src/main/java/ru/kotopushka/protection/
 !/src/main/java/ru/kotopushka/protection/**
+tools/spooky_events_bridge/.env
+tools/spooky_events_bridge/*.session
+tools/spooky_events_bridge/*.session-journal

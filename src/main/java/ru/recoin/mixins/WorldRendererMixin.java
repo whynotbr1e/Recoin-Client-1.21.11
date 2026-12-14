@@ -41,6 +41,7 @@ import ru.recoin.common.util.render.pipeline.PlayerGlassPipeline;
 import ru.recoin.common.util.render.pipeline.ShaderEspGlowPipeline;
 import ru.recoin.common.util.render.pipeline.ShaderEspOutlinePipeline;
 import ru.recoin.implement.features.modules.render.PlayerGlass;
+import ru.recoin.implement.features.modules.render.EntityESP;
 import ru.recoin.implement.features.modules.render.BlockOverlay;
 import ru.recoin.implement.features.modules.render.ShaderESP;
 import ru.recoin.implement.features.modules.render.ScanWorld;
@@ -69,9 +70,17 @@ public abstract class WorldRendererMixin {
         if (!ru.recoin.common.util.bot.BotViewRenderer.isRendering()) Render3DUtil.setWorldFrustum(null);
     }
 
+    @Inject(method = "fillEntityRenderStates", at = @At("HEAD"))
+    private void recoin$beginServerTags(CallbackInfo ci) {
+        EntityESP esp = EntityESP.getInstance();
+        if (esp != null) esp.beginServerTagPass();
+    }
+
     @Inject(method = "fillEntityRenderStates", at = @At("TAIL"))
     private void recoin$collectRenderVisibility(Camera camera, Frustum frustum, RenderTickCounter tickCounter,
                                                 WorldRenderState renderState, CallbackInfo ci) {
+        EntityESP esp = EntityESP.getInstance();
+        if (esp != null) esp.endServerTagPass();
         if (!ru.recoin.common.util.bot.BotViewRenderer.isRendering()) Render3DUtil.setWorldFrustum(frustum);
         PlayerGlass glass = PlayerGlass.getInstance();
         ShaderESP glow = ShaderESP.getInstance();

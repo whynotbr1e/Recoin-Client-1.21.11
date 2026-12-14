@@ -53,7 +53,8 @@ public class FontPipeline {
     private static final Identifier GUI_SHADER_ID = Identifier.of("recoin", "core/msdf_gui");
     private static final float FIXED_GUI_SCALE = 2.0F;
     private static final int MAX_CHARS = 256;
-    private static final int BUFFER_SIZE = 64 + MAX_CHARS * 64;
+    private static final int HEADER_BYTES = 64;
+    private static final int BUFFER_SIZE = HEADER_BYTES + MAX_CHARS * 64;
     private static final Vector4f COLOR_MODULATOR = new Vector4f(1F, 1F, 1F, 1F);
     private static final Vector3f MODEL_OFFSET = new Vector3f();
     private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
@@ -146,7 +147,7 @@ public class FontPipeline {
         return menuTextBatchActive;
     }
 
-    private final List<CharData> charBatch = new ArrayList<>();
+    private int charCountInBatch;
     private GpuBuffer uniformBuffer;
     private GpuBuffer dummyVertexBuffer;
     private ByteBuffer dataBuffer;
@@ -161,10 +162,6 @@ public class FontPipeline {
     private final Vector2f queuedGlyphP2 = new Vector2f();
     private final Vector2f queuedGlyphP3 = new Vector2f();
     private final FormatResult formatScratch = new FormatResult();
-
-    private record CharData(float x, float y, float width, float height, float u0, float v0, float u1, float v1,
-                            int color, float rotation, float pivotX, float pivotY, float glyphScale) {
-    }
 
     private static final class GuiTextBatch {
         private Identifier texture;
@@ -275,7 +272,7 @@ public class FontPipeline {
     }
 
     void close() {
-        charBatch.clear();
+        charCountInBatch = 0;
         guiTextBatches.clear();
         guiTextBatchPool.clear();
         currentAtlas = null;
@@ -416,10 +413,16 @@ public class FontPipeline {
                 ScreenRect bounds = new ScreenRect((int) Math.floor(minX), (int) Math.floor(minY),
                         Math.max(1, (int) Math.ceil(maxX) - (int) Math.floor(minX)),
                         Math.max(1, (int) Math.ceil(maxY) - (int) Math.floor(minY)));
-                ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new MsdfGuiElement(new GuiGlyphBuffer(chars), atlas.getTextureId(), bounds, scissor, glow));
+                var state = ((DrawContextAccessor) context).recoin$getState();
+                state.addSimpleElement(new MsdfGuiElement(snapshotGlyphs(state, chars), atlas.getTextureId(), bounds, scissor, glow));
             }
         }
         chars.clear();
+    }
+
+    private static GuiGlyphBuffer snapshotGlyphs(Object state, GuiGlyphBuffer source) {
+        return state instanceof GuiGlyphBuffer.SnapshotOwner owner
+                ? owner.recoin$snapshotGlyphs(source) : new GuiGlyphBuffer(source);
     }
 
     public void flushQueuedText(DrawContext context) {
@@ -432,21 +435,24 @@ public class FontPipeline {
             return;
         }
 
+        var state = ((DrawContextAccessor) context).recoin$getState();
         for (GuiTextBatch batch : guiTextBatches) {
-            GuiGlyphBuffer visible;
-            if (occlusions.isEmpty()) {
-                visible = new GuiGlyphBuffer(batch.chars);
-            } else {
-                visible = batch.chars;
-                for (FontRenderer.TextOcclusion occlusion : occlusions) {
-                    GuiGlyphBuffer clipped = new GuiGlyphBuffer(visible.size());
-                    for (int i = 0; i < visible.size(); i++) clipped.addOutside(visible, i, occlusion.x(), occlusion.y(), occlusion.width(), occlusion.height());
-                    visible = clipped;
-                    if (visible.isEmpty()) break;
+            GuiGlyphBuffer visible = batch.chars;
+            for (FontRenderer.TextOcclusion occlusion : occlusions) {
+                if (occlusion.x() >= batch.maxX || occlusion.y() >= batch.maxY
+                        || occlusion.x() + occlusion.width() <= batch.minX
+                        || occlusion.y() + occlusion.height() <= batch.minY) continue;
+                GuiGlyphBuffer clipped = new GuiGlyphBuffer(visible.size());
+                for (int i = 0; i < visible.size(); i++) {
+                    clipped.addOutside(visible, i, occlusion.x(), occlusion.y(), occlusion.width(), occlusion.height());
                 }
+                visible = clipped;
+                if (visible.isEmpty()) break;
             }
+            // Queued elements outlive the pooled batch. Only a clipped buffer is already detached.
+            if (visible == batch.chars) visible = snapshotGlyphs(state, visible);
             if (!visible.isEmpty()) {
-                ((DrawContextAccessor) context).recoin$getState().addSimpleElement(
+                state.addSimpleElement(
                         new MsdfGuiElement(visible, batch.texture, batch.bounds(), batch.scissor));
             }
         }
@@ -544,12 +550,17 @@ public class FontPipeline {
             float glyphH = glyph.height * scale;
 
             if (glyph.width > 0 && glyph.height > 0) {
-                charBatch.add(new CharData(glyphX, glyphY, glyphW, glyphH, glyph.u0, glyph.v0, glyph.u1, glyph.v1,
-                        currentColor, rotationRad, pivotX, pivotY, scale));
+                // Reserve the std140 header until the final glyph count is known.
+                if (charCountInBatch == 0) dataBuffer.clear().position(HEADER_BYTES);
+                dataBuffer.putFloat(glyphX).putFloat(glyphY).putFloat(glyphW).putFloat(glyphH);
+                dataBuffer.putFloat(glyph.u0).putFloat(glyph.v0).putFloat(glyph.u1).putFloat(glyph.v1);
+                putColor(currentColor);
+                dataBuffer.putFloat(rotationRad).putFloat(pivotX).putFloat(pivotY).putFloat(scale);
+                charCountInBatch++;
             }
             cursorX += glyph.xAdvance * scale;
 
-            if (charBatch.size() >= MAX_CHARS) {
+            if (charCountInBatch >= MAX_CHARS) {
                 flush();
                 currentAtlas = atlas;
                 currentOutlineWidth = outlineWidth;
@@ -558,14 +569,14 @@ public class FontPipeline {
             i += charCount;
         }
 
-        if (!charBatch.isEmpty() && currentAtlas != null) flush();
+        if (charCountInBatch != 0 && currentAtlas != null) flush();
     }
 
     public void flush() {
         try {
-            if (!charBatch.isEmpty() && currentAtlas != null) drawBatch();
+            if (charCountInBatch != 0 && currentAtlas != null) drawBatch();
         } finally {
-            charBatch.clear();
+            charCountInBatch = 0;
             currentAtlas = null;
         }
     }
@@ -608,13 +619,13 @@ public class FontPipeline {
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("DynamicTransforms", dynamicTransforms);
             renderPass.setUniform("FontData", uniformBuffer);
-            renderPass.draw(0, charBatch.size() * 6);
+            renderPass.draw(0, charCountInBatch * 6);
         }
 
     }
 
     private void prepareUniformData(FontAtlas atlas, float outlineWidth, int outlineColor) {
-        dataBuffer.clear();
+        dataBuffer.flip();
         dataBuffer.putFloat(getFixedScaledWidth());
         dataBuffer.putFloat(getFixedScaledHeight());
         dataBuffer.putFloat(getFixedGuiScale());
@@ -624,28 +635,12 @@ public class FontPipeline {
         dataBuffer.putFloat(atlas.getAtlasHeight());
         dataBuffer.putFloat(atlas.getDistanceRange());
         dataBuffer.putFloat(atlas.getFontSize());
-        dataBuffer.putInt(charBatch.size());
+        dataBuffer.putInt(charCountInBatch);
         dataBuffer.putInt(0);
         dataBuffer.putInt(0);
         dataBuffer.putInt(0);
 
-        for (CharData data : charBatch) {
-            dataBuffer.putFloat(data.x);
-            dataBuffer.putFloat(data.y);
-            dataBuffer.putFloat(data.width);
-            dataBuffer.putFloat(data.height);
-            dataBuffer.putFloat(data.u0);
-            dataBuffer.putFloat(data.v0);
-            dataBuffer.putFloat(data.u1);
-            dataBuffer.putFloat(data.v1);
-            putColor(data.color);
-            dataBuffer.putFloat(data.rotation);
-            dataBuffer.putFloat(data.pivotX);
-            dataBuffer.putFloat(data.pivotY);
-            dataBuffer.putFloat(data.glyphScale);
-        }
-
-        dataBuffer.flip();
+        dataBuffer.rewind();
     }
 
     private void putColor(int color) {

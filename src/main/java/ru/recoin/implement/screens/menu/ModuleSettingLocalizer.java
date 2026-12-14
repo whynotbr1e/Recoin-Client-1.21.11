@@ -9,6 +9,42 @@ public final class ModuleSettingLocalizer {
     private static final Dictionary DESCRIPTIONS = new Dictionary();
 
     static {
+        // FunPay
+        LABELS.addEnOnly("Адрес SpookyTime", "SpookyTime server address");
+        LABELS.addRuOnly("Адрес SpookyTime", "Адрес сервера SpookyTime");
+        LABELS.addEnOnly("Ник продавца", "Seller’s Minecraft username");
+        LABELS.addRuOnly("Ник продавца", "Ник продавца в Minecraft");
+        LABELS.addEnOnly("Анархия выдачи", "Anarchy number");
+        LABELS.addRuOnly("Анархия выдачи", "Номер анархии");
+        LABELS.addEnOnly("Название лота", "Lot description filter");
+        LABELS.addRuOnly("Название лота", "Фрагмент описания лота");
+        LABELS.addEnOnly("Монет за единицу", "Coins per unit");
+        LABELS.addEnOnly("Способ выдачи", "Delivery method");
+        LABELS.addEnOnly("ID заказа", "FunPay order ID");
+        LABELS.addRuOnly("ID заказа", "ID заказа FunPay");
+        LABELS.addEnOnly("Отметить выданным", "Mark as delivered");
+        LABELS.addRuOnly("Отметить выданным", "Подтвердить выдачу");
+        LABELS.addEnOnly("Прекратить выдачу", "Stop delivery");
+        LABELS.addRuOnly("Прекратить выдачу", "Остановить выдачу");
+        OPTIONS.addEnOnly("Выдано", "Delivered");
+        OPTIONS.addEnOnly("Остановить", "Stop");
+        OPTIONS.addEnOnly("Ключ сохранён", "Key saved");
+        OPTIONS.addEnOnly("Вставьте ключ (Ctrl+V)", "Paste key (Ctrl+V)");
+        OPTIONS.addEnOnly("Неверный формат. Ключ не изменён", "Invalid format. Key unchanged");
+        OPTIONS.addEnOnly("Не удалось сохранить ключ", "Could not save key");
+        OPTIONS.addEnOnly("Не удалось удалить ключ", "Could not delete key");
+        DESCRIPTIONS.addEnOnly("Скопируйте адрес из списка серверов вместе с портом, если он указан.", "Copy the server address from your server list, including the port if shown.");
+        DESCRIPTIONS.addEnOnly("Укажите ник персонажа, который выдаёт монеты.", "Enter the Minecraft username of the account sending the coins.");
+        DESCRIPTIONS.addEnOnly("Введите только номер анархии, на которой выдаёте монеты.", "Enter the number of the Anarchy server where you deliver coins.");
+        DESCRIPTIONS.addEnOnly("Скопируйте уникальную часть описания заказа с FunPay. Регистр важен.", "Copy a unique part of the FunPay order description. Matching is case-sensitive.");
+        DESCRIPTIONS.addEnOnly("Укажите, сколько монет получает покупатель за одну единицу лота.", "Enter how many coins the buyer receives per unit purchased.");
+        DESCRIPTIONS.addEnOnly("/pay — перевод монет, /ah — покупка лотов покупателя на аукционе.", "Use /pay to transfer coins or /ah to buy the buyer’s auction listings.");
+        DESCRIPTIONS.addEnOnly("Для ручной обработки введите ID заказа без знака #.", "To handle an order manually, enter its ID without the # sign.");
+        DESCRIPTIONS.addEnOnly("Проверьте подключение к FunPay и готовность к выдаче.", "Check the FunPay connection and delivery status.");
+        DESCRIPTIONS.addEnOnly("Подтвердите, что покупатель уже получил все монеты по этому заказу.", "Confirm that the buyer has received all the coins for this order.");
+        DESCRIPTIONS.addEnOnly("Остановите дальнейшие выплаты по этому заказу. Деньги на FunPay не возвращаются автоматически.", "Stop further payouts for this order. This does not issue a refund on FunPay.");
+        DESCRIPTIONS.addEnOnly("Ctrl+V — вставить ключ, Delete — удалить. Для применения перезапустите модуль.", "Press Ctrl+V to paste the key or Delete to remove it. Restart the module to apply changes.");
+
         LABELS.addRuOnly("Режим BackTrack", "Режим работы");
         LABELS.addRuOnly("Задержка, мс", "Время снимка, мс");
         LABELS.addRuOnly("FunTime Packet Delay", "Задержка позиции, мс");
@@ -161,6 +197,11 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Explosion Range", "Дальность взрыва");
         LABELS.add("Placement Range", "Дальность установки");
         LABELS.add("Friends", "Друзья");
+        LABELS.add("Ignore", "Игнорировать");
+        OPTIONS.add("Mraka", "Мрака");
+        OPTIONS.add("Tirana", "Тирана");
+        OPTIONS.add("Demona", "Демона");
+        DESCRIPTIONS.add("Talismans ignored during auto swap", "Талисманы, которые игнорируются при автосвапе");
         LABELS.add("Ignore Friends", "Игнорировать друзей");
         LABELS.add("Custom Models", "Кастомные модели");
         LABELS.add("Don Potions Under Self", "Кидать под себя донки");
@@ -197,6 +238,7 @@ public final class ModuleSettingLocalizer {
         LABELS.add("GUI Opacity", "Прозрачность GUI");
         LABELS.add("HUD Opacity", "Прозрачность HUD");
         LABELS.add("HUD Roundness", "Закругленность худа");
+        LABELS.add("Box Opacity", "Прозрачность бокса");
         LABELS.add("Tag Opacity", "Прозрачность тегов");
         LABELS.add("Tag Style", "Стиль тегов");
         OPTIONS.add("Rounded Dark", "Тёмный");
@@ -345,6 +387,7 @@ public final class ModuleSettingLocalizer {
         DESCRIPTIONS.add("Enable dual shader mode to combine two effects", "Смешать два шейдерных эффекта");
         DESCRIPTIONS.add("Enable wave distortion/wobbling effect", "Включить волновое искажение");
         DESCRIPTIONS.add("Entities highlighted by Shader ESP", "Сущности для шейдерной подсветки");
+        DESCRIPTIONS.add("Opacity of the outline and fill (0–100%)", "Видимость контура и заливки (0–100%). При 0 бокс скрыт");
         DESCRIPTIONS.add("Entities highlighted by boxes", "Сущности для подсветки рамкой");
         DESCRIPTIONS.add("Entities shown by arrows", "Сущности, отмечаемые стрелками");
         DESCRIPTIONS.add("Entities that may be selected", "Сущности, доступные для выбора");
@@ -824,7 +867,6 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Aurora Quality", "Качество сияния");
         LABELS.add("Mine Cooldown Under", "КД шахты до");
         LABELS.add("Throw XP", "Кидать опыт");
-        LABELS.add("Zoom Key", "Клавиша зума");
         LABELS.add("Click Every N Ticks", "Клик раз в N тиков");
         LABELS.add("Emote Wheel", "Колесо эмоций");
         LABELS.add("Strand Count", "Количество нитей");
@@ -1089,6 +1131,10 @@ public final class ModuleSettingLocalizer {
 
         // Remaining Russian setting names -> English (EN UI only)
         LABELS.addEnOnly("Анимации", "Animations");
+        OPTIONS.addEnOnly("Инвентарь", "Inventory");
+        OPTIONS.addEnOnly("Чанки", "Chunks");
+        OPTIONS.addEnOnly("Смена перспективы", "Perspective Switch");
+        OPTIONS.addEnOnly("Чат", "Chat");
         LABELS.addEnOnly("Блоки", "Blocks");
         LABELS.addEnOnly("Быстрый", "Fast");
         LABELS.addEnOnly("Дистанция", "Distance");
@@ -1224,7 +1270,7 @@ public final class ModuleSettingLocalizer {
         OPTIONS.addRuOnly("TNT Minecart", "Вагонетка с динамитом");
 
         // Sounds pack options -> Russian (RU UI only)
-        OPTIONS.addRuOnly("Type 3", "Тип 3");
+        for (int i = 1; i <= 18; i++) OPTIONS.addRuOnly("Type " + i, "Тип " + i);
         OPTIONS.addRuOnly("Puk", "Пук");
         OPTIONS.addRuOnly("Pum", "Пум");
         OPTIONS.addRuOnly("DeltaPuk", "ДельтаПук");

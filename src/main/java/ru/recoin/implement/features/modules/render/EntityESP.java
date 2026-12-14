@@ -1,7 +1,8 @@
 package ru.recoin.implement.features.modules.render;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
@@ -118,9 +119,10 @@ public class EntityESP extends Module {
     transient ProjectionUtil.EntityProjection projection = new ProjectionUtil.EntityProjection();
     transient List<ProjectedTag> projectedTags = new ArrayList<>();
     transient List<ProjectedTag> tagPool = new ArrayList<>();
-    transient List<Vector4f> pendingTagRects = new ArrayList<>();
     @lombok.experimental.NonFinal
-    transient int pendingTagCount;
+    transient float[] pendingTagRects = new float[64];
+    @lombok.experimental.NonFinal
+    transient int pendingRectFloats;
     transient Vector3f tagCorner = new Vector3f();
     @lombok.experimental.NonFinal
     transient DrawContext tagContext;
@@ -139,14 +141,17 @@ public class EntityESP extends Module {
     transient int frameSlotBackgroundColor;
     @lombok.experimental.NonFinal
     transient boolean frameDarkTags;
-    transient Map<Integer, NametagEntry> nametagCache = new HashMap<>();
-    transient Map<Integer, NametagEntry> livingTagCache = new HashMap<>();
-    transient Map<Integer, TntTagEntry> tntTagCache = new HashMap<>();
+    transient Int2ObjectOpenHashMap<NametagEntry> nametagCache = new Int2ObjectOpenHashMap<>();
+    transient Int2ObjectOpenHashMap<NametagEntry> livingTagCache = new Int2ObjectOpenHashMap<>();
+    transient Int2ObjectOpenHashMap<TntTagEntry> tntTagCache = new Int2ObjectOpenHashMap<>();
     transient List<EffectTracker> effectTrackers = new ArrayList<>();
+    transient ServerTagIndex serverTags = new ServerTagIndex();
     transient List<StatusEffectInstance> mergedEffects = new ArrayList<>();
     transient Reference2ObjectLinkedOpenHashMap<ItemStack, ItemTagEntry> itemTagCache = new Reference2ObjectLinkedOpenHashMap<>();
     transient Map<NbtComponent, String> accessoryMetadataCache = new IdentityHashMap<>();
-    transient Long2ObjectLinkedOpenHashMap<DroppedItemColumn> itemColumns = new Long2ObjectLinkedOpenHashMap<>();
+    transient Long2ObjectOpenHashMap<DroppedItemColumn> itemColumns = new Long2ObjectOpenHashMap<>();
+    @lombok.experimental.NonFinal
+    transient int itemColumnCount;
     transient List<DroppedItemColumn> itemColumnPool = new ArrayList<>();
     transient Map<StatusEffect, Int2ObjectOpenHashMap<EffectVisual>> effectVisualCache = new IdentityHashMap<>();
     @lombok.experimental.NonFinal
@@ -238,9 +243,11 @@ public class EntityESP extends Module {
 
     @Override
     public void deactivate() {
+        serverTags.labels.clear();
+        endServerTagPass();
         armorItems.clear();
         clearProjectedTags();
-        pendingTagCount = 0;
+        pendingRectFloats = 0;
         clearItemColumns();
         nametagCache.clear();
         livingTagCache.clear();
@@ -409,7 +416,7 @@ public class EntityESP extends Module {
         tagContext = context;
         useTagLayers = useLayers;
         hasTagLayers = false;
-        pendingTagCount = 0;
+        pendingRectFloats = 0;
         prevTextBatchActive = FontRenderer.isMenuTextBatchActive();
         FontRenderer.setMenuTextBatchActive(true);
     }
@@ -419,7 +426,7 @@ public class EntityESP extends Module {
         tagContext = null;
         useTagLayers = false;
         hasTagLayers = false;
-        pendingTagCount = 0;
+        pendingRectFloats = 0;
     }
 
     private void renderTags(DrawContext context, MatrixStack matrix) {
@@ -458,15 +465,15 @@ public class EntityESP extends Module {
             if (flatBox) {
                 for (ProjectedTag projected : projectedTags) {
                     PlayerEntity player = (PlayerEntity) projected.entity;
-                    boolean friend = FriendUtils.isFriend(player);
-                    drawFlatBox(matrix, friend ? friendColor : clientColor, projected.bounds);
+                    projected.friend = FriendUtils.isFriend(player);
+                    drawFlatBox(matrix, projected.friend ? friendColor : clientColor, projected.bounds);
                 }
             }
 
             for (ProjectedTag projected : projectedTags) {
                 PlayerEntity player = (PlayerEntity) projected.entity;
                 Vector4d vec4d = projected.bounds;
-                boolean friend = FriendUtils.isFriend(player);
+                boolean friend = flatBox ? projected.friend : FriendUtils.isFriend(player);
                 NametagEntry tag = getCachedTag(player, friend, now);
 
                 double handsBottom = handItems ? drawHands(matrix, player, vec4d) : vec4d.w;
@@ -485,9 +492,10 @@ public class EntityESP extends Module {
 
         if (!showItems && !showTnt && !showMobs && !showAnimals && !showVillagers) return;
 
+        boolean includeLiving = showMobs || showAnimals || showVillagers;
         boolean hasLiving = false;
-        for (Entity entity : mc.world.getEntities()) {
-            boolean livingSelected = entity instanceof LivingEntity living
+        for (Entity entity : RenderEntityIndex.HUD.forWorld(mc.world).targets) {
+            boolean livingSelected = includeLiving && entity instanceof LivingEntity living
                     && !(living instanceof PlayerEntity)
                     && shouldShowLiving(living, showMobs, showAnimals, showVillagers);
             boolean selected = livingSelected
@@ -497,6 +505,7 @@ public class EntityESP extends Module {
                 hasLiving = true;
             }
         }
+        if (projectedTags.isEmpty()) return;
         projectedTags.sort(FAR_FIRST);
         long livingNow = System.currentTimeMillis();
         boolean itemTagPanels = usesItemColumns();
@@ -552,6 +561,7 @@ public class EntityESP extends Module {
         final Vector4d bounds = new Vector4d();
         Entity entity;
         double distance;
+        boolean friend;
         DroppedItemTag itemTag;
     }
 
@@ -576,15 +586,20 @@ public class EntityESP extends Module {
             right = java.lang.Math.max(x1, tagCorner.x);
             bottom = java.lang.Math.max(y1, tagCorner.y);
         }
-        for (int i = 0; i < pendingTagCount; i++) {
-            Vector4f pending = pendingTagRects.get(i);
-            if (left < pending.z && right > pending.x && top < pending.w && bottom > pending.y) {
+        for (int i = 0; i < pendingRectFloats; i += 4) {
+            if (top < pendingTagRects[i + 3] && bottom > pendingTagRects[i + 1]
+                    && left < pendingTagRects[i + 2] && right > pendingTagRects[i]) {
                 splitTagBatch();
                 break;
             }
         }
-        if (pendingTagCount == pendingTagRects.size()) pendingTagRects.add(new Vector4f());
-        pendingTagRects.get(pendingTagCount++).set(left, top, right, bottom);
+        if (pendingRectFloats == pendingTagRects.length) {
+            pendingTagRects = Arrays.copyOf(pendingTagRects, pendingRectFloats * 2);
+        }
+        pendingTagRects[pendingRectFloats++] = left;
+        pendingTagRects[pendingRectFloats++] = top;
+        pendingTagRects[pendingRectFloats++] = right;
+        pendingTagRects[pendingRectFloats++] = bottom;
     }
 
     private void splitTagBatch() {
@@ -595,7 +610,7 @@ public class EntityESP extends Module {
         } else {
             GuiRenderFlusher.flush();
         }
-        pendingTagCount = 0;
+        pendingRectFloats = 0;
     }
 
     private void submitTagElements() {
@@ -623,13 +638,153 @@ public class EntityESP extends Module {
             if (player == mc.player) {
                 return entityType.isSelected("Self") && !mc.options.getPerspective().isFirstPerson();
             }
-            return isNaked(player) ? entityType.isSelected("Naked Player") : entityType.isSelected("Player");
+            boolean armored = entityType.isSelected("Player");
+            boolean naked = entityType.isSelected("Naked Player");
+            return armored == naked ? armored : isNaked(player) == naked;
         }
 
         return shouldShowLiving(entity,
                 entityType.isSelected("Mob"),
                 entityType.isSelected("Animal"),
                 entityType.isSelected("Villager"));
+    }
+
+    private static final class ServerLabel {
+        String raw, clean, matchedName;
+        int playerIndex = -1;
+
+        ServerLabel update(Text text) {
+            String value = text.getString();
+            if (!value.equals(raw)) {
+                raw = value;
+                clean = sanitizeNametagText(value);
+                matchedName = null;
+            }
+            return this;
+        }
+
+        boolean matches(String name) {
+            if (matchedName != null && matchedName.equals(name)) return true;
+            if (!containsProfileName(clean, name)) return false;
+            matchedName = name;
+            return true;
+        }
+    }
+
+    private static final class ServerTagIndex {
+        final Int2ObjectOpenHashMap<ServerLabel> labels = new Int2ObjectOpenHashMap<>();
+        final Long2IntOpenHashMap heads = new Long2IntOpenHashMap();
+        int[] next = new int[0];
+        boolean collecting;
+        int indexedCount = -1;
+
+        ServerLabel label(int id) {
+            ServerLabel label = labels.get(id);
+            if (label == null) {
+                if (labels.size() >= 2048) labels.clear();
+                labels.put(id, label = new ServerLabel());
+            }
+            return label;
+        }
+
+        static long key(int x, int z) {
+            return ((long) x << 32) | (z & 0xffffffffL);
+        }
+
+        // One-based links leave zero as the empty bucket. No world or entity references survive the pass.
+        void build(List<? extends PlayerEntity> players) {
+            heads.clear();
+            int size = players.size();
+            if (next.length < size) next = new int[size * 2];
+            for (int i = 0; i < size; i++) {
+                PlayerEntity player = players.get(i);
+                long cell = key(MathHelper.floor(player.getX()) >> 1, MathHelper.floor(player.getZ()) >> 1);
+                next[i] = heads.put(cell, i + 1);
+            }
+            indexedCount = size;
+        }
+    }
+
+    public void beginServerTagPass() {
+        serverTags.collecting = true;
+        serverTags.indexedCount = -1;
+    }
+
+    public void endServerTagPass() {
+        serverTags.collecting = false;
+    }
+
+    private boolean nearServerTag(PlayerEntity player, double x, double z, double labelY) {
+        double dx = x - player.getX(), dz = z - player.getZ();
+        if (dx * dx + dz * dz > 0.75 * 0.75) return false;
+        double aboveHead = labelY - player.getBoundingBox().maxY;
+        return aboveHead >= -0.5 && aboveHead <= 1.25 && rendersNametag(player);
+    }
+
+    public boolean replacesServerTag(Entity carrier, Text text, double labelY) {
+        if (!isState() || mc.world == null || text == null) return false;
+        // Server plugins either mount a label or teleport it along with the player.
+        for (Entity vehicle = carrier.getVehicle(); vehicle != null; vehicle = vehicle.getVehicle()) {
+            if (vehicle instanceof PlayerEntity player) {
+                return rendersNametag(player) && serverTags.label(carrier.getId()).update(text).matches(player.getGameProfile().name());
+            }
+        }
+        var players = mc.world.getPlayers();
+        int size = players.size();
+        if (size == 0) return false;
+        double x = carrier.getX(), z = carrier.getZ();
+        ServerLabel label = serverTags.labels.get(carrier.getId());
+        int previous = label == null ? -1 : label.playerIndex;
+        boolean updated = false;
+        if (previous >= 0 && previous < size) {
+            PlayerEntity player = players.get(previous);
+            if (nearServerTag(player, x, z, labelY)) {
+                if (label.update(text).matches(player.getGameProfile().name())) return true;
+                updated = true;
+            }
+        }
+        boolean grid = serverTags.collecting && size > 16;
+        if (grid && serverTags.indexedCount != size) serverTags.build(players);
+        int minX = grid ? MathHelper.floor(x - 0.75) >> 1 : 0;
+        int maxX = grid ? MathHelper.floor(x + 0.75) >> 1 : 0;
+        int minZ = grid ? MathHelper.floor(z - 0.75) >> 1 : 0;
+        int maxZ = grid ? MathHelper.floor(z + 0.75) >> 1 : 0;
+        for (int cx = minX; cx <= maxX; cx++) {
+            for (int cz = minZ; cz <= maxZ; cz++) {
+                int link = grid ? serverTags.heads.get(ServerTagIndex.key(cx, cz)) : size;
+                while (link != 0) {
+                    int i = link - 1;
+                    link = grid ? serverTags.next[i] : i;
+                    if (i == previous) continue;
+                    PlayerEntity player = players.get(i);
+                    if (!nearServerTag(player, x, z, labelY)) continue;
+                    if (label == null) label = serverTags.label(carrier.getId());
+                    if (!updated) {
+                        label.update(text);
+                        updated = true;
+                    }
+                    if (label.matches(player.getGameProfile().name())) {
+                        label.playerIndex = i;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsProfileName(String label, String name) {
+        if (name == null || name.isEmpty()) return false;
+        for (int start = 0, end = name.length(); end <= label.length(); start++, end++) {
+            if (start > 0 && isNameCharacter(label.charAt(start - 1))) continue;
+            if (end < label.length() && isNameCharacter(label.charAt(end))) continue;
+            if (label.regionMatches(true, start, name, 0, name.length())) return true;
+        }
+        return false;
+    }
+
+    private static boolean isNameCharacter(char c) {
+        return c == '_' || Character.isLetterOrDigit(c);
     }
 
     private boolean isNaked(PlayerEntity player) {
@@ -1178,14 +1333,15 @@ public class EntityESP extends Module {
     private void collectItemColumn(ItemEntity entity, ProjectedTag projected, boolean grouped) {
         DroppedItemTag tag = getDroppedItemTag(entity.getStack());
         if (tag == null) return;
-        long key = grouped ? entity.getBlockPos().asLong() : entity.getId();
-        DroppedItemColumn column = itemColumns.get(key);
+        // Pool indices preserve first appearance in the far-to-near list.
+        long key = grouped ? entity.getBlockPos().asLong() : 0L;
+        DroppedItemColumn column = grouped ? itemColumns.get(key) : null;
         if (column == null) {
-            int index = itemColumns.size();
+            int index = itemColumnCount++;
             if (index == itemColumnPool.size()) itemColumnPool.add(new DroppedItemColumn());
             column = itemColumnPool.get(index);
             column.bounds = projected.bounds;
-            itemColumns.put(key, column);
+            if (grouped) itemColumns.put(key, column);
         }
         column.width = java.lang.Math.max(column.width, ITEM_NAME_X + tag.width() + ITEM_COLUMN_PADDING);
         column.height += tag.height();
@@ -1194,12 +1350,13 @@ public class EntityESP extends Module {
     }
 
     private void clearItemColumns() {
-        for (int i = 0; i < itemColumns.size(); i++) {
+        for (int i = 0; i < itemColumnCount; i++) {
             DroppedItemColumn column = itemColumnPool.get(i);
             column.rows.clear();
             column.width = column.height = 0.0F;
             column.bounds = null;
         }
+        itemColumnCount = 0;
         itemColumns.clear();
     }
 
@@ -1207,8 +1364,10 @@ public class EntityESP extends Module {
         String position = itemTagPosition.getSelected();
         int viewportHeight = context.getScaledWindowHeight();
         boolean darkTags = isDarkTagStyle();
-        for (DroppedItemColumn column : itemColumns.values()) {
-            column.rows.sort(ITEM_ROW_ORDER);
+        int viewportWidth = context.getScaledWindowWidth();
+        for (int i = 0; i < itemColumnCount; i++) {
+            DroppedItemColumn column = itemColumnPool.get(i);
+            if (column.rows.size() > 1) column.rows.sort(ITEM_ROW_ORDER);
             float height = column.height;
             float width = column.width;
             Vector4d bounds = column.bounds;
@@ -1222,14 +1381,15 @@ public class EntityESP extends Module {
                 case "Слева", "Справа", "По центру" -> (float) ((bounds.y + bounds.w) * 0.5D) - height * 0.5F;
                 default -> (float) bounds.y - height - 2.0F;
             };
-            x = java.lang.Math.clamp(x, 0.0F, java.lang.Math.max(0.0F, context.getScaledWindowWidth() - width));
+            x = java.lang.Math.clamp(x, 0.0F, java.lang.Math.max(0.0F, viewportWidth - width));
             y = java.lang.Math.clamp(y, 0.0F, java.lang.Math.max(0.0F, viewportHeight - height));
             if (darkTags) {
                 drawEntityTagBackground(matrix, x, y, width, height);
             } else {
                 drawTagPanel(matrix, x, y, width, height, 2.5F, 0xC614151D);
             }
-            for (ProjectedTag row : column.rows) {
+            for (int j = 0; j < column.rows.size(); j++) {
+                ProjectedTag row = column.rows.get(j);
                 if (y > viewportHeight + 2.0F) break;
                 DroppedItemTag tag = row.itemTag;
                 float dividerHeight = 4.0F;

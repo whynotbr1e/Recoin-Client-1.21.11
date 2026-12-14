@@ -10,6 +10,7 @@ import ru.recoin.api.system.animation.implement.DecelerateAnimation;
 import ru.recoin.api.system.font.FontRenderer;
 import ru.recoin.api.system.font.Fonts;
 import ru.recoin.api.system.shape.ShapeProperties;
+import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.other.TextFitCache;
 import ru.recoin.common.util.render.Render2DUtil;
@@ -48,6 +49,12 @@ public final class MenuStyle {
 
     public static int surface() {
         return background(SURFACE);
+    }
+
+    public static void frame(MatrixStack matrix, float x, float y, float w, float h, float radius) {
+        QuickImports.blur.renderBackdrop(ShapeProperties.create(matrix, x, y, w, h)
+                .round(radius).color(frameTint()).build(), FRAME_BLUR_SIGMA);
+        shadow(matrix, x, y, w, h, radius);
     }
 
     public static int frameTint() {

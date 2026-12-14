@@ -20,6 +20,7 @@ import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.RaycastContext;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.Module;
@@ -60,6 +61,7 @@ public final class Particles extends Module {
     private final ValueSetting brightness = new ValueSetting("Яркость", "Интенсивность свечения")
             .setValue(1).range(0.1f, 3).step(0.1f);
     private final ArrayDeque<Mote> motes = new ArrayDeque<>();
+    private final ArrayDeque<Mote> spareMotes = new ArrayDeque<>();
     private final Map<Entity, Integer> pops = new HashMap<>();
     private Entity target;
     private boolean critical;
@@ -80,6 +82,7 @@ public final class Particles extends Module {
     @Override
     public void clearWorldState() {
         motes.clear();
+        spareMotes.clear();
         pops.clear();
         target = null;
         critical = false;
@@ -179,13 +182,22 @@ public final class Particles extends Module {
         }
         critical = false;
         if (target != null && (target.isRemoved() || !sources.isSelected("Криты"))) target = null;
-        motes.removeIf(p -> now - p.birth >= p.life);
+        motes.removeIf(p -> {
+            if (now - p.birth < p.life) return false;
+            if (spareMotes.size() < 512) {
+                p.previous = p.position = p.velocity = null;
+                spareMotes.addLast(p);
+            }
+            return true;
+        });
         for (Mote p : motes) p.step();
     }
 
     private void spawn(Vec3d pos, Vec3d velocity, int color, long now, double ms, double drag, boolean gravity, boolean bounce) {
-        if (motes.size() >= 8192) motes.removeFirst();
-        motes.addLast(new Mote(pos, velocity, color, now, (long) (ms * 1_000_000), drag, gravity, bounce));
+        Mote mote = motes.size() >= 8192 ? motes.removeFirst() : spareMotes.pollLast();
+        if (mote == null) mote = new Mote();
+        mote.reset(pos, velocity, color, now, (long) (ms * 1_000_000), drag, gravity, bounce);
+        motes.addLast(mote);
     }
 
     @EventHandler
@@ -198,13 +210,18 @@ public final class Particles extends Module {
         try {
             long now = System.nanoTime();
             float gain = brightness.getValue() / 3f;
+            double delta = event.getPartialTicks();
             for (Mote p : motes) {
                 float fade = 1 - (float) (now - p.birth) / p.life;
                 if (fade <= 0) continue;
-                Vec3d pos = p.previous.lerp(p.position, event.getPartialTicks());
-                int tint = Math.round((p.color >> 16 & 255) * gain) << 16
-                        | Math.round((p.color >> 8 & 255) * gain) << 8 | Math.round((p.color & 255) * gain);
-                Fx3D.billboard(pos.x, pos.y + .1, pos.z, .2f, tint, fade);
+                if (p.lastGain != gain) {
+                    p.lastGain = gain;
+                    p.tint = Math.round((p.color >> 16 & 255) * gain) << 16
+                            | Math.round((p.color >> 8 & 255) * gain) << 8 | Math.round((p.color & 255) * gain);
+                }
+                Vec3d a = p.previous, b = p.position;
+                Fx3D.billboard(MathHelper.lerp(delta, a.x, b.x), MathHelper.lerp(delta, a.y, b.y) + .1,
+                        MathHelper.lerp(delta, a.z, b.z), .2f, p.tint, fade);
             }
         } finally {
             Fx3D.end(layer);
@@ -213,12 +230,14 @@ public final class Particles extends Module {
 
     private final class Mote {
         private Vec3d previous, position, velocity;
-        private final int color;
-        private final long birth, life;
-        private final double drag;
-        private final boolean gravity, bounce;
+        private int color, tint;
+        private float lastGain;
+        private long birth, life;
+        private double drag;
+        private boolean gravity, bounce;
 
-        Mote(Vec3d pos, Vec3d velocity, int color, long birth, long life, double drag, boolean gravity, boolean bounce) {
+        void reset(Vec3d pos, Vec3d velocity, int color, long birth, long life, double drag, boolean gravity, boolean bounce) {
+            lastGain = Float.NaN;
             previous = position = pos;
             this.velocity = velocity;
             this.color = color;

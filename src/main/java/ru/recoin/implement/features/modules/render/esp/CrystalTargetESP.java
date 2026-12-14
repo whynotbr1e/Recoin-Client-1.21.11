@@ -39,6 +39,13 @@ public final class CrystalTargetESP implements QuickImports {
             1.0F, 0.8F, 0.6F, 0.9F, 0.7F, 0.5F, 0.4F, 0.6F
     };
 
+    private static final int COUNT = 18;
+    private final double[] offsets = new double[COUNT * 3];
+    private final double[] hazeOffsets = new double[COUNT * 3];
+    private final Vector3f up = new Vector3f(0, 1, 0);
+    private final Vector3f direction = new Vector3f();
+    private final Quaternionf rotation = new Quaternionf();
+
     public void render(MatrixStack matrices, LivingEntity target, float anim) {
         render(matrices, target, anim, 0.0F);
     }
@@ -65,21 +72,26 @@ public final class CrystalTargetESP implements QuickImports {
         LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
 
         BufferBuilder crystals = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-        for (int i = 0; i < 360; i += 20) {
+        for (int j = 0; j < offsets.length; j += 3) {
+            int i = j / 3 * 20;
             double angle = Math.toRadians(i + moving * 0.3F);
-            float x = (float) Math.sin(angle) * radius * scale;
-            float z = (float) Math.cos(angle) * radius * scale;
-            float y = (float) (0.1F + target.getHeight() * Math.abs(Math.sin(i)));
-
+            double sin = Math.sin(angle), cos = Math.cos(angle);
+            double y = 0.1F + target.getHeight() * Math.abs(Math.sin(i));
+            // Haze uses double offsets, while the mesh and both glow layers use float offsets.
+            double xPos = targetPos.x + (float) sin * radius * scale;
+            double yPos = targetPos.y + (float) y;
+            double zPos = targetPos.z + (float) cos * radius * scale;
+            offsets[j] = xPos - cameraPos.x;
+            offsets[j + 1] = yPos - cameraPos.y;
+            offsets[j + 2] = zPos - cameraPos.z;
+            hazeOffsets[j] = targetPos.x + sin * radius * scale - cameraPos.x;
+            hazeOffsets[j + 1] = targetPos.y + y - cameraPos.y;
+            hazeOffsets[j + 2] = targetPos.z + cos * radius * scale - cameraPos.z;
             matrices.push();
-            Vec3d crystalPos = targetPos.add(x, y, z);
-            matrices.translate(crystalPos.x - cameraPos.x, crystalPos.y - cameraPos.y, crystalPos.z - cameraPos.z);
-            Vector3f direction = new Vector3f(
-                    (float) (targetCenter.x - crystalPos.x),
-                    (float) (targetCenter.y - crystalPos.y),
-                    (float) (targetCenter.z - crystalPos.z)
-            ).normalize();
-            matrices.multiply(new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), direction));
+            matrices.translate(offsets[j], offsets[j + 1], offsets[j + 2]);
+            direction.set((float) (targetCenter.x - xPos), (float) (targetCenter.y - yPos),
+                    (float) (targetCenter.z - zPos)).normalize();
+            matrices.multiply(rotation.rotationTo(up, direction));
             renderCrystalMesh(matrices, crystals, 0.0F, 0.0F, 0.0F, 0.1F, color);
             matrices.pop();
         }
@@ -87,23 +99,13 @@ public final class CrystalTargetESP implements QuickImports {
 
         LegacyRenderSystem.setShaderTexture(0, NEON_GLOW);
         LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
-        float[][] glowPasses = new float[][]{
-                {0.70F * anim, anim * 0.60F},
-                {1.40F * anim, anim * 0.28F}
-        };
-        for (float[] pass : glowPasses) {
-            float glowSize = pass[0];
-            int bloomColor = ColorUtil.multAlpha(baseColor, pass[1]);
-            BufferBuilder glows = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-            for (int i = 0; i < 360; i += 20) {
-                double angle = Math.toRadians(i + moving * 0.3F);
-                float x = (float) Math.sin(angle) * radius * scale;
-                float z = (float) Math.cos(angle) * radius * scale;
-                float y = (float) (0.1F + target.getHeight() * Math.abs(Math.sin(i)));
-
-                Vec3d crystalPos = targetPos.add(x, y, z);
+        BufferBuilder glows = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        for (int layer = 0; layer < 2; layer++) {
+            float glowSize = (layer == 0 ? 0.70F : 1.40F) * anim;
+            int bloomColor = ColorUtil.multAlpha(baseColor, anim * (layer == 0 ? 0.60F : 0.28F));
+            for (int j = 0; j < offsets.length; j += 3) {
                 matrices.push();
-                matrices.translate(crystalPos.x - cameraPos.x, crystalPos.y - cameraPos.y, crystalPos.z - cameraPos.z);
+                matrices.translate(offsets[j], offsets[j + 1], offsets[j + 2]);
                 matrices.multiply(camera.getRotation());
                 Matrix4f matrix = matrices.peek().getPositionMatrix();
                 float half = glowSize / 2.0F;
@@ -113,17 +115,14 @@ public final class CrystalTargetESP implements QuickImports {
                 glows.vertex(matrix, -half, -half, 0.0F).texture(0.0F, 0.0F).color(bloomColor);
                 matrices.pop();
             }
-            BufferRenderer.drawWithGlobalProgram(glows.end());
         }
+        BufferRenderer.drawWithGlobalProgram(glows.end());
 
         BufferBuilder haze = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
         int hazeColor = ColorUtil.multAlpha(0xFFFFFFFF, anim);
-        for (int i = 0; i < 360; i += 20) {
-            double angle = Math.toRadians(i + moving * 0.3F);
-            Vec3d crystalPos = targetPos.add(Math.sin(angle) * radius * scale,
-                    0.1F + target.getHeight() * Math.abs(Math.sin(i)), Math.cos(angle) * radius * scale);
+        for (int j = 0; j < hazeOffsets.length; j += 3) {
             matrices.push();
-            matrices.translate(crystalPos.x - cameraPos.x, crystalPos.y - cameraPos.y, crystalPos.z - cameraPos.z);
+            matrices.translate(hazeOffsets[j], hazeOffsets[j + 1], hazeOffsets[j + 2]);
             matrices.multiply(camera.getRotation());
             Matrix4f matrix = matrices.peek().getPositionMatrix();
             float half = 0.45F * anim;

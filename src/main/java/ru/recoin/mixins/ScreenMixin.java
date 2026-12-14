@@ -3,6 +3,7 @@ package ru.recoin.mixins;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,7 +23,8 @@ public class ScreenMixin {
     private void recoin$animateInventory(Screen screen, DrawContext context, int mouseX, int mouseY,
                                          float delta, Operation<Void> original) {
         Animations animations = Animations.getInstance();
-        int offset = animations == null ? 0 : animations.updateInventoryOffset(screen);
+        int offset = animations == null ? 0 : screen instanceof ChatScreen
+                ? animations.updateInventoryOffset(screen) : animations.inventoryOffset(screen);
         if (offset == 0) {
             original.call(screen, context, mouseX, mouseY, delta);
             return;

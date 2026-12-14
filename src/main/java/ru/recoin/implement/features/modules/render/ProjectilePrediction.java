@@ -57,7 +57,10 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.awt.*;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.ArrayList;
+import java.util.Arrays;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -84,6 +87,11 @@ public class ProjectilePrediction extends Module {
 
     private final List<Point> points = new ArrayList<>();
     private final Map<UUID, Vec3d> tagPositions = new HashMap<>();
+    private final ObjectOpenHashSet<UUID> activeTags = new ObjectOpenHashSet<>();
+    private final List<Vec3d> worldPath = new ArrayList<>(128);
+    private final List<Vec3d> handPath = new ArrayList<>(128);
+    private Vec3d[] glowPoints = new Vec3d[0], glowSides = new Vec3d[0];
+    private int[] hazeColors = new int[0], glowColors = new int[0];
     private Object tagWorld;
     private double tagSmoothing = 1.0D;
     private final ProjectileEntityIndex collisionIndex = new ProjectileEntityIndex();
@@ -234,12 +242,13 @@ public class ProjectilePrediction extends Module {
                 ru.recoin.common.util.entity.EntityCompat.getHandItems(mc.player),
                 angle
         );
-        for (Entity entity : mc.world.getEntities()) {
-            if (!(entity instanceof PersistentProjectileEntity || entity instanceof ThrownItemEntity || entity instanceof ItemEntity) || visible(entity)) continue;
+        for (Entity entity : RenderEntityIndex.WORLD.forWorld(mc.world).trajectories) {
+            if (visible(entity)) continue;
             Vec3d motion = entity.getVelocity();
             Vec3d pos = MathUtil.interpolate(entity);
             Vec3d prevPos;
-            List<Vec3d> path = new ArrayList<>(64);
+            List<Vec3d> path = worldPath;
+            path.clear();
             path.add(pos);
             for (int i = 0; i < 300; i++) {
                 prevPos = pos;
@@ -266,7 +275,12 @@ public class ProjectilePrediction extends Module {
                 }
             }
         }
-        tagPositions.keySet().retainAll(points.stream().map(Point::id).collect(java.util.stream.Collectors.toSet()));
+        worldPath.clear();
+        if (!tagPositions.isEmpty()) {
+            for (Point point : points) activeTags.add(point.id());
+            tagPositions.keySet().retainAll(activeTags);
+            activeTags.clear();
+        }
         splashRings.forEach(this::renderSplashRadius);
         renderGlow(e.getStack());
     }
@@ -371,7 +385,8 @@ public class ProjectilePrediction extends Module {
         Vec3d pos = playerSpawnPos(entity);
         Vec3d motion = lookVec.multiply(velocity / sqrt).add(carryMotion);
         Vec3d prevPos;
-        List<Vec3d> path = new ArrayList<>(128);
+        List<Vec3d> path = handPath;
+        path.clear();
         path.add(pos);
 
         for (int i = 0; i < 300; i++) {
@@ -404,16 +419,22 @@ public class ProjectilePrediction extends Module {
 
     private void renderSmoothedHandPath(List<Vec3d> path) {
         int index = handPathIndex++;
-        List<Vec3d> previous = index < smoothedHandPaths.size() ? smoothedHandPaths.get(index) : List.of();
-        List<Vec3d> smoothed = new ArrayList<>(path.size());
+        if (index == smoothedHandPaths.size()) smoothedHandPaths.add(new ArrayList<>(path.size()));
+        List<Vec3d> smoothed = smoothedHandPaths.get(index);
+        int previousSize = smoothed.size();
+        // Keep the old endpoint for extrapolated samples when the new path grows.
+        Vec3d endpoint = previousSize == 0 ? null : smoothed.getLast();
         for (int i = 0; i < path.size(); i++) {
             Vec3d point = path.get(i);
-            if (!currentHandCrossbow && !previous.isEmpty()) point = previous.get(Math.min(i, previous.size() - 1)).lerp(point, handSmoothing);
-            smoothed.add(point);
+            if (!currentHandCrossbow && endpoint != null) {
+                Vec3d previous = i < previousSize ? smoothed.get(i) : endpoint;
+                point = previous.lerp(point, handSmoothing);
+            }
+            if (i < previousSize) smoothed.set(i, point);
+            else smoothed.add(point);
         }
+        while (smoothed.size() > path.size()) smoothed.removeLast();
         drawTrajectory(smoothed);
-        if (index < smoothedHandPaths.size()) smoothedHandPaths.set(index, smoothed);
-        else smoothedHandPaths.add(smoothed);
     }
 
     private void drawTrajectory(List<Vec3d> path) {
@@ -421,7 +442,7 @@ public class ProjectilePrediction extends Module {
         if (isLight()) {
             Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
             List<Vec3d> points = new ArrayList<>(path.size() * 2);
-            List<Integer> colors = new ArrayList<>(path.size() * 2);
+            IntArrayList colors = new IntArrayList(path.size() * 2);
             for (int i = 0; i < path.size(); i++) {
                 Vec3d point = path.get(i);
                 if (i > 0) {
@@ -437,7 +458,7 @@ public class ProjectilePrediction extends Module {
                 points.add(point);
                 colors.add(glowTrajectoryColor(i, point, camera));
             }
-            glowLines.add(new GlowLine(points, colors.stream().mapToInt(Integer::intValue).toArray(), false, 1.0F, null));
+            glowLines.add(new GlowLine(points, colors.elements(), false, 1.0F, null));
             return;
         }
         for (int i = 1; i < path.size(); i++) {
@@ -468,16 +489,23 @@ public class ProjectilePrediction extends Module {
         BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
         for (GlowLine line : glowLines) {
             int size = line.points().size();
-            Vec3d[] points = new Vec3d[size];
-            for (int i = 0; i < size; i++) points[i] = line.points().get(i).subtract(camera);
-            int[] haze = new int[size], glow = new int[size];
-            for (int i = 0; i < size; i++) {
-                int color = line.colors()[i];
-                haze[i] = ColorUtil.multAlpha(color, 0.38F);
-                glow[i] = ColorUtil.multAlpha(color, 1.0F);
+            if (size > glowPoints.length) {
+                int capacity = Math.max(size, Math.max(128, glowPoints.length * 2));
+                glowPoints = new Vec3d[capacity];
+                glowSides = new Vec3d[capacity];
+                hazeColors = new int[capacity];
+                glowColors = new int[capacity];
             }
-            glowStrip(buffer, position, points, haze, GLOW_HAZE_WIDTH * line.widthScale(), line.closed(), line.planeNormal());
-            glowStrip(buffer, position, points, glow, GLOW_WIDTH * line.widthScale(), line.closed(), line.planeNormal());
+            for (int i = 0; i < size; i++) {
+                glowPoints[i] = line.points().get(i).subtract(camera);
+                int color = line.colors()[i];
+                hazeColors[i] = ColorUtil.multAlpha(color, 0.38F);
+                glowColors[i] = ColorUtil.multAlpha(color, 1.0F);
+            }
+            glowStrip(buffer, position, glowPoints, glowSides, size, hazeColors, GLOW_HAZE_WIDTH * line.widthScale(), line.closed(), line.planeNormal());
+            glowStrip(buffer, position, glowPoints, glowSides, size, glowColors, GLOW_WIDTH * line.widthScale(), line.closed(), line.planeNormal());
+            Arrays.fill(glowPoints, 0, size, null);
+            Arrays.fill(glowSides, 0, size, null);
         }
         BufferRenderer.drawWithGlobalProgram(buffer.end());
         LegacyRenderSystem.enableCull();
@@ -488,23 +516,20 @@ public class ProjectilePrediction extends Module {
         glowLines.clear();
     }
 
-    private static void glowStrip(BufferBuilder buffer, Matrix4f matrix, Vec3d[] points, int[] colors,
-                                  float halfWidth, boolean closed, Vec3d planeNormal) {
-        int size = points.length;
+    private static void glowStrip(BufferBuilder buffer, Matrix4f matrix, Vec3d[] points, Vec3d[] sides,
+                                  int size, int[] colors, float halfWidth, boolean closed, Vec3d planeNormal) {
         if (size < 2) return;
-        Vec3d[] sides = new Vec3d[size];
-        colors = colors.clone();
         Vec3d fallback = new Vec3d(0, halfWidth, 0);
         for (int i = 0; i < size; i++) {
             Vec3d next = points[closed ? (i + 1) % size : Math.min(i + 1, size - 1)];
             Vec3d prev = points[closed ? (i - 1 + size) % size : Math.max(i - 1, 0)];
             Vec3d tangent = next.subtract(prev);
-            Vec3d view = points[i].multiply(-1.0D);
             if (planeNormal != null) {
                 Vec3d flat = tangent.crossProduct(planeNormal);
                 sides[i] = flat.lengthSquared() < 1.0E-12D ? (i > 0 ? sides[i - 1] : fallback) : flat.normalize().multiply(halfWidth);
                 continue;
             }
+            Vec3d view = points[i].multiply(-1.0D);
             Vec3d side = tangent.crossProduct(view);
             double sideLength = side.length();
             double tangentView = tangent.length() * view.length();
@@ -538,14 +563,10 @@ public class ProjectilePrediction extends Module {
 
     private static void quad(BufferBuilder buffer, Matrix4f matrix, Vec3d a, Vec3d sideA, float uA, int colorA,
                              Vec3d b, Vec3d sideB, float uB, int colorB) {
-        vertex(buffer, matrix, a.subtract(sideA), uA, 0.0F, colorA);
-        vertex(buffer, matrix, a.add(sideA), uA, 1.0F, colorA);
-        vertex(buffer, matrix, b.add(sideB), uB, 1.0F, colorB);
-        vertex(buffer, matrix, b.subtract(sideB), uB, 0.0F, colorB);
-    }
-
-    private static void vertex(BufferBuilder buffer, Matrix4f matrix, Vec3d position, float u, float v, int color) {
-        buffer.vertex(matrix, (float) position.x, (float) position.y, (float) position.z).texture(u, v).color(color);
+        buffer.vertex(matrix, (float) (a.x - sideA.x), (float) (a.y - sideA.y), (float) (a.z - sideA.z)).texture(uA, 0.0F).color(colorA);
+        buffer.vertex(matrix, (float) (a.x + sideA.x), (float) (a.y + sideA.y), (float) (a.z + sideA.z)).texture(uA, 1.0F).color(colorA);
+        buffer.vertex(matrix, (float) (b.x + sideB.x), (float) (b.y + sideB.y), (float) (b.z + sideB.z)).texture(uB, 1.0F).color(colorB);
+        buffer.vertex(matrix, (float) (b.x - sideB.x), (float) (b.y - sideB.y), (float) (b.z - sideB.z)).texture(uB, 0.0F).color(colorB);
     }
 
     public void renderProjectileResults(MatrixStack matrix, List<HitResult> results, boolean crossbowPrediction) {
@@ -646,13 +667,13 @@ public class ProjectilePrediction extends Module {
         if (entity instanceof FireworkRocketEntity firework && firework.wasShotAtAngle()) {
             return motion;
         }
-        boolean isInWater = mc.world.getFluidState(BlockPos.ofFloored(prevPos)).isIn(FluidTags.WATER);
+        boolean isInWater = !(entity instanceof TridentEntity)
+                && mc.world.getFluidState(BlockPos.ofFloored(prevPos)).isIn(FluidTags.WATER);
         double multiply = switch (entity) {
-            case TridentEntity trident -> 0.99;
             case PersistentProjectileEntity persistent when isInWater -> 0.6;
             default -> isInWater ? 0.8 : 0.99;
         };
-        return motion.multiply(multiply).add(0, -entity.getFinalGravity(),0);
+        return new Vec3d(motion.x * multiply, motion.y * multiply - entity.getFinalGravity(), motion.z * multiply);
     }
 
     private void BreakingBad(Entity entity, Vec3d pos, int ticks) {
@@ -738,6 +759,9 @@ public class ProjectilePrediction extends Module {
     @Override
     public void clearWorldState() {
         collisionIndex.clear();
+        handPath.clear();
+        worldPath.clear();
+        activeTags.clear();
         points.clear();
         tagPositions.clear();
         tagWorld = null;

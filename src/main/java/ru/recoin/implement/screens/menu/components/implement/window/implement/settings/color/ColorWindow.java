@@ -2,93 +2,67 @@ package ru.recoin.implement.screens.menu.components.implement.window.implement.s
 
 import net.minecraft.client.gui.DrawContext;
 import ru.recoin.api.feature.module.setting.implement.ColorSetting;
-import ru.recoin.api.system.shape.ShapeProperties;
-import ru.recoin.common.util.color.ColorUtil;
+import ru.recoin.implement.screens.menu.MenuKit;
+import ru.recoin.implement.screens.menu.MenuStyle;
+import ru.recoin.common.util.render.MatrixStackCompat;
 import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.implement.screens.menu.components.AbstractComponent;
 import ru.recoin.implement.screens.menu.components.implement.window.AbstractWindow;
 import ru.recoin.implement.screens.menu.components.implement.window.implement.settings.color.component.*;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public class ColorWindow extends AbstractWindow {
-    private final List<AbstractComponent> components = new ArrayList<>();
+    private final List<AbstractComponent> components;
     private final ColorSetting setting;
-
-    private final HueComponent hueComponent;
-    private final SaturationComponent saturationComponent;
-    private final AlphaComponent alphaComponent;
-    private final ColorEditorComponent colorEditorComponent;
-    private final ColorPresetComponent colorPresetComponent;
 
     public ColorWindow(ColorSetting setting) {
         this.setting = setting;
-        this.width = 150.0F;
-        components.addAll(
-                Arrays.asList(
-                        hueComponent = new HueComponent(setting),
-                        saturationComponent = new SaturationComponent(setting),
-                        alphaComponent = new AlphaComponent(setting),
-                        colorEditorComponent = new ColorEditorComponent(setting),
-                        colorPresetComponent = new ColorPresetComponent(setting)
-                )
-        );
+        width = 184;
+        ColorPresetComponent presets = new ColorPresetComponent(setting);
+        components = List.of(new HueComponent(setting), new SaturationComponent(setting),
+                new AlphaComponent(setting), new ColorEditorComponent(setting), presets);
+        height = presets.getWindowHeight();
     }
-    
+
+    public ColorWindow placeNear(float left, float right, float top) {
+        float maxX = mc.getWindow().getScaledWidth() - width - 6;
+        float maxY = mc.getWindow().getScaledHeight() - height - 6;
+        float preferredX = right + 6 <= maxX ? right + 6 : left - width - 6;
+        position(Math.max(6, Math.min(preferredX, maxX)), Math.max(6, Math.min(top, maxY)));
+        return this;
+    }
+
     @Override
     public void drawWindow(DrawContext context, int mouseX, int mouseY, float delta) {
-        net.minecraft.client.util.math.MatrixStack matrix = ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices());
-        boolean wasHud = ru.recoin.common.util.render.Render2DUtil.isHudDecorationActive();
-        boolean wasGui = ru.recoin.common.util.render.Render2DUtil.isGuiDecorationActive();
-        ru.recoin.common.util.render.Render2DUtil.setHudDecorationActive(true);
-        ru.recoin.common.util.render.Render2DUtil.setGuiDecorationActive(true);
-        try {
-            blur.setLiveMode(true);
-            blur.render(ShapeProperties.create(matrix, x, y, width, height)
-                    .round(8.0F).softness(5.0F).thickness(0.0F).quality(50).outlineColor(0x00000000).color(0xF0000000).build());
-        } finally {
-            blur.setLiveMode(false);
-            ru.recoin.common.util.render.Render2DUtil.setHudDecorationActive(wasHud);
-            ru.recoin.common.util.render.Render2DUtil.setGuiDecorationActive(wasGui);
+        var matrix = MatrixStackCompat.from(context.getMatrices());
+        MenuStyle.frame(matrix, x, y, width, height, 12);
+        MenuStyle.outline(matrix, x, y, width, height, 12, 0.6F, MenuStyle.border());
+        MenuKit.icon(matrix, "\uE057", x + 15, y + 13, 11, MenuStyle.accent());
+        MenuKit.leftCentered(matrix, MenuStyle.medium(11), MenuKit.tr("Палитра", "Palette"),
+                x + 26, y + 13, MenuStyle.TEXT);
+        MenuStyle.fill(matrix, x + width - 25, y + 7, 15, 12, 4, setting.getColor());
+        MenuStyle.outline(matrix, x + width - 25, y + 7, 15, 12, 4, 0.7F, 0x40FFFFFF);
+
+        for (AbstractComponent component : components) {
+            component.position(x, y).size(width - 20, height);
+            component.render(context, mouseX, mouseY, delta);
         }
-        rectangle.render(ShapeProperties.create(matrix, x, y, width, height)
-                .round(8.0F)
-                .quality(16)
-                .color(0x86010208)
-                .build());
-
-        ru.recoin.api.system.font.Fonts.getMenuSize(18, ru.recoin.api.system.font.Fonts.Type.COMBINED_ICONS)
-                .drawString(matrix, "\uE057", x + 7.0F, y + 4.5F, 0xFF8F97AB);
-        ru.recoin.api.system.font.Fonts.getMenuSize(11, ru.recoin.api.system.font.Fonts.Type.INTER_SEMI)
-                .drawString(matrix, ru.recoin.implement.screens.menu.MenuDescriptionLocalizer.isRussian() ? "Палитра" : "Palette",
-                        x + 20.0F, y + 6.0F, 0xFFE1E4EB);
-
-        alphaComponent.position(x, y);
-        hueComponent.position(x, y);
-        saturationComponent.position(x, y);
-        colorEditorComponent.position(x, y);
-
-        height = ((ColorPresetComponent) colorPresetComponent.position(x, y))
-                .getWindowHeight() + 10;
-
-        components.forEach(component -> component.render(context, mouseX, mouseY, delta));
     }
-    
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        draggable(MathUtil.isHovered(mouseX, mouseY, x, y, width, 17));
+        draggable(MathUtil.isHovered(mouseX, mouseY, x, y, width, 25));
         components.forEach(component -> component.mouseClicked(mouseX, mouseY, button));
         return super.mouseClicked(mouseX, mouseY, button);
     }
-    
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
         components.forEach(component -> component.mouseScrolled(mouseX, mouseY, amount));
         return super.mouseScrolled(mouseX, mouseY, amount);
     }
-    
+
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         components.forEach(component -> component.mouseReleased(mouseX, mouseY, button));
@@ -99,4 +73,3 @@ public class ColorWindow extends AbstractWindow {
         return setting;
     }
 }
-

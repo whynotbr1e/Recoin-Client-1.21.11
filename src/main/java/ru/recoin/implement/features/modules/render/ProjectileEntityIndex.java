@@ -90,7 +90,7 @@ final class ProjectileEntityIndex {
         indexedWorld = world;
         indexedTick = tick;
         indexedProgress = progress;
-        for (Entity entity : world.getEntities()) {
+        for (Entity entity : RenderEntityIndex.WORLD.collisionTargets(world)) {
             if (!(entity instanceof LivingEntity living) || !living.isAlive()) continue;
             if (count == candidates.size()) candidates.add(new Candidate(count));
             Candidate candidate = candidates.get(count++);

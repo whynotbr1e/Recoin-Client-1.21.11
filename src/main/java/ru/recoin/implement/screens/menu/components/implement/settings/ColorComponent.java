@@ -58,24 +58,7 @@ public class ColorComponent extends AbstractSettingComponent {
                 }
             }
 
-            int posX = (int) (x + width + 6);
-            int posY = (int) (y - 20);
-            if (posX + 150 > mc.getWindow().getScaledWidth()) {
-                posX = (int) (x - 156);
-            }
-            if (posY + 165 > mc.getWindow().getScaledHeight()) {
-                posY = mc.getWindow().getScaledHeight() - 170;
-            }
-            if (posY < 10) {
-                posY = 10;
-            }
-
-            AbstractWindow colorWindow = new ColorWindow(setting)
-                    .position(posX, posY)
-                    .size(150, 165)
-                    .draggable(true);
-
-            windowManager.add(colorWindow);
+            windowManager.add(new ColorWindow(setting).placeNear(x, x + width, y - 20));
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

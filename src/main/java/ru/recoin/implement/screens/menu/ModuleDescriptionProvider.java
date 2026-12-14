@@ -18,6 +18,7 @@ public final class ModuleDescriptionProvider {
 
     private static String describeRu(Module module) {
         return switch (module.getName()) {
+            case "FunPay" -> "Автоматически выдаёт монеты на SpookyTime по оплаченным заказам FunPay";
             case "CooldownHotbar" -> "Показывает оставшееся время перезарядки над предметами хотбара";
             case "Ambience" -> "Атмосфера мира: светлячки, брызги, следы на снегу, две луны, живые облака, падающие звёзды, божьи лучи, туман в низинах и слоу-мо при убийстве";
             case "AutoExtinguish" -> "Тушит огонь вокруг места, где рядом умер игрок, пачкой или с наводкой";
@@ -127,7 +128,7 @@ public final class ModuleDescriptionProvider {
             case "Arrows" -> "Показывает направление на сущностей за пределами экрана";
             case "CPVPHelper" -> "Показывает тотемы и направление на противников, запас своих тотемов и хост DonutSMP";
             case "WorldTweaks" -> "Меняет туман, небо, время и визуальные параметры мира";
-            case "Animations" -> "Анимирует Tab, инвентарь, зум, появление чанков и смену перспективы";
+            case "Animations" -> "Анимирует список игроков, инвентарь, чат, появление чанков и смену перспективы";
             case "HoldMyItems" -> "Показывает руки с предметами от первого лица и анимирует взмахи и смену предметов";
             case "MineHelper" -> "Ищет выбранные руды в заданном радиусе";
             case "NoRender" -> "Скрывает выбранные эффекты, сенсоры, жилы и частицы скалка, сохраняя непрозрачные поверхности блоков";
@@ -231,6 +232,7 @@ public final class ModuleDescriptionProvider {
 
     private static String describeEn(Module module) {
         return switch (module.getName()) {
+            case "FunPay" -> "Automatically delivers coins on SpookyTime for paid FunPay orders";
             case "CooldownHotbar" -> "Displays remaining cooldown timer above hotbar items";
             case "Ambience" -> "World atmosphere: fireflies, splashes, footprints, two moons, living clouds, shooting stars, god rays, valley fog and a kill slow-mo";
             case "AutoExtinguish" -> "Puts out fire around a nearby player death, in batches or with aiming";
@@ -340,7 +342,7 @@ public final class ModuleDescriptionProvider {
             case "Arrows" -> "Draws off-screen direction arrows towards entities";
             case "CPVPHelper" -> "Shows opponent totem pops and direction, your totem count, and the DonutSMP host";
             case "WorldTweaks" -> "Customizes fog, sky, time, and world visuals";
-            case "Animations" -> "Animates the player list, inventory, zoom, chunk loading, and perspective changes";
+            case "Animations" -> "Animates the player list, inventory, chat, chunk loading, and perspective changes";
             case "MineHelper" -> "Finds specified ores in configured radius";
             case "NoRender" -> "Hides selected effects, sculk sensors, veins and particles while keeping solid block surfaces opaque";
             case "NoEatAnimation" -> "Removes the up-down bobbing of food and potions while consuming";

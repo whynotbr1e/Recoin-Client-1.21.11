@@ -16,12 +16,13 @@ public final class HudFinalPass implements QuickImports {
     private static float tickDelta;
     private static boolean rendering;
     private static final List<AbstractDraggable> dragOrder = new ArrayList<>();
-    private static final List<float[]> pendingRects = new ArrayList<>();
+    private static float[] pendingRects = new float[64];
+    private static int pendingFloats;
 
     private static boolean overlapsPending(float left, float top, float right, float bottom) {
-        for (int i = 0; i < pendingRects.size(); i++) {
-            float[] r = pendingRects.get(i);
-            if (left < r[2] && right > r[0] && top < r[3] && bottom > r[1]) return true;
+        for (int i = 0; i < pendingFloats; i += 4) {
+            if (left < pendingRects[i + 2] && right > pendingRects[i]
+                    && top < pendingRects[i + 3] && bottom > pendingRects[i + 1]) return true;
         }
         return false;
     }
@@ -91,7 +92,7 @@ public final class HudFinalPass implements QuickImports {
             }
 
             int draggablesSize = draggables.size();
-            pendingRects.clear();
+            pendingFloats = 0;
             for (int i = 0; i < draggablesSize; i++) {
                 AbstractDraggable draggable = draggables.get(i);
                 boolean canDraw = false;
@@ -121,10 +122,10 @@ public final class HudFinalPass implements QuickImports {
                     float preTop = preCenterY - preHeight * 0.5F - 20.0F;
                     float preRight = preLeft + preWidth + 40.0F;
                     float preBottom = preTop + preHeight + 40.0F;
-                    if (!pendingRects.isEmpty() && (draggable instanceof ru.recoin.implement.features.draggables.BotViews
+                    if (pendingFloats != 0 && (draggable instanceof ru.recoin.implement.features.draggables.BotViews
                             || overlapsPending(preLeft, preTop, preRight, preBottom))) {
                         GuiRenderFlusher.flush();
-                        pendingRects.clear();
+                        pendingFloats = 0;
                     }
 
                     float centerX = draggable.getX() + draggable.getWidth() / 2.0F;
@@ -176,13 +177,19 @@ public final class HudFinalPass implements QuickImports {
                     float postCenterY = draggable.getY() + draggable.getHeight() / 2.0F;
                     float postLeft = postCenterX - postWidth * 0.5F - 20.0F;
                     float postTop = postCenterY - postHeight * 0.5F - 20.0F;
-                    pendingRects.add(new float[]{postLeft, postTop, postLeft + postWidth + 40.0F, postTop + postHeight + 40.0F});
+                    if (pendingFloats == pendingRects.length) {
+                        pendingRects = java.util.Arrays.copyOf(pendingRects, pendingFloats * 2);
+                    }
+                    pendingRects[pendingFloats++] = postLeft;
+                    pendingRects[pendingFloats++] = postTop;
+                    pendingRects[pendingFloats++] = postLeft + postWidth + 40.0F;
+                    pendingRects[pendingFloats++] = postTop + postHeight + 40.0F;
                 } catch (RuntimeException ignored) {
                 }
             }
-            if (!pendingRects.isEmpty()) {
+            if (pendingFloats != 0) {
                 GuiRenderFlusher.flush();
-                pendingRects.clear();
+                pendingFloats = 0;
             }
         } finally {
             dragOrder.clear();

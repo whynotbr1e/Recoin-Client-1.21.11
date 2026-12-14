@@ -22,18 +22,18 @@ public class SaturationComponent extends AbstractComponent {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         MatrixStack matrix = ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices());
 
-        X = x + 6;
-        Y = y + 73.5F;
-        W = 138;
-        H = 4;
+        X = x + 10;
+        Y = y + 95;
+        W = width;
+        H = 5;
 
-        float clampedX = X + (W - 3.5F) * setting.getHue();
+        float clampedX = X + (W - 4.5F) * setting.getHue();
         float min = clamp((mouseX - X) / W, 0, 1);
 
         image.setTexture("recoin:textures/hue.png").render(ShapeProperties.create(matrix, X, Y + 0.5, W, H - 1).build());
 
-        rectangle.render(ShapeProperties.create(matrix, clampedX, Y + 0.25F, 3.5F, 3.5F)
-                .round(1.75F).thickness(1.0F).outlineColor(0xFF000000).color(0xFFFFFFFF).build());
+        rectangle.render(ShapeProperties.create(matrix, clampedX, Y + 0.25F, 4.5F, 4.5F)
+                .round(2.25F).thickness(1.0F).outlineColor(0xFF000000).color(0xFFFFFFFF).build());
 
         if (saturationDragging) {
             setting.setHue(min);

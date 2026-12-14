@@ -41,7 +41,7 @@ public final class AmbiencePipeline {
 
     private final Matrix4f inverseProjection = new Matrix4f();
     private final Matrix4f cameraRotation = new Matrix4f();
-    private final ScreenEffectResources resources = new ScreenEffectResources("recoin:ambience", BUFFER_SIZE, false);
+    private final ScreenEffectResources resources = new ScreenEffectResources("recoin:ambience", BUFFER_SIZE);
 
     public void draw(Matrix4f projection, Camera camera, float time, float sunX, float sunY, float sunZ, float day,
                      float rays, float fog, float night, float slowMo) {

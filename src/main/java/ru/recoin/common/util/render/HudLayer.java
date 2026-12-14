@@ -82,15 +82,15 @@ public final class HudLayer implements QuickImports {
     }
 
     public static Framebuffer drawTarget() {
-        return drawing ? target : null;
+        return drawing ? target : GuiLayer.drawTarget();
     }
 
     public static Framebuffer source(Framebuffer framebuffer) {
-        return drawing ? main : framebuffer;
+        return drawing ? main : GuiLayer.source(framebuffer);
     }
 
     public static float smoothDelta(float frameDelta) {
-        return drawing ? pendingDelta : frameDelta;
+        return drawing ? pendingDelta : GuiLayer.smoothDelta(frameDelta);
     }
 
     public static void noteAdditive() {

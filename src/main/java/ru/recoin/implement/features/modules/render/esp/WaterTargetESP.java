@@ -15,6 +15,7 @@ public final class WaterTargetESP extends TargetFx {
     private static final Identifier RING = Identifier.of("recoin", "textures/circle_bold.png");
     private static final int STREAMS = 3;
     private static final int PER_STREAM = 30;
+    private final double[] streamPosition = new double[3];
     private final List<Drop> drops = new ArrayList<>();
     private final List<Ripple> ripples = new ArrayList<>();
     private Vec3d center = Vec3d.ZERO;
@@ -78,11 +79,17 @@ public final class WaterTargetESP extends TargetFx {
         }
     }
 
-    private double[] streamPoint(int stream, int index) {
-        float s = (index / (float) PER_STREAM + time * 0.33F) % 1.0F;
+    private float streamProgress(int index) {
+        return (index / (float) PER_STREAM + time * 0.33F) % 1.0F;
+    }
+
+    private double[] streamPoint(int stream, float s) {
         double angle = stream * MathHelper.TAU / STREAMS + s * MathHelper.TAU * 1.25 + time * 1.4;
         double radius = (width * 0.5 + 0.2) * (1.0 + 0.1 * MathHelper.sin(s * 9.0F + time));
-        return new double[]{center.x + Math.cos(angle) * radius, center.y + s * height * 1.1, center.z + Math.sin(angle) * radius, s};
+        streamPosition[0] = center.x + Math.cos(angle) * radius;
+        streamPosition[1] = center.y + s * height * 1.1;
+        streamPosition[2] = center.z + Math.sin(angle) * radius;
+        return streamPosition;
     }
 
     @Override
@@ -90,7 +97,7 @@ public final class WaterTargetESP extends TargetFx {
         double floor = findGround(center.x, center.y + 0.5, center.z);
         for (int stream = 0; stream < STREAMS; stream++) {
             for (int i = 0; i < PER_STREAM; i += 2) {
-                double[] p = streamPoint(stream, i);
+                double[] p = streamPoint(stream, streamProgress(i));
                 Drop d = new Drop();
                 d.x = p[0];
                 d.y = p[1];
@@ -114,7 +121,7 @@ public final class WaterTargetESP extends TargetFx {
     @Override
     protected void render(MatrixStack matrices) {
         float scale = attached != null ? appear : 1.0F;
-        if (Fx3D.begin(matrices, RING, true, true)) {
+        if (!ripples.isEmpty() && Fx3D.begin(matrices, RING, true, true)) {
             for (Ripple r : ripples) {
                 float t = r.age / r.life;
                 float radius = r.from + (r.to - r.from) * (1.0F - (1.0F - t) * (1.0F - t));
@@ -123,13 +130,14 @@ public final class WaterTargetESP extends TargetFx {
             }
             Fx3D.end();
         }
+        if (attached == null && drops.isEmpty()) return;
         if (!Fx3D.begin(matrices, Fx3D.GLOW, true, true)) return;
         if (attached != null) {
             for (int stream = 0; stream < STREAMS; stream++) {
                 for (int i = 0; i < PER_STREAM; i++) {
-                    double[] p = streamPoint(stream, i);
-                    float s = (float) p[3];
+                    float s = streamProgress(i);
                     if (s > scale) continue;
+                    double[] p = streamPoint(stream, s);
                     float edge = Math.min(1.0F, Math.min(s / 0.12F, (1.0F - s) / 0.15F));
                     float size = 0.07F + 0.06F * MathHelper.sin(s * MathHelper.PI);
                     Fx3D.billboard(p[0], p[1], p[2], size * 3.2F, 0xFF2E9BFF, edge * 0.28F);

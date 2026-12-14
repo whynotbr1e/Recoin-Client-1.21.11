@@ -14,6 +14,7 @@ import ru.recoin.api.file.ClientFile;
 import ru.recoin.api.file.exception.FileLoadException;
 import ru.recoin.api.file.exception.FileSaveException;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.frame.SpookyTestSmoothMode;
+import ru.recoin.implement.features.modules.render.Hud;
 
 import java.io.File;
 import java.io.FileReader;
@@ -238,6 +239,16 @@ public class ModuleFile extends ClientFile {
             if (moduleObject.has("type")) module.setType(moduleObject.get("type").getAsInt());
             if (moduleObject.has("state")) module.setState(moduleObject.get("state").getAsBoolean());
             module.settings().forEach(setting -> updateSettingFromJsonObject(moduleObject, setting));
+            if (module instanceof Hud hud) {
+                // Custom is saved as a theme but isn't a selectable preset.
+                JsonElement theme = moduleObject.get(hud.themeSetting.getName());
+                if (theme != null && theme.isJsonPrimitive()
+                        && ("Custom".equals(theme.getAsString()) || hud.themeSetting.getList().contains(theme.getAsString()))) {
+                    hud.applyThemePreset(theme.getAsString());
+                } else {
+                    hud.themeColor();
+                }
+            }
             if (module instanceof ru.recoin.implement.features.modules.misc.AnyDesk anyDesk) {
                 anyDesk.loadConfig(moduleObject);
             }
@@ -436,6 +447,11 @@ public class ModuleFile extends ClientFile {
                     case "Spooky Test", "HolyTime/BigCraft", "spookytime all" -> SpookyTestSmoothMode.NAME;
                     default -> selected;
                 };
+            }
+            if ("Type".equals(setting.getName()) && selectSetting.getList().contains("Type 18")) {
+                int oldIndex = List.of("Default", "Puk", "Pum", "DeltaPuk", "Cin", "Tutu", "Bubbles",
+                        "Classic", "Slide", "Droplet", "Heavy", "Pop", "VL", "On-Off", "Client").indexOf(selected);
+                if (oldIndex >= 0) selected = "Type " + (oldIndex + 4);
             }
             if (selectSetting.getList().contains(selected)) {
                 selectSetting.setSelected(selected);

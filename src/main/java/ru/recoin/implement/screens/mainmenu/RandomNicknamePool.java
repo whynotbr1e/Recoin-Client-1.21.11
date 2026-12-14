@@ -1,6 +1,5 @@
 package ru.recoin.implement.screens.mainmenu;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -26,7 +25,7 @@ final class RandomNicknamePool {
             "ur", "un", "ys", "yr", "ae", "io", "ka", "ra", "ze", "za",
             "ne", "ro", "mo", "vo", "xa", "dan", "ren", "ryn", "rix", "vor"
     };
-    private static final List<String> NAMES = buildNames();
+    private static final int COUNT = STARTS.length * CORES.length * ENDS.length;
 
     private RandomNicknamePool() {
     }
@@ -36,38 +35,21 @@ final class RandomNicknamePool {
         for (String used : usedNames) unavailable.add(used.toLowerCase(Locale.ROOT));
         for (String account : accounts) unavailable.add(account.toLowerCase(Locale.ROOT));
 
-        int start = ThreadLocalRandom.current().nextInt(NAMES.size());
-        for (int offset = 0; offset < NAMES.size(); offset++) {
-            String candidate = NAMES.get((start + offset) % NAMES.size());
+        int start = ThreadLocalRandom.current().nextInt(COUNT);
+        for (int offset = 0; offset < COUNT; offset++) {
+            String candidate = nameAt((start + offset) % COUNT);
             if (!unavailable.contains(candidate.toLowerCase(Locale.ROOT))) return candidate;
         }
         return null;
     }
 
     static int size() {
-        return NAMES.size();
+        return COUNT;
     }
 
-    private static List<String> buildNames() {
-        List<String> names = new ArrayList<>(30_000);
-        Set<String> unique = new HashSet<>(30_000);
-        for (String start : STARTS) {
-            for (String core : CORES) {
-                for (String end : ENDS) {
-                    String name = start + core + end;
-                    if (name.length() < 3 || name.length() > 15 || !name.matches("[A-Za-z]+")) {
-                        throw new IllegalStateException("Invalid generated nickname: " + name);
-                    }
-                    if (!unique.add(name.toLowerCase(Locale.ROOT))) {
-                        throw new IllegalStateException("Duplicate generated nickname: " + name);
-                    }
-                    names.add(name);
-                }
-            }
-        }
-        if (names.size() != 30_000) {
-            throw new IllegalStateException("Expected 30000 nicknames, got " + names.size());
-        }
-        return List.copyOf(names);
+    // Same order as the nested loops, without materializing the full pool on first use.
+    private static String nameAt(int index) {
+        int prefix = index / ENDS.length;
+        return STARTS[prefix / CORES.length] + CORES[prefix % CORES.length] + ENDS[index % ENDS.length];
     }
 }

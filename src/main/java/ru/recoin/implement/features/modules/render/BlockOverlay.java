@@ -356,41 +356,53 @@ public final class BlockOverlay extends Module {
         LegacyRenderSystem.disableBlend();
     }
 
-    private static Vec3d stripSide(Vec3d direction, Vec3d p, float halfWidth) {
-        Vec3d side = direction.crossProduct(p.multiply(-1.0D));
-        return side.lengthSquared() < 1.0E-12D ? null : side.normalize().multiply(halfWidth);
-    }
-
-    private static void capsule(BufferBuilder buffer, org.joml.Matrix4f matrix, Vec3d a, Vec3d b, float halfWidth, int color) {
+    private static void capsule(BufferBuilder buffer, Matrix4f matrix, Vec3d a, Vec3d b, float halfWidth, int color) {
         Vec3d direction = b.subtract(a);
         if (direction.lengthSquared() < 1.0E-10D) return;
         Vec3d axis = direction.normalize().multiply(halfWidth);
         Vec3d start = a.subtract(axis), end = b.add(axis);
         int pieces = NEON_PIECES + 2;
-        double length = start.distanceTo(end);
-        double capShare = halfWidth / length;
-        Vec3d previous = start;
+        double capShare = halfWidth / start.distanceTo(end);
+        boolean previousValid = false;
         float previousU = 0.0F;
-        Vec3d previousSide = stripSide(direction, start, halfWidth);
-        for (int k = 1; k <= pieces; k++) {
-            double t = k == 1 ? capShare : k == pieces ? 1.0D : capShare + (1.0D - 2.0D * capShare) * (k - 1) / (pieces - 2);
-            Vec3d point = start.lerp(end, t);
-            float u = k == 1 || k == pieces ? (k == 1 ? 0.5F : 1.0F) : 0.5F;
-            Vec3d side = stripSide(direction, point, halfWidth);
-            if (side != null && previousSide != null) {
-                textured(buffer, matrix, previous.subtract(previousSide), previousU, 0.0F, color);
-                textured(buffer, matrix, previous.add(previousSide), previousU, 1.0F, color);
-                textured(buffer, matrix, point.add(side), u, 1.0F, color);
-                textured(buffer, matrix, point.subtract(side), u, 0.0F, color);
+        float lx = 0, ly = 0, lz = 0, rx = 0, ry = 0, rz = 0;
+        for (int k = 0; k <= pieces; k++) {
+            double t = k == 1 ? capShare : k == pieces ? 1.0D
+                    : capShare + (1.0D - 2.0D * capShare) * (k - 1) / (pieces - 2);
+            double x = k == 0 ? start.x : MathHelper.lerp(t, start.x, end.x);
+            double y = k == 0 ? start.y : MathHelper.lerp(t, start.y, end.y);
+            double z = k == 0 ? start.z : MathHelper.lerp(t, start.z, end.z);
+            double sx = direction.y * -z - direction.z * -y;
+            double sy = direction.z * -x - direction.x * -z;
+            double sz = direction.x * -y - direction.y * -x;
+            double lengthSquared = sx * sx + sy * sy + sz * sz;
+            if (lengthSquared < 1.0E-12D) {
+                previousValid = false;
+                continue;
             }
-            previous = point;
+            // Match Vec3d.normalize's zero-vector cutoff before scaling the side.
+            double length = Math.sqrt(lengthSquared);
+            if (length < 1.0E-5F) {
+                sx = sy = sz = 0.0D;
+            } else {
+                sx = sx / length * halfWidth;
+                sy = sy / length * halfWidth;
+                sz = sz / length * halfWidth;
+            }
+            float u = k == 0 ? 0.0F : k == pieces ? 1.0F : 0.5F;
+            float leftX = (float) (x - sx), leftY = (float) (y - sy), leftZ = (float) (z - sz);
+            float rightX = (float) (x + sx), rightY = (float) (y + sy), rightZ = (float) (z + sz);
+            if (previousValid) {
+                buffer.vertex(matrix, lx, ly, lz).texture(previousU, 0.0F).color(color);
+                buffer.vertex(matrix, rx, ry, rz).texture(previousU, 1.0F).color(color);
+                buffer.vertex(matrix, rightX, rightY, rightZ).texture(u, 1.0F).color(color);
+                buffer.vertex(matrix, leftX, leftY, leftZ).texture(u, 0.0F).color(color);
+            }
+            lx = leftX; ly = leftY; lz = leftZ;
+            rx = rightX; ry = rightY; rz = rightZ;
             previousU = u;
-            previousSide = side;
+            previousValid = true;
         }
-    }
-
-    private static void textured(BufferBuilder buffer, org.joml.Matrix4f matrix, Vec3d position, float u, float v, int color) {
-        buffer.vertex(matrix, (float) position.x, (float) position.y, (float) position.z).texture(u, v).color(color);
     }
 
     private static void line(BufferBuilder buffer, org.joml.Matrix4f matrix,

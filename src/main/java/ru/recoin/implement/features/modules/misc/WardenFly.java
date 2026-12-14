@@ -57,8 +57,6 @@ public final class WardenFly extends Module {
    private final TextSetting lootContainerSetting = new TextSetting("Табличка добычи", "Текст на сундуке для сдачи добычи").setText("home").setMin(1).setMax(32);
    private final ValueSetting flightSpeedSetting = new ValueSetting("Скорость полёта", "Скорость маршрута AutoWarden в десятых долях блока за тик")
       .setValue(43.0F).range(1.0F, 43.0F).step(1.0F);
-   private final BooleanSetting showHudSetting = new BooleanSetting("Статус в HUD", "Показывать прогресс и таймер сундуков").setValue(true);
-   private final BooleanSetting showChestsSetting = new BooleanSetting("Метки сундуков", "Подсвечивать сундуки с подходящими табличками").setValue(true);
 
    public final Class_f53982dd controller = new Class_f53982dd(this::stop);
    public final Class_a12e00f9 entityScanner = new Class_a12e00f9();
@@ -86,9 +84,7 @@ public final class WardenFly extends Module {
          returnHomeSetting,
          equipmentContainerSetting,
          lootContainerSetting,
-         flightSpeedSetting,
-         showHudSetting,
-         showChestsSetting
+         flightSpeedSetting
       );
       registerClientHooks();
    }
@@ -180,9 +176,7 @@ public final class WardenFly extends Module {
                      );
                   }
 
-                  if (this.showChestsSetting.isValue()) {
-                     this.chestEsp.方屠(mc);
-                  }
+                  this.chestEsp.方屠(mc);
                }
             } else {
                this.controller.chestRotation.release();
@@ -276,38 +270,17 @@ public final class WardenFly extends Module {
       if (this.isState() && this.worldReady && Class_1f7ad3e8.方帣()) {
          this.controller.方岧(mc);
       }
-      if (this.isState() && this.showChestsSetting.isValue() && mc.world != null && Class_1f7ad3e8.方帣()) {
+      if (this.isState() && mc.world != null && Class_1f7ad3e8.方帣()) {
          this.chestEsp.方屟();
       }
    }
 
-   public boolean showsReport() {
-      return this.showHudSetting.isValue();
-   }
-
-   public void hideReport() {
-      this.showHudSetting.setValue(false);
-   }
-
-   public boolean hasActiveReport() {
-      return this.isState() && Class_1f7ad3e8.方帣();
-   }
-
-   public Report report() {
-      int anarchy = this.currentTargetAnarchy;
-      return new Report(this.controller.方岔(), this.controller.字惙.字憔,
-         this.controller.字惙.方崒(anarchy).size(), this.controller.字惙.方崜(anarchy),
-         this.controller.字惟.方峝(anarchy), Class_af401e0f.字慰.size(), this.timerText);
-   }
-
-   public record Report(String status, int looted, int found, int timers, int visited, int total, String nextChest) {}
-
    public boolean isShowHud() {
-      return this.showHudSetting.isValue();
+      return true;
    }
 
    public boolean isReadyForHud() {
-      return this.isState() && this.showHudSetting.isValue() && Class_1f7ad3e8.方帣();
+      return this.isState() && Class_1f7ad3e8.方帣();
    }
 
    public String getStatusText() {

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
+import net.minecraft.client.gl.Framebuffer;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
@@ -14,7 +15,6 @@ import java.nio.ByteBuffer;
 final class ScreenEffectResources implements AutoCloseable {
     private final String label;
     private final int uniformBytes;
-    private final boolean copyDepth;
     ByteBuffer data;
     GpuBuffer uniform;
     GpuBuffer vertex;
@@ -23,14 +23,28 @@ final class ScreenEffectResources implements AutoCloseable {
     GpuTexture depth;
     GpuTextureView depthView;
 
-    ScreenEffectResources(String label, int uniformBytes, boolean copyDepth) {
+    ScreenEffectResources(String label, int uniformBytes) {
         this.label = label;
         this.uniformBytes = uniformBytes;
-        this.copyDepth = copyDepth;
+    }
+
+    // Borrow only for a color-only pass. Never bind a sampled texture as a depth target.
+    static GpuTextureView sampleableDepth(Framebuffer framebuffer) {
+        GpuTexture source = framebuffer.getDepthAttachment();
+        if (source == null || source.getFormat() != TextureFormat.DEPTH32
+                || (source.usage() & GpuTexture.USAGE_TEXTURE_BINDING) == 0) return null;
+        GpuTextureView view = framebuffer.getDepthAttachmentView();
+        return view != null && view.getWidth(0) == framebuffer.textureWidth
+                && view.getHeight(0) == framebuffer.textureHeight ? view : null;
     }
 
     void prepare(int width, int height) {
-        if (colorView != null && colorView.getWidth(0) == width && colorView.getHeight(0) == height) return;
+        prepare(width, height, false);
+    }
+
+    void prepare(int width, int height, boolean copyDepth) {
+        if (colorView != null && colorView.getWidth(0) == width && colorView.getHeight(0) == height
+                && (depthView != null) == copyDepth) return;
         try {
             if (data == null) {
                 data = MemoryUtil.memAlloc(uniformBytes);

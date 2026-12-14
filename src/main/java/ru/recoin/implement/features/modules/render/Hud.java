@@ -49,7 +49,7 @@ public class Hud extends Module {
                 .value("Watermark", "Banner", "Hot Keys", ModuleArrayList.NAME, "ServerHelper Binds", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Inventory", "Notifications", "Media Player", "Totem Counter", "Bot Views", WardenFlyHud.NAME);
 
     public SelectSetting arrayListCategory = new SelectSetting("Категория Array List", "Какие включённые модули показывать в Array List")
-            .value("Все", "Combat", "Movement", "Render", "Player", "Misc", "Scripts")
+            .value("Все", "Combat", "Movement", "Player", "Misc", "Scripts")
             .visible(() -> interfaceSettings.isSelected(ModuleArrayList.NAME));
 
     public ValueSetting botViewCount = new ValueSetting("Экранов ботов", "Количество мини-экранов в HUD")
@@ -443,12 +443,26 @@ public class Hud extends Module {
         String theme = themeSetting.getSelected();
         boolean animated = "Sunset".equals(theme) || "Rainbow".equals(theme);
         boolean custom = "Custom".equals(theme);
-        if (!theme.equals(cachedThemeName) || custom || (animated && now - cachedThemeColorTime > 50L)) {
-            boolean switched = !theme.equals(cachedThemeName);
+        boolean switched = !theme.equals(cachedThemeName);
+        if (switched || custom || (animated && now - cachedThemeColorTime > 50L)) {
             cachedThemeName = theme;
-            targetGradientStart = themeGradientStartFor(theme, now);
-            targetGradientEnd = themeGradientEndFor(theme, now);
-            targetThemeColor = custom ? customThemeAccentColor() : ColorUtil.overCol(targetGradientStart, targetGradientEnd, 0.5F);
+            if (custom) {
+                int count = getCustomThemeColorCount();
+                int first = customThemeColor(0);
+                int last = first;
+                int accent = first;
+                for (int i = 1; i < count; i++) {
+                    last = customThemeColor(i);
+                    accent = ColorUtil.overCol(accent, last, 1.0F / (i + 1));
+                }
+                targetGradientStart = first;
+                targetGradientEnd = last;
+                targetThemeColor = accent;
+            } else {
+                targetGradientStart = themeGradientStartFor(theme, now);
+                targetGradientEnd = themeGradientEndFor(theme, now);
+                targetThemeColor = ColorUtil.overCol(targetGradientStart, targetGradientEnd, 0.5F);
+            }
             cachedThemeColorTime = now;
             if (switched) {
                 cachedGradientStart = targetGradientStart;
@@ -563,8 +577,13 @@ public class Hud extends Module {
     }
 
     private int getCustomThemeColorCount() {
+        String selected = customThemeColorCount.getSelected();
+        if (selected != null && selected.length() == 1) {
+            int value = selected.charAt(0) - '0';
+            if (value >= 1 && value <= 4) return value;
+        }
         try {
-            return Math.max(1, Math.min(4, Integer.parseInt(customThemeColorCount.getSelected())));
+            return Math.max(1, Math.min(4, Integer.parseInt(selected)));
         } catch (NumberFormatException ignored) {
             return 2;
         }

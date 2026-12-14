@@ -13,7 +13,7 @@ public enum MenuIcon {
     COMBAT(0), MOVEMENT(24), VISUALS(48), PLAYER(72), MISC(96),
     COSMETICS(120), CONFIGS(144), AUTO_BUY(168), SCRIPTS(192), FRIENDS(216),
     LOGO(0, 24, 64, 36), STAR(72, 24, 24, 24), SEARCH(104, 24, 22, 22),
-    CARET(136, 24, 12, 12), BIND(160, 24, 20, 20), TEXT(184, 24, 20, 20),
+    CARET(136, 24, 12, 12), BIND("\uE10A", 10), TEXT("\uE10B", 10),
     BOTS("\uE0BE"), CASINO("\uE00A");
 
     private static final Identifier ATLAS = Identifier.of("recoin", "textures/gui/clickgui_icons.png");
@@ -21,7 +21,12 @@ public enum MenuIcon {
     private final String glyph;
 
     MenuIcon(String glyph) {
-        this.x = this.y = this.width = this.height = 0;
+        this(glyph, 8);
+    }
+
+    MenuIcon(String glyph, int size) {
+        this.x = this.y = 0;
+        this.width = this.height = size;
         this.glyph = glyph;
     }
 
@@ -43,7 +48,7 @@ public enum MenuIcon {
 
     public void draw(MatrixStack matrix, float cx, float cy, float scale, int color) {
         if (glyph != null) {
-            MenuKit.icon(matrix, glyph, cx, cy, 8.0F * scale, color);
+            MenuKit.icon(matrix, glyph, cx, cy, width * scale, color);
             return;
         }
         float drawW = width * 0.5F * scale;

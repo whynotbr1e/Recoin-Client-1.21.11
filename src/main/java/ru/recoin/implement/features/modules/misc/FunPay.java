@@ -11,22 +11,23 @@ import ru.recoin.api.feature.module.setting.implement.SelectSetting;
 import ru.recoin.api.feature.module.setting.implement.TextSetting;
 import ru.recoin.implement.features.modules.misc.funpay.DeliverySession;
 import ru.recoin.implement.features.modules.misc.funpay.DeliverySettings;
+import ru.recoin.implement.features.modules.misc.funpay.GoldenKeySetting;
 import ru.recoin.implement.features.modules.misc.funpay.MinecraftDelivery;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 public final class FunPay extends Module {
-    private final TextSetting host = input("Адрес SpookyTime", "Точный адрес из списка серверов, включая порт, если он указан", "", 128);
-    private final TextSetting account = input("Ник продавца", "Игровой аккаунт, с которого выдаются монеты", "", 16);
-    private final TextSetting anarchy = input("Анархия выдачи", "Номер анархии продавца", "", 6);
-    private final TextSetting lot = input("Название лота", "Уникальный фрагмент описания заказа на FunPay", "", 200);
-    private final TextSetting unit = input("Монет за единицу", "Количество монет за одну купленную единицу лота", "1000000", 18);
-    private final SelectSetting method = new SelectSetting("Способ выдачи", "Два перевода /pay или покупка лотов покупателя")
+    private final TextSetting host = input("Адрес SpookyTime", "Скопируйте адрес из списка серверов вместе с портом, если он указан.", "", 128);
+    private final TextSetting account = input("Ник продавца", "Укажите ник персонажа, который выдаёт монеты.", "", 16);
+    private final TextSetting anarchy = input("Анархия выдачи", "Введите только номер анархии, на которой выдаёте монеты.", "", 6);
+    private final TextSetting lot = input("Название лота", "Скопируйте уникальную часть описания заказа с FunPay. Регистр важен.", "", 200);
+    private final TextSetting unit = input("Монет за единицу", "Укажите, сколько монет получает покупатель за одну единицу лота.", "1000000", 18);
+    private final SelectSetting method = new SelectSetting("Способ выдачи", "/pay — перевод монет, /ah — покупка лотов покупателя на аукционе.")
             .value("/pay", "/ah").selected("/pay");
-    private final TextSetting reviewId = input("ID заказа", "ID заказа FunPay для ручного завершения или отмены", "", 16);
+    private final TextSetting reviewId = input("ID заказа", "Для ручной обработки введите ID заказа без знака #.", "", 16);
     private final Path folder = FabricLoader.getInstance().getConfigDir().resolve("recoin").resolve("funpay");
+    private final GoldenKeySetting key = new GoldenKeySetting(folder);
     private final MinecraftDelivery game = new MinecraftDelivery(mc);
     private DeliverySession session;
     private DeliverySettings runningSettings;
@@ -35,15 +36,13 @@ public final class FunPay extends Module {
 
     public FunPay() {
         super("FunPay", "FunPay", ModuleCategory.MISC);
-        setup(host, account, anarchy, lot, unit, method,
-                button("Файл ключа", "Хранится локально вне конфигов модулей", "Показать путь",
-                        () -> status("Файл ключа: " + folder.resolve("golden_key.txt").toAbsolutePath())),
-                button("Состояние", "Показать статус подключения и выдачи", "Показать",
+        setup(key, host, account, anarchy, lot, unit, method,
+                button("Состояние", "Проверьте подключение к FunPay и готовность к выдаче.", "Показать",
                         () -> status(session == null ? lastStatus : session.status())),
                 reviewId,
-                button("Отметить выданным", "Подтвердить, что указанный заказ полностью выдан", "Выдано",
+                button("Отметить выданным", "Подтвердите, что покупатель уже получил все монеты по этому заказу.", "Выдано",
                         () -> resolve(true)),
-                button("Прекратить выдачу", "Отменить дальнейшие выплаты по указанному заказу", "Отменить",
+                button("Прекратить выдачу", "Остановите дальнейшие выплаты по этому заказу. Деньги на FunPay не возвращаются автоматически.", "Остановить",
                         () -> resolve(false)));
         ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
@@ -93,13 +92,6 @@ public final class FunPay extends Module {
             var selected = method.isSelected("/ah") ? DeliverySettings.Method.AUCTION : DeliverySettings.Method.PAY;
             runningSettings = new DeliverySettings(host.getText(), account.getText(), Integer.parseInt(anarchy.getText().strip()),
                     lot.getText(), Long.parseLong(unit.getText().strip()), 5_000_000L, selected);
-            Path keyFile = folder.resolve("golden_key.txt");
-            if (!Files.isRegularFile(keyFile)) {
-                Files.createDirectories(folder);
-                status("Сохраните ключ продавца в " + keyFile.toAbsolutePath() + " и включите модуль заново.");
-                return;
-            }
-            String key = Files.readString(keyFile).strip();
             session = new DeliverySession(folder, runningSettings, key, game);
             status("Подключение к FunPay. Для выдачи войдите на настроенную анархию.");
         } catch (NumberFormatException invalid) {

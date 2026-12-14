@@ -350,7 +350,12 @@ public class Render3DUtil implements QuickImports {
 
     private void renderLineBatches(List<Line> lines, BoxBatch boxes) {
         BufferBuilder buffer = tessellator.get().begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
-        if (!lines.isEmpty()) {
+        if (!lines.isEmpty() && hasSingleLineWidth(lines)) {
+            for (int i = 0; i < lines.size(); i++) {
+                Line line = lines.get(i);
+                vertexDebugLine(line.entry, buffer, line.start, line.end, line.colorStart, line.colorEnd);
+            }
+        } else if (!lines.isEmpty()) {
             BATCH_ORDER.reset();
             try {
                 for (Line line : lines) {
@@ -372,6 +377,14 @@ public class Render3DUtil implements QuickImports {
             boxes.writeOutlines(lastWorldSpaceMatrix, buffer, mc.gameRenderer.getCamera().getCameraPos());
         }
         BufferRenderer.drawWithGlobalProgram(buffer.end());
+    }
+
+    private boolean hasSingleLineWidth(List<Line> lines) {
+        int first = lineWidthBits(lines.get(0).width);
+        for (int i = 1; i < lines.size(); i++) {
+            if (lineWidthBits(lines.get(i).width) != first) return false;
+        }
+        return true;
     }
 
     private int lineWidthBits(float width) {
@@ -1261,6 +1274,12 @@ public class Render3DUtil implements QuickImports {
         }
     }
 
+    private static final int CRYSTAL_COUNT = 18;
+    private final float[] crystalOffsets = new float[CRYSTAL_COUNT * 3];
+    private final Vector3f crystalUp = new Vector3f(0, 1, 0);
+    private final Vector3f crystalDirection = new Vector3f();
+    private final Quaternionf crystalRotation = new Quaternionf();
+
     public void drawCrystals(MatrixStack matrices, LivingEntity target, float anim) {
         if (target == null || anim <= 0.0F) return;
         Camera camera = mc.gameRenderer.getCamera();
@@ -1279,21 +1298,23 @@ public class Render3DUtil implements QuickImports {
         LegacyRenderSystem.depthMask(false);
         LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
         BufferBuilder crystals = tessellator.get().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-        for (int i = 0; i < 360; i += 20) {
+        Vec3d targetCenter = target.getEntityPos().add(0.0D, target.getHeight() / 2.0D, 0.0D);
+        Vec3d cameraPos = camera.getCameraPos();
+        for (int index = 0; index < CRYSTAL_COUNT; index++) {
+            int i = index * 20;
             double angle = Math.toRadians(i + moving * 0.3F);
             float x = (float) Math.sin(angle) * radius * scale;
             float z = (float) Math.cos(angle) * radius * scale;
             float y = (float) (0.1F + target.getHeight() * Math.abs(Math.sin(i)));
+            crystalOffsets[index * 3] = x;
+            crystalOffsets[index * 3 + 1] = y;
+            crystalOffsets[index * 3 + 2] = z;
+            double cx = targetPos.x + x, cy = targetPos.y + y, cz = targetPos.z + z;
             matrices.push();
-            Vec3d crystalPos = targetPos.add(x, y, z);
-            Vec3d targetCenter = target.getEntityPos().add(0.0D, target.getHeight() / 2.0D, 0.0D);
-            matrices.translate(crystalPos.x - camera.getCameraPos().x,
-                    crystalPos.y - camera.getCameraPos().y, crystalPos.z - camera.getCameraPos().z);
-            Vector3f direction = new Vector3f(
-                    (float) (targetCenter.x - crystalPos.x),
-                    (float) (targetCenter.y - crystalPos.y),
-                    (float) (targetCenter.z - crystalPos.z)).normalize();
-            matrices.multiply(new org.joml.Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), direction));
+            matrices.translate(cx - cameraPos.x, cy - cameraPos.y, cz - cameraPos.z);
+            crystalDirection.set((float) (targetCenter.x - cx), (float) (targetCenter.y - cy),
+                    (float) (targetCenter.z - cz)).normalize();
+            matrices.multiply(crystalRotation.rotationTo(crystalUp, crystalDirection));
             renderTargetCrystal(matrices, crystals, 0.0F, 0.0F, 0.0F, 0.1F, color);
             matrices.pop();
         }
@@ -1301,21 +1322,19 @@ public class Render3DUtil implements QuickImports {
 
         LegacyRenderSystem.setShaderTexture(0, glow);
         LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
-        for (float size : new float[]{1.5F * anim, 0.6F * anim}) {
-            BufferBuilder glows = tessellator.get().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-            for (int i = 0; i < 360; i += 20) {
-                double angle = Math.toRadians(i + moving * 0.3F);
-                float x = (float) Math.sin(angle) * radius * scale;
-                float z = (float) Math.cos(angle) * radius * scale;
-                float y = (float) (0.1F + target.getHeight() * Math.abs(Math.sin(i)));
+        BufferBuilder glows = tessellator.get().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        for (int layer = 0; layer < 2; layer++) {
+            float size = (layer == 0 ? 1.5F : 0.6F) * anim;
+            for (int i = 0; i < crystalOffsets.length; i += 3) {
                 matrices.push();
-                matrices.translate(renderPos.x + x, renderPos.y + y, renderPos.z + z);
+                matrices.translate(renderPos.x + crystalOffsets[i], renderPos.y + crystalOffsets[i + 1],
+                        renderPos.z + crystalOffsets[i + 2]);
                 matrices.multiply(camera.getRotation());
                 drawImmediateImage(matrices, glows, -size / 2.0F, -size / 2.0F, 0.0F, size, size, bloomColor);
                 matrices.pop();
             }
-            BufferRenderer.drawWithGlobalProgram(glows.end());
         }
+        BufferRenderer.drawWithGlobalProgram(glows.end());
         LegacyRenderSystem.depthMask(true);
         LegacyRenderSystem.defaultBlendFunc();
         LegacyRenderSystem.disableBlend();
@@ -2001,62 +2020,47 @@ public class Render3DUtil implements QuickImports {
         int count = path.size();
         if (count < 2) return;
 
-        Vec3d[] normals = new Vec3d[count];
-        float[] widths = new float[count];
-
+        // Carry the shared edge forward. Each segment direction is normalized only once.
+        Vec3d incoming = path.get(1).subtract(path.get(0)).normalize();
+        float prevLeftX = 0, prevLeftY = 0, prevRightX = 0, prevRightY = 0, prevZ = 0;
+        float firstWidth = 0, halfWidth = 0;
         for (int i = 0; i < count; i++) {
+            Vec3d point = path.get(i);
             float t = (float) Math.sin(((double) i / (count - 1)) * Math.PI);
-            widths[i] = maxStrokeWidth * (0.35F + t * 0.65F);
-
-            if (count == 2) {
-                Vec3d d = path.get(1).subtract(path.get(0)).normalize();
-                normals[i] = new Vec3d(-d.y, d.x, 0.0D);
-            } else if (i == 0) {
-                Vec3d d = path.get(1).subtract(path.get(0)).normalize();
-                normals[i] = new Vec3d(-d.y, d.x, 0.0D);
-            } else if (i == count - 1) {
-                Vec3d d = path.get(count - 1).subtract(path.get(count - 2)).normalize();
-                normals[i] = new Vec3d(-d.y, d.x, 0.0D);
-            } else {
-                Vec3d d1 = path.get(i).subtract(path.get(i - 1)).normalize();
-                Vec3d d2 = path.get(i + 1).subtract(path.get(i)).normalize();
-                Vec3d tangent = d1.add(d2);
-                if (tangent.lengthSquared() < 1.0E-6D) {
-                    normals[i] = new Vec3d(-d1.y, d1.x, 0.0D);
-                } else {
+            halfWidth = maxStrokeWidth * (0.35F + t * 0.65F) * 0.5F;
+            double nx = -incoming.y, ny = incoming.x;
+            if (i > 0 && i < count - 1) {
+                Vec3d outgoing = path.get(i + 1).subtract(point).normalize();
+                Vec3d tangent = incoming.add(outgoing);
+                if (tangent.lengthSquared() >= 1.0E-6D) {
                     tangent = tangent.normalize();
-                    double dot = d1.x * tangent.x + d1.y * tangent.y;
+                    double dot = incoming.x * tangent.x + incoming.y * tangent.y;
                     double miter = Math.max(0.6D, Math.min(1.6D, 1.0D / Math.max(0.25D, dot)));
-                    normals[i] = new Vec3d(-tangent.y * miter, tangent.x * miter, 0.0D);
+                    nx = -tangent.y * miter;
+                    ny = tangent.x * miter;
                 }
+                incoming = outgoing;
             }
+            float leftX = (float) (point.x - nx * halfWidth), leftY = (float) (point.y - ny * halfWidth);
+            float rightX = (float) (point.x + nx * halfWidth), rightY = (float) (point.y + ny * halfWidth);
+            float z = (float) point.z;
+            if (i == 0) {
+                firstWidth = halfWidth;
+            } else {
+                buffer.vertex(matrix, prevLeftX, prevLeftY, prevZ).color(color);
+                buffer.vertex(matrix, prevRightX, prevRightY, prevZ).color(color);
+                buffer.vertex(matrix, rightX, rightY, z).color(color);
+                buffer.vertex(matrix, leftX, leftY, z).color(color);
+            }
+            prevLeftX = leftX;
+            prevLeftY = leftY;
+            prevRightX = rightX;
+            prevRightY = rightY;
+            prevZ = z;
         }
 
-        for (int i = 0; i < count - 1; i++) {
-            Vec3d p1 = path.get(i);
-            Vec3d p2 = path.get(i + 1);
-            Vec3d n1 = normals[i];
-            Vec3d n2 = normals[i + 1];
-            float w1 = widths[i] * 0.5F;
-            float w2 = widths[i + 1] * 0.5F;
-
-            float p1x = (float) p1.x; float p1y = (float) p1.y; float p1z = (float) p1.z;
-            float p2x = (float) p2.x; float p2y = (float) p2.y; float p2z = (float) p2.z;
-
-            float l1x = (float) (p1.x - n1.x * w1); float l1y = (float) (p1.y - n1.y * w1);
-            float r1x = (float) (p1.x + n1.x * w1); float r1y = (float) (p1.y + n1.y * w1);
-
-            float l2x = (float) (p2.x - n2.x * w2); float l2y = (float) (p2.y - n2.y * w2);
-            float r2x = (float) (p2.x + n2.x * w2); float r2y = (float) (p2.y + n2.y * w2);
-
-            buffer.vertex(matrix, l1x, l1y, p1z).color(color);
-            buffer.vertex(matrix, r1x, r1y, p1z).color(color);
-            buffer.vertex(matrix, r2x, r2y, p2z).color(color);
-            buffer.vertex(matrix, l2x, l2y, p2z).color(color);
-        }
-
-        emitJointDisc(buffer, matrix, path.get(0), widths[0] * 0.5F, color);
-        emitJointDisc(buffer, matrix, path.get(count - 1), widths[count - 1] * 0.5F, color);
+        emitJointDisc(buffer, matrix, path.get(0), firstWidth, color);
+        emitJointDisc(buffer, matrix, path.get(count - 1), halfWidth, color);
     }
 
     private void emitJointDisc(BufferBuilder buffer, Matrix4f matrix, Vec3d p, float radius, int color) {

@@ -44,7 +44,7 @@ public final class WinterPipeline {
 
     private static final int BUFFER_SIZE = 544;
 
-    private final ScreenEffectResources resources = new ScreenEffectResources("recoin:winter", BUFFER_SIZE, true);
+    private final ScreenEffectResources resources = new ScreenEffectResources("recoin:winter", BUFFER_SIZE);
 
     public void draw(Matrix4f proj, Matrix4f invProj, Matrix4f viewRot, Vector3f camPos, float fov,
                      float time, float snowAmount, float sparkleIntensity, float darkening,
@@ -73,7 +73,8 @@ public final class WinterPipeline {
         if (fb == null || fb.getColorAttachment() == null) return;
 
         int w = fb.textureWidth, h = fb.textureHeight;
-        resources.prepare(w, h);
+        var directDepth = ScreenEffectResources.sampleableDepth(fb);
+        resources.prepare(w, h, directDepth == null);
         ByteBuffer data = resources.data;
 
         data.clear();
@@ -96,7 +97,7 @@ public final class WinterPipeline {
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(fb.getColorAttachment(), resources.color, 0, 0, 0, 0, 0, w, h);
-        if (fb.getDepthAttachment() != null) {
+        if (directDepth == null && fb.getDepthAttachment() != null) {
             encoder.copyTextureToTexture(fb.getDepthAttachment(), resources.depth, 0, 0, 0, 0, 0, w, h);
         }
         encoder.writeToBuffer(resources.uniform.slice(), data);
@@ -111,7 +112,7 @@ public final class WinterPipeline {
             pass.setPipeline(PIPELINE);
             pass.setVertexBuffer(0, resources.vertex);
             pass.bindTexture("Sampler0", resources.colorView, linear);
-            pass.bindTexture("Sampler1", resources.depthView, nearest);
+            pass.bindTexture("Sampler1", directDepth != null ? directDepth : resources.depthView, nearest);
             pass.setUniform("Uniforms", resources.uniform);
             pass.draw(0, 6);
         }

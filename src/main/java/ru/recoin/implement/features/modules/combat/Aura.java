@@ -125,6 +125,8 @@ public class Aura extends Module {
     BooleanSetting onlyThroughPartialBlocks = new BooleanSetting("Only Through Partial Blocks",
             "Allows attacks only through non-full blocks while Ignore The Walls is enabled")
             .setValue(false).visible(() -> attackSetting.isSelected("Ignore The Walls"));
+    BooleanSetting randomizeHits = new BooleanSetting("Рандомизировать удары", "Рандомизация высоты падения для критов")
+            .setValue(true);
 
 
     SelectSetting correctionType = new SelectSetting("Correction Type", "Selects the type of correction")
@@ -140,16 +142,12 @@ public class Aura extends Module {
             .setValue(14.0F).range(1.0F, 20.0F).step(1.0F).visible(() -> pvpMode.isSelected("1.8"));
 
     SelectSetting aimMode = new SelectSetting("Rotation Type", "Allows you to select the rotation type")
-            .value("ReallyWorld", "Polar", "Snap", "Shard", "Smooth", "FunTime", PidorasSmoothMode.NAME, SpookyTestSmoothMode.NAME,
-                    SpookyTimeTestSmoothMode.NAME, "HVH", "Custom", "AI", "Legit / Funtime")
+            .value("ReallyWorld", "Polar", "Snap", "Shard", "Smooth", "FunTime", SpookyTestSmoothMode.NAME,
+                    "HVH", "Custom", "AI", "Legit / Funtime")
             .selected("ReallyWorld");
 
     ValueSetting legitSpeed = new ValueSetting("Legit Speed", "Скорость наводки, градусов в секунду")
             .setValue(110.0F).range(35.0F, 240.0F).step(1.0F).visible(() -> aimMode.isSelected("Legit / Funtime"));
-
-    SelectSetting pidorasRaycast = new SelectSetting("Точка наведения", "Плавающая точка с проверкой видимости или центр хитбокса")
-            .value("Несколько точек", "Центр").selected("Несколько точек")
-            .visible(() -> aimMode.isSelected(PidorasSmoothMode.NAME));
 
     LegitFuntimeRotation legitRotation = new LegitFuntimeRotation();
 
@@ -224,9 +222,9 @@ public class Aura extends Module {
 
         priority.setVisible(() -> !aimMode.isSelected("FunTime"));
         sprintResetMode.setVisible(() -> !aimMode.isSelected("FunTime"));
-        setup(targetType, priority, aimMode, correctionType, rotationBuilder, legitSpeed, pidorasRaycast,
+        setup(targetType, priority, aimMode, correctionType, rotationBuilder, legitSpeed,
                 attackDistance, extraAimDistance,
-                attackSetting, fullMaceCooldown, onlyThroughPartialBlocks,
+                attackSetting, fullMaceCooldown, onlyThroughPartialBlocks, randomizeHits,
                 customPointMode,
                 customYawSpeedMin, customYawSpeedMax, customPitchSpeedMin, customPitchSpeedMax,
                 customAttackYawSpeed, customAttackPitchSpeed, customYawRandom, customPitchRandom,
@@ -259,7 +257,6 @@ public class Aura extends Module {
         if (cachedSmoothMode instanceof ShardSmoothMode shard) shard.reset();
         funTimeCombat.reset();
         if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.reset();
-        if (cachedSmoothMode instanceof SpookyTimeTestSmoothMode spookyTest) spookyTest.onResetComplete();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
         target = null;
@@ -574,13 +571,6 @@ public class Aura extends Module {
         Pair<Vec3d, Box> computedPoint;
         if (smoothMode instanceof FunTimeSmoothMode funTime) {
             computedPoint = new Pair<>(funTime.aimPoint(target, targetBox, ignoreWalls()), targetBox);
-        } else if (smoothMode instanceof SpookyTimeTestSmoothMode spookyTest) {
-            targetBox = target.getBoundingBox();
-            computedPoint = new Pair<>(spookyTest.aimPoint(target,
-                    getAttackDistance() + extraAimDistance.getValue(), ignoreWalls()), targetBox);
-        } else if (smoothMode instanceof PidorasSmoothMode floating) {
-            computedPoint = new Pair<>(floating.aimPoint(target, targetBox, ignoreWalls(),
-                    pidorasRaycast.isSelected("Центр")), targetBox);
         } else if (aimMode.isSelected("Snap")) {
             computedPoint = pointFinder.computeSnapHitVector(target, aimDistance, AngleUtil.cameraAngle(),
                     ignoreWalls(), partialOnly());
@@ -623,11 +613,11 @@ public class Aura extends Module {
         }
         if (aimMode.isSelected("FunTime")) {
             return new AttackPerpetrator.AttackPerpetratorConfigurable(target, angle,
-                    getAttackDistance(), options, aimMode, box, funTimeSprintReset, true, false, this);
+                    getAttackDistance(), options, aimMode, box, funTimeSprintReset, randomizeHits.isValue(), false, this);
         }
         float attackRange = getAttackDistance();
         return new AttackPerpetrator.AttackPerpetratorConfigurable(target, angle, attackRange, options,
-                aimMode, box, sprintResetMode, true, false, this);
+                aimMode, box, sprintResetMode, randomizeHits.isValue(), false, this);
     }
 
     private float getAimDistance() {
@@ -691,14 +681,12 @@ public class Aura extends Module {
         cachedSmoothModeName = cacheKey;
         cachedSmoothMode = switch (selected) {
             case "FunTime" -> new FunTimeSmoothMode();
-            case PidorasSmoothMode.NAME -> new PidorasSmoothMode();
             case "ReallyWorld" -> new ReallyWorldSmoothMode();
             case "Polar" -> new PolarSmoothMode();
             case "Snap" -> new SnapSmoothMode();
             case "Shard" -> new ShardSmoothMode();
             case "Smooth" -> new SmoothMode();
             case SpookyTestSmoothMode.NAME -> new SpookyTestSmoothMode();
-            case SpookyTimeTestSmoothMode.NAME -> new SpookyTimeTestSmoothMode();
             case "HVH" -> new HvhSmoothMode();
             case "AI" -> new AiRotationSmoothMode();
             case "Custom" -> new CustomSmoothMode();

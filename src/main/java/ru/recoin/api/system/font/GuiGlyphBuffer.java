@@ -16,6 +16,43 @@ public final class GuiGlyphBuffer {
         data = Arrays.copyOf(source.data, size * STRIDE);
     }
 
+    /** A GUI state owns its snapshots until all of its layers have been cleared. */
+    public interface SnapshotOwner {
+        GuiGlyphBuffer recoin$snapshotGlyphs(GuiGlyphBuffer source);
+    }
+
+    public static final class SnapshotPool {
+        // Powers of two from 4 to 2048 glyphs. At most 448 KiB of retained glyph data.
+        private static final int MAX_GLYPHS = 8192;
+        private final GuiGlyphBuffer[][] bins = new GuiGlyphBuffer[10][];
+        private final int[] used = new int[bins.length];
+        private int retained;
+
+        public GuiGlyphBuffer snapshot(GuiGlyphBuffer source) {
+            int bin = 30 - Integer.numberOfLeadingZeros(Math.max(4, source.size) - 1);
+            if (bin >= bins.length) return new GuiGlyphBuffer(source);
+            int index = used[bin];
+            GuiGlyphBuffer[] buffers = bins[bin];
+            if (buffers == null || index == buffers.length || buffers[index] == null) {
+                int capacity = 4 << bin;
+                if (retained + capacity > MAX_GLYPHS) return new GuiGlyphBuffer(source);
+                if (buffers == null) bins[bin] = buffers = new GuiGlyphBuffer[4];
+                else if (index == buffers.length) bins[bin] = buffers = Arrays.copyOf(buffers, index * 2);
+                buffers[index] = new GuiGlyphBuffer(capacity);
+                retained += capacity;
+            }
+            used[bin]++;
+            GuiGlyphBuffer copy = buffers[index];
+            copy.clear();
+            copy.addAll(source);
+            return copy;
+        }
+
+        public void reset() {
+            Arrays.fill(used, 0);
+        }
+    }
+
     public int size() { return size; }
 
     public boolean isEmpty() { return size == 0; }

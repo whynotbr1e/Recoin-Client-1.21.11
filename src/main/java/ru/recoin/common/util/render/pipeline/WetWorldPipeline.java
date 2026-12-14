@@ -44,7 +44,7 @@ public final class WetWorldPipeline {
 
     private static final int BUFFER_SIZE = 288;
 
-    private final ScreenEffectResources resources = new ScreenEffectResources("recoin:wet_world", BUFFER_SIZE, false);
+    private final ScreenEffectResources resources = new ScreenEffectResources("recoin:wet_world", BUFFER_SIZE);
 
     public void draw(Matrix4f proj, Matrix4f invProj, Matrix4f viewRot, Vector3f camPos, float fov, float time) {
         MinecraftClient client = MinecraftClient.getInstance();

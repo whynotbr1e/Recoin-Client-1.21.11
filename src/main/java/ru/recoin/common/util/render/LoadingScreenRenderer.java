@@ -51,7 +51,6 @@ public final class LoadingScreenRenderer {
             "Запускаем RecoinDLC.", "Запускаем RecoinDLC..", TITLE_LAYOUT
     };
     private static final String LOADING_CAPTION = "Настраиваем всё для вашей комфортной игры";
-    private static final int ACCENT = 0x87BDFF;
     private static final long START = System.nanoTime();
     private static String vertexSource;
     private static String fragmentSource;
@@ -105,6 +104,7 @@ public final class LoadingScreenRenderer {
         float alpha = Math.clamp(opacity, 0.0F, 1.0F);
         if (alpha <= 0.0F || width <= 0 || height <= 0) return;
         drawWinterBackground(context, width, height, alpha);
+        int accent = currentThemeColor();
         float k = height / 1080.0F;
         float centerX = width / 2.0F;
         float centerY = height / 2.0F;
@@ -116,11 +116,11 @@ public final class LoadingScreenRenderer {
                 Math.round(alphaByte * 0.08F) << 24 | 0xFFFFFF);
         float shown = Math.clamp(progress, 0.0F, 1.0F);
         if (shown > 0.001F) {
-            MenuDraw.ring(context, centerX, centerY, radius, thickness, pixel, 0.0F, shown, alphaByte << 24 | ACCENT);
+            MenuDraw.ring(context, centerX, centerY, radius, thickness, pixel, 0.0F, shown, alphaByte << 24 | accent);
         }
         float spin = ((System.nanoTime() - START) % 1_400_000_000L) / 1_400_000_000.0F;
         MenuDraw.ring(context, centerX, centerY, radius, thickness, pixel, spin, spin + 0.06F,
-                Math.round(alphaByte * 0.55F) << 24 | ACCENT);
+                Math.round(alphaByte * 0.55F) << 24 | accent);
         context.createNewRootLayer();
 
         DrawContext previousContext = Render2DUtil.getActiveContext();
@@ -129,7 +129,7 @@ public final class LoadingScreenRenderer {
             MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
             if (logoFont == null) logoFont = new FontRenderer(logoAtlas, 32.0F, 64.0F);
             drawFitted(context, matrix, logoFont, "\uE108", centerX, centerY - 10.0F * k, 86.0F * k, true,
-                    alphaByte << 24 | ACCENT);
+                    alphaByte << 24 | accent);
             if (textFont == null && textAtlas != null) textFont = new FontRenderer(textAtlas, 32.0F, 64.0F);
             if (titleFont == null) {
                 FontAtlas atlas = titleAtlas != null ? titleAtlas : textAtlas;

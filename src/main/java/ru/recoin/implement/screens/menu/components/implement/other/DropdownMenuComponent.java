@@ -11,6 +11,7 @@ import org.lwjgl.glfw.GLFW;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.Setting;
+import ru.recoin.implement.features.modules.misc.funpay.GoldenKeySetting;
 import ru.recoin.api.feature.module.setting.implement.*;
 import ru.recoin.api.system.animation.Animation;
 import ru.recoin.api.system.font.FontRenderer;
@@ -36,6 +37,7 @@ import ru.recoin.implement.screens.menu.MenuStyle;
 import ru.recoin.implement.screens.menu.MenuControls;
 import ru.recoin.implement.screens.menu.MenuSearch;
 import ru.recoin.implement.screens.menu.ConfigPanel;
+import ru.recoin.implement.screens.menu.EventsPanel;
 import ru.recoin.implement.screens.menu.RecordingPanel;
 import ru.recoin.implement.screens.menu.BotsPanel;
 import ru.recoin.implement.screens.menu.ScriptsPanel;
@@ -65,7 +67,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             ModuleCategory.RENDER, ModuleCategory.PLAYER, ModuleCategory.MISC);
     private static final int PAGE_INSET = 16;
     private static final List<String> SECTIONS = List.of("Cosmetics", "Configs", "AutoBuy", "Scripts", "Friends",
-            "Favorites", "Bots", "Casino", "Recording");
+            "Favorites", "Bots", "Casino", "Recording", "Events");
     private static final float GAP = 8.0F;
     private static final float HEADER_CARD_H = 27.0F;
     private static final float HEADER_H = HEADER_CARD_H;
@@ -108,6 +110,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     private final Map<String, Float> smoothScroll = new HashMap<>();
     private final ConfigPanel configs = new ConfigPanel();
     private final RecordingPanel recording = new RecordingPanel();
+    private final EventsPanel eventsPanel = new EventsPanel();
     private final ru.recoin.implement.screens.menu.SitePanel siteFriends = new ru.recoin.implement.screens.menu.SitePanel(ru.recoin.implement.screens.menu.SitePanel.Page.FRIENDS);
     private final BotsPanel bots = new BotsPanel();
     private final ScriptsPanel scriptsPanel = new ScriptsPanel();
@@ -171,7 +174,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     private final Set<ModuleCategory> visitedCategories = EnumSet.noneOf(ModuleCategory.class);
     private ValueSetting draggingValue;
     private final Map<Setting, Float> actionHover = new IdentityHashMap<>();
-    private TextSetting editingText;
+    private Setting editingField;
     private boolean selectAllEditingText;
     private BindSetting bindingSetting;
     private Module bindingModule;
@@ -344,9 +347,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         extraNavigation.clear();
         blur.setShadowEnabled(false);
         float radius = MenuStyle.FRAME_RADIUS;
-        blur.renderBackdrop(ShapeProperties.create(matrix, x, y, width, height)
-                .round(radius).color(MenuStyle.frameTint()).build(), MenuStyle.FRAME_BLUR_SIGMA);
-        MenuStyle.shadow(matrix, x, y, width, height, radius);
+        MenuStyle.frame(matrix, x, y, width, height, radius);
         MenuStyle.fill(matrix, x + MenuStyle.SIDEBAR_INSET, y + 88, SIDEBAR_WIDTH - MenuStyle.SIDEBAR_INSET * 2,
                 1, 0, MenuStyle.SUBTLE_STROKE);
         logoButton = new Bounds(x + 65, y + 7, 61, 34);
@@ -437,6 +438,9 @@ public class DropdownMenuComponent extends AbstractComponent {
                 bots.render(context, matrix, pageX, pageY, pageWidth, pageHeight, mouseX, mouseY);
             } else if ("Recording".equals(section)) {
                 recording.render(matrix, pageX, pageY, pageWidth, mouseX, mouseY);
+            } else if ("Events".equals(section)) {
+                themeEditorPanel = null;
+                eventsPanel.render(context, matrix, pageX, pageY, pageWidth, pageHeight, mouseX, mouseY, search.getText());
             } else if ("Scripts".equals(section)) {
                 themeEditorPanel = null;
                 refreshScriptModules();
@@ -667,6 +671,22 @@ public class DropdownMenuComponent extends AbstractComponent {
         }
     }
 
+    private void setProfileOpen(boolean open) {
+        updateProfileOpenAnimation();
+        profileOpen = open;
+        profileOpenAnimationStart = profileOpenAnimation;
+        profileOpenAnimationTarget = open ? 1.0F : 0.0F;
+        profileOpenAnimationStartNanos = System.nanoTime();
+        draggingProfilePanel = false;
+        if (!open) {
+            for (AbstractWindow window : windowManager.getWindows()) {
+                if (window instanceof ColorWindow picker && Hud.getInstance().getGuiSettings().contains(picker.getSetting())) {
+                    windowManager.delete(picker);
+                }
+            }
+        }
+    }
+
     public boolean hasProfileSettingsOverlay() {
         return profileOpen || profileOpenAnimation > 0.001F;
     }
@@ -840,6 +860,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         if (section.equals("Bots")) bots.open();
         if (section.equals("Scripts")) scriptsPanel.open();
         if (section.equals("Casino")) casino.open();
+        if (section.equals("Events")) eventsPanel.open();
         search.reset();
         themeEditorOpen = false;
     }
@@ -855,6 +876,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             case "Bots" -> MenuIcon.BOTS;
             case "Casino" -> MenuIcon.CASINO;
             case "Recording" -> MenuIcon.VISUALS;
+            case "Events" -> MenuIcon.MISC;
             default -> MenuIcon.MISC;
         };
     }
@@ -863,6 +885,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         boolean ru = MenuDescriptionLocalizer.isRussian();
         return switch (name) {
             case "Recording" -> ru ? "Запись" : "Recording";
+            case "Events" -> ru ? "Ивенты" : "Events";
             case "Configs" -> ru ? "Конфиги" : "Configs";
             case "Friends" -> ru ? "Друзья" : "Friends";
             case "Bots" -> ru ? "Боты" : "Bots";
@@ -1612,9 +1635,11 @@ public class DropdownMenuComponent extends AbstractComponent {
             drawGroup(context, matrix, group, sx, sy, sw, mouseX, mouseY, visibleTop, visibleBottom);
         } else if (setting instanceof ButtonSetting button) {
             drawActionRow(matrix, setting, displayName(setting), buttonName(button), sx, sy, sw, mouseX, mouseY);
+        } else if (setting instanceof GoldenKeySetting key) {
+            drawSettingField(matrix, key, optionName(key.feedback()), MenuIcon.TEXT, editingField == key, sx, sy, sw);
         } else if (setting instanceof TextSetting text) {
             String value = Objects.requireNonNullElse(text.getText(), "");
-            boolean active = editingText == text;
+            boolean active = editingField == text;
             if (active) {
                 value += System.currentTimeMillis() % 1000 < 500 ? "_" : "";
             } else if (value.isEmpty()) {
@@ -1899,6 +1924,7 @@ public class DropdownMenuComponent extends AbstractComponent {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (editingField instanceof GoldenKeySetting) editingField = null;
         moduleToggledOnClick = false;
         if (captureBindingMouse(button)) return true;
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && logoButton != null && logoButton.hover(mouseX, mouseY)) {
@@ -1919,12 +1945,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && profileSettingsButton != null
                 && profileSettingsButton.hover(mouseX, mouseY)) {
-            updateProfileOpenAnimation();
-            profileOpen = !profileOpen;
-            profileOpenAnimationStart = profileOpenAnimation;
-            profileOpenAnimationTarget = profileOpen ? 1.0F : 0.0F;
-            profileOpenAnimationStartNanos = System.nanoTime();
-            draggingProfilePanel = false;
+            setProfileOpen(!profileOpen);
             profileSettingsContent = null;
             profileControlBounds.clear();
             if (profileOpen) {
@@ -1932,19 +1953,14 @@ public class DropdownMenuComponent extends AbstractComponent {
                 profileScrollTarget = 0.0F;
                 profileScrollTime = 0L;
                 draggingValue = null;
-                editingText = null;
+                editingField = null;
                 bindingModule = null;
                 bindingSetting = null;
             }
             return true;
         }
         if (profileOpen) {
-            updateProfileOpenAnimation();
-            profileOpen = false;
-            profileOpenAnimationStart = profileOpenAnimation;
-            profileOpenAnimationTarget = 0.0F;
-            profileOpenAnimationStartNanos = System.nanoTime();
-            draggingProfilePanel = false;
+            setProfileOpen(false);
         }
 
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && bindingModule == null && bindingSetting == null) {
@@ -1981,6 +1997,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         if ("Friends".equals(section) && siteFriends.mouseClicked(mouseX, mouseY, button)) return true;
         if ("Bots".equals(section) && bots.mouseClicked(mouseX, mouseY, button)) return true;
         if ("Recording".equals(section) && recording.mouseClicked(mouseX, mouseY, button)) return true;
+        if ("Events".equals(section) && eventsPanel.mouseClicked(mouseX, mouseY, button)) return true;
         if ("Scripts".equals(section) && scriptsPanel.mouseClicked(mouseX, mouseY, button)) return true;
         if (!"Scripts".equals(section)) ScriptsPanel.blurAll();
         if ("Casino".equals(section) && casino.mouseClicked(mouseX, mouseY, button)) return true;
@@ -2158,7 +2175,7 @@ public class DropdownMenuComponent extends AbstractComponent {
                 bindingSetting = null;
             } else {
                 cancelBinding();
-                editingText = null;
+                editingField = null;
                 search.blur();
                 bindingSetting = bind;
             }
@@ -2176,11 +2193,11 @@ public class DropdownMenuComponent extends AbstractComponent {
             }
             return false;
         }
-        if (setting instanceof TextSetting text) {
+        if (setting instanceof GoldenKeySetting || setting instanceof TextSetting) {
             if (!new Bounds(b.x, b.y + FIELD_TOP, b.width, FIELD_HEIGHT).hover(mouseX, mouseY)) return false;
-            editingText = text;
+            editingField = setting;
             selectAllEditingText = false;
-            if (text.getText() == null) {
+            if (setting instanceof TextSetting text && text.getText() == null) {
                 text.setText("");
             }
             return true;
@@ -2255,6 +2272,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         if ("Configs".equals(section) && configs.mouseScrolled(mouseX, mouseY, amount)) return true;
         if ("Friends".equals(section) && siteFriends.mouseScrolled(mouseX, mouseY, amount)) return true;
         if ("Bots".equals(section) && bots.mouseScrolled(mouseX, mouseY, amount)) return true;
+        if ("Events".equals(section) && eventsPanel.mouseScrolled(mouseX, mouseY, amount)) return true;
         if ("Scripts".equals(section) && scriptsPanel.mouseScrolled(mouseX, mouseY, amount)) return true;
         if ("AutoBuy".equals(section) && embeddedAutoBuyBounds != null
                 && embeddedAutoBuyBounds.hover(mouseX, mouseY) && autoBuyPage != null) {
@@ -2281,7 +2299,7 @@ public class DropdownMenuComponent extends AbstractComponent {
 
     private void beginBinding(Module module) {
         cancelBinding();
-        editingText = null;
+        editingField = null;
         inlineChoices = null;
         search.blur();
         bindingModule = module;
@@ -2309,7 +2327,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         Module module = bindingModule;
         BindSetting setting = bindingSetting;
         cancelBinding();
-        editingText = null;
+        editingField = null;
         search.blur();
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) return true;
         int key = keyCode == GLFW.GLFW_KEY_DELETE || keyCode == GLFW.GLFW_KEY_BACKSPACE
@@ -2326,14 +2344,10 @@ public class DropdownMenuComponent extends AbstractComponent {
         if ("Configs".equals(section) && configs.keyPressed(keyCode, modifiers)) return true;
         if ("Friends".equals(section) && siteFriends.keyPressed(keyCode, modifiers)) return true;
         if ("Bots".equals(section) && bots.keyPressed(keyCode, modifiers)) return true;
+        if ("Events".equals(section) && eventsPanel.keyPressed(keyCode, modifiers)) return true;
         if ("Scripts".equals(section) && scriptsPanel.keyPressed(keyCode, modifiers)) return true;
         if (profileOpen && keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            updateProfileOpenAnimation();
-            profileOpen = false;
-            profileOpenAnimationStart = profileOpenAnimation;
-            profileOpenAnimationTarget = 0.0F;
-            profileOpenAnimationStartNanos = System.nanoTime();
-            draggingProfilePanel = false;
+            setProfileOpen(false);
             return true;
         }
         if ("AutoBuy".equals(section) && autoBuyPage != null
@@ -2348,7 +2362,17 @@ public class DropdownMenuComponent extends AbstractComponent {
             inlineChoices = null;
             return true;
         }
-        if (editingText != null) {
+        if (editingField instanceof GoldenKeySetting key) {
+            if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && keyCode == GLFW.GLFW_KEY_V) {
+                key.paste(MinecraftClient.getInstance().keyboard.getClipboard());
+            } else if (keyCode == GLFW.GLFW_KEY_DELETE) {
+                key.clear();
+            } else if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                editingField = null;
+            }
+            return true;
+        }
+        if (editingField instanceof TextSetting editingText) {
             if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
                 if (keyCode == GLFW.GLFW_KEY_A) {
                     selectAllEditingText = true;
@@ -2365,7 +2389,7 @@ public class DropdownMenuComponent extends AbstractComponent {
                 }
             }
             if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                editingText = null;
+                editingField = null;
                 selectAllEditingText = false;
                 return true;
             }
@@ -2391,12 +2415,14 @@ public class DropdownMenuComponent extends AbstractComponent {
         if ("Configs".equals(section) && !SearchComponent.typing && configs.charTyped(chr)) return true;
         if ("Friends".equals(section) && !SearchComponent.typing && siteFriends.charTyped(chr)) return true;
         if ("Bots".equals(section) && !SearchComponent.typing && bots.charTyped(chr)) return true;
+        if ("Events".equals(section) && !SearchComponent.typing && eventsPanel.charTyped(chr)) return true;
         if ("Scripts".equals(section) && !SearchComponent.typing && scriptsPanel.charTyped(chr)) return true;
         if ("AutoBuy".equals(section) && autoBuyPage != null
                 && autoBuyPage.charTypedEmbedded(chr)) {
             return true;
         }
-        if (editingText == null || Character.isISOControl(chr)) {
+        if (editingField instanceof GoldenKeySetting) return true;
+        if (!(editingField instanceof TextSetting) || Character.isISOControl(chr)) {
             return false;
         }
         insertSettingText(String.valueOf(chr));
@@ -2404,6 +2430,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private void insertSettingText(String input) {
+        if (!(editingField instanceof TextSetting editingText)) return;
         String value = selectAllEditingText ? "" : Objects.requireNonNullElse(editingText.getText(), "");
         int max = editingText.getMax() > 0 ? editingText.getMax() : Integer.MAX_VALUE;
         int end = Math.min(input.length(), Math.max(0, max - value.length()));
@@ -2438,21 +2465,7 @@ public class DropdownMenuComponent extends AbstractComponent {
                 return;
             }
         }
-        float pickerX = bounds.x + bounds.width + 6.0F;
-        float pickerY = bounds.y - 12.0F;
-        if (pickerX + 150.0F > window.getScaledWidth()) {
-            pickerX = bounds.x - 156.0F;
-        }
-        if (pickerY + 165.0F > window.getScaledHeight()) {
-            pickerY = window.getScaledHeight() - 170.0F;
-        }
-        if (pickerY < 10.0F) {
-            pickerY = 10.0F;
-        }
-        windowManager.add(new ColorWindow(color)
-                .position(pickerX, pickerY)
-                .size(150, 165)
-                .draggable(true));
+        windowManager.add(new ColorWindow(color).placeNear(bounds.x, bounds.x + bounds.width, bounds.y - 12));
     }
 
     private float updateExpand(Module module, boolean open) {
@@ -2522,7 +2535,7 @@ public class DropdownMenuComponent extends AbstractComponent {
 
     private float settingHeight(Setting setting, float w) {
         if (setting instanceof ValueSetting || setting instanceof BooleanSetting) return 25.0F;
-        if (setting instanceof BindSetting || setting instanceof TextSetting) return FIELD_ROW_H;
+        if (setting instanceof BindSetting || setting instanceof TextSetting || setting instanceof GoldenKeySetting) return FIELD_ROW_H;
         if (setting instanceof SelectSetting select) {
             return FIELD_ROW_H + choiceProgress(setting) * select.getList().size() * CHOICE_ROW_H;
         }
@@ -3027,7 +3040,6 @@ public class DropdownMenuComponent extends AbstractComponent {
             case "Attack Mode" -> "Режим атаки";
             case "Dual Shader Mode" -> "Режим двойного шейдера";
             case "Multipoint Mode" -> "Режим мультипоинта";
-            case "Warden Report" -> "Ведомости";
             case "Item Mode" -> "Режим обхода";
             case "Count Mode" -> "Режим подсчёта";
             case "Work Mode" -> "Режим работы";

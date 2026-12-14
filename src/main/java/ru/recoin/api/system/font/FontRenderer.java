@@ -207,6 +207,17 @@ public class FontRenderer {
                 (float) y + Render2DUtil.getTextYOffset(), size, color);
     }
 
+    // Evict a small fraction on overflow so a burst of changing labels does not
+    // invalidate all measurements at once. Keep concurrent reads lock-free.
+    private static void trimMeasurements(Map<String, ?> cache) {
+        if (cache.size() <= 2048) return;
+        var keys = cache.keySet().iterator();
+        for (int i = 0; i < 128 && keys.hasNext(); i++) {
+            keys.next();
+            keys.remove();
+        }
+    }
+
     public float getStringWidth(Text text) {
         return text != null ? getStringWidth(text.getString()) : 0;
     }
@@ -217,7 +228,7 @@ public class FontRenderer {
         Float cached = widthCache.get(processed);
         if (cached != null) return cached;
         float width = PIPELINE.getTextWidth(selectAtlas(processed), processed, size);
-        if (widthCache.size() > 2048) widthCache.clear();
+        trimMeasurements(widthCache);
         widthCache.put(processed, width);
         return width;
     }
@@ -240,7 +251,7 @@ public class FontRenderer {
         TextBounds cached = boundsCache.get(processed);
         if (cached != null) return cached;
         TextBounds bounds = PIPELINE.getTextBounds(selectAtlas(processed), processed, size);
-        if (boundsCache.size() > 2048) boundsCache.clear();
+        trimMeasurements(boundsCache);
         boundsCache.put(processed, bounds);
         return bounds;
     }
@@ -254,7 +265,7 @@ public class FontRenderer {
         Float cached = heightCache.get(processed);
         if (cached != null) return cached;
         float height = PIPELINE.getTextHeight(selectAtlas(processed), processed, size);
-        if (heightCache.size() > 2048) heightCache.clear();
+        trimMeasurements(heightCache);
         heightCache.put(processed, height);
         return height;
     }
@@ -290,7 +301,7 @@ public class FontRenderer {
         FontAtlas cached = atlasCache.get(text);
         if (cached != null) return cached;
         FontAtlas selected = scanAtlas(text);
-        if (atlasCache.size() > 2048) atlasCache.clear();
+        trimMeasurements(atlasCache);
         atlasCache.put(text, selected);
         return selected;
     }

@@ -18,7 +18,8 @@ import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.entity.EquipmentSlot;
+import org.joml.Quaternionf;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -30,7 +31,6 @@ import ru.recoin.api.feature.module.setting.implement.ColorSetting;
 import ru.recoin.api.feature.module.setting.implement.MultiSelectSetting;
 import ru.recoin.api.repository.friend.FriendUtils;
 import ru.recoin.common.util.color.ColorUtil;
-import ru.recoin.common.util.entity.EntityCompat;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.render.LegacyRenderSystem;
 import ru.recoin.common.util.render.Render2DUtil;
@@ -47,6 +47,8 @@ public class SkeletonESP extends Module {
             .value(0xFFFFFFFF).visible(() -> customColor.isValue());
     ColorSetting friendColor = new ColorSetting("Цвет друзей", "Цвет костей друзей").value(0xFF40FF80);
     MatrixStack matrices = new MatrixStack();
+    transient MatrixStack previewPose = new MatrixStack();
+    transient Quaternionf rotation = new Quaternionf();
     Vector3f start = new Vector3f();
     Vector3f end = new Vector3f();
 
@@ -64,21 +66,22 @@ public class SkeletonESP extends Module {
         if (targets.getSelected().isEmpty()) return;
         int color = Render2DUtil.applyRenderAlpha(customColor.isValue() ? boneColor.getColor() : ColorUtil.getClientColor());
         model.setAngles(state);
-        MatrixStack pose = new MatrixStack();
+        MatrixStack pose = previewPose;
+        pose.loadIdentity();
         pose.translate(x, y, 0.0F);
         pose.scale(scale, scale, -scale);
-        pose.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180.0F));
-        pose.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0F - state.bodyYaw));
+        pose.multiply(rotation.rotationZ(180.0F * MathHelper.RADIANS_PER_DEGREE));
+        pose.multiply(rotation.rotationY((180.0F - state.bodyYaw) * MathHelper.RADIANS_PER_DEGREE));
         pose.scale(-1.0F, -1.0F, 1.0F);
         pose.translate(0.0F, -1.501F, 0.0F);
 
         Matrix4f transform = pose.peek().getPositionMatrix();
-        previewLine(context, transform.transformPosition(0.0F, 0.70F, 0.0F, new Vector3f()),
-                transform.transformPosition(0.0F, 0.10F, 0.0F, new Vector3f()), color);
-        previewLine(context, transform.transformPosition(-0.31F, 0.13F, 0.0F, new Vector3f()),
-                transform.transformPosition(0.31F, 0.13F, 0.0F, new Vector3f()), color);
-        previewLine(context, transform.transformPosition(-0.12F, 0.75F, 0.0F, new Vector3f()),
-                transform.transformPosition(0.12F, 0.75F, 0.0F, new Vector3f()), color);
+        previewLine(context, transform.transformPosition(0.0F, 0.70F, 0.0F, start),
+                transform.transformPosition(0.0F, 0.10F, 0.0F, end), color);
+        previewLine(context, transform.transformPosition(-0.31F, 0.13F, 0.0F, start),
+                transform.transformPosition(0.31F, 0.13F, 0.0F, end), color);
+        previewLine(context, transform.transformPosition(-0.12F, 0.75F, 0.0F, start),
+                transform.transformPosition(0.12F, 0.75F, 0.0F, end), color);
         previewLimb(context, pose, model.head, -0.29F, color);
         previewLimb(context, pose, model.rightLeg, 0.64F, color);
         previewLimb(context, pose, model.leftLeg, 0.64F, color);
@@ -86,12 +89,12 @@ public class SkeletonESP extends Module {
         previewLimb(context, pose, model.leftArm, 0.55F, color);
     }
 
-    private static void previewLimb(DrawContext context, MatrixStack pose, ModelPart part, float length, int color) {
+    private void previewLimb(DrawContext context, MatrixStack pose, ModelPart part, float length, int color) {
         pose.push();
         part.applyTransform(pose);
         Matrix4f transform = pose.peek().getPositionMatrix();
-        previewLine(context, transform.transformPosition(0.0F, 0.0F, 0.0F, new Vector3f()),
-                transform.transformPosition(0.0F, length, 0.0F, new Vector3f()), color);
+        previewLine(context, transform.transformPosition(0.0F, 0.0F, 0.0F, start),
+                transform.transformPosition(0.0F, length, 0.0F, end), color);
         pose.pop();
     }
 
@@ -151,13 +154,10 @@ public class SkeletonESP extends Module {
 
     private boolean isRemoteTarget(PlayerEntity player, boolean players, boolean nakedPlayers) {
         if (players == nakedPlayers) return players;
-        boolean naked = true;
-        for (var stack : EntityCompat.getArmorItems(player)) {
-            if (!stack.isEmpty()) {
-                naked = false;
-                break;
-            }
-        }
+        boolean naked = player.getEquippedStack(EquipmentSlot.FEET).isEmpty()
+                && player.getEquippedStack(EquipmentSlot.LEGS).isEmpty()
+                && player.getEquippedStack(EquipmentSlot.CHEST).isEmpty()
+                && player.getEquippedStack(EquipmentSlot.HEAD).isEmpty();
         return naked ? nakedPlayers : players;
     }
 
@@ -180,9 +180,10 @@ public class SkeletonESP extends Module {
         Vec3d position = player.getLerpedPos(tickDelta);
         matrices.translate(position.x - camera.x, position.y - camera.y, position.z - camera.z);
         if (swimming) matrices.translate(0.0F, 0.35F, 0.0F);
-        matrices.multiply(RotationAxis.NEGATIVE_Y.rotationDegrees(MathHelper.lerp(tickDelta, player.lastBodyYaw, player.bodyYaw) + 180.0F));
+        float yaw = MathHelper.lerp(tickDelta, player.lastBodyYaw, player.bodyYaw) + 180.0F;
+        matrices.multiply(rotation.rotationY(-yaw * MathHelper.RADIANS_PER_DEGREE));
         if (swimming || gliding) {
-            matrices.multiply(RotationAxis.NEGATIVE_X.rotationDegrees(90.0F + player.getPitch(tickDelta)));
+            matrices.multiply(rotation.rotationX(-(90.0F + player.getPitch(tickDelta)) * MathHelper.RADIANS_PER_DEGREE));
         }
         if (swimming) matrices.translate(0.0F, -0.95F, 0.0F);
 
@@ -199,9 +200,9 @@ public class SkeletonESP extends Module {
     private void drawLimb(BufferBuilder buffer, ModelPart part, float x, float y, float z, float length, int color) {
         matrices.push();
         matrices.translate(x, y, z);
-        if (part.roll != 0.0F) matrices.multiply(RotationAxis.POSITIVE_Z.rotation(part.roll));
-        if (part.yaw != 0.0F) matrices.multiply(RotationAxis.NEGATIVE_Y.rotation(part.yaw));
-        if (part.pitch != 0.0F) matrices.multiply(RotationAxis.NEGATIVE_X.rotation(part.pitch));
+        if (part.roll != 0.0F) matrices.multiply(rotation.rotationZ(part.roll));
+        if (part.yaw != 0.0F) matrices.multiply(rotation.rotationY(-part.yaw));
+        if (part.pitch != 0.0F) matrices.multiply(rotation.rotationX(-part.pitch));
         drawSegment(buffer, 0.0F, 0.0F, 0.0F, 0.0F, length, 0.0F, color);
         matrices.pop();
     }

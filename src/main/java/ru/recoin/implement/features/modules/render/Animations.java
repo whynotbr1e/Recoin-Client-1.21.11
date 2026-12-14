@@ -15,15 +15,12 @@ import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.event.types.Priority;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
-import ru.recoin.api.feature.module.setting.implement.BindSetting;
 import ru.recoin.api.feature.module.setting.implement.MultiSelectSetting;
 import ru.recoin.api.feature.module.setting.implement.ValueSetting;
-import ru.recoin.common.util.entity.PlayerIntersectionUtil;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.core.Main;
 import ru.recoin.implement.events.container.SetScreenEvent;
 import ru.recoin.implement.events.render.CameraEvent;
-import ru.recoin.implement.events.render.FovEvent;
 import ru.recoin.implement.events.render.WorldLoadEvent;
 
 import java.util.Map;
@@ -33,14 +30,11 @@ public final class Animations extends Module {
     private static final String TAB = "Tab";
     private static final String INVENTORY = "Инвентарь";
     private static final String CHAT = "Чат";
-    private static final String ZOOM = "Зум";
     private static final String CHUNKS = "Чанки";
     private static final String THIRD_PERSON = "Смена перспективы";
     private final MultiSelectSetting effects = new MultiSelectSetting("Анимации", "Выбор анимаций")
-            .value(TAB, INVENTORY, ZOOM, CHUNKS, THIRD_PERSON, CHAT)
-            .selected(TAB, INVENTORY, ZOOM, CHUNKS, THIRD_PERSON, CHAT);
-    private final BindSetting zoomKey = new BindSetting("Клавиша зума", "Клавиша для плавного приближения")
-            .visible(() -> effects.isSelected(ZOOM));
+            .value(TAB, INVENTORY, CHUNKS, THIRD_PERSON, CHAT)
+            .selected(TAB, INVENTORY, CHUNKS, THIRD_PERSON, CHAT);
     private final ValueSetting duration = new ValueSetting("Chunk Rise Duration", "Длительность подъёма секции чанка в миллисекундах")
             .setValue(400.0F).range(100.0F, 1500.0F).step(50.0F)
             .visible(() -> effects.isSelected(CHUNKS));
@@ -50,15 +44,13 @@ public final class Animations extends Module {
     private long inventoryOpened;
     private Screen inventoryScreen;
     private int inventoryRenderOffset;
-    private long zoomFrame;
-    private float zoomProgress;
     private long perspectiveFrame;
     private float perspectiveProgress;
     private Perspective lastPerspective;
 
     public Animations() {
         super("Animations", ModuleCategory.RENDER);
-        setup(effects, duration, zoomKey);
+        setup(effects, duration);
     }
 
     public static Animations getInstance() {
@@ -121,30 +113,13 @@ public final class Animations extends Module {
     }
 
     public int inventoryOffset(Screen screen) {
-        return isState() && effects.isSelected(INVENTORY) && inventoryScreen == screen ? inventoryRenderOffset : 0;
+        return isState() && inventoryScreen == screen && effects.isSelected(screen instanceof ChatScreen ? CHAT : INVENTORY) ? inventoryRenderOffset : 0;
     }
 
     @EventHandler
     public void onScreen(SetScreenEvent event) {
         inventoryScreen = null;
         inventoryRenderOffset = 0;
-    }
-
-    @EventHandler(Priority.LOWEST)
-    public void onFov(FovEvent event) {
-        if (!effects.isSelected(ZOOM) || zoomKey.getKey() < 0) {
-            zoomFrame = 0L;
-            zoomProgress = 0.0F;
-            return;
-        }
-        long now = Util.getMeasuringTimeMs();
-        float target = PlayerIntersectionUtil.isKey(zoomKey) ? 1.0F : 0.0F;
-        zoomProgress = step(zoomProgress, target, now, zoomFrame, 180.0F);
-        zoomFrame = now;
-        if (zoomProgress <= 0.0F) return;
-        int fov = event.getFov();
-        event.setFov(Math.round(MathHelper.lerp(ease(zoomProgress), fov, Math.min(fov, 28))));
-        event.cancel();
     }
 
     @EventHandler(Priority.LOWEST)
@@ -207,8 +182,6 @@ public final class Animations extends Module {
         tabProgress = 0.0F;
         inventoryScreen = null;
         inventoryRenderOffset = 0;
-        zoomFrame = 0L;
-        zoomProgress = 0.0F;
         perspectiveFrame = 0L;
         lastPerspective = null;
     }
