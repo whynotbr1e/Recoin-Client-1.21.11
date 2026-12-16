@@ -2,7 +2,7 @@
 
 // 1.21.11: проход на весь экран пайплайном с vanilla core/screenquad; юниформы 1.21.4 собраны в блок ShahedUp
 // (пишет ShahedStrike), ProjMat/ModelViewMat — ванильные Projection/DynamicTransforms.
-// 26.3: глубина reversed-Z, NDC z — по устройству (pulse:depth.glsl, RENDERPEARL_DEPTH_IS_ZERO_TO_ONE); InvViewProj — обратная
+// 26.3: глубина reversed-Z, NDC z — по устройству (recoin:depth.glsl, RENDERPEARL_DEPTH_IS_ZERO_TO_ONE); InvViewProj — обратная
 // reversed-Z матрица, которой нарисован кадр.
 
 #moj_import <recoin:depth.glsl>
@@ -27,7 +27,7 @@ out vec4 fragColor;
 
 /** Расстояние вдоль взгляда по глубине: w после обратной проекции — 1 / глубина. */
 float linear(float depth) {
-    return 1.0 / (InvViewProj[2][3] * pulse_depth_to_ndc(depth) + InvViewProj[3][3]);
+    return 1.0 / (InvViewProj[2][3] * recoin_depth_to_ndc(depth) + InvViewProj[3][3]);
 }
 
 void main() {

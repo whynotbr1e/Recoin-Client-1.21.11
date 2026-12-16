@@ -21,13 +21,13 @@ import ru.recoin.common.util.render.pipeline.EffectUniforms;
 
 import java.util.OptionalInt;
 
-import static ru.recoin.common.util.render.effects.PulseKillRenderer.FloatFormat;
-import static ru.recoin.common.util.render.effects.PulseKillRenderer.Frame;
-import static ru.recoin.common.util.render.effects.PulseKillRenderer.Effect;
-import static ru.recoin.common.util.render.effects.PulseKillRenderer.Params;
-import static ru.recoin.common.util.render.effects.PulseKillRenderer.pipeline;
+import static ru.recoin.common.util.render.effects.KillEffectRenderer.FloatFormat;
+import static ru.recoin.common.util.render.effects.KillEffectRenderer.Frame;
+import static ru.recoin.common.util.render.effects.KillEffectRenderer.Effect;
+import static ru.recoin.common.util.render.effects.KillEffectRenderer.Params;
+import static ru.recoin.common.util.render.effects.KillEffectRenderer.pipeline;
 
-final class PulseKillScenes implements AutoCloseable {
+final class KillEffectScenes implements AutoCloseable {
     private static final Vector3f LIGHT = new Vector3f(0.36F, 0.85F, -0.28F).normalize();
     static final float SHAHED_IMPACT_TIME = 1.9F;
     static final float SHAHED_DURATION = 10.9F;
@@ -39,15 +39,15 @@ final class PulseKillScenes implements AutoCloseable {
     private static final int VOLUME_SCALE = 2;
     private static final Identifier NOISE = Identifier.of("recoin", "textures/kill/noise_atlas.png");
     private static final int[] PRISON_PIPS = {2, 5, 3, 4, 1, 6};
-    private final PulseKillRenderer renderer;
-    private final PulseKillMesh drone = new PulseKillMesh();
-    private final PulseKillMesh propeller = new PulseKillMesh();
+    private final KillEffectRenderer renderer;
+    private final KillEffectMesh drone = new KillEffectMesh();
+    private final KillEffectMesh propeller = new KillEffectMesh();
     private GpuTexture volume;
     private GpuTextureView volumeView;
     private GpuBuffer volumeUniform;
     private GpuBuffer screenVertex;
 
-    PulseKillScenes(PulseKillRenderer renderer) {
+    KillEffectScenes(KillEffectRenderer renderer) {
         this.renderer = renderer;
         droneShell(drone, new float[][]{{SHAHED_NOSE, 0.001F, 0.001F}, {1.65F, 0.084F, 0.052F},
                 {1.5F, 0.169F, 0.104F}, {1.25F, 0.235F, 0.153F}}, 1, 0);
@@ -65,7 +65,7 @@ final class PulseKillScenes implements AutoCloseable {
         for (int piece = 4; piece < 12; piece++) {
             droneShard(drone, piece);
         }
-        PulseKillMesh.quad((u, v) -> {
+        KillEffectMesh.quad((u, v) -> {
             float y = 0.39F * (2 * v - 1);
             float z = 0.39F * (2 * u - 1);
             droneVertex(propeller, new Vector3f(SHAHED_PROPELLER, y, z), new Vector3f(-1, 0, 0),
@@ -80,8 +80,8 @@ final class PulseKillScenes implements AutoCloseable {
         return hit.getType() == HitResult.Type.BLOCK ? hit.getPos() : feet;
     }
 
-    static PulseKillMesh captureGround(LivingEntity entity, Vec3d center) {
-        PulseKillMesh mesh = new PulseKillMesh();
+    static KillEffectMesh captureGround(LivingEntity entity, Vec3d center) {
+        KillEffectMesh mesh = new KillEffectMesh();
         var world = entity.getEntityWorld();
         int startX = (int) Math.floor(center.x) - 6;
         int startZ = (int) Math.floor(center.z) - 6;
@@ -99,7 +99,7 @@ final class PulseKillScenes implements AutoCloseable {
                                 RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, entity));
                         if (hit.getType() != HitResult.Type.BLOCK) continue;
                         float y = (float) (hit.getPos().y - center.y) + 0.016F;
-                        PulseKillMesh.quad((u, v) -> mesh.vertex(dx + 0.5F * u, y, dz + 0.5F * v, 0, 0));
+                        KillEffectMesh.quad((u, v) -> mesh.vertex(dx + 0.5F * u, y, dz + 0.5F * v, 0, 0));
                     }
                 }
             }
@@ -117,7 +117,7 @@ final class PulseKillScenes implements AutoCloseable {
         float yaw = effect.angle();
         float facing = (float) Math.atan2(frame.localCamera(effect.position).x, frame.localCamera(effect.position).z);
         Matrix4f world = frame.world(effect.position);
-        PulseKillMesh mesh = new PulseKillMesh();
+        KillEffectMesh mesh = new KillEffectMesh();
         float stone = collapse <= 0.0F ? -8.0F : (smooth(2.53F, 3.18F, age) * 2.0F - 1.0F) * size;
         if (reveal > 0.005F) {
             prisonBox(mesh, new Vector3f(0, fall + size * 0.53F, 0), new Vector3f(size * reveal), yaw,
@@ -171,14 +171,14 @@ final class PulseKillScenes implements AutoCloseable {
         return params.f(smooth(1.45F, 2.4F, time));
     }
 
-    private static void prisonBox(PulseKillMesh mesh, Vector3f center, Vector3f size, float yaw, float material,
+    private static void prisonBox(KillEffectMesh mesh, Vector3f center, Vector3f size, float yaw, float material,
                                   float seed, float eyes, float open, float look, float blood) {
-        PulseKillMesh.box(new Vector3f(), size, (face, origin, right, up, depth) -> {
+        KillEffectMesh.box(new Vector3f(), size, (face, origin, right, up, depth) -> {
             Vector3f normal = new Vector3f(depth).normalize().rotateY(yaw);
             float width = right.length();
             float height = up.length();
-            PulseKillMesh.quad((u, v) -> {
-                Vector3f local = PulseKillModel.corner(origin, right, up, depth, u, v);
+            KillEffectMesh.quad((u, v) -> {
+                Vector3f local = KillEffectModel.corner(origin, right, up, depth, u, v);
                 Vector3f p = new Vector3f(local).rotateY(yaw).add(center);
                 Vector3f hull = new Vector3f(local).normalize().rotateY(yaw);
                 float code = material == 2.0F ? PRISON_PIPS[face]
@@ -200,7 +200,7 @@ final class PulseKillScenes implements AutoCloseable {
                 (float) Math.sin(wave) * reach);
     }
 
-    private static void prisonRibbon(PulseKillMesh mesh, float theta, float gate, float age, float seed) {
+    private static void prisonRibbon(KillEffectMesh mesh, float theta, float gate, float age, float seed) {
         for (int step = 0; step < 20; step++) {
             float from = step / 20.0F;
             float to = (step + 1) / 20.0F;
@@ -211,7 +211,7 @@ final class PulseKillScenes implements AutoCloseable {
             Vector3f up = new Vector3f(axis).cross(across).normalize();
             for (int panel = 0; panel < 6; panel++) {
                 float angle = panel * 6.2831853F / 6.0F;
-                PulseKillMesh.quad((u, v) -> {
+                KillEffectMesh.quad((u, v) -> {
                     float along = u == 0 ? from : to;
                     float phase = angle + v * 6.2831853F / 6.0F;
                     Vector3f normal = new Vector3f(across).mul((float) Math.cos(phase)).fma((float) Math.sin(phase), up);
@@ -335,10 +335,10 @@ final class PulseKillScenes implements AutoCloseable {
         encoder.writeToBuffer(volumeUniform.slice(), params.finish());
         var nearest = RenderSystem.getSamplerCache().get(FilterMode.NEAREST);
         var linear = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
-        var noise = PulseKillRenderer.texture(NOISE);
+        var noise = KillEffectRenderer.texture(NOISE);
         if (noise == null) return;
         var upscaleUniform = EffectUniforms.write(new Params(stack, 80).matrix(inverse).f(VOLUME_SCALE).finish());
-        try (var pass = encoder.createRenderPass(() -> "pulse:kill_shahed_volume", volumeView, OptionalInt.of(0))) {
+        try (var pass = encoder.createRenderPass(() -> "recoin:kill_shahed_volume", volumeView, OptionalInt.of(0))) {
             pass.setPipeline(Pipelines.FIRE);
             pass.disableScissor();
             pass.setVertexBuffer(0, screenVertex);
@@ -347,7 +347,7 @@ final class PulseKillScenes implements AutoCloseable {
             pass.bindTexture("NoiseAtlas", noise, linear);
             pass.draw(0, 3);
         }
-        try (var pass = encoder.createRenderPass(() -> "pulse:kill_shahed_composite", framebuffer.getColorAttachmentView(), OptionalInt.empty())) {
+        try (var pass = encoder.createRenderPass(() -> "recoin:kill_shahed_composite", framebuffer.getColorAttachmentView(), OptionalInt.empty())) {
             pass.setPipeline(Pipelines.UPSCALE);
             pass.disableScissor();
             pass.setVertexBuffer(0, screenVertex);
@@ -361,13 +361,13 @@ final class PulseKillScenes implements AutoCloseable {
     private void ensureVolume(int width, int height, MemoryStack stack) {
         var device = RenderSystem.getDevice();
         if (screenVertex == null) {
-            screenVertex = device.createBuffer(() -> "pulse:kill_screen_vertex", GpuBuffer.USAGE_VERTEX, stack.calloc(4));
-            volumeUniform = device.createBuffer(() -> "pulse:kill_volume_uniform", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 480);
+            screenVertex = device.createBuffer(() -> "recoin:kill_screen_vertex", GpuBuffer.USAGE_VERTEX, stack.calloc(4));
+            volumeUniform = device.createBuffer(() -> "recoin:kill_volume_uniform", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 480);
         }
         if (volume != null && volume.getWidth(0) == width && volume.getHeight(0) == height) return;
         if (volumeView != null) volumeView.close();
         if (volume != null) volume.close();
-        volume = device.createTexture(() -> "pulse:kill_volume", GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,
+        volume = device.createTexture(() -> "recoin:kill_volume", GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,
                 TextureFormat.RGBA8, width, height, 1, 1);
         volumeView = device.createTextureView(volume);
     }
@@ -384,7 +384,7 @@ final class PulseKillScenes implements AutoCloseable {
         screenVertex = null;
     }
 
-    private static void droneShell(PulseKillMesh mesh, float[][] rings, int material, int piece) {
+    private static void droneShell(KillEffectMesh mesh, float[][] rings, int material, int piece) {
         for (int pair = 0; pair + 1 < rings.length; pair++) {
             float[] a = rings[pair];
             float[] b = rings[pair + 1];
@@ -392,7 +392,7 @@ final class PulseKillScenes implements AutoCloseable {
             float heightSlope = (b[2] - a[2]) / (b[0] - a[0]);
             for (int panel = 0; panel < 18; panel++) {
                 float angle = panel * 6.2831853F / 18.0F;
-                PulseKillMesh.quad((u, v) -> {
+                KillEffectMesh.quad((u, v) -> {
                     float[] ring = u == 0 ? a : b;
                     float at = angle + v * 6.2831853F / 18.0F;
                     float y = (float) Math.sin(at);
@@ -408,7 +408,7 @@ final class PulseKillScenes implements AutoCloseable {
         }
     }
 
-    private static void droneWing(PulseKillMesh mesh, int side, int piece) {
+    private static void droneWing(KillEffectMesh mesh, int side, int piece) {
         // Span, leading edge, trailing edge, thickness.
         float[][] sections = {
                 {0.24F, 0.91F, -1.45F, 0.105F}, {0.32F, 0.8F, -1.45F, 0.093F},
@@ -440,7 +440,7 @@ final class PulseKillScenes implements AutoCloseable {
         return new Vector3f(x, -0.05F + height, side * section[0]);
     }
 
-    private static void droneFin(PulseKillMesh mesh, int side, int piece) {
+    private static void droneFin(KillEffectMesh mesh, int side, int piece) {
         float z = side * SHAHED_WING_TIP;
         Vector3f front = new Vector3f(-0.54F, -0.05F, z);
         Vector3f back = new Vector3f(-1.36F, -0.05F, z);
@@ -459,15 +459,15 @@ final class PulseKillScenes implements AutoCloseable {
         dronePanel(mesh, back, tipBack, innerTipBack, innerBack, new Vector3f(-1, 0, 0), 3, piece);
     }
 
-    private static void dronePanel(PulseKillMesh mesh, Vector3f a, Vector3f b, Vector3f c, Vector3f d,
+    private static void dronePanel(KillEffectMesh mesh, Vector3f a, Vector3f b, Vector3f c, Vector3f d,
                                    Vector3f normal, int material, int piece) {
-        PulseKillMesh.quad((u, v) -> {
+        KillEffectMesh.quad((u, v) -> {
             Vector3f p = v == 0 ? (u == 0 ? a : b) : (u == 0 ? d : c);
             droneVertex(mesh, p, normal, p, material, piece, 1.0F);
         });
     }
 
-    private static void droneShard(PulseKillMesh mesh, int piece) {
+    private static void droneShard(KillEffectMesh mesh, int piece) {
         float size = 0.10F + piece % 3 * 0.035F;
         Vector3f center = new Vector3f(SHAHED_NOSE, 0.12F, 0);
         Vector3f a = new Vector3f(center).add(-size, 0, -size * 0.54F);
@@ -482,7 +482,7 @@ final class PulseKillScenes implements AutoCloseable {
         }
     }
 
-    private static void droneVertex(PulseKillMesh mesh, Vector3f p, Vector3f normal, Vector3f local,
+    private static void droneVertex(KillEffectMesh mesh, Vector3f p, Vector3f normal, Vector3f local,
                                     int material, int piece, float edge) {
         mesh.vertex(p.x, p.y, p.z, normal.x, normal.y, normal.z, material, piece, edge, 1.0F, local.x, local.y, local.z);
     }

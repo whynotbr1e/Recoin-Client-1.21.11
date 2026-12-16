@@ -313,6 +313,11 @@ public final class BlockOverlay extends Module {
     }
 
     private void renderNeon(WorldRenderEvent event, Box worldBox, int color, float alpha) {
+        drawNeonBox(event, worldBox, color, alpha, lineWidth.getValue(), throughBlocks.isValue(), 1.0F);
+    }
+
+    public static void drawNeonBox(WorldRenderEvent event, Box worldBox, int color, float alpha,
+                                   float width, boolean through, float glowStrength) {
         Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
         Box b = worldBox.offset(-camera.x, -camera.y, -camera.z).expand(0.003D);
         Vec3d[] corners = {
@@ -321,16 +326,16 @@ public final class BlockOverlay extends Module {
                 new Vec3d(b.minX, b.maxY, b.minZ), new Vec3d(b.maxX, b.maxY, b.minZ),
                 new Vec3d(b.maxX, b.maxY, b.maxZ), new Vec3d(b.minX, b.maxY, b.maxZ)};
         float fade = MathHelper.clamp(alpha, 0.0F, 1.0F);
-        float scale = lineWidth.getValue() / 1.5F;
-        int haze = ColorUtil.replAlpha(color, 0.38F * fade);
-        int glow = ColorUtil.replAlpha(color, 0.75F * fade);
+        float scale = width / 1.5F;
+        int haze = ColorUtil.replAlpha(color, Math.min(1.0F, 0.38F * fade * glowStrength));
+        int glow = ColorUtil.replAlpha(color, Math.min(1.0F, 0.75F * fade * glowStrength));
         int core = ColorUtil.replAlpha(ColorUtil.overCol(color, 0xFFFFFFFF, 0.6F), 0.95F * fade);
         float hazeWidth = 0.24F * scale, glowWidth = 0.09F * scale, coreWidth = 0.035F * scale;
         var matrix = event.getStack().peek().getPositionMatrix();
 
         LegacyRenderSystem.enableBlend();
         LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-        if (throughBlocks.isValue()) {
+        if (through) {
             LegacyRenderSystem.disableDepthTest();
         } else {
             LegacyRenderSystem.enableDepthTest();
@@ -343,8 +348,8 @@ public final class BlockOverlay extends Module {
         BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
         for (int i = 0; i < NEON_EDGES.length; i += 2) {
             Vec3d from = corners[NEON_EDGES[i]], to = corners[NEON_EDGES[i + 1]];
-            capsule(buffer, matrix, from, to, hazeWidth, haze);
-            capsule(buffer, matrix, from, to, glowWidth, glow);
+            if (glowStrength > 0) capsule(buffer, matrix, from, to, hazeWidth, haze);
+            if (glowStrength > 0) capsule(buffer, matrix, from, to, glowWidth, glow);
             capsule(buffer, matrix, from, to, coreWidth, core);
         }
         BufferRenderer.drawWithGlobalProgram(buffer.end());

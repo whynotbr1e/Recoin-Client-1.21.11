@@ -728,8 +728,8 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Target Enemy Cooldowns", "Кулдауны противника");
         LABELS.add("Cooldown Ready Chat", "Уведомления о КД в чат");
         LABELS.add("ServerHelper Binds Style", "Вид биндов сервера");
-        LABELS.add("Nursultan ServerHelper Binds Style", "Вид биндов Nursultan");
-        LABELS.add("Nursultan Watermark Parts", "Элементы ватермарка Nursultan");
+        LABELS.add("Compact ServerHelper Binds Style", "Вид компактных биндов");
+        LABELS.add("Compact Watermark Parts", "Элементы компактного ватермарка");
         LABELS.add("Absorption", "Поглощение");
         LABELS.add("Action", "Действие");
         LABELS.add("Actions", "Действия");
@@ -785,9 +785,9 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Pause", "Пауза");
         LABELS.add("Place Animation", "Анимация установки");
         LABELS.add("Potion", "Зелье");
-        LABELS.add("Pulse Color", "Цвет импульса");
-        LABELS.add("Pulse Custom Color", "Свой цвет импульса");
-        LABELS.add("Pulse Sound", "Звук импульса");
+        LABELS.add("Effect Color", "Цвет эффекта");
+        LABELS.add("Custom Effect Color", "Свой цвет эффекта");
+        LABELS.add("Effect Sound", "Звук эффекта");
         LABELS.add("Resolution", "Разрешение");
         LABELS.add("Save Anarchy", "Сохранять анархию");
         LABELS.add("Skip Junk", "Пропускать мусор");

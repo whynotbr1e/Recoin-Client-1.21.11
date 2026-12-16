@@ -38,11 +38,11 @@ public final class SystemAtmosphereSettings {
 
     public SystemAtmosphereSettings() {
         JsonArray entries;
-        try (var stream = getClass().getResourceAsStream("/assets/recoin/atmosphere/systemdlc/settings.json")) {
-            if (stream == null) throw new IllegalStateException("Missing SystemDLC atmosphere settings");
+        try (var stream = getClass().getResourceAsStream("/assets/recoin/atmosphere/world/settings.json")) {
+            if (stream == null) throw new IllegalStateException("Missing world atmosphere settings");
             entries = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonArray();
         } catch (Exception exception) {
-            throw new IllegalStateException("Unable to read SystemDLC atmosphere settings", exception);
+            throw new IllegalStateException("Unable to read world atmosphere settings", exception);
         }
         JsonObject modeEntry = entries.get(0).getAsJsonObject();
         mode = new SelectSetting(modeEntry.get("label").getAsString(), modeEntry.get("description").getAsString())

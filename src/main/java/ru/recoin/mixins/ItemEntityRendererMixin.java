@@ -17,12 +17,18 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.recoin.implement.features.modules.render.Items2D;
+import ru.recoin.implement.features.modules.render.ItemShader;
 import ru.recoin.implement.features.modules.render.ShaderESP;
 
 @Mixin(ItemEntityRenderer.class)
 public abstract class ItemEntityRendererMixin {
     @Inject(method = "updateRenderState(Lnet/minecraft/entity/ItemEntity;Lnet/minecraft/client/render/entity/state/ItemEntityRenderState;F)V", at = @At("TAIL"), require = 0)
     private void recoin$keepShaderEspOutline(ItemEntity entity, ItemEntityRenderState state, float tickDelta, CallbackInfo ci) {
+        ItemShader items = ItemShader.getInstance();
+        if (items != null && items.highlights(entity)) {
+            state.outlineColor = items.marker(entity);
+            return;
+        }
         ShaderESP shader = ShaderESP.getInstance();
         if (shader != null && shader.shouldHighlight(entity)) state.outlineColor = shader.getOutlineColor(entity);
     }

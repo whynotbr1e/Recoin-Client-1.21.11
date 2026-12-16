@@ -48,6 +48,33 @@ void main() {
     vec2 center = pad + innerHalf;
     vec2 local = vLocalPx - center;
 
+    if (vExtra.x > 2.5) {
+        // Composite Dimasik Ocean's nested rounded rectangles in one pass.
+        // Each layer increases both its half-size and radius by one design pixel.
+        float pixel = max(vShadowParams.y, 0.0001);
+        float layers = vShadowParams.x / pixel;
+        float radius = 2.0 * cornerRadius(local, vRadii);
+        vec2 q = (abs(local) - innerHalf + radius) / pixel + 1.0;
+        float d = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - radius / pixel;
+        if (d <= 0.5) {
+            float inside = vExtra.y * vColor.a;
+            if (inside <= 0.001) discard;
+            fragColor = vec4(vColor.rgb * inside, inside);
+            return;
+        }
+        float remaining = 1.0;
+        for (int i = int(min(layers, vExtra.z)); i > 0; --i) {
+            float distanceToLayer = d - float(i);
+            if (distanceToLayer >= 1.0) break;
+            float falloff = 1.0 - float(i) / layers;
+            float opacity = floor(175.0 * 0.12 * falloff * falloff) / 255.0;
+            remaining *= 1.0 - opacity * (1.0 - smoothstep(-0.5, 1.0, distanceToLayer));
+        }
+        float alpha = (1.0 - remaining) * vColor.a;
+        if (alpha <= 0.001) discard;
+        fragColor = vec4(vColor.rgb * alpha, alpha);
+        return;
+    }
     if (vExtra.x > 1.5) {
         float s = max(vShadowParams.x, 1e-3) * 1.41421356;
         float d = sdRoundBox(local, innerHalf, max(vRadii, vec4(0.0)));

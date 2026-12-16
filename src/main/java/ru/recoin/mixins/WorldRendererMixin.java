@@ -44,6 +44,7 @@ import ru.recoin.implement.features.modules.render.PlayerGlass;
 import ru.recoin.implement.features.modules.render.EntityESP;
 import ru.recoin.implement.features.modules.render.BlockOverlay;
 import ru.recoin.implement.features.modules.render.ShaderESP;
+import ru.recoin.implement.features.modules.render.ItemShader;
 import ru.recoin.implement.features.modules.render.ScanWorld;
 
 @Mixin(WorldRenderer.class)
@@ -53,6 +54,7 @@ public abstract class WorldRendererMixin {
     private final ShaderEspGlowPipeline recoin$shaderEspGlow = new ShaderEspGlowPipeline();
     @Unique private boolean recoin$hasGlassModels;
     @Unique private boolean recoin$hasGlowModels;
+    @Unique private boolean recoin$hasItemModels;
 
     @Inject(method = "render", at = @At("HEAD"), require = 0)
     private void recoin$captureWorldMatrices(ObjectAllocator allocator, RenderTickCounter tickCounter, boolean renderBlockOutline,
@@ -67,6 +69,7 @@ public abstract class WorldRendererMixin {
         recoin$shaderEspGlow.beginFrame();
         recoin$hasGlassModels = false;
         recoin$hasGlowModels = false;
+        recoin$hasItemModels = false;
         if (!ru.recoin.common.util.bot.BotViewRenderer.isRendering()) Render3DUtil.setWorldFrustum(null);
     }
 
@@ -86,14 +89,18 @@ public abstract class WorldRendererMixin {
         ShaderESP glow = ShaderESP.getInstance();
         boolean glassEnabled = glass != null && glass.isState();
         boolean glowEnabled = glow != null && glow.isState();
-        if (!glassEnabled && !glowEnabled) return;
+        ItemShader items = ItemShader.getInstance();
+        boolean itemsEnabled = items != null && items.isState();
+        if (!glassEnabled && !glowEnabled && !itemsEnabled) return;
         for (var entity : renderState.entityRenderStates) {
             int outline = entity.outlineColor;
+            if (itemsEnabled && ItemShader.isMarker(outline)) recoin$hasItemModels = true;
             if (outline == PlayerGlassPipeline.MARKER_COLOR) recoin$hasGlassModels = true;
             if (outline == ShaderEspOutlinePipeline.TEXTURE_MARKER || outline == ShaderEspOutlinePipeline.FRIEND_MARKER) {
                 recoin$hasGlowModels = true;
             }
-            if ((!glassEnabled || recoin$hasGlassModels) && (!glowEnabled || recoin$hasGlowModels)) break;
+            if ((!glassEnabled || recoin$hasGlassModels) && (!glowEnabled || recoin$hasGlowModels)
+                    && (!itemsEnabled || recoin$hasItemModels)) break;
         }
     }
 
@@ -150,8 +157,9 @@ public abstract class WorldRendererMixin {
             else main.renderWorldOverlay(() -> glass.draw(target, outline));
         }
         ShaderESP shader = ShaderESP.getInstance();
-        if (recoin$hasGlowModels && shader != null && shader.isState()) {
-            recoin$shaderEspGlow.captureModels(entityOutlineFramebuffer, shader.isCustomColor(), shader.getGlowColor(), shader.getGlowDivisor());
+        boolean models = recoin$hasGlowModels && shader != null && shader.isState();
+        if (models || recoin$hasItemModels) {
+            recoin$shaderEspGlow.captureModels(entityOutlineFramebuffer, models ? shader.getGlowDivisor() : 2);
         }
     }
 
@@ -293,14 +301,16 @@ public abstract class WorldRendererMixin {
 
     @Inject(method = "render", at = @At("TAIL"))
     private void recoin$drawShaderEspGlow(CallbackInfo ci) {
-        ShaderESP shader = ShaderESP.getInstance();
+        if (!recoin$hasGlowModels && !recoin$hasItemModels) return;
+        ShaderESP shader = recoin$hasGlowModels ? ShaderESP.getInstance() : null;
+        ItemShader items = recoin$hasItemModels ? ItemShader.getInstance() : null;
         Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
-        if (shader == null || !shader.isState() || main == null || entityOutlineFramebuffer == null) return;
+        if (main == null || entityOutlineFramebuffer == null) return;
         Main instance = Main.getInstance();
         if (instance == null) {
-            recoin$shaderEspGlow.drawModels(main, shader);
+            recoin$shaderEspGlow.drawModels(main, shader, items);
         } else {
-            instance.renderWorldOverlay(() -> recoin$shaderEspGlow.drawModels(main, shader));
+            instance.renderWorldOverlay(() -> recoin$shaderEspGlow.drawModels(main, shader, items));
         }
     }
 }

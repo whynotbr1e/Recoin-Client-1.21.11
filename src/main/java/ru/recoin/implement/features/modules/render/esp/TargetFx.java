@@ -41,7 +41,8 @@ public abstract class TargetFx implements QuickImports {
 
         if (attached != null) {
             appear = Math.min(1.0F, appear + dt * 1.6F);
-            Vec3d center = new Vec3d(MathHelper.lerp(tickDelta, attached.lastRenderX, attached.getX()),
+            Vec3d center = new Vec3d(
+                    MathHelper.lerp(tickDelta, attached.lastRenderX, attached.getX()),
                     MathHelper.lerp(tickDelta, attached.lastRenderY, attached.getY()),
                     MathHelper.lerp(tickDelta, attached.lastRenderZ, attached.getZ()));
             tickAttached(center, attached.getHeight(), attached.getWidth(), dt);

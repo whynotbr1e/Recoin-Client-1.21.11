@@ -759,6 +759,53 @@ public final class RecoinAudit {
                 call(totem, MODULE, "setState", false);
             }
         });
+        String inventory = "ru.recoin.common.util.entity.PlayerInventoryComponent";
+        String swaps = "ru.recoin.common.util.entity.ScreenWalkInventorySync";
+        String screenWalk = "ru.recoin.implement.features.modules.movement.ScreenWalk";
+        String script = "ru.recoin.common.util.task.scripts.Script";
+        add("swap:release-after-error", "regression", "A failed inventory swap releases movement and the inventory queue", 1, () -> {
+            Object walk = call(null, screenWalk, "getInstance");
+            Object steps = field(null, inventory, "script");
+            call(null, swaps, "deltaRun", (Runnable) () -> { throw new IllegalStateException("simulated click failure"); });
+            if ((boolean) field(null, inventory, "canMove")) throw new IllegalStateException("Test swap did not block movement");
+            String listener = "ru.recoin.core.listener.impl.EventListener";
+            Object wasSprinting = field(null, listener, "serverSprint");
+            try {
+                field(null, listener, "serverSprint", false);
+                field(null, inventory, "frozenInputTicks", 1);
+                call(null, inventory, "tick");
+            } finally {
+                field(null, listener, "serverSprint", wasSprinting);
+            }
+            if (!(boolean) field(null, inventory, "canMove")
+                    || (boolean) call(walk, screenWalk, "isExternalInventorySwapBlocked")
+                    || !(boolean) call(steps, script, "isFinished")
+                    || (boolean) call(null, inventory, "isInventoryActionBusy")) {
+                throw new IllegalStateException("Failed swap left movement or inventory blocked");
+            }
+            if (!errors.removeIf(message -> message.contains("Inventory operation failed")
+                    && message.contains("simulated click failure"))) {
+                throw new IllegalStateException("The simulated failure was not logged");
+            }
+        }, () -> {});
+        add("swap:release-after-timeout", "regression", "A stalled swap releases movement after the input timeout", 1, () -> {
+            Object walk = call(null, screenWalk, "getInstance");
+            Object steps = field(null, inventory, "script");
+            call(null, swaps, "deltaRun", (Runnable) () -> { throw new AssertionError("Timed out swap must not run"); });
+            call(steps, script, "setInterrupt", true);
+            String input = "ru.recoin.implement.events.player.InputEvent";
+            Object event = type(input).getConstructor(class_10185.class)
+                    .newInstance(new class_10185(true, false, false, false, false, false, false));
+            field(null, inventory, "frozenInputTicks", 60);
+            call(null, inventory, "input", event);
+            if ((int) call(event, input, "forward") != 1
+                    || !(boolean) field(null, inventory, "canMove")
+                    || (boolean) call(walk, screenWalk, "isExternalInventorySwapBlocked")
+                    || !(boolean) call(steps, script, "isFinished")
+                    || (boolean) call(null, inventory, "isInventoryActionBusy")) {
+                throw new IllegalStateException("Stalled swap left movement or inventory blocked");
+            }
+        }, () -> {});
         report.addProperty("queuedWorldProbes", queue.size());
         save();
     }

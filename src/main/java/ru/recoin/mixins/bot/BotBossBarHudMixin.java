@@ -14,7 +14,7 @@ import ru.recoin.common.util.bot.BotSessions;
 public class BotBossBarHudMixin {
     @Inject(method = "handlePacket", at = @At("HEAD"), cancellable = true)
     private void recoin$botBossBar(BossBarS2CPacket packet, CallbackInfo ci) {
-        ru.recoin.common.util.warden.luxury.WardenBossBars.handle(packet);
+        ru.recoin.common.util.warden.navigation.WardenBossBars.handle(packet);
         if (BotSessions.isBackground()) ci.cancel();
     }
 

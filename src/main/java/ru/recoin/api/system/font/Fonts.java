@@ -81,6 +81,8 @@ public class Fonts {
     @Getter
     @RequiredArgsConstructor
     public enum Type {
+        DIMASIK("dimasik-medium"),
+        DIMASIK_ICONS("dimasik-icons"),
         INTER_SEMI("inter-semi"),
         INTER_BOLD("inter-bold"),
         ICONS("icons"),

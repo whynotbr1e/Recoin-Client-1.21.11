@@ -1,4 +1,4 @@
-package ru.recoin.common.util.warden.luxury;
+package ru.recoin.common.util.warden.navigation;
 
 import java.util.ArrayList;
 import java.util.List;

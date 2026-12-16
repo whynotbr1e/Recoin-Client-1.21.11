@@ -422,9 +422,9 @@ public class BotSessions implements QuickImports {
         if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
         boolean baritone = brain.hasBaritone();
         if (baritone) brain.preTick(true);
-        ru.recoin.common.util.warden.luxury.WardenBaritone.tickBackground(false);
+        ru.recoin.common.util.warden.navigation.WardenBaritone.tickBackground(false);
         mc.world.tickEntities();
-        ru.recoin.common.util.warden.luxury.WardenBaritone.tickBackground(true);
+        ru.recoin.common.util.warden.navigation.WardenBaritone.tickBackground(true);
         mc.world.tick(() -> true);
         ClientPlayNetworkHandler handler = mc.getNetworkHandler();
         if (handler != null) handler.sendPacket(ClientTickEndC2SPacket.INSTANCE);
@@ -562,7 +562,7 @@ public class BotSessions implements QuickImports {
     }
 
     public void setModule(BotSession session, String name, boolean enabled) {
-        if (!enabled && name.equals("AutoWarden")) ru.recoin.common.util.warden.luxury.WardenSupport.WardenReconnect.cancel(session.getName());
+        if (!enabled && name.equals("AutoWarden")) ru.recoin.common.util.warden.navigation.WardenSupport.WardenReconnect.cancel(session.getName());
         if (session == active) {
             Module module = clientModule(name);
             if (module != null) module.setState(enabled);
@@ -690,7 +690,7 @@ public class BotSessions implements QuickImports {
     }
 
     private void markDisconnected(BotSession session, String reason) {
-        if (session.player != null) ru.recoin.common.util.warden.luxury.WardenBaritone.release(session.player.networkHandler);
+        if (session.player != null) ru.recoin.common.util.warden.navigation.WardenBaritone.release(session.player.networkHandler);
         session.state = BotSession.State.DISCONNECTED;
         session.status = reason;
         session.disconnectedAt = System.currentTimeMillis();

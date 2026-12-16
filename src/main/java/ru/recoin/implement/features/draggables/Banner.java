@@ -35,7 +35,7 @@ public class Banner extends AbstractDraggable {
 
         float x = getX();
         float y = getY();
-        int accent = NursultanHud.active() ? NursultanHud.ACCENT : HudKit.accent();
+        int accent = HudKit.accent();
         HudKit.panel(matrix, x, y, width, HEIGHT, 4.0F, 0, 0.0F);
         HudKit.rect(matrix, x + 3.0F, y + 4.0F, 1.5F, HEIGHT - 8.0F, 0.75F, accent);
         HudKit.icon(context, HudKit.LOGO, x + PAD, y + 5.0F, 8.0F, 4.1F, accent);

@@ -7,7 +7,7 @@ import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import ru.recoin.common.util.warden.luxury.WardenLootFilter;
+import ru.recoin.common.util.warden.navigation.WardenLootFilter;
 
 import java.util.ArrayList;
 import java.util.List;

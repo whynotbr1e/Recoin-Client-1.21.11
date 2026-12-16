@@ -95,7 +95,8 @@ public final class SakuraTargetESP implements QuickImports {
         float height = 1.8F;
         float width = 0.6F;
         if (attached != null) {
-            center = new Vec3d(MathHelper.lerp(tickDelta, attached.lastRenderX, attached.getX()),
+            center = new Vec3d(
+                    MathHelper.lerp(tickDelta, attached.lastRenderX, attached.getX()),
                     MathHelper.lerp(tickDelta, attached.lastRenderY, attached.getY()),
                     MathHelper.lerp(tickDelta, attached.lastRenderZ, attached.getZ()));
             height = attached.getHeight();

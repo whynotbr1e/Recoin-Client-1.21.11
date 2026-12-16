@@ -96,7 +96,8 @@ public final class AimBot extends Module {
         }
 
         TargetShot shot = module.findTarget(AngleUtil.cameraAngle(), stack);
-        return shot == null ? null : shot.shot().angle();
+        if (shot == null) return null;
+        return shot.shot().angle().adjustSensitivity();
     }
 
     @Override

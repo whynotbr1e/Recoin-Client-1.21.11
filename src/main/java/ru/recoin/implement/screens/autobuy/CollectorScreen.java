@@ -8,10 +8,13 @@ import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.text.Text;
+import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.GuiRenderFlusher;
+import ru.recoin.common.util.render.ItemGuiAlpha;
 import ru.recoin.common.util.render.MatrixStackCompat;
 import ru.recoin.common.util.render.Render2DUtil;
 import ru.recoin.implement.features.draggables.HudKit;
@@ -29,17 +32,25 @@ import java.util.List;
 import java.util.Map;
 
 public final class CollectorScreen extends Screen {
-    private static final int WIDTH = 720, HEIGHT = 450;
-    private static final int TEXT = 0xffe6e7e8, SUBTEXT = 0xffa2a3a6, MUTED = 0xff85868c;
-    private static final int LINE = 0xff242527, SURFACE = 0xff17191d, SLOT = 0xff151618;
-    private static final int BLUE = 0xff416fec, BLUE_END = 0xff304bb9;
-    private static final int CATALOG_COLUMNS = 7, CATALOG_ROWS = 8;
-    private static final float INVENTORY_X = 358.5f, INVENTORY_Y = 112.5f, INVENTORY_STEP_X = 36, INVENTORY_STEP_Y = 27.5f;
-    private static final List<String> RECOMMENDED = List.of("Тотем бессмертия", "Перка", "Золотое яблоко", "Фейерверк", "Элитры");
+    private static final int WIDTH = 764, HEIGHT = 520;
+    private static final int TEXT = 0xffdadbdd, SUBTEXT = 0xff75777c, MUTED = 0xff696b70;
+    private static final int BACKGROUND = 0xff0f1110, LINE = 0xff1a1b1d, SURFACE = 0xff17191a, SLOT = 0xff1b1d1f;
+    private static final int CONTROL = 0xff191b1d, ACCENT = 0xff9098eb;
+    private static final int WORLD_DIM = 0x48000000;
+    private static final int GRID_X = 10, GRID_Y = 116, GRID_WIDTH = 172, COLUMNS = 6, PITCH = 28;
+    private static final int INVENTORY_SLOTS = 36, OFFHAND_SLOT = 40, SLOT_SIZE = 24;
+    private static final int HOTBAR_START = 27, HOTBAR_Y = 163;
+    private static final List<EquipmentSlot> ARMOR_SLOTS = List.of(
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
+    private static final List<String> EQUIPMENT_LABELS = List.of("Шлем", "Нагрудник", "Поножи", "Ботинки", "Левая рука");
+    private static final String[] TAB_ICONS = {"ALL", HudKit.SWORD, HudKit.SHIELD, HudKit.BACKPACK,
+            HudKit.POTION, HudKit.GEM, HudKit.FEATHER};
+    private static final String[] TAB_NAMES = {"Все", "Оружие", "Броня", "Еда", "Зелья", "Сферы", "Талисманы"};
     private final Collector owner;
     private final Screen parent;
     private final Map<String, CollectorItem> catalog = new LinkedHashMap<>();
     private final Map<String, Integer> draft = new LinkedHashMap<>();
+    private final Map<Integer, String> positions = new LinkedHashMap<>();
     private final Map<Loadout, Long> quotes = new HashMap<>();
     private final List<Loadout> saved = new ArrayList<>();
     private final List<Action> actions = new ArrayList<>();
@@ -48,20 +59,24 @@ public final class CollectorScreen extends Screen {
     private CollectorItem selected;
     private CollectorItem dragItem;
     private CollectorItem hovered;
-    private CollectorItem hoveredDraftItem;
+    private String categoryHint;
+    private int dragSource = -1;
     private boolean dragged;
     private boolean showFilters;
-    private boolean filtersDirty;
+    private final Map<String, CollectorItem> original = new LinkedHashMap<>();
     private boolean loadFailed;
-    private int category, itemRow, savedOffset, quantity = 1;
-    private float mouseX, mouseY;
+    private int category, savedOffset, quantity = 1;
+    private final int[] itemRows = new int[TAB_ICONS.length];
+    private final Map<String, ItemStack> previews = new HashMap<>();
+    private float mouseX, mouseY, dragX, dragY;
     private String message = "Черновик";
 
     public CollectorScreen(Collector owner, Screen parent) {
         super(Text.literal("Collector"));
         this.owner = owner;
         this.parent = parent;
-        owner.items().forEach(item -> catalog.put(item.name(), item));
+        owner.items().forEach(item -> original.put(item.name(), item));
+        resetCatalog();
         selected = catalog.get("Явная пыль");
         if (selected == null) selected = owner.items().getFirst();
         owner.items().stream().filter(CollectorItem::enabled).limit(40)
@@ -80,10 +95,10 @@ public final class CollectorScreen extends Screen {
         String oldItemSearch = itemSearch == null ? "" : itemSearch.getText();
         String oldSetName = setName == null ? "Моя сборка" : setName.getText();
         String oldSetSearch = setSearch == null ? "" : setSearch.getText();
-        itemSearch = field(29, 87, 129, "Поиск предметов", oldItemSearch);
-        setName = field(190, 112, 141, "Название сборки", oldSetName);
-        setSearch = field(500, 273, 112, "Найти сборку", oldSetSearch);
-        itemSearch.setChangedListener(value -> itemRow = 0);
+        itemSearch = field(10, 69, 172, "Поиск предметов", oldItemSearch);
+        setName = field(207, 87, 231, "Название сборки", oldSetName);
+        setSearch = field(626, 223, 124, "Найти сборку", oldSetSearch);
+        itemSearch.setChangedListener(value -> java.util.Arrays.fill(itemRows, 0));
         setSearch.setChangedListener(value -> savedOffset = 0);
         focused = null;
     }
@@ -101,27 +116,31 @@ public final class CollectorScreen extends Screen {
     public void render(DrawContext context, int pointerX, int pointerY, float delta) {
         mouseX = localX(pointerX);
         mouseY = localY(pointerY);
+        updateDragState();
         actions.clear();
         hovered = null;
-        hoveredDraftItem = null;
+        categoryHint = null;
         Render2DUtil.setActiveContext(context);
         Render2DUtil.setQueuedShapeActive(true);
         context.getMatrices().pushMatrix();
         try {
             var background = MatrixStackCompat.from(context.getMatrices());
-            HudStyle.rect(background, 0, 0, width, height, 0, 0x88090b12);
+            HudStyle.rect(background, 0, 0, width, height, 0, WORLD_DIM);
             context.drawDeferredElements();
             GuiRenderFlusher.flush();
             context.getMatrices().translate(left(), top());
             context.getMatrices().scale(scale(), scale());
             MatrixStack m = MatrixStackCompat.from(context.getMatrices());
-            panel(m, 10, 10, 700, 430, 0xff111213);
+            long now = System.nanoTime();
+            elapsed = Math.min(.05f, (now-lastFrame)*1e-9f);
+            step = 1 - (float)Math.exp(-elapsed / .074f);
+            lastFrame = now;
+            HudStyle.rect(m, 0, 0, WIDTH, HEIGHT, 5, BACKGROUND);
             header(context, m);
             drawCatalog(context, m);
             drawEditor(context, m);
             drawSaved(context, m);
-            if (showFilters) drawFilters(m);
-            else if (!dragged && hovered != null) drawItemHint(m);
+            if (!dragged && (hovered != null || categoryHint != null)) drawItemHint(m);
             Render2DUtil.onRender(context);
         } finally {
             context.getMatrices().popMatrix();
@@ -133,204 +152,418 @@ public final class CollectorScreen extends Screen {
         }
     }
 
+    private final Map<String, Float> motion = new HashMap<>();
+    private long lastFrame;
+    private float step;
+    private boolean folded, details = true;
+    private String expanded = "Гидра+Ареса";
+    private float listY;
+    private int rows;
+    private float settingsHeight;
+    private Loadout draftSnapshot;
+    private Layout draftLayout;
+    private float animate(String key, boolean on) {
+        float goal = on ? 1 : 0;
+        float value = motion.getOrDefault(key, goal);
+        value += (goal - value) * step;
+        if (Math.abs(goal - value) < .005f) value = goal;
+        motion.put(key, value);
+        return value;
+    }
+
     private void header(DrawContext context, MatrixStack m) {
-        frame(m, 21, 20, 22, 22, 4, 0xff24203c, 0xff383158);
-        HudKit.iconCenter(context, HudKit.LOGO, 32, 31, 15, 0xffaea0ff);
-        title(m, "Collector", 50, 22, 100);
-        small(m, "Закупка инвентаря", 50, 35, 108);
-        title(m, "Все сборки", 179, 22, 250);
-        small(m, "Создавайте наборы и запускайте сбор на аукционе.", 179, 35, 335);
-        frame(m, 608.5f, 22.5f, 57.5f, 17, 4, 0xff181a1b, LINE);
-        HudStyle.rect(m, 615, 30, 2, 2, 1, 0xff60d4a1);
-        small(m, "SpookyTime", 621, 27, 44);
-        frame(m, 672, 22.5f, 20, 17, 4, 0xff191b1d, LINE);
-        center(m, "×", 682, 22.5f, 17, MUTED);
-        addAction(672, 22.5f, 20, 17, this::close);
-        divider(m, 10.5f, 52, 699, 0.5f);
-        divider(m, 166.5f, 52.5f, 0.5f, 387);
+        HudStyle.rect(m, 10, 10, 23, 24, 6, 0xff22233a);
+        HudKit.iconCenter(context, HudKit.BACKPACK, 21, 22, 11, 0xff8389df);
+        title(m, "Auto Inventory", 38, 10, 145);
+        small(m, "Собери лучший инвентарь с Recoin", 38, 24, 153);
+        title(m, "Все твои инвентари", 207, 10, 240);
+        small(m, "Ниже все твои сборки и интерфейс для создания новых", 207, 24, 400);
+        button(m, 733, 11, 20, 19, "×", false, this::close);
+        divider(m, 0, 43, WIDTH, .5f);
+        divider(m, 193, 0, .5f, HEIGHT);
     }
 
-    private void drawCatalog(DrawContext context, MatrixStack m) {
-        title(m, "Добавление предметов", 29, 70, 118);
-        small(m, Integer.toString(catalog.size()), 148, 72, 12);
-        drawField(m, itemSearch, 29, 87, 129, "Поиск предметов");
-        tab(m, 29, 112, 24, "Все", 0);
-        tab(m, 56, 112, 39.5f, "Сферы", 1);
-        tab(m, 98.5f, 112, 59.5f, "Талисманы", 2);
-
-        List<CollectorItem> filtered = filteredItems();
-        int first = Math.min(itemRow, maxItemRow(filtered.size())) * CATALOG_COLUMNS;
-        for (int i = first; i < Math.min(filtered.size(), first + CATALOG_COLUMNS * CATALOG_ROWS); i++) {
-            int offset = i - first;
-            CollectorItem item = filtered.get(i);
-            float x = 29 + offset % CATALOG_COLUMNS * 18.5f;
-            int y = 137 + offset / CATALOG_COLUMNS * 21;
-            drawSlot(context, m, item, x, y, 17, 18, 3, 11, 1, item == selected);
-            if (!showFilters && inside(x, y, 17, 18)) hovered = item;
-            addAction(x, y, 17, 18, () -> select(item, true));
-        }
-        divider(m, 29, 312.5f, 129, 0.5f);
-        drawIcon(context, selected, 31, 321.5f, 14);
-        title(m, displayName(selected), 51, 322, 106);
-        small(m, "В инвентаре: " + owner.countInInventory(selected), 51, 333, 106);
-        small(m, "Количество", 29, 350, 73);
-        frame(m, 115.5f, 342.5f, 42.5f, 16, 3, SLOT, LINE);
-        center(m, "−", 123.5f, 342, 16, MUTED);
-        center(m, Integer.toString(quantity), 136.5f, 342, 16, TEXT);
-        center(m, "+", 150, 342, 16, 0xff9cbcff);
-        addAction(115.5f, 342.5f, 15, 16, () -> changeQuantity(-1));
-        addAction(143, 342.5f, 15, 16, () -> changeQuantity(1));
-        button(m, 29, 365.5f, 129, 18, "+  Добавить в сборку", false, () -> add(selected));
-        if (selected.filters().stream().anyMatch(filter -> !filter.excluded())) {
-            button(m, 29, 390, 129, 17, "Фильтры предмета", false, () -> showFilters = true);
-        }
+    private void drawCatalog(DrawContext ctx, MatrixStack m) {
+        small(m, "ДОБАВЛЕНИЕ ПРЕДМЕТА", 10, 54, 172);
+        drawField(m, itemSearch, 10, 69, 172, "Название предмета...");
+        var rules = selected.editableFilters();
+        float targetHeight = showFilters ? 109 + (details ? rules.size() * 17 : 0) : 0;
+        settingsHeight = slide("settings", targetHeight, 0);
+        float y = HEIGHT - settingsHeight;
+        float gridHeight = y - GRID_Y - 3;
+        rows = Math.max(1, (int) (gridHeight / PITCH));
+        drawCategories(ctx, m, gridHeight);
+        if (settingsHeight > 1) drawItemSettings(ctx, m, rules, y);
     }
 
-    private void drawEditor(DrawContext context, MatrixStack m) {
-        gradientPanel(m, 179, 66.5f, 513, 195);
-        title(m, "Создать сборку", 190, 75, 230);
-        small(m, "Дайте набору имя и добавьте нужные предметы.", 190, 87, 255);
-        right(m, draft.size() + " из 40 ячеек занято", 681, 82);
-        divider(m, 190, 93.5f, 491, 0.5f);
-        small(m, "Название", 190, 105, 141);
-        drawField(m, setName, 190, 112, 141, "Название сборки");
-        small(m, "Броня", 190, 143, 142);
-        List<CollectorItem> armor = draft.keySet().stream().map(catalog::get)
-                .filter(CollectorScreen::isArmor).limit(4).toList();
-        for (int i = 0; i < 4; i++) {
-            CollectorItem item = i < armor.size() ? armor.get(i) : null;
-            float x = 190 + i * 29.5f;
-            drawSlot(context, m, item, x, 151, 25.5f, 25, 4, 16.5f, item == null ? 1 : draft.get(item.name()), selected == item);
-            registerDraftSlot(item, x, 151, 25.5f, 25);
-        }
-        small(m, "Рекомендуемые предметы", 190, 182, 146);
-        for (int i = 0; i < RECOMMENDED.size(); i++) {
-            CollectorItem item = catalog.get(RECOMMENDED.get(i));
-            float x = 190 + i * 26.5f;
-            drawSlot(context, m, item, x, 197.5f, 22.5f, 22, 4, 13.5f, 1, false);
-            if (item != null) {
-                if (inside(x, 197.5f, 22.5f, 22)) hovered = item;
-                addAction(x, 197.5f, 22.5f, 22, () -> {
-                    select(item, false);
-                    add(item);
-                });
+    private void drawCategories(DrawContext ctx, MatrixStack m, float gridHeight) {
+        // Keep the previous page moving until it fades, even when another tab is clicked mid-transition.
+        String query = CollectorItem.normalize(itemSearch.getText());
+        clip(ctx, m, GRID_X, GRID_Y, GRID_WIDTH, gridHeight);
+        try {
+            for (int i = 0; i < TAB_ICONS.length; i++) {
+                float visibility = slide("tab:" + i, i == category ? 1 : 0, i == 0 ? 1 : 0);
+                float offset = slide("tabX:" + i, 16 * Integer.signum(i - category), i == 0 ? 0 : 16);
+                if (visibility < .002f) continue;
+                float previous = ItemGuiAlpha.push(visibility);
+                try {
+                    drawItemGrid(ctx, m, i, query, offset, visibility, gridHeight);
+                } finally {
+                    ItemGuiAlpha.pop(previous);
+                }
             }
+        } finally {
+            unclip(ctx);
         }
-        divider(m, 345, 101.5f, 0.5f, 123);
-        small(m, "Инвентарь", 359, 103, 140);
-        right(m, "Перетащите предмет из каталога", 681, 103);
-        List<CollectorItem> inventory = draft.keySet().stream().map(catalog::get)
-                .filter(item -> !armor.contains(item)).toList();
-        for (int i = 0; i < 36; i++) {
-            CollectorItem item = i < inventory.size() ? inventory.get(i) : null;
-            float x = INVENTORY_X + i % 9 * INVENTORY_STEP_X;
-            float y = INVENTORY_Y + i / 9 * INVENTORY_STEP_Y;
-            drawSlot(context, m, item, x, y, 31.5f, 24, 4, 17, item == null ? 1 : draft.get(item.name()), selected == item);
-            registerDraftSlot(item, x, y, 31.5f, 24);
+
+        for (int i = 0; i < TAB_ICONS.length; i++) {
+            int x = GRID_X + i * 25;
+            float weight = motion.get("tab:" + i);
+            boolean over = inside(x, 94, 21, 14);
+            float hover = animate("tabHover:" + i, over);
+            int base = ColorUtil.overCol(0xff191a1c, 0xff222327, hover);
+            HudStyle.rect(m, x, 94, 21, 14, 4, ColorUtil.overCol(base, 0xff1c1e34, weight));
+            int color = ColorUtil.overCol(SUBTEXT, ACCENT, weight);
+            if (i == 0) center(m, TAB_ICONS[i], x + 10.5f, 94, 14, color);
+            else HudKit.iconCenter(ctx, TAB_ICONS[i], x + 10.5f, 101, 8, color);
+            if (over) categoryHint = TAB_NAMES[i];
+            int tab = i;
+            addAction(x, 94, 21, 14, () -> category = tab);
         }
-        divider(m, 190, 230, 491, 0.5f);
-        small(m, message, 190, 242, 325);
-        if (owner.isCollecting()) button(m, 609, 237, 72, 18, "Остановить", true, owner::stop);
-        else button(m, 609, 237, 72, 18, "Сохранить сборку", true, this::saveDraft);
+        float indicator = slide("tabIndicator", category, 0);
+        HudStyle.rect(m, GRID_X + 5 + indicator * 25, 109, 11, 1.25f, .6f, ACCENT);
     }
 
-    private void registerDraftSlot(CollectorItem item, float x, float y, float width, float height) {
-        if (item == null) return;
-        if (inside(x, y, width, height)) {
-            hovered = item;
-            hoveredDraftItem = item;
-        }
-        addAction(x, y, width, height, () -> select(item, false));
-    }
-
-    private void drawSaved(DrawContext context, MatrixStack m) {
-        title(m, "Ваши сборки", 179, 272, 300);
-        small(m, "Откройте сохранённый набор, чтобы изменить предметы или начать сбор.", 179, 286, 315);
-        drawField(m, setSearch, 500.5f, 273.5f, 112, "Найти сборку");
-        button(m, 618.5f, 273.5f, 73.5f, 18, "+  Новая сборка", false, this::newDraft);
-        List<Loadout> visible = filteredLoadouts();
-        int first = Math.min(savedOffset, Math.max(0, visible.size() - 3));
-        for (int i = first; i < Math.min(first + 3, visible.size()); i++) {
-            drawCard(context, m, visible.get(i), 179 + (i - first) * 173);
-        }
-        if (visible.size() > 3) {
-            button(m, 659, 431, 14, 9, "‹", false, () -> changeSavedOffset(-1));
-            button(m, 677, 431, 14, 9, "›", false, () -> changeSavedOffset(1));
-        }
-    }
-
-    private void drawCard(DrawContext context, MatrixStack m, Loadout loadout, int x) {
-        gradientPanel(m, x, 298, 167, 125);
-        title(m, loadout.name(), x + 9, 305, 149);
-        boolean preset = CollectorLoadouts.builtIns().contains(loadout);
-        List<CollectorItem> items = loadout.resolve(catalog);
-        small(m, (preset ? "От Recoin · " : "") + items.size() + " / 40 ячеек", x + 9, 319, 149);
-        int shown = Math.min(7, items.size());
-        for (int i = 0; i < shown; i++) {
+    private void drawItemGrid(DrawContext ctx, MatrixStack m, int tab, String query,
+                              float offset, float visibility, float gridHeight) {
+        List<CollectorItem> items = filteredItems(tab, query);
+        int lastRow = maxItemRow(items.size());
+        itemRows[tab] = Math.min(itemRows[tab], lastRow);
+        float scroll = Math.min(lastRow, slide("row:" + tab, itemRows[tab], 0));
+        int start = (int) scroll * COLUMNS;
+        boolean interactive = tab == category && visibility >= .5f;
+        for (int i = start; i < items.size(); i++) {
+            float y = GRID_Y + (i / COLUMNS - scroll) * PITCH;
+            if (y >= GRID_Y + gridHeight) break;
+            float x = GRID_X + i % COLUMNS * PITCH + offset;
             CollectorItem item = items.get(i);
-            int sx = x + 9 + i * 19;
-            float sy = 334.5f;
-            drawSlot(context, m, item, sx, sy, 16.5f, 16.5f, 3, 11.5f, item.target(), false);
-            if (inside(sx, sy, 16.5f, 16.5f)) hovered = item;
-        }
-        if (items.size() > shown) center(m, "+" + (items.size() - shown), x + 150, 334, 17, TEXT);
-        divider(m, x + 9, 360.5f, 149, 0.5f);
-        small(m, "Стоимость набора", x + 9, 366, 78);
-        Long price = quotes.get(loadout);
-        right(m, price == null ? "Не рассчитана" : price == 0 ? "Нет цены" : String.format("%,d", price), x + 158, 366);
-        button(m, x + 9, 380, 67, 18, "Рассчитать цену", false, () -> {
-            if (owner.isCollecting()) return;
-            owner.quote(items, result -> {
-                quotes.put(loadout, result);
-                if (client != null && client.currentScreen == null) client.setScreen(this);
+            float left = Math.max(x, GRID_X);
+            float top = Math.max(y, GRID_Y);
+            float w = Math.min(x + 26, GRID_X + GRID_WIDTH) - left;
+            float h = Math.min(y + 26, GRID_Y + gridHeight) - top;
+            if (w <= 0 || h <= 0) continue;
+            boolean over = interactive && inside(left, top, w, h);
+            float glow = animate("cat:" + tab + ":" + item.name(), over || showFilters && selected == item);
+            if (glow > 0) HudStyle.rect(m, x, y, 26, 26, 5, alpha(0xff222327, visibility * glow));
+            drawIcon(ctx, item, x + 6, y + 6, 14);
+            if (over) hovered = item;
+            if (interactive) addAction(left, top, w, h, () -> {
+                if (tab == category) beginDrag(item);
             });
-            message = owner.status();
-        });
-        divider(m, x + 9, 401.5f, 149, 0.5f);
-        center(m, "Открыть", x + 25, 405, 18, SUBTEXT);
-        addAction(x + 9, 405, 50, 18, () -> open(loadout));
-        button(m, x + 95, 405, 63, 18, "Начать сбор", true, () -> {
-            owner.start(items);
-            message = owner.status();
+        }
+    }
+
+    private void drawItemSettings(DrawContext ctx, MatrixStack m, List<CollectorItem.Filter> rules, float y) {
+        clip(ctx, m, 0, 0, 193, HEIGHT);
+        try {
+            panel(m, 7, y, 179, HEIGHT - y, 0xff191a1c);
+            drawIcon(ctx, selected, 14, y + 8, 16);
+            title(m, displayName(selected), 36, y + 8, 123);
+            button(m, 162, y + 6, 17, 16, "×", false, () -> showFilters = false);
+            small(m, "Количество", 15, y + 34, 80);
+            button(m, 113, y + 30, 16, 16, "−", false, () -> changeQuantity(-1));
+            center(m, Integer.toString(quantity), 145, y + 30, 16, TEXT);
+            button(m, 161, y + 30, 16, 16, "+", false, () -> changeQuantity(1));
+            if (!rules.isEmpty()) {
+                button(m, 15, y + 51, 162, 16, details ? "Зачарования  −" : "Зачарования  +",
+                        false, () -> details = !details);
+            }
+            button(m, 15, Math.max(y + 80, HEIGHT - 29), 162, 21, "+  Добавить в инвентарь", true, () -> {
+                add(selected);
+                showFilters = false;
+            });
+        } finally {
+            unclip(ctx);
+        }
+
+        float firstY = y + 70;
+        float height = HEIGHT - 39 - firstY;
+        if (height <= 0 || rules.isEmpty()) return;
+        clip(ctx, m, 7, firstY, 179, height);
+        try {
+            for (var rule : rules) {
+                if (firstY >= HEIGHT - 39) break;
+                drawRule(m, rule, firstY);
+                firstY += 17;
+            }
+        } finally {
+            unclip(ctx);
+        }
+    }
+
+    private void drawRule(MatrixStack m, CollectorItem.Filter rule, float y) {
+        String label = rule.label();
+        float k = animate("rule:" + selected.name() + ":" + label, rule.enabled());
+        var font = HudStyle.small(13);
+        HudStyle.text(m, font, font.trimToWidth(label, rule.hasLevel() ? 84 : 132),
+                15, y, 16, SUBTEXT);
+        if (rule.hasLevel()) {
+            button(m, 100, y, 14, 15, "−", false, () -> updateFilter(rule, -1));
+            center(m, Integer.toString(rule.level()), 125, y, 15, TEXT);
+            button(m, 135, y, 14, 15, "+", false, () -> updateFilter(rule, 1));
+        }
+        HudStyle.rect(m, 155, y + 3, 21, 10, 5, ColorUtil.overCol(0xff35363c, 0xff31b98c, k));
+        HudStyle.rect(m, 157 + 11 * k, y + 5, 6, 6, 3, TEXT);
+        addAction(152, y, 27, 16, () -> {
+            rule.setEnabled(!rule.enabled());
+            quotes.clear();
         });
     }
 
-    private void drawFilters(MatrixStack m) {
-        actions.clear();
-        HudStyle.rect(m, 10, 10, 700, 430, 5, 0xc5090b12);
-        panel(m, 251, 126, 218, 198, 0xff1b1d21);
-        title(m, displayName(selected), 264, 138, 165);
-        button(m, 438, 135, 18, 17, "×", false, () -> showFilters = false);
-        small(m, "Фильтры при закупке", 264, 156, 188);
-        int y = 171;
-        for (CollectorItem.Filter filter : selected.filters()) {
-            if (filter.excluded()) continue;
-            small(m, filter.label(), 264, y + 3, 104);
-            if (filter.hasLevel()) {
-                button(m, 368, y, 14, 15, "−", false, () -> updateFilter(filter, -1));
-                center(m, Integer.toString(filter.level()), 389, y, 15, TEXT);
-                button(m, 397, y, 14, 15, "+", false, () -> updateFilter(filter, 1));
-            }
-            button(m, 418, y, 38, 15, filter.enabled() ? "Вкл" : "Выкл", filter.enabled(), () -> {
-                filter.setEnabled(!filter.enabled());
-                filtersDirty = true;
-            });
-            y += 17;
+    private static Layout layout(List<CollectorItem> items, Map<Integer, String> positions) {
+        CollectorItem[] slots = new CollectorItem[OFFHAND_SLOT + 1];
+        Map<String, CollectorItem> byName = new HashMap<>();
+        Map<String, Integer> remaining = new HashMap<>();
+        for (CollectorItem item : items) {
+            byName.put(item.name(), item);
+            remaining.put(item.name(), item.target());
         }
+        for (var entry : positions.entrySet()) {
+            Integer slot = entry.getKey();
+            CollectorItem item = byName.get(entry.getValue());
+            if (slot != null && slot >= 0 && slot < slots.length && item != null && accepts(slot, item)) {
+                placeStack(slots, slot, item, remaining);
+            }
+        }
+        for (CollectorItem item : items) {
+            int armor = armorSlot(item);
+            if (isArmor(item) && armor >= INVENTORY_SLOTS && slots[armor] == null) {
+                placeStack(slots, armor, item, remaining);
+            }
+        }
+        int next = 0;
+        for (CollectorItem item : items) {
+            while (remaining.get(item.name()) > 0) {
+                while (next < INVENTORY_SLOTS && slots[next] != null) next++;
+                if (next == INVENTORY_SLOTS) return new Layout(slots, true);
+                placeStack(slots, next++, item, remaining);
+            }
+        }
+        return new Layout(slots, false);
+    }
+
+    private static void placeStack(CollectorItem[] slots, int slot, CollectorItem item, Map<String, Integer> remaining) {
+        int capacity = slot >= INVENTORY_SLOTS && slot < OFFHAND_SLOT ? 1 : item.item().getMaxCount();
+        int count = Math.min(capacity, remaining.get(item.name()));
+        if (count > 0) {
+            slots[slot] = item.withTarget(count);
+            remaining.put(item.name(), remaining.get(item.name()) - count);
+        }
+    }
+
+    private static boolean accepts(int slot, CollectorItem item) {
+        return slot < INVENTORY_SLOTS || slot == OFFHAND_SLOT || slot == armorSlot(item);
+    }
+
+    private static int armorSlot(CollectorItem item) {
+        var equippable = item.item().getDefaultStack().get(DataComponentTypes.EQUIPPABLE);
+        int index = equippable == null ? -1 : ARMOR_SLOTS.indexOf(equippable.slot());
+        return index < 0 ? -1 : INVENTORY_SLOTS + index;
+    }
+
+    private static int slotX(int slot) {
+        return slot < INVENTORY_SLOTS ? 499 + slot % 9 * PITCH : 457;
+    }
+
+    private static int slotY(int slot) {
+        if (slot < HOTBAR_START) return 62 + slot / 9 * PITCH;
+        if (slot < INVENTORY_SLOTS) return HOTBAR_Y;
+        if (slot == OFFHAND_SLOT) return HOTBAR_Y + 5;
+        return 62 + (slot - INVENTORY_SLOTS) * 26;
+    }
+
+    private Layout draftLayout() {
+        if (draftSnapshot == null || !draftSnapshot.items().equals(draft) || !draftSnapshot.positions().equals(positions)) {
+            draftSnapshot = new Loadout("draft", draft, Map.of(), positions);
+            draftLayout = layout(draftSnapshot.resolve(catalog), positions);
+        }
+        return draftLayout;
+    }
+
+    private void drawEditor(DrawContext ctx,MatrixStack m){
+        float open=slide("editor",folded?0:1,1);
+        listY=102+121*open;
+        title(m,"Создать инвентарь",207,56,167);
+        small(m,"Собери инвентарь своей мечты вместе с нами",207,70,171);
+        button(m,381,58,57,18,folded?"Развернуть":"Свернуть",false,()->folded=!folded);
+        if(open>0){
+            clip(ctx,m,194,44,570,listY-60);
+            try{
+            drawField(m,setName,207,87,231,"Название инвентаря...");
+            {
+                small(m,"РЕКОМЕНДУЕМЫЕ ПРЕДМЕТЫ",214,120,156);
+                right(m,"ПЕРЕТАЩИ",431,120);
+                var recommended=List.of("Незеритовый шлем","Незеритовый нагрудник","Незеритовые поножи","Незеритовые ботинки","Незеритовый меч","Арбалет","Золотое яблоко","Зачарованное золотое яб");
+                for(int i=0;i<recommended.size();i++){
+                    var item=catalog.get(recommended.get(i));
+                    int x=214+i*28;
+                    drawSlot(ctx,m,item,x,135,24,24,5,13,1,false);
+                    if(inside(x,135,24,24))hovered=item;
+                    addAction(x,135,24,24,()->beginDrag(item));
+                }
+            }
+            button(m,207,174,231,19,owner.isCollecting()?"Остановить":"Добавить новый инвентарь",false,()->{if(owner.isCollecting())owner.stop();else saveDraft();});
+            var slots = draftLayout().slots();
+            for (int slot = 0; slot < slots.length; slot++) {
+                int x = slotX(slot), y = slotY(slot);
+                if (y >= clipBottom) continue;
+                CollectorItem item = slots[slot];
+                drawSlot(ctx, m, item, x, y, SLOT_SIZE, SLOT_SIZE, 5, 12, item == null ? 1 : item.target(), false);
+                if (inside(x, y, SLOT_SIZE, SLOT_SIZE) && !folded) {
+                    if (item != null) hovered = item;
+                    else if (slot >= INVENTORY_SLOTS) categoryHint = EQUIPMENT_LABELS.get(slot - INVENTORY_SLOTS);
+                    if (dragItem != null && accepts(slot, dragItem)) {
+                        HudStyle.outlined(m, x, y, SLOT_SIZE, SLOT_SIZE, 5, 0x00000000, ACCENT, 1);
+                    }
+                }
+            }
+            }finally{unclip(ctx);}
+        }
+        divider(m,194,listY-16,570,.5f);
+        if(!message.equals("Черновик"))small(m,message,207,listY-13,510);
+    }
+
+    private final Map<Loadout, List<CollectorItem>> resolvedSets = new HashMap<>();
+    private final Map<Loadout, Layout> inventories = new HashMap<>();
+    private final List<Loadout> presets = CollectorLoadouts.builtIns();
+    private final Map<String, Float> velocities = new HashMap<>();
+    private float elapsed;
+
+    // Critically damped motion preserves velocity when the user reverses direction.
+    private float slide(String key, float target, float initial) {
+        float offset = motion.getOrDefault(key, initial) - target;
+        float speed = velocities.getOrDefault(key, 0f);
+        float rate = 26f;
+        float decay = (float) Math.exp(-rate * elapsed);
+        float impulse = (speed + rate * offset) * elapsed;
+        float value = target + (offset + impulse) * decay;
+        speed = (speed - rate * impulse) * decay;
+        if (Math.abs(value-target)<.0002f && Math.abs(speed)<.004f) {
+            value=target;
+            speed=0;
+        }
+        velocities.put(key,speed);
+        motion.put(key,value);
+        return value;
+    }
+
+    private static int alpha(int color, float opacity) {
+        return color & 0xffffff | Math.round(255*Math.clamp(opacity,0f,1f)) << 24;
+    }
+
+    private float clipBottom=HEIGHT;
+    private void clip(DrawContext ctx, MatrixStack m, float x,float y,float w,float h) {
+        ru.recoin.core.Main.getInstance().getScissorManager().push(m.peek().getPositionMatrix(),x,y,w,h);
+        clipBottom=y+h;
+        ctx.enableScissor((int)x,(int)y,(int)Math.ceil(x+w),(int)Math.ceil(y+h));
+    }
+
+    private void unclip(DrawContext ctx) {
+        clipBottom=HEIGHT;
+        ctx.disableScissor();
+        ru.recoin.core.Main.getInstance().getScissorManager().pop();
+    }
+
+    private void drawSaved(DrawContext ctx,MatrixStack m){
+        title(m,"Твои инвентари",207,listY,170);
+        small(m,"Собери нужные предметы и сохрани эту сборку",207,listY+14,260);
+        drawField(m,setSearch,626,listY,124,"Название инвентаря...");
+        button(m,563,listY,55,18,"+ Новый",false,this::newDraft);
+        var sets=filteredLoadouts();
+        float x=207;
+        for(int i=savedOffset;i<Math.min(sets.size(),savedOffset+3);i++){
+            var set=sets.get(i);
+            boolean active=set.name().equals(expanded);
+            float k=slide("card:"+set.name(),active?1:0,active?1:0);
+            float w=155+54*k;
+            drawCard(ctx,m,set,x,listY+30,w,k);
+            x+=w+8;
+        }
+    }
+
+    private void drawCard(DrawContext ctx,MatrixStack m,Loadout set,float x,float y,float w,float k){
+        var items=resolvedSets.computeIfAbsent(set,key->key.resolve(original));
+        var slots = inventories.computeIfAbsent(set, key -> layout(items, key.positions())).slots();
+        float h=55+150*k;
+        HudStyle.rect(m,x,y,w,h,4,SURFACE);
+        float reveal=Math.clamp((k-.13f)*1.6f,0f,1f);
+        float compact=1-Math.clamp(k*4,0f,1f);
+        clip(ctx,m,x,y,w,h);
+        try {
+            if(compact>0) HudStyle.text(m,HudStyle.small(12),saved.contains(set)?"Моя сборка":"От Recoin",
+                    x+8,y+5-8*k,9,alpha(SUBTEXT,compact));
+            title(m,set.name(),x+8,y+18-12*k,(int)(w-44-52*k));
+            if(reveal>0){
+                HudStyle.text(m,HudStyle.small(12),"Сборку можно применить или изменить",x+8,y+21,9,alpha(SUBTEXT,reveal));
+                HudStyle.text(m,HudStyle.small(10),"БРОНЯ",x+8,y+41,9,alpha(SUBTEXT,reveal));
+                HudStyle.text(m,HudStyle.small(10),"ИНВЕНТАРЬ",x+8,y+58,9,alpha(SUBTEXT,reveal));
+                float bx=x+w-88;
+                HudStyle.rect(m,bx,y+5,81,15,4,alpha(0xff202124,reveal));
+                center(m,"Изменить копию",bx+40.5f,y+5,15,alpha(TEXT,reveal));
+                if(k>.85f)addAction(bx,y+5,81,15,()->open(set));
+            }
+            int equipment = 0;
+            for (int i = INVENTORY_SLOTS; i <= OFFHAND_SLOT; i++) {
+                CollectorItem item = slots[i];
+                if (item == null) continue;
+                float ax = x + 7 + 15 * equipment + (36 + 14 * equipment) * k;
+                HudStyle.rect(m, ax, y + 36, 12 + 13 * k, 12 + 4 * k, 3, alpha(SLOT, k));
+                drawIcon(ctx, item, ax + 6.5f * k, y + 36 + 2 * k, 12);
+                equipment++;
+            }
+            if (compact > 0) {
+                int occupied = equipment;
+                for (int i = 0; i < INVENTORY_SLOTS; i++) {
+                    if (slots[i] == null) continue;
+                    if (occupied < 8) drawIcon(ctx, slots[i], x + 7 + occupied * 15, y + 36, 12 * compact);
+                    occupied++;
+                }
+                if (occupied > 8) center(m, "+" + (occupied - 8), x + w - 15, y + 35, 12, alpha(SUBTEXT, compact));
+            }
+            if(k>0){
+                for(int i=0;i<INVENTORY_SLOTS;i++){
+                    float sx=x+8+i%9*21.5f, sy=y+70+i/9*22;
+                    if(sy>=y+h)break;
+                    var item=slots[i];
+                    drawSlot(ctx,m,item,sx,sy,19,19,3,11,item==null?1:item.target(),false);
+                    if(item!=null && mouseY<y+h && inside(sx,sy,19,19))hovered=item;
+                }
+                HudStyle.verticalGradient(m,x,y+155,w,50,3,SURFACE,0xff1e1f2c);
+                small(m,"Текущая цена инвентаря",x+8,y+162,117);
+                Long price=quotes.get(set);
+                right(m,price==null?"Неизвестно":price==0?"Нет цены":String.format("%,d",price),x+w-8,y+162);
+                button(m,x+8,y+178,84,19,"Спарсить цены",true,()->{
+                    if(owner.isCollecting())return;
+                    owner.quote(set.resolve(original),result->{quotes.put(set,result);if(client!=null&&client.currentScreen==null)client.setScreen(this);});
+                    message=owner.status();
+                });
+                button(m,x+97,y+178,w-105,19,"Начать сбор",false,()->{owner.start(set.resolve(original));message=owner.status();});
+            }
+        }finally{unclip(ctx);}
+        addAction(x,y,w,h,()->expanded=set.name().equals(expanded)?"":set.name());
     }
 
     private void updateFilter(CollectorItem.Filter filter, int delta) {
         filter.setLevel(filter.level() + delta);
-        filtersDirty = true;
+        quotes.clear();
     }
 
     private void drawSlot(DrawContext context, MatrixStack m, CollectorItem item, float x, float y, float w, float h,
                           float radius, float iconSize, int count, boolean active) {
-        frame(m, x, y, w, h, radius, item != null && w >= 25 ? 0xff1b1e20 : SLOT, active ? 0xff668aea : LINE);
-        if (active) HudStyle.verticalGradient(m, x + 0.5f, y + 0.5f, w - 1, h - 1, radius - 0.5f, 0xff26395f, 0xff1b263f);
+        HudStyle.rect(m,x,y,w,h,radius,item==null?0xff131515:w>=23?SURFACE:SLOT);
         if (item == null) {
-            HudStyle.rect(m, x + w / 2f - 2.25f, y + h / 2f - 0.3f, 4.5f, 0.6f, 0, 0xff3a465f);
-            HudStyle.rect(m, x + w / 2f - 0.3f, y + h / 2f - 2.25f, 0.6f, 4.5f, 0, 0xff3a465f);
+            HudStyle.rect(m, x + w / 2f - 2.25f, y + h / 2f - 0.3f, 4.5f, 0.6f, 0, 0xff56585c);
+            HudStyle.rect(m, x + w / 2f - 0.3f, y + h / 2f - 2.25f, 0.6f, 4.5f, 0, 0xff56585c);
             return;
         }
         drawIcon(context, item, x + (w - iconSize) / 2, y + (h - iconSize) / 2, iconSize);
@@ -340,7 +573,7 @@ public final class CollectorScreen extends Screen {
         }
     }
 
-    private static void drawIcon(DrawContext context, CollectorItem item, float x, float y, float size) {
+    private void drawIcon(DrawContext context, CollectorItem item, float x, float y, float size) {
         var matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.translate(x, y);
@@ -350,8 +583,15 @@ public final class CollectorScreen extends Screen {
     }
 
     private void drawField(MatrixStack m, TextFieldWidget field, float x, float y, int w, String placeholder) {
-        frame(m, x, y, w, 18, 4, 0xff191b1d, focused == field ? 0xff4563a7 : LINE);
+        frame(m,x,y,w,18,4,SURFACE,focused==field?0xff746643:LINE);
         var font = HudStyle.small(11);
+        if(field!=setName){
+            HudStyle.outlined(m,x+7,y+5,6,6,3,SURFACE,MUTED,1);
+            HudStyle.rect(m,x+12,y+10,1.5f,1.5f,.5f,MUTED);
+            HudStyle.rect(m,x+13,y+11,1.5f,1.5f,.5f,MUTED);
+            x+=13;
+            w-=13;
+        }
         String text = field.getText();
         int start = visibleStart(field, w - 12);
         String visible = font.trimToWidth(text.substring(start), w - 12);
@@ -381,44 +621,31 @@ public final class CollectorScreen extends Screen {
     }
 
     private void drawItemHint(MatrixStack m) {
-        String name = displayName(hovered);
-        int w = Math.round(HudStyle.textWidth(HudStyle.small(10), name)) + 12;
+        String name = categoryHint != null ? categoryHint : displayName(hovered);
+        int w = Math.round(HudStyle.textWidth(HudStyle.small(12), name)) + 12;
         int x = Math.clamp((int) mouseX + 8, 12, WIDTH - w - 12);
         int y = Math.clamp((int) mouseY + 9, 12, HEIGHT - 25);
         panel(m, x, y, w, 15, 0xff1d2027);
         small(m, name, x + 6, y + 3, w - 10);
     }
 
-    private static ItemStack previewIcon(CollectorItem item) {
-        return switch (item.name()) {
+    private ItemStack previewIcon(CollectorItem item) {
+        return previews.computeIfAbsent(item.name(), name -> switch (name) {
             case "Явная пыль" -> Items.SUGAR.getDefaultStack();
             case "Трапка" -> Items.NETHERITE_SCRAP.getDefaultStack();
             default -> item.icon();
-        };
-    }
-
-    private void tab(MatrixStack m, float x, float y, float w, String text, int value) {
-        boolean active = category == value;
-        frame(m, x, y, w, 18, 4, active ? 0xff23355a : 0xff202223, active ? 0xff39578e : LINE);
-        if (active) HudStyle.verticalGradient(m, x + 0.5f, y + 0.5f, w - 1, 17, 3.5f, 0xff26395f, 0xff1b263f);
-        center(m, text, x + w / 2, y, 18, active ? 0xffb6c7ff : TEXT);
-        addAction(x, y, w, 18, () -> {
-            category = value;
-            itemRow = 0;
         });
     }
 
-    private void button(MatrixStack m, float x, float y, float w, float h, String text, boolean primary, Runnable run) {
-        boolean hover = inside(x, y, w, h);
-        frame(m, x, y, w, h, 4, hover ? 0xff2a2d34 : 0xff202223, primary ? 0xff557fec : LINE);
-        if (primary) {
-            HudStyle.verticalGradient(m, x + 0.5f, y + 0.5f, w - 1, h - 1, 3.5f, hover ? 0xff6088ff : BLUE, BLUE_END);
-        }
-        center(m, text, x + w / 2f, y, h, TEXT);
-        addAction(x, y, w, h, run);
+    private void button(MatrixStack m,float x,float y,float w,float h,String text,boolean primary,Runnable run){
+        float k=animate("btn"+text+":"+(int)x+":"+Math.round(y/5),inside(x,y,w,h));
+        HudStyle.rect(m,x,y,w,h,4,primary?0xff24263f:CONTROL);
+        HudStyle.rect(m,x,y,w,h,4,((int)(k*19)<<24)|0xffffff);
+        center(m,text,x+w/2,y,h,primary?0xff8993ee:SUBTEXT);
+        addAction(x,y,w,h,run);
     }
 
-    private static void panel(MatrixStack m, int x, int y, int w, int h, int fill) {
+    private static void panel(MatrixStack m, float x, float y, float w, float h, int fill) {
         frame(m, x, y, w, h, 4, fill, LINE);
     }
 
@@ -426,86 +653,128 @@ public final class CollectorScreen extends Screen {
         HudStyle.outlined(m, x, y, w, h, radius, fill, line, 0.5f);
     }
 
-    private static void gradientPanel(MatrixStack m, float x, float y, float w, float h) {
-        frame(m, x, y, w, h, 4, SURFACE, LINE);
-        HudStyle.verticalGradient(m, x + 0.5f, y + 0.5f, w - 1, h - 1, 3.5f, 0xff1b1d21, 0xff15171b);
-    }
-
     private static void divider(MatrixStack m, float x, float y, float w, float h) {
         HudStyle.rect(m, x, y, w, h, 0, LINE);
     }
 
-    private static void title(MatrixStack m, String value, int x, int y, int w) {
-        var font = HudStyle.title();
+    private static void title(MatrixStack m, String value, float x, float y, int w) {
+        var font = HudStyle.small(17);
         HudStyle.text(m, font, font.trimToWidth(value, w), x, y, 12, TEXT);
     }
 
-    private static void small(MatrixStack m, String value, int x, int y, int w) {
-        var font = HudStyle.small(10);
+    private static void small(MatrixStack m, String value, float x, float y, int w) {
+        var font = HudStyle.small(12);
         HudStyle.text(m, font, font.trimToWidth(value, w), x, y, 9, SUBTEXT);
     }
 
-    private static void right(MatrixStack m, String value, int x, int y) {
-        var font = HudStyle.small(10);
+    private static void right(MatrixStack m, String value, float x, float y) {
+        var font = HudStyle.small(12);
         HudStyle.text(m, font, value, x - HudStyle.textWidth(font, value), y, 9, MUTED);
     }
 
     private static void center(MatrixStack m, String value, float x, float y, float h, int color) {
-        var font = HudStyle.small(h < 9 ? 8 : 10);
+        var font = HudStyle.small(h < 9 ? 9 : 12);
         HudStyle.text(m, font, value, x - HudStyle.textWidth(font, value) / 2, y, h, color);
     }
 
-    private List<CollectorItem> filteredItems() {
-        String query = CollectorItem.normalize(itemSearch.getText());
-        return catalog.values().stream().filter(item -> category == 0
-                        || item.name().startsWith(category == 1 ? "Сфера " : "Талисман "))
-                .filter(item -> CollectorItem.normalize(displayName(item)).contains(query)).toList();
+    private List<CollectorItem> filteredItems(int tab, String query) {
+        return catalog.values().stream().filter(item -> switch(tab){
+            case 1 -> item.crusherName()!=null && !isArmor(item) || item.item()==Items.TRIDENT;
+            case 2 -> isArmor(item) || item.item()==Items.ELYTRA;
+            case 3 -> item.item().getDefaultStack().contains(DataComponentTypes.FOOD);
+            case 4 -> item.item()==Items.POTION || item.item()==Items.SPLASH_POTION;
+            case 5 -> item.name().startsWith("Сфера ");
+            case 6 -> item.name().startsWith("Талисман ");
+            default -> true;
+        })
+                .filter(item -> query.isEmpty() || CollectorItem.normalize(displayName(item)).contains(query)).toList();
     }
 
     private List<Loadout> filteredLoadouts() {
         String query = CollectorItem.normalize(setSearch.getText());
-        return java.util.stream.Stream.concat(CollectorLoadouts.builtIns().stream(), saved.stream())
-                .filter(item -> CollectorItem.normalize(item.name()).contains(query)).toList();
+        return java.util.stream.Stream.concat(saved.stream(), presets.stream())
+                .filter(item -> query.isEmpty() || CollectorItem.normalize(item.name()).contains(query)).toList();
     }
 
-    private void select(CollectorItem item, boolean fromCatalog) {
+    private void beginDrag(CollectorItem item) {
         selected = item;
         quantity = draft.getOrDefault(item.name(), item.target());
-        if (fromCatalog) dragItem = item;
+        dragItem = item;
     }
 
     private void changeQuantity(int delta) {
         quantity = Math.clamp(quantity + delta, 1, selected.maxTarget());
-        if (draft.containsKey(selected.name())) draft.put(selected.name(), quantity);
+        if (draft.containsKey(selected.name())) add(selected);
     }
 
     private void add(CollectorItem item) {
-        if (draft.containsKey(item.name())) {
-            draft.put(item.name(), quantity);
-        } else {
-            long armorCount = draft.keySet().stream().map(catalog::get).filter(CollectorScreen::isArmor).count();
-            if (draft.size() >= 40 || draft.size() - Math.min(armorCount, 4) >= 36
-                    && (!isArmor(item) || armorCount >= 4)) {
-                message = "В сборке нет свободных ячеек";
-                return;
-            }
-            draft.put(item.name(), quantity);
+        Integer old = draft.put(item.name(), quantity);
+        if (draftLayout().overflow()) {
+            if(old==null) draft.remove(item.name()); else draft.put(item.name(),old);
+            quantity=old==null?1:old;
+            message="В сборке нет свободных ячеек";
+            return;
         }
+        message="Черновик";
+    }
+
+    private void drop(int target) {
+        if (target == dragSource) return;
+        if (!accepts(target, dragItem)) {
+            message = "Этот предмет не подходит для слота";
+            return;
+        }
+
+        CollectorItem[] current = draftLayout().slots();
+        Map<Integer, String> updated = new LinkedHashMap<>();
+        updated.put(target, dragItem.name());
+        for (int i = 0; i < current.length; i++) {
+            if (i != target && i != dragSource && current[i] != null) updated.put(i, current[i].name());
+        }
+        CollectorItem replaced = current[target];
+        if (dragSource >= 0 && replaced != null && accepts(dragSource, replaced)) {
+            updated.put(dragSource, replaced.name());
+        }
+
+        Integer oldCount = draft.get(dragItem.name());
+        if (dragSource < 0) draft.put(dragItem.name(), quantity);
+        Layout updatedLayout = layout(new Loadout("draft", draft).resolve(catalog), updated);
+        if (updatedLayout.overflow()) {
+            if (oldCount == null) draft.remove(dragItem.name());
+            else draft.put(dragItem.name(), oldCount);
+            message = "В сборке нет свободных ячеек";
+            return;
+        }
+        positions.clear();
+        positions.putAll(updated);
+        draftSnapshot = null;
         message = "Черновик";
     }
 
+    private void resetCatalog(){
+        draftSnapshot=null;
+        original.forEach((name,item)->catalog.put(name,item.withTarget(item.target())));
+        if(selected!=null)selected=catalog.get(selected.name());
+        showFilters=folded=false;
+    }
+
     private void newDraft() {
+        resetCatalog();
         draft.clear();
+        positions.clear();
         setName.setText("");
         focus(setName);
         message = "Черновик";
     }
 
     private void open(Loadout loadout) {
+        resetCatalog();
         draft.clear();
-        loadout.resolve(catalog).forEach(item -> draft.put(item.name(), item.target()));
-        setName.setText(loadout.name());
-        select(selected, false);
+        positions.clear();
+        positions.putAll(loadout.positions());
+        loadout.resolve(original).forEach(item -> {catalog.put(item.name(),item);draft.put(item.name(), item.target());});
+        setName.setText(loadout.name() + " (копия)");
+        selected=catalog.get(selected.name());
         message = "Сборка открыта для редактирования";
     }
 
@@ -523,13 +792,22 @@ public final class CollectorScreen extends Screen {
             message = "Файл сборок повреждён. Сохранение недоступно";
             return;
         }
+        if (draftLayout().overflow()) {
+            message="Освободите лишние ячейки инвентаря";
+            return;
+        }
         var updated = new ArrayList<>(saved);
         updated.removeIf(set -> set.name().equalsIgnoreCase(name));
-        updated.addFirst(new Loadout(name, draft));
+        Map<String,Map<String,Integer>> options=new LinkedHashMap<>();
+        draft.keySet().forEach(key->options.put(key,catalog.get(key).options()));
+        updated.addFirst(new Loadout(name,draft,options,positions));
         try {
             CollectorLoadouts.save(updated);
             saved.clear();
             saved.addAll(updated);
+            expanded=name;
+            setSearch.setText("");
+            quotes.clear();
             savedOffset = 0;
             message = "Сборка сохранена";
         } catch (IOException failure) {
@@ -541,21 +819,29 @@ public final class CollectorScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         mouseX = localX(click.x());
         mouseY = localY(click.y());
-        dragItem = null;
-        dragged = false;
-        if (click.button() == 1 && !showFilters && hoveredDraftItem != null
-                && (inInventory() || inside(190, 151, 112, 24))) {
-            draft.remove(hoveredDraftItem.name());
+        int slot = draftSlotAtMouse();
+        CollectorItem slotItem = slot < 0 ? null : draftLayout().slots()[slot];
+        if (click.button() == 1 && slotItem != null) {
+            draft.remove(slotItem.name());
+            positions.values().removeIf(slotItem.name()::equals);
             message = "Предмет удалён из сборки";
             return true;
         }
         if (click.button() != 0) return super.mouseClicked(click, doubled);
-        if (!showFilters) {
-            if (inside(29, 87, 129, 18)) return clickField(itemSearch, click, doubled);
-            if (inside(190, 112, 141, 18)) return clickField(setName, click, doubled);
-            if (inside(500.5f, 273.5f, 112, 18)) return clickField(setSearch, click, doubled);
-        }
+        dragItem = null;
+        dragged = false;
+        dragSource = -1;
+        dragX = mouseX;
+        dragY = mouseY;
+        if(inside(10,69,172,18))return clickField(itemSearch,click,doubled);
+        if(!folded && mouseY<listY-16 && inside(207,87,231,18))return clickField(setName,click,doubled);
+        if(inside(626,listY,124,18))return clickField(setSearch,click,doubled);
         focus(null);
+        if (slotItem != null) {
+            dragSource = slot;
+            beginDrag(catalog.get(slotItem.name()));
+            return true;
+        }
         for (Action action : actions) {
             if (inside(action.x, action.y, action.w, action.h)) {
                 action.run.run();
@@ -566,8 +852,9 @@ public final class CollectorScreen extends Screen {
     }
 
     private boolean clickField(TextFieldWidget field, Click click, boolean doubled) {
-        int width = field == itemSearch ? 129 : field == setName ? 141 : 112;
-        float position = mouseX - field.getX() - 1;
+        int width = field == itemSearch ? 172 : field == setName ? 231 : 124;
+        if (field!=setName) width-=13;
+        float position = mouseX - field.getX() - 1 - (field==setName?0:13);
         int start = visibleStart(field, width - 12);
         focus(field);
         var font = HudStyle.small(11);
@@ -604,7 +891,9 @@ public final class CollectorScreen extends Screen {
     @Override
     public boolean mouseDragged(Click click, double dx, double dy) {
         if (dragItem != null && click.button() == 0) {
-            dragged = true;
+            mouseX = localX(click.x());
+            mouseY = localY(click.y());
+            updateDragState();
             return true;
         }
         return super.mouseDragged(click, dx, dy);
@@ -612,27 +901,37 @@ public final class CollectorScreen extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
+        if (click.button() != 0 || dragItem == null) return super.mouseReleased(click);
         mouseX = localX(click.x());
         mouseY = localY(click.y());
-        if (dragged && dragItem != null && (inInventory() || inside(190, 151, 115, 24) && isArmor(dragItem))) {
-            add(dragItem);
-        }
+        updateDragState();
+        int target = draftSlotAtMouse();
+        if (dragged && target >= 0) drop(target);
+        if (!dragged) showFilters = details = true;
         dragItem = null;
         dragged = false;
-        return super.mouseReleased(click);
+        dragSource = -1;
+        return true;
+    }
+
+    private void updateDragState() {
+        if (dragItem != null && (Math.abs(mouseX - dragX) >= 3 || Math.abs(mouseY - dragY) >= 3)) {
+            dragged = true;
+        }
     }
 
     @Override
     public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
         mouseX = localX(x);
         mouseY = localY(y);
-        if (!showFilters && vertical != 0) {
+        if (vertical != 0) {
             int offset = vertical > 0 ? -1 : 1;
-            if (inside(29, 137, 129, 171)) {
-                itemRow = Math.clamp(itemRow + offset, 0, maxItemRow(filteredItems().size()));
+            if (inside(GRID_X, GRID_Y, GRID_WIDTH, HEIGHT - settingsHeight - GRID_Y - 3)) {
+                int size = filteredItems(category, CollectorItem.normalize(itemSearch.getText())).size();
+                itemRows[category] = Math.clamp(itemRows[category] + offset, 0, maxItemRow(size));
                 return true;
             }
-            if (inside(179, 298, 513, 132)) {
+            if (inside(207,listY,545,HEIGHT-listY)) {
                 changeSavedOffset(offset);
                 return true;
             }
@@ -644,28 +943,37 @@ public final class CollectorScreen extends Screen {
         savedOffset = Math.clamp(savedOffset + offset, 0, Math.max(0, filteredLoadouts().size() - 3));
     }
 
-    private static int maxItemRow(int size) {
-        return Math.max(0, Math.ceilDiv(size, CATALOG_COLUMNS) - CATALOG_ROWS);
+    private int maxItemRow(int size) {
+        return Math.max(0, Math.ceilDiv(size, COLUMNS) - rows);
     }
 
-    private boolean inInventory() { return inside(INVENTORY_X, INVENTORY_Y, 323, 107); }
+    private int draftSlotAtMouse() {
+        if (folded || mouseY >= listY - 16) return -1;
+        for (int slot = 0; slot <= OFFHAND_SLOT; slot++) {
+            if (inside(slotX(slot), slotY(slot), SLOT_SIZE, SLOT_SIZE)) return slot;
+        }
+        return -1;
+    }
     private boolean inside(float x, float y, float w, float h) {
-        return mouseX >= x && mouseY >= y && mouseX < x + w && mouseY < y + h;
+        return mouseY<clipBottom && mouseX >= x && mouseY >= y && mouseX < x + w && mouseY < y + h;
     }
 
-    private void addAction(float x, float y, float w, float h, Runnable run) { actions.add(new Action(x, y, w, h, run)); }
-    private float scale() { return Math.min((width - 10f) / WIDTH, (height - 10f) / HEIGHT); }
+    private void addAction(float x, float y, float w, float h, Runnable run) { if(y<clipBottom) actions.add(new Action(x, y, w, Math.min(h,clipBottom-y), run)); }
+    private float scale() { return Math.min(width * .64f / WIDTH, height * .70f / HEIGHT); }
     private float left() { return (width - WIDTH * scale()) / 2; }
     private float top() { return (height - HEIGHT * scale()) / 2; }
     private float localX(double x) { return ((float) x - left()) / scale(); }
     private float localY(double y) { return ((float) y - top()) / scale(); }
 
     private static boolean isArmor(CollectorItem item) {
-        return item != null && item.item().getDefaultStack().contains(DataComponentTypes.EQUIPPABLE)
-                && !item.name().startsWith("Сфера ") && !item.name().equals("Элитры");
+        return item != null && (item.item()==Items.NETHERITE_HELMET || item.item()==Items.NETHERITE_CHESTPLATE
+                || item.item()==Items.NETHERITE_LEGGINGS || item.item()==Items.NETHERITE_BOOTS);
     }
 
     private static String displayName(CollectorItem item) {
+        if (item.crusher()) return item.crusherName();
+        if (item.name().equals("Меч Крушителя")) return "Незеритовый меч";
+        if (item.name().equals("Булава Крушителя")) return "Булава";
         return switch (item.name()) {
             case "Зачарованное золотое яб" -> "Зачарованное золотое яблоко";
             case "Зелье Палладина" -> "Зелье Паладина";
@@ -676,9 +984,6 @@ public final class CollectorScreen extends Screen {
 
     @Override public void close() { client.setScreen(parent); }
     @Override public boolean shouldPause() { return false; }
-    @Override public void removed() {
-        if (filtersDirty && owner.save()) filtersDirty = false;
-    }
-
+    private record Layout(CollectorItem[] slots, boolean overflow) {}
     private record Action(float x, float y, float w, float h, Runnable run) {}
 }

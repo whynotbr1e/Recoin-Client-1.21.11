@@ -53,7 +53,7 @@ public class StaffList extends AbstractDraggable {
     private static final int ROLE_CACHE_LIMIT = 8192;
 
     public StaffList() {
-        super("Staff", 130, 40, 84, 46, true);
+        super("Staff", 130, 78, 84, 46, true);
     }
 
     @Override
@@ -183,7 +183,7 @@ public class StaffList extends AbstractDraggable {
         player.setDisplayName(displayName);
         Animation animation = existing == null ? null : list.remove(existing);
         if (existing != null) staffById.remove(existing.getProfile().id());
-        list.put(player, animation == null ? NursultanHud.rowAnimation() : animation);
+        list.put(player, animation == null ? DimasikHud.rowAnimation() : animation);
         staffById.put(profile.id(), player);
         staffByName.put(name, player);
         if (existing == null && Hud.getInstance().notificationSettings.isSelected("Staff Join")) {
@@ -196,7 +196,7 @@ public class StaffList extends AbstractDraggable {
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
         rows.clear();
         if (list.isEmpty()) {
-            if (!NursultanHud.active()) rows.addAll(PREVIEW);
+            rows.addAll(PREVIEW);
         } else {
             for (Map.Entry<PlayerListEntry, Animation> staff : list.entrySet()) {
                 PlayerListEntry player = staff.getKey();
@@ -205,84 +205,34 @@ public class StaffList extends AbstractDraggable {
                         HudStyle.clamp01(staff.getValue().getOutput().floatValue())));
             }
         }
-        if (NursultanHud.active()) drawCompactRows(context, matrix);
-        else drawList(context, matrix);
+        drawRows(context, matrix);
     }
 
-    private final NursultanHud.Rows compactLayout = new NursultanHud.Rows();
+    private final DimasikHud.Rows layout = new DimasikHud.Rows();
 
-    private void drawCompactRows(DrawContext context, MatrixStack matrix) {
-        FontRenderer font = HudKit.font(8);
-        float width = 36.0F;
+    private void drawRows(DrawContext context, MatrixStack matrix) {
+        FontRenderer font = HudKit.font(13);
+        float width = 63.0F;
         for (Row row : rows) {
-            width = Math.max(width, NursultanHud.rowWidth(font, row.name, stateLabel(row.status), true));
+            width = Math.max(width, DimasikHud.rowWidth(font, row.name, stateLabel(row.status), true));
         }
         setWidth((int) Math.ceil(width));
-        compactLayout.update(rows.size(), index -> rows.get(index).alpha);
-        setHeight((int) Math.ceil(compactLayout.height()));
+        layout.update(rows.size(), index -> rows.get(index).alpha);
+        setHeight((int) Math.ceil(layout.height()));
         float x = getX();
         float y = getY();
-        NursultanHud.rowsHeader(context, matrix, x, y, getWidth(), HudKit.USERS, "Staff online",
-                rows.size(), compactLayout::alpha);
+        DimasikHud.header(matrix, x, y, getWidth(), getHeight(), "O", "StaffList");
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
-            float alpha = compactLayout.alpha(i);
-            float top = y + compactLayout.top(i) - (1.0F - alpha) * NursultanHud.ROW_HEIGHT * 0.5F;
+            float alpha = layout.alpha(i);
+            float top = y + layout.top(i) - (1.0F - alpha) * DimasikHud.ROW_HEIGHT * 0.5F;
             HudStyle.withAlpha(alpha, () -> {
-                NursultanHud.row(matrix, font, x, top, getWidth(), row.name, stateLabel(row.status), true);
-                HudKit.head(context, row.skin, x + getWidth() - 6.0F,
-                        top + (NursultanHud.ROW_HEIGHT - NursultanHud.ROW_ICON) * 0.5F,
-                        NursultanHud.ROW_ICON, 1.0F, 0xFFFFFFFF);
+                DimasikHud.row(matrix, font, x, top, getWidth(), row.name, stateLabel(row.status), true);
+                HudKit.head(context, row.skin, x + 5.0F,
+                        top + (DimasikHud.ROW_HEIGHT - DimasikHud.ROW_ICON) * 0.5F,
+                        DimasikHud.ROW_ICON, 1.0F, 0xFFFFFFFF);
             });
         }
-    }
-
-    private void drawList(DrawContext context, MatrixStack matrix) {
-        FontRenderer font = HudKit.font(11);
-        FontRenderer stateFont = HudKit.font(10);
-        float width = MIN_WIDTH;
-        float count = 0.0F;
-        for (Row row : rows) {
-            width = Math.max(width, 6.0F + 5.0F + 3.5F + HudKit.width(font, row.name) + 3.5F
-                    + chipWidth(stateFont, stateLabel(row.status)) + 6.0F);
-            count += row.alpha;
-        }
-        setWidth((int) Math.ceil(width));
-        float height = 22.5F + Math.max(1.0F, count) * ROW_STEP;
-        setHeight((int) Math.ceil(height));
-
-        float x = getX();
-        float y = getY();
-        float left = x + 6.0F;
-        float right = x + getWidth() - 6.0F;
-        HudKit.panel(matrix, x, y, getWidth(), getHeight(), 0);
-        HudStyle.text(matrix, HudKit.font(12), "Staff", left, y + 3.5F, 8.5F, HudKit.TEXT);
-        HudKit.iconRight(context, HudKit.USERS, right, y + 3.5F + 8.5F * 0.5F, HudKit.HEADER_ICON, HudKit.accent());
-        FontRenderer section = HudKit.font(7);
-        HudStyle.text(matrix, section, "ONLINE", left, y + 14.5F, 4.0F, HudKit.MUTED);
-        String online = String.valueOf(list.size());
-        HudStyle.text(matrix, section, online, right - HudKit.width(section, online), y + 14.5F, 4.0F, HudKit.MUTED);
-
-        float top = y + 21.0F;
-        for (Row row : rows) {
-            float rowTop = top;
-            HudStyle.withAlpha(row.alpha, () -> {
-                HudKit.head(context, row.skin, left, rowTop + 2.0F, 5.0F, 2.5F, 0xFFFFFFFF);
-                String state = stateLabel(row.status);
-                float chip = chipWidth(stateFont, state);
-                float nameX = left + 8.5F;
-                HudStyle.text(matrix, font, HudKit.fit(font, row.name, right - chip - 3.5F - nameX), nameX, rowTop,
-                        9.0F, HudKit.TEXT);
-                HudKit.chip(matrix, right - chip, rowTop + 0.5F, chip, 8.0F, 2.5F, HudKit.CHIP, HudKit.CHIP_OUTLINE, 0.35F);
-                HudStyle.text(matrix, stateFont, state, right - chip * 0.5F - HudKit.width(stateFont, state) * 0.5F,
-                        rowTop + 0.5F, 8.0F, stateColor(row.status, HudKit.SUCCESS));
-            });
-            top += row.alpha * ROW_STEP;
-        }
-    }
-
-    private static float chipWidth(FontRenderer font, String state) {
-        return Math.max(21.5F, HudKit.width(font, state) + 6.0F);
     }
 
     private static String stateLabel(int status) {

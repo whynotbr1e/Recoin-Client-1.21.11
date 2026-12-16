@@ -13,6 +13,7 @@ import net.minecraft.component.type.BundleContentsComponent;
 import net.minecraft.item.BundleItem;
 import net.minecraft.network.packet.c2s.play.BundleItemSelectedC2SPacket;
 import ru.recoin.common.QuickImports;
+import ru.recoin.common.util.logger.LoggerUtil;
 import ru.recoin.implement.features.modules.movement.ScreenWalk;
 import ru.recoin.common.util.world.ServerUtil;
 
@@ -151,7 +152,7 @@ public class ScreenWalkInventorySync implements QuickImports {
     }
 
     private void deltaRun(Runnable action, Runnable completion) {
-        if (action == null) return;
+        if (action == null || mc.player == null) return;
         if (PlayerInventoryComponent.isInventoryActionRunning()) {
             deltaRaw(() -> {
                 action.run();
@@ -166,23 +167,23 @@ public class ScreenWalkInventorySync implements QuickImports {
         }
         ClientPlayerEntity player = mc.player;
         ScreenWalk screenWalk = ScreenWalk.getInstance();
-        if (screenWalk != null) screenWalk.setExternalInventorySwapBlocked(true);
-        PlayerInventoryComponent.disableMoveKeys();
-        if (mc.player.isSprinting()) mc.player.setSprinting(false);
+        freezeForClick(screenWalk);
         PlayerInventoryComponent.lockInventoryActions(4);
         PlayerInventoryComponent.script.cleanup()
                 .addTickStep(0, () -> {
-                    if (mc.player == player) {
-                        deltaRaw(() -> {
-                            action.run();
-                            deltaClose();
-                        });
+                    try {
+                        if (mc.player == player) {
+                            deltaRaw(() -> {
+                                action.run();
+                                deltaClose();
+                            });
+                        }
+                    } finally {
+                        PlayerInventoryComponent.releaseMoveKeys();
+                        if (completion != null) completion.run();
                     }
-                    if (screenWalk != null) screenWalk.setExternalInventorySwapBlocked(false);
-                    restoreMoveKeys();
                     PlayerInventoryUtil.updateSlots();
                     finishInventoryAction();
-                    if (completion != null) completion.run();
                 }, settled());
     }
 
@@ -279,7 +280,7 @@ public class ScreenWalkInventorySync implements QuickImports {
                     });
                     clickedAt[0] = mc.player.age;
                     cursorBusy[0] = !mc.player.playerScreenHandler.getCursorStack().isEmpty();
-                    if (!cursorBusy[0]) unfreeze(screenWalk);
+                    if (!cursorBusy[0]) PlayerInventoryComponent.releaseMoveKeys();
                 }, settled())
                 .addTickStep(0, () -> {
                     if (extracted[0]) useBundleTarget(resolution, useAction);
@@ -296,7 +297,7 @@ public class ScreenWalkInventorySync implements QuickImports {
                         }
                         closeAfterClick();
                     });
-                    unfreeze(screenWalk);
+                    PlayerInventoryComponent.releaseMoveKeys();
                     PlayerInventoryUtil.updateSlots();
                     finishInventoryAction();
                 }, settled());
@@ -349,9 +350,9 @@ public class ScreenWalkInventorySync implements QuickImports {
                     cursorBusy[0] = !handler.getCursorStack().isEmpty();
                     if (!cursorBusy[0]) {
                         rawClicks(ScreenWalkInventorySync::closeAfterClick);
-                        unfreeze(screenWalk);
+                        PlayerInventoryComponent.releaseMoveKeys();
                     }
-                    if (extracted[0]) useAction.run();
+                    if (extracted[0]) runUseAction(useAction);
                     else PlayerInventoryUtil.notifyUseFail(r.targetStack(), null, "не удалось достать из мешка");
                     usedAt[0] = mc.player.age;
                 }, ack)
@@ -370,7 +371,7 @@ public class ScreenWalkInventorySync implements QuickImports {
                 }, ack)
                 .addTickStep(0, () -> {
                     rawClicks(ScreenWalkInventorySync::closeAfterClick);
-                    unfreeze(screenWalk);
+                    PlayerInventoryComponent.releaseMoveKeys();
                     finishInventoryAction();
                 }, ack);
     }
@@ -401,7 +402,15 @@ public class ScreenWalkInventorySync implements QuickImports {
             PlayerInventoryUtil.notifyUseFail(resolution.targetStack(), null, "не удалось достать из мешка");
             return;
         }
-        useAction.run();
+        runUseAction(useAction);
+    }
+
+    private static void runUseAction(Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException | LinkageError failure) {
+            LoggerUtil.error("Inventory item use failed", failure);
+        }
     }
 
     private void runBundleAction(ScreenWalk screenWalk, boolean syncing, Runnable action) {
@@ -430,7 +439,7 @@ public class ScreenWalkInventorySync implements QuickImports {
                         closeAfterClick();
                     });
                     swappedAt[0] = mc.player.age;
-                    unfreeze(screenWalk);
+                    PlayerInventoryComponent.releaseMoveKeys();
                 }, () -> swapSettled.getAsBoolean() && InventoryClickAck.settled())
                 .addTickStep(0, () -> operation.use(useAction),
                         () -> mc.player == null || mc.player.age >= swappedAt[0] + 3)
@@ -441,7 +450,7 @@ public class ScreenWalkInventorySync implements QuickImports {
                 .addTickStep(0, () -> {}, () -> mc.player == null
                         || restoreSettled.getAsBoolean() && InventoryClickAck.settled() && rawRestore(operation))
                 .addTickStep(0, () -> {
-                    unfreeze(screenWalk);
+                    PlayerInventoryComponent.releaseMoveKeys();
                     PlayerInventoryUtil.updateSlots();
                     finishInventoryAction();
                 });
@@ -462,11 +471,6 @@ public class ScreenWalkInventorySync implements QuickImports {
         if (screenWalk != null) screenWalk.setExternalInventorySwapBlocked(true);
         PlayerInventoryComponent.disableMoveKeys();
         if (mc.player != null && mc.player.isSprinting()) mc.player.setSprinting(false);
-    }
-
-    private void unfreeze(ScreenWalk screenWalk) {
-        if (screenWalk != null) screenWalk.setExternalInventorySwapBlocked(false);
-        restoreMoveKeys();
     }
 
     private void rawClicks(Runnable action) {
@@ -533,9 +537,12 @@ public class ScreenWalkInventorySync implements QuickImports {
                     }
                 })
                 .addTickStep(2, () -> {
-                    restoreExternalSwap(screenWalk, operation);
-                    rawClicks(ScreenWalkInventorySync::closeAfterClick);
-                    restoreMoveKeysIfIdle(screenWalk);
+                    try {
+                        restoreExternalSwap(screenWalk, operation);
+                        rawClicks(ScreenWalkInventorySync::closeAfterClick);
+                    } finally {
+                        releaseSwap();
+                    }
                 }, () -> operation.canRestore() && InventoryClickAck.settled());
     }
 
@@ -569,10 +576,9 @@ public class ScreenWalkInventorySync implements QuickImports {
                 })
                 .addTickStep(1, () -> {
                     try {
-                        screenWalk.runExternalInventorySwap(action);
-                        screenWalk.finishExternalInventorySwap();
+                        runExternalSwap(screenWalk, action);
                     } finally {
-                        restoreMoveKeysIfIdle(screenWalk);
+                        releaseSwap();
                     }
                     if (completion != null) completion.run();
                 });
@@ -583,20 +589,14 @@ public class ScreenWalkInventorySync implements QuickImports {
         PlayerInventoryComponent.disableMoveKeys();
     }
 
-    private void restoreMoveKeysIfIdle(ScreenWalk screenWalk) {
-        screenWalk.setExternalInventorySwapBlocked(false);
-        restoreMoveKeys();
+    private void releaseSwap() {
+        PlayerInventoryComponent.releaseMoveKeys();
         finishInventoryAction();
     }
 
     private void finishInventoryAction() {
         PlayerInventoryComponent.unlockInventoryActions();
         runNextPendingAction();
-    }
-
-    private void restoreMoveKeys() {
-        PlayerInventoryComponent.canMove = true;
-        PlayerInventoryComponent.updateMoveKeys();
     }
 
     public void runNextPendingAction() {
@@ -688,7 +688,7 @@ public class ScreenWalkInventorySync implements QuickImports {
             }
             selectHotbarSlot(heldSlot);
             selected = true;
-            action.run();
+            runUseAction(action);
         }
 
         private void fail(String reason) {

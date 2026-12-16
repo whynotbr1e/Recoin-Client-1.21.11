@@ -40,8 +40,8 @@ public final class SystemAtmosphereFrame {
     }
 
     private static float[][] loadPalettes() {
-        try (var stream = SystemAtmosphereFrame.class.getResourceAsStream("/assets/recoin/atmosphere/systemdlc/palettes.bin")) {
-            if (stream == null) throw new IllegalStateException("Missing SystemDLC atmosphere palettes");
+        try (var stream = SystemAtmosphereFrame.class.getResourceAsStream("/assets/recoin/atmosphere/world/palettes.bin")) {
+            if (stream == null) throw new IllegalStateException("Missing world atmosphere palettes");
             ByteBuffer data = ByteBuffer.wrap(stream.readAllBytes()).order(ByteOrder.LITTLE_ENDIAN);
             float[][] palettes = new float[8][44];
             for (int row = 0; row < 7; row++) {
@@ -54,7 +54,7 @@ public final class SystemAtmosphereFrame {
             }
             return palettes;
         } catch (Exception exception) {
-            throw new IllegalStateException("Unable to read SystemDLC atmosphere palettes", exception);
+            throw new IllegalStateException("Unable to read world atmosphere palettes", exception);
         }
     }
 

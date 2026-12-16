@@ -628,7 +628,7 @@ public final class HudEditorOverlay implements QuickImports {
             result.add(mode(ru ? "Задержка 1 с" : "Delay 1.0 s", hud.mediaPlayerLyricsDelay, "1000"));
             result.add(mode(ru ? "Задержка 1.5 с" : "Delay 1.5 s", hud.mediaPlayerLyricsDelay, "1500"));
         } else if (draggable instanceof ServerHelperBinds) {
-            var style = hud.hudStyleSetting.isSelected("Nursultan HUD") ? hud.nursultanBindsStyle : hud.serverHelperBindsStyle;
+            var style = hud.serverHelperBindsStyle;
             result.add(mode(ru ? "Общей панелью" : "Combined Panel", style, "Combined"));
             result.add(mode(ru ? "Раздельно" : "Separate Chips", style, "Separate"));
         } else if (draggable instanceof Potions) {
@@ -646,28 +646,15 @@ public final class HudEditorOverlay implements QuickImports {
             result.add(bool(ru ? "По центру сверху" : "Top Center", hud.watermarkCentered));
             result.add(bool(ru ? "Надпись Recoin" : "Recoin Text", hud.watermarkRecoinText));
             result.add(bool(ru ? "Шапка Санты" : "Santa Hat", hud.watermarkSantaHat));
-            if (hud.hudStyleSetting.isSelected("Nursultan HUD")) {
-                result.add(part(ru ? "Логотип" : "Logo", hud.nursultanWatermarkParts, "Logo"));
-                result.add(part(ru ? "Надпись Release" : "Release Label", hud.nursultanWatermarkParts, "Release"));
-                result.add(part(ru ? "Имя" : "Name", hud.nursultanWatermarkParts, "Name"));
-                result.add(part(ru ? "Сервер" : "Server", hud.nursultanWatermarkParts, "Server"));
-                result.add(part("FPS", hud.watermarkMetrics, "FPS"));
-                result.add(part(ru ? "Пинг" : "Ping", hud.watermarkMetrics, "PING"));
-                result.add(part(ru ? "Время" : "Time", hud.watermarkMetrics, "TIME"));
-                result.add(part("TPS", hud.watermarkMetrics, "TPS"));
-                result.add(part("BPS", hud.watermarkMetrics, "BPS"));
-                result.add(part(ru ? "Координаты" : "Coordinates", hud.watermarkMetrics, "COORDS"));
-            } else {
-                for (String metric : hud.watermarkMetrics.getList()) {
-                    String label = switch (metric) {
-                        case "PING" -> ru ? "Пинг" : "Ping";
-                        case "TIME" -> ru ? "Время" : "Time";
-                        case "COORDS" -> ru ? "Координаты" : "Coordinates";
-                        default -> metric;
-                    };
-                    result.add(part(label, hud.watermarkMetrics, metric));
-                }
-            }
+            result.add(part(ru ? "Логотип" : "Logo", hud.compactWatermarkParts, "Logo"));
+            result.add(part(ru ? "Имя" : "Name", hud.compactWatermarkParts, "Name"));
+            result.add(part(ru ? "Сервер" : "Server", hud.compactWatermarkParts, "Server"));
+            result.add(part("FPS", hud.watermarkMetrics, "FPS"));
+            result.add(part(ru ? "Пинг" : "Ping", hud.watermarkMetrics, "PING"));
+            result.add(part(ru ? "Время" : "Time", hud.watermarkMetrics, "TIME"));
+            result.add(part("TPS", hud.watermarkMetrics, "TPS"));
+            result.add(part("BPS", hud.watermarkMetrics, "BPS"));
+            result.add(part(ru ? "Координаты" : "Coordinates", hud.watermarkMetrics, "COORDS"));
         }
         return result;
     }

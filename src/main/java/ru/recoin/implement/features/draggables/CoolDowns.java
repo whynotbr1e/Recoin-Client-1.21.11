@@ -27,7 +27,7 @@ import java.util.Locale;
 public class CoolDowns extends AbstractDraggable {
     private static final float MIN_WIDTH = 83.5F;
     private static final float ROW_STEP = 11.0F;
-    private final List<CoolDown> displayed = new ArrayList<>();
+    private final List<Label> labels = new ArrayList<>();
 
     public static CoolDowns getInstance() {
         return Instance.getDraggable(CoolDowns.class);
@@ -97,7 +97,7 @@ public class CoolDowns extends AbstractDraggable {
 
                 if (active) {
                     list.add(new CoolDown(group, stack.copy(), new StopWatch().setMs(-cooldownMillis),
-                            NursultanHud.rowAnimation(), cooldownMillis));
+                            DimasikHud.rowAnimation(), cooldownMillis));
                 }
             }
 
@@ -134,88 +134,67 @@ public class CoolDowns extends AbstractDraggable {
     @Override
     public void drawDraggable(DrawContext context) {
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
-        displayed.clear();
-        displayed.addAll(list.isEmpty() && !NursultanHud.active() ? preview() : list);
-        if (NursultanHud.active()) drawCompactRows(context, matrix);
-        else drawList(context, matrix);
+        drawRows(context, matrix, list.isEmpty() ? preview() : list);
     }
 
-    private final NursultanHud.Rows compactLayout = new NursultanHud.Rows();
+    private final DimasikHud.Rows layout = new DimasikHud.Rows();
 
-    private void drawCompactRows(DrawContext context, MatrixStack matrix) {
-        FontRenderer font = HudKit.font(8);
-        float width = 40.0F;
+    private void drawRows(DrawContext context, MatrixStack matrix, List<CoolDown> displayed) {
+        FontRenderer font = HudKit.font(13);
+        float width = 63.0F;
         boolean russian = ru.recoin.implement.features.modules.render.Hud.getInstance().isRussianLanguage();
-        for (CoolDown coolDown : displayed) {
-            width = Math.max(width, NursultanHud.rowWidth(font, name(font, coolDown), compactTime(coolDown, russian), true));
+        while (labels.size() < displayed.size()) labels.add(new Label());
+        for (int i = 0; i < displayed.size(); i++) {
+            Label label = labels.get(i);
+            label.update(font, displayed.get(i), russian);
+            width = Math.max(width, DimasikHud.rowWidth(font, label.name, label.time, true));
         }
         setWidth((int) Math.ceil(width));
-        compactLayout.update(displayed.size(), index -> displayed.get(index).anim.getOutput().floatValue());
-        setHeight((int) Math.ceil(compactLayout.height()));
+        layout.update(displayed.size(), index -> displayed.get(index).anim.getOutputValue());
+        setHeight((int) Math.ceil(layout.height()));
         float x = getX();
         float y = getY();
-        NursultanHud.rowsHeader(context, matrix, x, y, getWidth(), HudKit.CLOCK, "Cooldowns",
-                displayed.size(), compactLayout::alpha);
+        DimasikHud.header(matrix, x, y, getWidth(), getHeight(), "O", "Cooldowns");
         for (int i = 0; i < displayed.size(); i++) {
             CoolDown coolDown = displayed.get(i);
-            float alpha = compactLayout.alpha(i);
-            float top = y + compactLayout.top(i) - (1.0F - alpha) * NursultanHud.ROW_HEIGHT * 0.5F;
+            Label label = labels.get(i);
+            float alpha = layout.alpha(i);
+            float top = y + layout.top(i) - (1.0F - alpha) * DimasikHud.ROW_HEIGHT * 0.5F;
             HudStyle.withAlpha(alpha, () -> {
-                NursultanHud.row(matrix, font, x, top, getWidth(), name(font, coolDown), compactTime(coolDown, russian), true);
-                HudKit.item(context, coolDown.stack, x + getWidth() - 6.0F,
-                        top + (NursultanHud.ROW_HEIGHT - NursultanHud.ROW_ICON) * 0.5F, NursultanHud.ROW_ICON);
+                DimasikHud.row(matrix, font, x, top, getWidth(), label.name, label.time, true);
+                HudKit.item(context, coolDown.stack, x + 5.0F,
+                        top + (DimasikHud.ROW_HEIGHT - DimasikHud.ROW_ICON) * 0.5F, DimasikHud.ROW_ICON);
             });
         }
     }
 
-    private static String compactTime(CoolDown coolDown, boolean russian) {
-        long seconds = (remainingMillis(coolDown) + 999L) / 1000L;
+    private static final class Label {
+        CoolDown source;
+        net.minecraft.util.Language language;
+        long seconds = -1;
+        boolean russian;
+        String name, time;
+
+        void update(FontRenderer font, CoolDown entry, boolean ru) {
+            var currentLanguage = net.minecraft.util.Language.getInstance();
+            if (source != entry || currentLanguage != language) {
+                source = entry;
+                language = currentLanguage;
+                name = name(font, entry);
+            }
+            long left = (remainingMillis(entry) + 999L) / 1000L;
+            if (left != seconds || ru != russian) {
+                seconds = left;
+                russian = ru;
+                time = compactTime(left, ru);
+            }
+        }
+    }
+
+    private static String compactTime(long seconds, boolean russian) {
         String suffix = russian ? "с" : "s";
         if (seconds < 60L) return seconds + suffix;
         return seconds / 60L + (russian ? "м " : "m ") + seconds % 60L + suffix;
-    }
-
-    private void drawList(DrawContext context, MatrixStack matrix) {
-        FontRenderer font = HudKit.font(11);
-        FontRenderer valueFont = HudKit.font(10);
-        float width = MIN_WIDTH;
-        float count = 0.0F;
-        for (CoolDown coolDown : displayed) {
-            width = Math.max(width, 14.5F + HudKit.width(font, name(font, coolDown)) + 2.5F
-                    + chipWidth(valueFont, remaining(coolDown)) + 6.0F);
-            count += HudStyle.clamp01(coolDown.anim.getOutput().floatValue());
-        }
-        setWidth((int) Math.ceil(width));
-        setHeight((int) Math.ceil(16.0F + Math.max(1.0F, count) * ROW_STEP));
-
-        float x = getX();
-        float y = getY();
-        float right = x + getWidth() - 6.0F;
-        HudKit.panel(matrix, x, y, getWidth(), getHeight(), 0);
-        HudStyle.text(matrix, HudKit.font(12), "Cooldowns", x + 6.0F, y + 4.0F, 8.0F, HudKit.TEXT);
-        HudKit.iconRight(context, HudKit.CLOCK, right, y + 4.0F + 8.0F * 0.5F, HudKit.HEADER_ICON, HudKit.accent());
-
-        float top = y + 14.0F;
-        for (CoolDown coolDown : displayed) {
-            float alpha = HudStyle.clamp01(coolDown.anim.getOutput().floatValue());
-            float rowTop = top;
-            String value = remaining(coolDown);
-            float warning = warning(coolDown);
-            HudStyle.withAlpha(alpha, () -> {
-                HudKit.item(context, coolDown.stack, x + 6.0F, rowTop + 1.5F, 6.0F);
-                float chip = chipWidth(valueFont, value);
-                float nameWidth = right - chip - 2.5F - (x + 14.5F);
-                String name = name(font, coolDown);
-                if (HudKit.width(font, name) > nameWidth) {
-                    name = font.trimToWidth(name, (int) (nameWidth - HudKit.width(font, "…"))) + "…";
-                }
-                HudStyle.text(matrix, font, name, x + 14.5F, rowTop, 9.0F, HudKit.TEXT);
-                HudKit.chip(matrix, right - chip, rowTop, chip, 9.0F, 2.5F, HudKit.CHIP, HudKit.CHIP_OUTLINE, 0.35F);
-                HudStyle.text(matrix, valueFont, value, right - chip * 0.5F - HudKit.width(valueFont, value) * 0.5F,
-                        rowTop, 9.0F, ColorUtil.multAlpha(HudKit.accent(), warning));
-            });
-            top += alpha * ROW_STEP;
-        }
     }
 
     private static String name(FontRenderer font, CoolDown coolDown) {
@@ -226,23 +205,6 @@ public class CoolDowns extends AbstractDraggable {
 
     private static long remainingMillis(CoolDown coolDown) {
         return Math.max(0L, -coolDown.time.elapsedTime());
-    }
-
-    private static String remaining(CoolDown coolDown) {
-        long millis = remainingMillis(coolDown);
-        if (millis % 100L == 50L || millis >= 4_000_000L) {
-            return String.format(Locale.ROOT, "%.1fs", millis / 1000.0F);
-        }
-        long tenths = (millis + 50L) / 100L;
-        return (tenths / 10L) + "." + (tenths % 10L) + "s";
-    }
-
-    private static float warning(CoolDown coolDown) {
-        return remainingMillis(coolDown) <= 5000L ? MathUtil.blinking(1000, 8) : 1.0F;
-    }
-
-    private static float chipWidth(FontRenderer font, String value) {
-        return Math.max(18.0F, HudKit.width(font, value) + 6.0F);
     }
 
     private final List<CoolDown> preview = new ArrayList<>();

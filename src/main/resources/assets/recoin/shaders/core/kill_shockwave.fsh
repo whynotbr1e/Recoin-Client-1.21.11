@@ -1,6 +1,6 @@
 #version 330
 
-// Adapted from pulse-1.21.4. time = vertexColor.a, color = vertexColor.rgb.
+// Animation time = vertexColor.a, color = vertexColor.rgb.
 
 in vec4 vertexColor;
 in vec2 texCoord;

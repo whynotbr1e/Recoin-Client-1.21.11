@@ -142,7 +142,7 @@ public class Aura extends Module {
             .setValue(14.0F).range(1.0F, 20.0F).step(1.0F).visible(() -> pvpMode.isSelected("1.8"));
 
     SelectSetting aimMode = new SelectSetting("Rotation Type", "Allows you to select the rotation type")
-            .value("ReallyWorld", "Polar", "Snap", "Shard", "Smooth", "FunTime", SpookyTestSmoothMode.NAME,
+            .value("ReallyWorld", "Polar", "Snap", "Shard", "Smooth", "FunTime", SpookyTestSmoothMode.NAME, SpookyTimeTestSmoothMode.NAME,
                     "HVH", "Custom", "AI", "Legit / Funtime")
             .selected("ReallyWorld");
 
@@ -257,6 +257,7 @@ public class Aura extends Module {
         if (cachedSmoothMode instanceof ShardSmoothMode shard) shard.reset();
         funTimeCombat.reset();
         if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.reset();
+        if (cachedSmoothMode instanceof SpookyTimeTestSmoothMode spookyTest) spookyTest.onResetComplete();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
         target = null;
@@ -375,9 +376,7 @@ public class Aura extends Module {
                     targetPositionFreeze.release(true);
                     Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
                     Main.getInstance().getAttackPerpetrator().getAttackHandler().clearLegitSprintReset(this);
-                    if (aimMode.isSelected("Shard")) {
-                        rotateShardIdle();
-                    } else if (lostTarget) {
+                    if (lostTarget) {
                         if (!otvodka.isValue()) teleportCameraToLastHit();
                     }
                     return;
@@ -397,9 +396,7 @@ public class Aura extends Module {
                 } else {
                     Main.getInstance().getAttackPerpetrator().getAttackHandler().updateLegitSprintReset(null);
                     Main.getInstance().getAttackPerpetrator().getAttackHandler().clearPacketSprintReset();
-                    if (aimMode.isSelected("Shard")) {
-                        rotateShardIdle();
-                    } else if (previousTarget != null) {
+                    if (previousTarget != null) {
                         if (!otvodka.isValue()) teleportCameraToLastHit();
                     }
                 }
@@ -486,27 +483,16 @@ public class Aura extends Module {
                 && System.nanoTime() - rotationHoldStartedAt < durationMs * 1_000_000L;
     }
 
-    private void rotateShardIdle() {
-        ShardSmoothMode shard = (ShardSmoothMode) getSmoothMode();
-        RotationController.INSTANCE.rotateTo(shard.idle(target), getRotationConfig(),
-                TaskPriority.HIGH_IMPORTANCE_1, this);
-    }
-
     private void rotateToTarget(AttackPerpetrator.AttackPerpetratorConfigurable config) {
         AttackHandler attackHandler = Main.getInstance().getAttackPerpetrator().getAttackHandler();
         RotationController controller = RotationController.INSTANCE;
         if (cachedSmoothMode instanceof ShardSmoothMode shard) {
-            int ticksToHit = attackHandler.ticksUntilShardAttack(config, shard.leadTicks());
-            if (shard.beginTick(target, ticksToHit)) {
-                Angle snap = shard.snap(target, config.getBox(), config.getMaximumRange(), pointFinder,
-                        ignoreWalls(), partialOnly(), ticksToHit == 0);
-                if (snap != null) {
-                    controller.rotateTo(new Angle.VecRotation(snap, snap.toVector()), target, 1,
-                            getRotationConfig(), TaskPriority.HIGH_IMPORTANCE_1, this);
-                    return;
-                }
+            boolean attackLikely = attackHandler.ticksUntilShardAttack(config, 0) == 0;
+            Angle rotation = shard.tick(target, config.getBox().getCenter(), attackLikely);
+            if (rotation != null) {
+                controller.rotateTo(new Angle.VecRotation(rotation, rotation.toVector()), target, 1,
+                        getRotationConfig(), TaskPriority.HIGH_IMPORTANCE_1, this);
             }
-            rotateShardIdle();
             return;
         }
         if (MaceHelper.getInstance().getTargetDistanceBonus() > 0.0F
@@ -571,6 +557,10 @@ public class Aura extends Module {
         Pair<Vec3d, Box> computedPoint;
         if (smoothMode instanceof FunTimeSmoothMode funTime) {
             computedPoint = new Pair<>(funTime.aimPoint(target, targetBox, ignoreWalls()), targetBox);
+        } else if (smoothMode instanceof SpookyTimeTestSmoothMode spookyTest) {
+            targetBox = spookyTest.targetBox(target);
+            computedPoint = new Pair<>(spookyTest.aimPoint(targetBox,
+                    getAttackDistance() + extraAimDistance.getValue(), ignoreWalls()), targetBox);
         } else if (aimMode.isSelected("Snap")) {
             computedPoint = pointFinder.computeSnapHitVector(target, aimDistance, AngleUtil.cameraAngle(),
                     ignoreWalls(), partialOnly());
@@ -687,6 +677,7 @@ public class Aura extends Module {
             case "Shard" -> new ShardSmoothMode();
             case "Smooth" -> new SmoothMode();
             case SpookyTestSmoothMode.NAME -> new SpookyTestSmoothMode();
+            case SpookyTimeTestSmoothMode.NAME -> new SpookyTimeTestSmoothMode();
             case "HVH" -> new HvhSmoothMode();
             case "AI" -> new AiRotationSmoothMode();
             case "Custom" -> new CustomSmoothMode();

@@ -119,6 +119,10 @@ public final class SiteConnection {
     }
 
     private final Path clientDirectory;
+    // Developer sessions have returned 401 after an hour. Renew on the site worker
+    // before the next request, leaving launcher-managed sessions to the launcher.
+    private static final long RENEW_AFTER = Duration.ofMinutes(55).toNanos();
+    private long authenticatedAt;
     private volatile Session session;
     private volatile String lastTokenSource = "";
 
@@ -128,7 +132,11 @@ public final class SiteConnection {
     public void reset() { session = null; }
 
     public Session session() throws IOException, InterruptedException {
-        if (session != null) return session;
+        if (session != null) {
+            if (!"developerCode".equals(session.tokenSource)
+                    || System.nanoTime() - authenticatedAt < RENEW_AFTER) return session;
+            reset();
+        }
         SiteCredentials credentials = SiteCredentials.load(clientDirectory);
         SiteCredentials.ResolvedValue resolvedToken = credentials.tokenResolved();
         SiteCredentials.ResolvedValue resolvedAccess = credentials.accessTokenResolved();
@@ -166,7 +174,8 @@ public final class SiteConnection {
             accessToken = credentials.launcherSessionToken();
         }
         lastTokenSource = source;
-        System.out.println("[Recoin-Site] Auth source=" + source + " tokenLen=" + token.length() + " accessLen=" + accessToken.length());
+        System.out.println("[Recoin-Site] Auth source=" + source);
+        authenticatedAt = System.nanoTime();
         session = new Session(token, accessToken, credentials.shareServer(), source);
         return session;
     }

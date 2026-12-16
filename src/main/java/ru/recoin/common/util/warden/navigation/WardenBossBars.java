@@ -1,4 +1,4 @@
-package ru.recoin.common.util.warden.luxury;
+package ru.recoin.common.util.warden.navigation;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.hud.ClientBossBar;

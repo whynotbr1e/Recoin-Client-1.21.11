@@ -66,10 +66,10 @@ public class Notifications extends AbstractDraggable {
     private static final float CLASSIC_TEXT_INSET = 11.0F;
     private static final int CLASSIC_SUCCESS = 0xFF24C87A;
     private static final int CLASSIC_FAILURE = 0xFFFF555F;
-    private static final float CARD_HEIGHT = 11.5F;
+    private static final float CARD_HEIGHT = 16.5F;
     private static final float CARD_GAP = 3.0F;
     private static final float LINE_HEIGHT = 8.0F;
-    private static final float STATUS = 7.5F;
+    private static final float STATUS = 11.0F;
     private static final float ICON = 5.0F;
     private static final float SUBTITLE_GAP = 3.0F;
     private static final String PREVIEW_TEXT = "Это уведомление, для того чтобы настроить нажми ПКМ";
@@ -98,7 +98,7 @@ public class Notifications extends AbstractDraggable {
     private final PendingModuleSwitch disabledModuleSwitches = new PendingModuleSwitch(false);
 
     public Notifications() {
-        super("Notifications", 0, 50, 100, 22, true, 0.78F);
+        super("Notifications", 0, 148, 100, 22, true, 0.78F);
     }
 
     protected Notifications(String name, int x, int y, int width, int height, boolean canDrag) {
@@ -401,10 +401,6 @@ public class Notifications extends AbstractDraggable {
     @Override
     public void drawDraggable(DrawContext context) {
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
-        if (NursultanHud.active()) {
-            drawClassic(context, matrix);
-            return;
-        }
         FontRenderer titleFont = HudKit.font(11);
         FontRenderer subtitleFont = HudKit.font(9);
         float pivotHeight = getHeight();
@@ -431,11 +427,10 @@ public class Notifications extends AbstractDraggable {
             float startX = getX() + (getWidth() - width) / 2;
 
             HudStyle.withAlpha(anim, () -> MathUtil.setAlpha(anim, () -> {
-                HudKit.panel(matrix, startX, startY, width, height, 3.5F, 0, 0.0F);
+                HudKit.panel(matrix, startX, startY, width, height, 6.0F, 0, 0.0F);
                 float boxX = startX + 2.0F;
                 float boxY = startY + (CARD_HEIGHT - STATUS) * 0.5F;
                 int tone = statusColor(notification);
-                HudKit.rect(matrix, boxX, boxY, STATUS, STATUS, 2.0F, ColorUtil.multAlpha(tone, 0.08F));
                 float centerX = boxX + STATUS * 0.5F;
                 float centerY = boxY + STATUS * 0.5F;
                 if (notification.switchState != null) {
@@ -448,7 +443,7 @@ public class Notifications extends AbstractDraggable {
                 } else if (notification.stack != null) {
                     HudKit.item(context, notification.stack, centerX - 3.0F, centerY - 3.0F, 6.0F);
                 } else {
-                    HudKit.iconCenter(context, HudKit.BELL, centerX, centerY, ICON, tone);
+                    HudStyle.text(matrix, DimasikHud.icons(16), "H", centerX - 4, boxY, STATUS, tone);
                 }
 
                 float textX = boxX + STATUS + 3.5F;
@@ -466,71 +461,6 @@ public class Notifications extends AbstractDraggable {
             offsetY += (height + CARD_GAP) * anim;
         }
     }
-
-    private void drawClassic(DrawContext context, MatrixStack matrix) {
-        FontRenderer font = HudKit.font(8);
-        FontRenderer bold = Fonts.getSize(8, Fonts.Type.INTER_BOLD);
-        List<ClassicNotice> notices = new ArrayList<>(list.size());
-        float width = 32.0F;
-        float height = 0.0F;
-        float scale = getRenderedScale();
-        float anchor = scale > 0.0F ? (getHeight() - Math.round(CLASSIC_HEIGHT)) * (scale - 1.0F) / (2.0F * scale) : 0.0F;
-        for (Notification notification : list) {
-            float progress = HudStyle.clamp01(notification.anim.getOutput().floatValue());
-            if (progress <= 0.0F) continue;
-            boolean preview = notification.text.getString().equals(PREVIEW_TEXT);
-            Text title = preview ? Text.literal(CLASSIC_PREVIEW_TEXT) : title(notification);
-            List<MutableText> lines = titleLines(title);
-            float cardWidth = CLASSIC_TEXT_INSET + titleWidth(font, bold, lines) + 3.0F;
-            float cardHeight = CLASSIC_HEIGHT + (lines.size() - 1) * CLASSIC_LINE_HEIGHT;
-            notices.add(new ClassicNotice(notification, lines, cardWidth, cardHeight, progress, preview));
-            width = Math.max(width, cardWidth);
-            height += (cardHeight + CLASSIC_GAP + (preview ? 3.0F : 0.0F)) * progress;
-        }
-        setWidth((int) Math.ceil(width));
-        setHeight((int) Math.ceil(Math.max(CLASSIC_HEIGHT, height)));
-        setX((window.getScaledWidth() - getWidth()) / 2);
-
-        float top = getY() + anchor;
-        for (ClassicNotice notice : notices) {
-            float x = getX() + (getWidth() - notice.width()) * 0.5F;
-            float y = top - (1.0F - notice.progress()) * 3.0F;
-            HudStyle.withAlpha(notice.progress(), () -> {
-                NursultanHud.panel(matrix, x, y, notice.width(), notice.height(), 2.0F);
-                drawClassicIcon(context, matrix, notice, x + 5.5F, y + CLASSIC_HEIGHT * 0.5F);
-                drawTitle(matrix, font, bold, notice.lines(), x + CLASSIC_TEXT_INSET,
-                        HudStyle.textY(font, "", y, CLASSIC_HEIGHT), CLASSIC_LINE_HEIGHT);
-                if (notice.preview()) drawPreviewPointer(matrix, x + notice.width() * 0.5F, y + notice.height());
-            });
-            top += (notice.height() + CLASSIC_GAP + (notice.preview() ? 3.0F : 0.0F)) * notice.progress();
-        }
-    }
-
-    private void drawClassicIcon(DrawContext context, MatrixStack matrix, ClassicNotice notice, float x, float y) {
-        Notification notification = notice.notification();
-        if (notice.preview() || notification.switchState == SwitchState.ENABLED) {
-            HudKit.iconCenter(context, HudKit.CHECK_CIRCLE, x, y, 5.25F, CLASSIC_SUCCESS);
-        } else if (notification.switchState == SwitchState.DISABLED) {
-            HudKit.iconCenter(context, HudKit.MINUS_CIRCLE, x, y, 5.25F, CLASSIC_FAILURE);
-        } else if (notification.icon != null) {
-            HudStyle.icon(matrix, notification.icon, x - 2.5F, y - 2.5F, 5.0F, statusColor(notification));
-        } else if (notification.effect != null) {
-            HudKit.effect(context, notification.effect, x - 2.5F, y - 2.5F, 5.0F);
-        } else if (notification.stack != null) {
-            HudKit.item(context, notification.stack, x - 2.5F, y - 2.5F, 5.0F);
-        } else {
-            HudKit.iconCenter(context, HudKit.BELL, x, y, 5.25F, NursultanHud.ACCENT);
-        }
-    }
-
-    private static void drawPreviewPointer(MatrixStack matrix, float x, float y) {
-        HudKit.rect(matrix, x - 1.5F, y, 3.0F, 1.0F, 0.0F, NursultanHud.TEXT);
-        HudKit.rect(matrix, x - 1.0F, y + 1.0F, 2.0F, 1.0F, 0.0F, NursultanHud.TEXT);
-        HudKit.rect(matrix, x - 0.5F, y + 2.0F, 1.0F, 1.0F, 0.0F, NursultanHud.TEXT);
-    }
-
-    private record ClassicNotice(Notification notification, List<MutableText> lines, float width, float height,
-                                 float progress, boolean preview) {}
 
     private float cardWidth(FontRenderer titleFont, FontRenderer subtitleFont, Notification notification) {
         float text = titleWidth(titleFont, title(notification));

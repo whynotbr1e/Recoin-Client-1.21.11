@@ -88,10 +88,21 @@ public final class CollectorCatalog {
         AutoBuy.spookyAccessories().forEach(item -> catalog.add(new CollectorItem(item)));
         catalog.add(new CollectorItem(AutoBuy.spookyItem("Меч Крушителя")));
         catalog.add(new CollectorItem(AutoBuy.spookyItem("Булава Крушителя")));
+        catalog.add(item(Items.BUNDLE, "Мешок", 1).enabled(false));
         catalog.add(CollectorItem.bundle("Мешок опыта", 2, stack -> stack.isOf(Items.EXPERIENCE_BOTTLE)));
         CollectorItem paladin = catalog.stream().filter(item -> item.name().equals("Зелье Палладина"))
                 .findFirst().orElseThrow();
         catalog.add(CollectorItem.bundle("Мешок зелий Паладина", 1, stack -> paladin.matches(stack, List.of())));
+        for (var entry : catalog) {
+            if (entry.crusherName() == null) continue;
+            boolean branded = entry.name().equals(entry.crusherName());
+            if (branded) {
+                var base = catalog.stream().filter(other -> other.item() == entry.item() && other != entry)
+                        .findFirst().orElseThrow().withTarget(1);
+                entry.filters(base.filters().toArray(CollectorItem.Filter[]::new));
+            } else entry.filters(new CollectorItem.Filter("Крушителя", null, 0, 0, false, false));
+            for (var rule : entry.filters()) if (rule.brand()) rule.setEnabled(branded);
+        }
         return List.copyOf(catalog);
     }
 
@@ -100,8 +111,11 @@ public final class CollectorCatalog {
     }
 
     private static CollectorItem gear(Item item, String name, CollectorItem.Filter... allowed) {
+        var knockback = item == Items.NETHERITE_SWORD
+                ? new CollectorItem.Filter(null, Enchantments.KNOCKBACK, 0, 0, false, false)
+                : deniedEnchant(Enchantments.KNOCKBACK);
         return new CollectorItem(item, name, 1, true).filters(deniedEnchant(Enchantments.THORNS),
-                deniedEnchant(Enchantments.KNOCKBACK), deniedEnchant(Enchantments.BINDING_CURSE),
+                knockback, deniedEnchant(Enchantments.BINDING_CURSE),
                 deniedEnchant(Enchantments.VANISHING_CURSE)).filters(allowed);
     }
 
@@ -153,7 +167,7 @@ public final class CollectorCatalog {
         if (data.has("active")) item.enabled(data.get("active").getAsBoolean());
         if (data.has("count")) item.setTarget(data.get("count").getAsInt());
         for (CollectorItem.Filter filter : item.filters()) {
-            if (filter.excluded()) continue;
+            if (!item.configurable(filter)) continue;
             JsonObject group = data.getAsJsonObject(filter.enchantment() ? "enchantments" : "descriptions");
             if (group == null || !group.has(filter.id())) continue;
             JsonObject rule = group.getAsJsonObject(filter.id());
@@ -173,7 +187,7 @@ public final class CollectorCatalog {
             JsonObject enchantments = new JsonObject();
             JsonObject descriptions = new JsonObject();
             for (CollectorItem.Filter filter : item.filters()) {
-                if (filter.excluded()) continue;
+                if (!item.configurable(filter)) continue;
                 JsonObject rule = new JsonObject();
                 rule.addProperty("level", filter.level());
                 rule.addProperty("type", filter.enabled() ? "ON" : "OFF");

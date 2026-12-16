@@ -167,9 +167,8 @@ public final class MenuStyle {
         Vector3f position = transform.transformPosition(x, y, 0, new Vector3f());
         float scale = Math.abs(transform.m00());
         float r = radius * scale;
-        DropShadowPipeline.INSTANCE.draw(position.x, position.y, w * scale, h * scale,
-                new float[]{r, r, r, r}, 16 * scale, 1.5F * scale,
-                Render2DUtil.applyRenderAlpha(ColorUtil.multAlpha(0xB8000000, strength)));
+        DropShadowPipeline.INSTANCE.drawPanelShadow(position.x, position.y, w * scale, h * scale,
+                new float[]{r, r, r, r}, scale, strength);
     }
 
     public static void gradient(MatrixStack matrix, float x, float y, float w, float h, float radius, int top, int bottom) {

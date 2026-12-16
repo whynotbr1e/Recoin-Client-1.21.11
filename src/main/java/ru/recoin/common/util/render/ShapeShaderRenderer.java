@@ -424,7 +424,10 @@ public final class ShapeShaderRenderer {
         float cy = bounds.y() + bounds.height() / 2.0F;
         float outer = Math.min(bounds.width(), bounds.height()) / 2.0F;
 
-        float thickness = shape.getThickness();
+        // Arc bounds already include the HUD transform. Match the stroke and feather to GUI scale 2.
+        float strokeScale = Render2DUtil.isHudDecorationActive()
+                ? Math.min(1.0F, 2.0F / MinecraftClient.getInstance().getWindow().getScaleFactor()) : 1.0F;
+        float thickness = shape.getThickness() * strokeScale;
         float band = thickness <= 0.0F ? outer : Math.min(thickness, outer);
         float inner = Math.max(0.0F, outer - band);
 
@@ -437,7 +440,7 @@ public final class ShapeShaderRenderer {
         if (ColorUtil.alpha(colorStart) <= 0 && ColorUtil.alpha(colorEnd) <= 0) return true;
 
         ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new ArcGuiElement(
-                cx, cy, inner, outer, start, start + sweep, segments,
+                cx, cy, inner, outer, start, start + sweep, segments, 0.8F * strokeScale,
                 colorStart, colorEnd, bounds.screenRect(), currentScissor()));
         return true;
     }
@@ -975,18 +978,17 @@ public final class ShapeShaderRenderer {
     }
 
     private record ArcGuiElement(float cx, float cy, float innerRadius, float outerRadius,
-                                 float startDeg, float endDeg, int segments,
+                                 float startDeg, float endDeg, int segments, float aa,
                                  int colorStart, int colorEnd, ScreenRect bounds, ScreenRect scissor)
             implements SimpleGuiElementRenderState {
         @Override
         public void setupVertices(VertexConsumer vertexConsumer) {
-            final float aa = 0.8F;
+            float initial = (float) Math.toRadians(startDeg);
+            float sin0 = (float) Math.sin(initial), cos0 = (float) Math.cos(initial);
             for (int i = 0; i < segments; i++) {
                 float t0 = (float) i / segments;
                 float t1 = (float) (i + 1) / segments;
-                float a0 = (float) Math.toRadians(startDeg + (endDeg - startDeg) * t0);
                 float a1 = (float) Math.toRadians(startDeg + (endDeg - startDeg) * t1);
-                float sin0 = (float) Math.sin(a0), cos0 = (float) Math.cos(a0);
                 float sin1 = (float) Math.sin(a1), cos1 = (float) Math.cos(a1);
 
                 int c0 = lerpColor(colorStart, colorEnd, t0);
@@ -998,6 +1000,8 @@ public final class ShapeShaderRenderer {
                     float in = Math.max(0.0F, innerRadius - aa);
                     band(vertexConsumer, sin0, cos0, sin1, cos1, in, innerRadius, c0, c1, 0.0F, 1.0F);
                 }
+                sin0 = sin1;
+                cos0 = cos1;
             }
         }
 

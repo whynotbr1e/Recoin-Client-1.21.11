@@ -1,4 +1,4 @@
-package ru.recoin.common.util.warden.luxury;
+package ru.recoin.common.util.warden.navigation;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;

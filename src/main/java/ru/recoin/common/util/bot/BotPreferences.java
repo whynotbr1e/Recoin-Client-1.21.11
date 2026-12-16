@@ -132,7 +132,7 @@ public final class BotPreferences {
 
     public static void pauseReconnect(String name, boolean paused) {
         runtime(name).paused = paused;
-        if (paused) ru.recoin.common.util.warden.luxury.WardenSupport.WardenReconnect.cancel(name);
+        if (paused) ru.recoin.common.util.warden.navigation.WardenSupport.WardenReconnect.cancel(name);
     }
     public static void delayReconnect(String name, long duration) { runtime(name).reconnectAt = System.currentTimeMillis() + duration; }
 

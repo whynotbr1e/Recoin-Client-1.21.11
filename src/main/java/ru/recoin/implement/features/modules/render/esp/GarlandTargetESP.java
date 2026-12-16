@@ -101,9 +101,13 @@ public final class GarlandTargetESP implements QuickImports {
 
     private void wind(float tickDelta, long now) {
         LivingEntity target = attached;
-        double cx = MathHelper.lerp(tickDelta, target.lastRenderX, target.getX());
-        double cy = MathHelper.lerp(tickDelta, target.lastRenderY, target.getY());
-        double cz = MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ());
+        Vec3d center = new Vec3d(
+                    MathHelper.lerp(tickDelta, target.lastRenderX, target.getX()),
+                    MathHelper.lerp(tickDelta, target.lastRenderY, target.getY()),
+                    MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ()));
+        double cx = center.x;
+        double cy = center.y;
+        double cz = center.z;
         float height = target.getHeight();
         float baseRadius = target.getWidth() * 0.78F;
         double spin = now / 1000.0D * 0.55D;

@@ -21,6 +21,8 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
+import ru.recoin.common.util.color.ColorUtil;
+import ru.recoin.common.util.render.Render2DUtil;
 
 import java.nio.ByteBuffer;
 import java.util.OptionalDouble;
@@ -57,6 +59,42 @@ public final class DropShadowPipeline {
     private DropShadowPipeline() {
     }
 
+    // Fully covered pixels share the same product of layer transparencies.
+    private final float[] shadowLayers = new float[16];
+    private final float[] shadowOpacity = new float[16];
+
+    private float interiorOpacity(float layers) {
+        int slot = (int) layers & (shadowLayers.length - 1);
+        if (shadowLayers[slot] != layers) {
+            float remaining = 1;
+            for (int i = (int) layers; i > 0; i--) {
+                float falloff = 1 - i / layers;
+                remaining *= 1 - (int) (21 * falloff * falloff) / 255F;
+            }
+            shadowLayers[slot] = layers;
+            shadowOpacity[slot] = 1 - remaining;
+        }
+        return shadowOpacity[slot];
+    }
+
+    public void drawHudShadow(float x, float y, float width, float height, float[] radii, float scale, float opacity) {
+        // Dimasik uses two design pixels per HUD unit and a glow twice the corner radius.
+        float step = scale * 0.5F;
+        float reach = 2 * Math.max(Math.max(radii[0], radii[1]), Math.max(radii[2], radii[3]));
+        if (step <= 0 || reach < step || opacity <= 0) return;
+        int color = Render2DUtil.applyRenderAlpha(ColorUtil.multAlpha(0xFF0F131C, opacity));
+        float layers = reach / step;
+        // floor(21 * (1 - i/layers)^2) vanishes outside this radius.
+        int last = (int) Math.ceil(layers * (1.0 - 1.0 / Math.sqrt(21)));
+        draw(x, y, width, height, radii, reach, step, color, null, 3.0F, interiorOpacity(layers), last);
+    }
+
+    public void drawPanelShadow(float x, float y, float width, float height, float[] radii, float scale, float strength) {
+        if (strength <= 0.001F) return;
+        draw(x, y, width, height, radii, 16 * scale, 1.5F * scale,
+                Render2DUtil.applyRenderAlpha(ColorUtil.multAlpha(0xB8000000, strength)));
+    }
+
     public void draw(float x, float y, float width, float height, float[] radii,
                      float blurStrength, float spread, int color) {
         draw(x, y, width, height, radii, blurStrength, spread, color, null);
@@ -88,7 +126,7 @@ public final class DropShadowPipeline {
 
         float blur = Math.max(blurStrength, 0.0F);
         float safeSpread = Math.max(spread, 0.0F);
-        float padding = safeSpread + blur * 3.0F;
+        float padding = mode == 3.0F ? alphaRight * safeSpread : safeSpread + blur * 3.0F;
         ensureInitialized();
 
         data.clear();

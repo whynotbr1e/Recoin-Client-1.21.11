@@ -759,7 +759,8 @@ public class AttackHandler implements QuickImports {
             return false;
         }
         BackTrack backTrack = BackTrack.getInstance();
-        boolean syncBackTrack = auraOwner(config) != null && backTrack != null && backTrack.isSync();
+        Aura owner = auraOwner(config);
+        boolean syncBackTrack = owner != null && backTrack != null && backTrack.isSync();
         if (syncBackTrack) {
             Box ghost = backTrack.box(config.getTarget());
             if (ghost == null || !ghost.equals(config.getBox())) return false;

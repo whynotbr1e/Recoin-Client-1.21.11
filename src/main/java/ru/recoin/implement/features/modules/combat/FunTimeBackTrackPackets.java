@@ -15,6 +15,7 @@ import ru.recoin.common.QuickImports;
 import ru.recoin.mixins.EntityS2CPacketAccessor;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.function.Predicate;
 
 final class FunTimeBackTrackPackets implements QuickImports {
@@ -26,6 +27,12 @@ final class FunTimeBackTrackPackets implements QuickImports {
     private boolean holding;
     private boolean longHold;
     private boolean flushKnockback;
+    private boolean smooth;
+    private boolean hasTimeline;
+    private long playbackTime;
+    private long lastPlaybackUpdate;
+    private long playbackStart;
+    private Predicate<Vec3d> smoothRange;
     private long cooldownNanos;
     private long recoilNanos;
     private long resumeAt;
@@ -36,6 +43,7 @@ final class FunTimeBackTrackPackets implements QuickImports {
 
     synchronized void update(LivingEntity next, boolean enabled, boolean extended, long delay, long maxHold,
                              long cooldown, long recoil, boolean knockback, Predicate<Vec3d> allowed) {
+        if (smooth) reset();
         if (handler != mc.getNetworkHandler() || next != target || !enabled) {
             flush();
             handler = mc.getNetworkHandler();
@@ -66,13 +74,69 @@ final class FunTimeBackTrackPackets implements QuickImports {
         }
     }
 
+    synchronized void updateSmooth(LivingEntity next, boolean enabled, long delay, Predicate<Vec3d> allowed) {
+        if (!smooth) reset();
+        if (handler != mc.getNetworkHandler() || next != target || !enabled) {
+            reset();
+            handler = mc.getNetworkHandler();
+            target = enabled ? next : null;
+        }
+        smooth = true;
+        longHold = false;
+        smoothRange = allowed;
+        flushKnockback = true;
+        playerId = mc.player == null ? -1 : mc.player.getId();
+        if (target == null || handler == null) return;
+        if (serverState == null) {
+            tracker = new TrackedPosition();
+            tracker.setPos(target.getTrackedPosition().getPos());
+            serverState = new EntityPosition(tracker.getPos(), target.getVelocity(), target.getYaw(), target.getPitch());
+        }
+        long now = System.nanoTime();
+        if (now < resumeAt || !allowed.test(serverState.position())) {
+            flush();
+            hasTimeline = false;
+            return;
+        }
+        holding = true;
+        if (!hasTimeline) {
+            playbackTime = lastPlaybackUpdate = playbackStart = now;
+            hasTimeline = true;
+        }
+        long elapsed = Math.max(0, now - lastPlaybackUpdate);
+        // Ease into the delay and converge gradually, including when the setting changes.
+        long currentDelay = lastPlaybackUpdate - playbackTime;
+        long error = delay - currentDelay;
+        double ramp = Math.min(1.0, (now - playbackStart) / 150_000_000.0);
+        double gain = -Math.expm1(-elapsed / 110_000_000.0);
+        long limit = Math.round(elapsed * 0.45 * ramp);
+        long adjustment = Math.clamp(Math.round(error * gain), -limit, limit);
+        playbackTime = now - currentDelay - adjustment;
+        lastPlaybackUpdate = now;
+        drain(playbackTime);
+    }
+
     synchronized boolean intercept(Packet<?> packet, PacketListener listener) {
         if (listener != handler || handler == null || handler != mc.getNetworkHandler() || target == null) return false;
+        if (smooth && packet instanceof BundleS2CPacket bundle) {
+            var passed = new ArrayList<Packet<? super ClientPlayPacketListener>>();
+            boolean delayed = false;
+            for (var nested : bundle.getPackets()) {
+                if (intercept(nested, listener)) delayed = true;
+                else passed.add(nested);
+            }
+            if (delayed && !passed.isEmpty()) mc.getPacketApplyBatcher().add(handler, new BundleS2CPacket(passed));
+            return delayed;
+        }
         Action action = classify(packet);
         if (action == Action.PASS) return false;
         boolean queued = !queue.isEmpty();
         if (action == Action.FLUSH || action == Action.RECOIL) {
             if (action == Action.RECOIL) recoilAt = System.nanoTime();
+            if (smooth) {
+                hasTimeline = false;
+                resumeAt = System.nanoTime() + 150_000_000L;
+            }
             if (queued) {
                 queue.addLast(new Received(packet, System.nanoTime()));
                 flush();
@@ -83,6 +147,13 @@ final class FunTimeBackTrackPackets implements QuickImports {
         }
         track(packet);
         if (!holding && !queued) return false;
+        if (smooth && smoothRange != null && !smoothRange.test(serverState.position())) {
+            queue.addLast(new Received(packet, System.nanoTime()));
+            flush();
+            hasTimeline = false;
+            resumeAt = System.nanoTime() + 150_000_000L;
+            return true;
+        }
         queue.addLast(new Received(packet, System.nanoTime()));
         if (queue.size() >= (longHold ? 2048 : 220)) {
             recoilAt = System.nanoTime();
@@ -107,6 +178,10 @@ final class FunTimeBackTrackPackets implements QuickImports {
         tracker = null;
         resumeAt = 0;
         recoilAt = 0;
+        smooth = false;
+        smoothRange = null;
+        hasTimeline = false;
+        playbackTime = lastPlaybackUpdate = playbackStart = 0;
     }
 
     private enum Action { PASS, HOLD, FLUSH, RECOIL }
@@ -131,7 +206,7 @@ final class FunTimeBackTrackPackets implements QuickImports {
                 || packet instanceof ExplosionS2CPacket explosion
                 && explosion.playerKnockback().filter(v -> v.lengthSquared() > 0).isPresent())) return Action.RECOIL;
         int id = target.getId();
-        if (packet instanceof CommonPingS2CPacket
+        if (!smooth && packet instanceof CommonPingS2CPacket
                 || packet instanceof EntityS2CPacket move && ((EntityS2CPacketAccessor) move).entityId() == id
                 || packet instanceof EntityPositionS2CPacket move && move.entityId() == id
                 || packet instanceof EntityPositionSyncS2CPacket sync && sync.id() == id

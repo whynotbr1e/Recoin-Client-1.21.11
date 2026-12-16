@@ -237,13 +237,21 @@ public final class SiteService {
                         });
                     }
                 }
-            } catch (Exception error) { handleFailure(error); failed = true; }
+            } catch (Exception error) {
+                handleFailure(error);
+                if (!connection.connected()) return;
+                failed = true;
+            }
         }
         long now = System.currentTimeMillis();
         if (now >= nextFriends) {
             nextFriends = now + 20_000;
             try { updateFriends(session.friends.list()); }
-            catch (Exception error) { handleFailure(error); failed = true; }
+            catch (Exception error) {
+                handleFailure(error);
+                if (!connection.connected()) return;
+                failed = true;
+            }
         }
         if (now >= nextPresence) {
             nextPresence = now + 30_000;
@@ -265,6 +273,7 @@ public final class SiteService {
         System.out.println("[Recoin-Site] Request failed status=" + code + " source=" + source + " error=" + error.getClass().getSimpleName());
         if (code == 401) {
             connection.reset();
+            nextFriends = nextPresence = 0;
             friends = new FriendLists(List.of(), List.of(), List.of());
             MinecraftClient.getInstance().execute(() -> FriendUtils.setCloudFriends(List.of()));
         }
@@ -287,6 +296,12 @@ public final class SiteService {
                 && error.getCause() != null) error = error.getCause();
         int code = statusCode(error);
         if (code == 401) {
+            if ("User.getAccessToken".equals(source) || "User.getToken".equals(source)) {
+                return "Сайт отклонил сессию лаунчера. Закрой игру, заново войди в лаунчер и запусти игру.";
+            }
+            if ("developerCode".equals(source)) {
+                return "Сайт отклонил сессию. Клиент повторит вход автоматически.";
+            }
             return source == null || source.isBlank()
                     ? "Сессия сайта истекла. Обнови токен и нажми «Подключить»"
                     : "Сессия сайта истекла (" + clean(source) + "). Обнови токен и нажми «Подключить»";

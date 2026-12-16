@@ -39,9 +39,13 @@ public final class SwordTargetESP implements QuickImports {
         if (camera == null) return;
 
         Vec3d cameraPos = camera.getCameraPos();
-        double centerX = MathHelper.lerp(tickDelta, target.lastRenderX, target.getX());
-        double centerY = MathHelper.lerp(tickDelta, target.lastRenderY, target.getY()) + target.getHeight() / 1.4D - 0.06D;
-        double centerZ = MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ());
+        Vec3d center = new Vec3d(
+                    MathHelper.lerp(tickDelta, target.lastRenderX, target.getX()),
+                    MathHelper.lerp(tickDelta, target.lastRenderY, target.getY()),
+                    MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ()));
+        double centerX = center.x;
+        double centerY = center.y + target.getHeight() / 1.4D - 0.06D;
+        double centerZ = center.z;
         double radius = Math.max(target.getBoundingBox().getLengthX(), target.getBoundingBox().getLengthZ()) * 0.5D + 0.2D;
         double time = System.nanoTime() / 1_000_000_000.0D;
         double orbit = time * 2.1D % (Math.PI * 2.0D);

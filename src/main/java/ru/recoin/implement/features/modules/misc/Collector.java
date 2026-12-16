@@ -12,7 +12,6 @@ import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
@@ -21,7 +20,6 @@ import ru.recoin.common.util.auction.AuctionListingUtil;
 import ru.recoin.common.util.auction.AuctionPriceParser;
 import ru.recoin.common.util.entity.EntityCompat;
 import ru.recoin.common.util.world.ServerUtil;
-import ru.recoin.implement.events.keyboard.KeyEvent;
 import ru.recoin.implement.events.player.InputEvent;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.implement.features.modules.misc.collector.CollectorCatalog;
@@ -147,11 +145,6 @@ public final class Collector extends Module {
     }
 
     @EventHandler
-    public void onKey(KeyEvent event) {
-        if (isCollecting() && event.isKeyDown(GLFW.GLFW_KEY_ESCAPE, true)) finish("Сбор прерван");
-    }
-
-    @EventHandler
     public void onInput(InputEvent event) {
         if (isCollecting() && ownedScreen != null && mc.currentScreen == ownedScreen) {
             event.setDirectional(false, false, false, false);
@@ -166,6 +159,10 @@ public final class Collector extends Module {
             return;
         }
         long now = System.currentTimeMillis();
+        if (ownedScreen != null && !(mc.currentScreen instanceof GenericContainerScreen)) {
+            ownedScreen = null;
+            if (purchase == null) resetScan();
+        }
         int count = countInInventory(current);
         if (purchase != null) {
             tickPurchase(now, count);
@@ -533,6 +530,9 @@ public final class Collector extends Module {
     private static boolean hasPotion(ItemStack stack) { return stack.contains(DataComponentTypes.POTION_CONTENTS); }
 
     private static String searchName(CollectorItem item) {
+        if (item.crusher()) return item.crusherName();
+        if (item.name().equals("Меч Крушителя")) return "Незеритовый меч";
+        if (item.name().equals("Булава Крушителя")) return "Булава";
         return switch (item.name()) {
             case "Зелье Палладина" -> "Зелье Паладина";
             case "Мешок опыта", "Мешок зелий Паладина" -> "Мешок";

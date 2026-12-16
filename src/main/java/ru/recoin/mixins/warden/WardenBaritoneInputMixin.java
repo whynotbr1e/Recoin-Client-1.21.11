@@ -6,8 +6,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import ru.recoin.common.util.warden.luxury.WardenBaritone;
-import ru.recoin.common.util.warden.luxury.WardenSupport.WardenMovement;
+import ru.recoin.common.util.warden.navigation.WardenBaritone;
+import ru.recoin.common.util.warden.navigation.WardenSupport.WardenMovement;
 import ru.recoin.implement.events.player.InputEvent;
 
 @Mixin(targets = "baritone.utils.PlayerMovementInput", remap = false)

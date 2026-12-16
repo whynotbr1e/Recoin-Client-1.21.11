@@ -17,7 +17,6 @@ public final class WardenFlyHud extends AbstractDraggable {
     private static final float CHIP_HEIGHT = 8.0F;
     private static final float CHIP_RADIUS = 2.5F;
 
-    private final NursultanHud.Rows compactLayout = new NursultanHud.Rows();
 
     public WardenFlyHud() {
         super(NAME, 130, 95, 108, 92, true);
@@ -53,35 +52,7 @@ public final class WardenFlyHud extends AbstractDraggable {
                 new Row(russian ? "Ближайший" : "Nearest", nearest, nearestColor)
         };
 
-        if (NursultanHud.active()) {
-            drawCompactRows(context, matrix, russian, status, rows);
-        } else {
-            drawList(context, matrix, russian, target, status, rows);
-        }
-    }
-
-    private void drawCompactRows(DrawContext context, MatrixStack matrix, boolean russian, String status, Row[] rows) {
-        FontRenderer font = HudKit.font(8);
-        String statusLabel = russian ? "Статус" : "Status";
-        String fittedStatus = HudKit.fit(font, status, 90.0F);
-        float width = Math.max(44.0F, NursultanHud.rowWidth(font, statusLabel, fittedStatus, false));
-        for (Row row : rows) {
-            width = Math.max(width, NursultanHud.rowWidth(font, row.label, row.value, false));
-        }
-        int totalRows = rows.length + 1;
-        setWidth((int) Math.ceil(width));
-        compactLayout.update(totalRows, index -> 1.0);
-        setHeight((int) Math.ceil(compactLayout.height()));
-
-        float x = getX();
-        float y = getY();
-        NursultanHud.rowsHeader(context, matrix, x, y, getWidth(), HudKit.FEATHER, "WardenFly",
-                totalRows, compactLayout::alpha);
-        NursultanHud.row(matrix, font, x, y + compactLayout.top(0), getWidth(), statusLabel, fittedStatus, false);
-        for (int i = 0; i < rows.length; i++) {
-            Row row = rows[i];
-            NursultanHud.row(matrix, font, x, y + compactLayout.top(i + 1), getWidth(), row.label, row.value, false);
-        }
+        drawList(context, matrix, russian, target, status, rows);
     }
 
     private void drawList(DrawContext context, MatrixStack matrix, boolean russian, int target, String status, Row[] rows) {

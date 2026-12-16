@@ -345,7 +345,10 @@ public final class MaceHelper extends Module {
 
     private int maceCooldownTicks() {
         var manager = mc.player.getItemCooldownManager();
-        var entry = manager.entries.get(manager.getGroup(Items.MACE.getDefaultStack()));
+        Slot mace = findMace(true);
+        if (mace == null) mace = findMace(false);
+        if (mace == null) return Integer.MAX_VALUE;
+        var entry = manager.entries.get(manager.getGroup(mace.getStack()));
         return entry == null ? 0 : entry.endTick() - manager.tick;
     }
 

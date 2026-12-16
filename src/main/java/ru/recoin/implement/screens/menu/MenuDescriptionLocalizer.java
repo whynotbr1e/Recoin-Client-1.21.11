@@ -397,12 +397,12 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_RU.put("Lyrics delay in milliseconds", "Задержка текста песни в миллисекундах");
         DESCRIPTIONS_RU.put("Target HUD health indicator", "Индикатор здоровья в Target HUD");
         DESCRIPTIONS_RU.put("ServerHelper binds view", "Вид биндов ServerHelper");
-        DESCRIPTIONS_RU.put("ServerHelper binds in Nursultan HUD", "Бинды ServerHelper в HUD Nursultan");
+        DESCRIPTIONS_RU.put("ServerHelper binds in Compact HUD", "Бинды ServerHelper в компактном HUD");
         DESCRIPTIONS_RU.put("Armor durability text", "Текст прочности брони");
         DESCRIPTIONS_RU.put("Select armor HUD view", "Выбрать вид брони в HUD");
         DESCRIPTIONS_RU.put("Horizontal or vertical armor slots", "Горизонтальное или вертикальное расположение брони");
         DESCRIPTIONS_RU.put("Add spacing between armor slots", "Добавить отступ между слотами брони");
-        DESCRIPTIONS_RU.put("Visible branding and identity fields in the Nursultan watermark", "Отображаемые поля в ватермарке Nursultan");
+        DESCRIPTIONS_RU.put("Visible fields in the compact watermark", "Поля компактного ватермарка");
         DESCRIPTIONS_RU.put("Jump circle appearance", "Внешний вид круга прыжка");
         DESCRIPTIONS_RU.put("Color of the liquid", "Цвет жидкости");
         DESCRIPTIONS_RU.put("Number of primary droplets", "Количество основных капель");
@@ -410,8 +410,8 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_RU.put("Scale of droplets and their deposited liquid", "Размер капель и следов жидкости");
         DESCRIPTIONS_RU.put("Seconds before surface stains dry and fade", "Секунды до высыхания и исчезновения пятен");
         DESCRIPTIONS_RU.put("Override the effect preset color", "Переопределить цвет пресета эффекта");
-        DESCRIPTIONS_RU.put("Color of the selected Pulse effect", "Цвет выбранного эффекта Pulse");
-        DESCRIPTIONS_RU.put("Play the original Pulse effect sound", "Воспроизводить оригинальный звук эффекта Pulse");
+        DESCRIPTIONS_RU.put("Color of the selected effect", "Цвет выбранного эффекта");
+        DESCRIPTIONS_RU.put("Play the selected effect sound", "Воспроизводить звук выбранного эффекта");
         DESCRIPTIONS_RU.put("Makes ghosts red", "Делает призраков красными");
         DESCRIPTIONS_RU.put("Selects KeepSprint bypass mode", "Выбирает режим обхода KeepSprint");
         DESCRIPTIONS_RU.put("Selects AutoSprint mode", "Выбирает режим работы AutoSprint");

@@ -1,7 +1,6 @@
 package ru.recoin.implement.features.draggables;
 
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -23,32 +22,17 @@ import java.util.List;
 import java.util.Locale;
 
 public class Watermark extends AbstractDraggable {
+    private static final Identifier AVATAR = Identifier.of("recoin", "textures/gui/watermark_avatar.png");
     private static final Identifier SANTA_HAT = Identifier.of("recoin", "textures/menu/santa_hat.png");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter CLASSIC_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
-    private static final float HEIGHT = 13.0F;
-    private static final float BACKGROUND_INSET_Y = 0.5F;
-    private static final float PAD = 3.5F;
-    private static final float GAP = 3.5F;
-    private static final float ICON = 4.5F;
-    private static final float CLASSIC_HEIGHT = 9.0F;
-    private static final float CLASSIC_GAP = 1.25F;
-    private static final float CLASSIC_MARK_WIDTH = 12.0F;
-    private static final Identifier CLASSIC_PROFILE = classicIcon("profile");
-    private static final Identifier CLASSIC_FPS = classicIcon("fps");
-    private static final Identifier CLASSIC_CLOCK = classicIcon("clock");
-    private static final Identifier CLASSIC_PING = classicIcon("ping");
-    private static final Identifier CLASSIC_SPARKLES = classicIcon("sparkles");
-    private static final Identifier CLASSIC_TPS = classicIcon("tps");
-    private static final Identifier CLASSIC_SPEED = classicIcon("speed");
-    private static final Identifier CLASSIC_COORDINATES = classicIcon("coordinates");
-    private static final float LOGO_W = 8.0F;
-    private static final float LOGO_H = 4.1F;
-    private final List<Metric> metrics = new ArrayList<>();
+    private static final float HEIGHT = 17.0F;
+    private static final String[] BRAND_LETTERS = {"R", "e", "c", "o", "i", "n"};
+    private final List<Metric> metrics = new ArrayList<>(9);
+    private boolean dirty = true;
+    private boolean hasBrand;
     protected int fpsCount = 0;
     private long lastTimeUpdate;
     private String cachedTime = "00:00";
-    private String cachedClassicTime = "00:00:00";
     private float cachedSpeed = Float.NaN;
     private String cachedSpeedText = "";
 
@@ -58,6 +42,7 @@ public class Watermark extends AbstractDraggable {
 
     @Override
     public void tick() {
+        dirty = true;
         fpsCount = (int) MathUtil.interpolate(fpsCount, mc.getCurrentFps());
     }
 
@@ -66,21 +51,33 @@ public class Watermark extends AbstractDraggable {
         Hud hud = Hud.getInstance();
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
 
+        if (dirty) {
+            refreshBar(hud);
+            dirty = false;
+        }
+        drawBar(context, matrix, hud);
+        if (hud.watermarkSantaHat.isValue() && hud.compactWatermarkParts.isSelected("Logo")) {
+            drawSantaHat(context, HEIGHT);
+        }
+    }
+
+    private void refreshBar(Hud hud) {
         long now = System.currentTimeMillis();
-        if (now - lastTimeUpdate >= 1000L) {
+        if (hud.watermarkMetrics.isSelected("TIME") && now - lastTimeUpdate >= 1000L) {
             LocalTime time = LocalTime.now();
             cachedTime = time.format(TIME_FORMAT);
-            cachedClassicTime = time.format(CLASSIC_TIME_FORMAT);
             lastTimeUpdate = now;
         }
 
-        if (NursultanHud.active()) {
-            drawNursultan(context, matrix, hud);
-        } else {
-            drawCompact(context, matrix, hud);
-        }
-        if (hud.watermarkSantaHat.isValue() && getWidth() > 0 && getHeight() > 0) {
-            drawSantaHat(context, NursultanHud.active() ? CLASSIC_HEIGHT : HEIGHT);
+        var parts = hud.compactWatermarkParts;
+        refreshMetrics(hud);
+        var server = mc.getCurrentServerEntry();
+        if (parts.isSelected("Server") && server != null) metrics.add(0, new Metric("", server.name, ""));
+        if (parts.isSelected("Name")) metrics.add(0, new Metric("head", userName(), ""));
+        String brand = hud.watermarkRecoinText.isValue() ? "Recoin" : "";
+        hasBrand = !brand.isEmpty();
+        if (parts.isSelected("Logo") || hasBrand) {
+            metrics.add(0, new Metric(parts.isSelected("Logo") ? HudKit.LOGO : "", brand, ""));
         }
     }
 
@@ -101,254 +98,80 @@ public class Watermark extends AbstractDraggable {
         }
     }
 
-    private void drawNursultan(DrawContext context, MatrixStack matrix, Hud hud) {
-        FontRenderer font = HudKit.font(9);
-        int iconColor = ColorUtil.overCol(NursultanHud.themeAccent(), 0xFFFFFFFF, 0.30F);
-        var parts = hud.nursultanWatermarkParts;
-        boolean showLogo = parts.isSelected("Logo");
-        boolean showBrandText = hud.watermarkRecoinText.isValue();
-        boolean showRelease = parts.isSelected("Release");
-        String brandText = "Recoin";
-        String edition = "Release";
-        String identity = parts.isSelected("Name") ? userName() : "";
-        var server = mc.getCurrentServerEntry();
-        if (parts.isSelected("Server") && server != null && !server.name.isBlank() && !server.name.equalsIgnoreCase("Minecraft Server")
-                && !server.name.equalsIgnoreCase("Сервер Minecraft")
-                && !server.name.equalsIgnoreCase(net.minecraft.text.Text.translatable("selectServer.defaultName").getString())) {
-            identity = identity.isEmpty() ? server.name : identity + " | " + server.name;
+    private void drawBar(DrawContext context, MatrixStack matrix, Hud hud) {
+        FontRenderer font = HudKit.font(13);
+        if (metrics.isEmpty()) {
+            setWidth(0);
+            setHeight(0);
+            return;
         }
-        refreshMetrics(hud);
-        float metricsTopWidth = 0.0F;
-        float metricsBottomWidth = 0.0F;
-        for (Metric metric : metrics) {
-            if (isClassicTopMetric(metric)) metricsTopWidth += classicMetricWidth(font, metric);
-            else metricsBottomWidth += classicMetricWidth(font, metric) + CLASSIC_GAP;
-        }
-        boolean showBottom = metricsBottomWidth > 0.0F;
-        if (showBottom) metricsBottomWidth += CLASSIC_MARK_WIDTH;
-        float editionWidth = (showLogo ? CLASSIC_MARK_WIDTH : 0.0F)
-                + (showBrandText ? HudKit.width(font, brandText) + (showLogo ? 4.5F : 7.0F) : 0.0F)
-                + (showRelease ? HudKit.width(font, edition) + 7.0F : 0.0F);
-        float identityWidth = identity.isEmpty() ? 0.0F : 12.5F + HudKit.width(font, identity);
-        float infoWidth = identityWidth + metricsTopWidth;
-        float topWidth = editionWidth + infoWidth + (editionWidth > 0.0F && infoWidth > 0.0F ? CLASSIC_GAP : 0.0F);
-        boolean empty = topWidth == 0.0F && !showBottom;
-        boolean preview = empty && mc.currentScreen instanceof ChatScreen;
-        float width = preview ? 12.5F + HudKit.width(font, "Watermark") : Math.max(topWidth, metricsBottomWidth);
-        float bottomOffset = topWidth > 0.0F && showBottom ? CLASSIC_HEIGHT + CLASSIC_GAP : 0.0F;
+        boolean split = hud.watermarkSeparateElements.isValue();
+        float gap = split ? 2 : 1;
+        float width = (metrics.size() - 1) * gap;
+        for (int i = 0; i < metrics.size(); i++) width += metrics.get(i).width;
         setWidth((int) Math.ceil(width));
-        setHeight(empty && !preview ? 0 : (int) Math.ceil(CLASSIC_HEIGHT + bottomOffset));
+        setHeight((int) HEIGHT);
         setCanDrag(!hud.watermarkCentered.isValue());
         if (hud.watermarkCentered.isValue()) {
             setX((window.getScaledWidth() - getWidth()) / 2);
             setY(centeredYBelowBossBar());
         }
-        float x = getX();
-        float y = getY();
-        if (empty) {
-            if (preview) {
-                drawClassicChip(context, matrix, font, x, y, width, CLASSIC_PROFILE, "Watermark", iconColor);
+        float x = getX(), y = getY();
+        if (!split) HudKit.panel(matrix, x, y, width, HEIGHT);
+        for (int i = 0; i < metrics.size(); i++) {
+            Metric part = metrics.get(i);
+            float w = part.width;
+            if (split) HudKit.panel(matrix, x, y, w, HEIGHT);
+            else if (i != 0) HudKit.rect(matrix, x - 2, y + 7, 3, 3, 1.25F, 0xFF6C6C6C);
+            float left = x + 5;
+            if (part.icon.equals(HudKit.LOGO)) {
+                int accent = HudKit.accent();
+                HudStyle.shadow(matrix, left + 1, y + 6, 11, 5, 2.5F, 2.8F, ColorUtil.multAlpha(accent, 0.52F));
+                HudKit.icon(context, HudKit.LOGO, left, y + 5, 13, 7, accent);
+            } else if (part.icon.equals("head")) {
+                Render2DUtil.drawRoundedTexture(context, AVATAR, left, y + 3.5F, 10, 5,
+                        216, 24, 428, 428, 736, 722, 0xFFFFFFFF);
+            } else if (part.icon.length() == 1 && part.icon.charAt(0) < 128) {
+                HudStyle.text(matrix, DimasikHud.icons(13), part.icon, left, y, HEIGHT, HudKit.accent());
+            } else if (!part.icon.isEmpty()) {
+                HudKit.iconCenter(context, part.icon, left + 3.25F, y + 8.5F, 6.5F, HudKit.accent());
             }
-            return;
-        }
-        if (editionWidth > 0.0F) drawClassicBackground(matrix, x, y, editionWidth);
-        float editionCursor = x;
-        if (showLogo) {
-            HudKit.iconCenter(context, HudKit.LOGO, editionCursor + CLASSIC_MARK_WIDTH * 0.5F, y + CLASSIC_HEIGHT * 0.5F,
-                    5.5F, iconColor);
-            editionCursor += CLASSIC_MARK_WIDTH;
-        }
-        if (showBrandText) {
-            float brandX = editionCursor + (showLogo ? 1.0F : 3.5F);
-            drawBrandGradientText(matrix, font, brandText, brandX, y, CLASSIC_HEIGHT, NursultanHud.TEXT, NursultanHud.themeAccent());
-            editionCursor = brandX + HudKit.width(font, brandText) + 3.5F;
-        }
-        if (showRelease) {
-            if (editionCursor > x) NursultanHud.divider(matrix, editionCursor, y, CLASSIC_HEIGHT, 0x35FFFFFF);
-            drawReleaseShimmer(matrix, font, edition, editionCursor + 3.5F, y);
-        }
-
-        float identityX = x + topWidth - infoWidth;
-        if (!identity.isEmpty()) {
-            drawClassicChip(context, matrix, font, identityX, y, infoWidth, CLASSIC_PROFILE, identity, iconColor);
-        } else if (metricsTopWidth > 0.0F) {
-            drawClassicBackground(matrix, identityX, y, metricsTopWidth);
-        }
-
-        float topX = identityX + identityWidth;
-        float bottomX = x + CLASSIC_MARK_WIDTH + CLASSIC_GAP;
-        if (showBottom) {
-            float chipY = y + bottomOffset;
-            drawClassicBackground(matrix, x, chipY, CLASSIC_MARK_WIDTH);
-            HudKit.icon(context, CLASSIC_SPARKLES, x + (CLASSIC_MARK_WIDTH - 5.0F) * 0.5F, chipY + 2.0F, 5.0F, iconColor);
-        }
-        for (Metric metric : metrics) {
-            String label = classicMetricLabel(metric);
-            Identifier icon = classicMetricIcon(metric);
-            float metricWidth = classicMetricWidth(font, metric);
-            if (isClassicTopMetric(metric)) {
-                if (topX > identityX) {
-                    NursultanHud.divider(matrix, topX, y, CLASSIC_HEIGHT, 0x35FFFFFF);
-                }
-                HudKit.icon(context, icon, topX + 2.0F, y + 2.0F, 5.0F, iconColor);
-                HudStyle.text(matrix, font, label, topX + 8.0F, y, CLASSIC_HEIGHT, NursultanHud.TEXT);
-                topX += metricWidth;
-            } else {
-                drawClassicChip(context, matrix, font, bottomX, y + bottomOffset, metricWidth, icon, label, iconColor);
-                bottomX += metricWidth + CLASSIC_GAP;
+            left += Metric.offset(part.icon, part.value);
+            if (i == 0 && hasBrand) {
+                drawBrand(matrix, font, part.value, left, y);
+                x += w + gap;
+                continue;
             }
+            left += HudStyle.text(matrix, font, part.value, left, y, HEIGHT, HudKit.TEXT);
+            if (!part.label.isEmpty()) HudStyle.text(matrix, font, part.label, left, y, HEIGHT, HudKit.MUTED_SOFT);
+            x += w + gap;
         }
     }
 
-    private static void drawClassicChip(DrawContext context, MatrixStack matrix, FontRenderer font,
-                                        float x, float y, float width, Identifier icon, String label, int iconColor) {
-        drawClassicBackground(matrix, x, y, width);
-        HudKit.icon(context, icon, x + 2.25F, y + 2.0F, 5.0F, iconColor);
-        HudStyle.text(matrix, font, label, x + 9.5F, y, CLASSIC_HEIGHT, NursultanHud.TEXT);
-    }
-
-    private static void drawClassicBackground(MatrixStack matrix, float x, float y, float width) {
-        NursultanHud.panel(matrix, x, y + BACKGROUND_INSET_Y, width, CLASSIC_HEIGHT - 2.0F * BACKGROUND_INSET_Y, 2.1F);
-    }
-
-    private static Identifier classicIcon(String name) {
-        return Identifier.of("recoin", "textures/gui/watermark/" + name + ".png");
-    }
-
-    private static Identifier classicMetricIcon(Metric metric) {
-        return switch (metric.label) {
-            case "fps" -> CLASSIC_FPS;
-            case "ms" -> CLASSIC_PING;
-            case "time" -> CLASSIC_CLOCK;
-            case "tps" -> CLASSIC_TPS;
-            case "xyz" -> CLASSIC_COORDINATES;
-            default -> CLASSIC_SPEED;
-        };
-    }
-
-    private static boolean isClassicTopMetric(Metric metric) {
-        return metric.label.equals("fps") || metric.label.equals("time");
-    }
-
-    private float classicMetricWidth(FontRenderer font, Metric metric) {
-        return (isClassicTopMetric(metric) ? 11.0F : 12.5F) + HudKit.width(font, classicMetricLabel(metric));
-    }
-
-    private String classicMetricLabel(Metric metric) {
-        return switch (metric.label) {
-            case "fps" -> metric.value + " Fps";
-            case "ms" -> metric.value + " Ping";
-            case "time" -> cachedClassicTime;
-            case "tps" -> Math.round(ServerUtil.TPS * 10.0F) / 10.0F + " Ticks";
-            case "b/s" -> metric.value + " Bps";
-            default -> metric.value;
-        };
-    }
-
-    private static void drawReleaseShimmer(MatrixStack matrix, FontRenderer font, String text, float x, float top) {
-        float labelWidth = HudKit.width(font, text);
-        float phase = (System.nanoTime() % 2_100_000_000L) / 2_100_000_000.0F;
-        float highlight = phase * (labelWidth + 12.0F) - 6.0F;
-        float baseline = HudStyle.textY(font, text, top, CLASSIC_HEIGHT);
-        float start = x - font.getStringBounds(text).x();
-        float advance = 0.0F;
-        for (int i = 0; i < text.length(); i++) {
-            String glyph = text.substring(i, i + 1);
-            float glyphWidth = font.getStringWidth(glyph);
-            float intensity = Math.max(0.0F, 1.0F - Math.abs(advance + glyphWidth * 0.5F - highlight) / 7.0F);
-            int color = ColorUtil.overCol(0xFF8E74AE, 0xFFF0C9FD, intensity * intensity);
-            font.drawString(matrix, glyph, start + advance, baseline, color);
-            advance += glyphWidth;
-        }
-    }
-
-    private static void drawBrandGradientText(MatrixStack matrix, FontRenderer font, String text,
-                                              float x, float top, float boxHeight, int baseColor, int accentColor) {
-        float baseline = HudStyle.textY(font, text, top, boxHeight);
-        float start = x - font.getStringBounds(text).x();
-        float totalWidth = Math.max(1.0F, font.getStringWidth(text));
-        double time = System.nanoTime() / 1_000_000_000.0D;
-        float advance = 0.0F;
-        for (int i = 0; i < text.length(); i++) {
-            String glyph = text.substring(i, i + 1);
-            float glyphWidth = font.getStringWidth(glyph);
-            float pos = (advance + glyphWidth * 0.5F) / totalWidth;
-            float wave = 0.5F + 0.5F * (float) Math.sin(time * 5.4D - pos * Math.PI * 1.7D);
-            wave = wave * wave * (3.0F - 2.0F * wave);
-            int color = ColorUtil.overCol(baseColor, accentColor, wave);
-            font.drawString(matrix, glyph, start + advance, baseline, color);
-            advance += glyphWidth;
-        }
-    }
-
-    private void drawCompact(DrawContext context, MatrixStack matrix, Hud hud) {
-        FontRenderer brandFont = HudKit.font(11);
-        FontRenderer valueFont = HudKit.font(10);
-        FontRenderer unitFont = HudKit.font(7);
-        refreshMetrics(hud);
-
-        boolean showBrandText = hud.watermarkRecoinText.isValue();
-        String brandText = "Recoin";
-        float brandTextWidth = HudKit.width(brandFont, brandText);
-        String user = userName();
-        float brandLeadWidth = showBrandText
-                ? LOGO_W + 2.5F + brandTextWidth + GAP + 0.5F + GAP
-                : LOGO_W + 2.5F;
-        float brandWidth = brandLeadWidth + ICON + 1.5F + HudKit.width(brandFont, user);
-        float width = PAD + brandWidth;
-        if (!metrics.isEmpty()) width += GAP + 0.5F;
-        for (Metric metric : metrics) width += GAP + compactWidth(metric, valueFont, unitFont);
-        width += PAD;
-        setWidth((int) Math.ceil(width));
-        setHeight((int) HEIGHT);
-
-        setCanDrag(!hud.watermarkCentered.isValue());
-        if (hud.watermarkCentered.isValue()) {
-            setX((int) ((window.getScaledWidth() - getWidth()) / 2.0F));
-            setY(centeredYBelowBossBar());
-        }
-
-        float x = getX();
-        float y = getY();
-        float centerY = y + HEIGHT * 0.5F;
-        HudKit.panel(matrix, x, y + BACKGROUND_INSET_Y, width, HEIGHT - 2.0F * BACKGROUND_INSET_Y, 3.5F, 0, 0.0F);
-        float cx = x + PAD;
-        HudKit.icon(context, HudKit.LOGO, cx, centerY - LOGO_H * 0.5F, LOGO_W, LOGO_H, HudKit.accent());
-        cx += LOGO_W + 2.5F;
-        if (showBrandText) {
-            drawBrandGradientText(matrix, brandFont, brandText, cx, y, HEIGHT, HudKit.TEXT_BRAND, HudKit.accent());
-            cx += brandTextWidth + GAP;
-            HudKit.rect(matrix, cx, centerY - 3.0F, 0.5F, 6.0F, 0.0F, 0x17EDF2FC);
-            cx += 0.5F + GAP;
-        }
-        HudKit.iconCenter(context, HudKit.USER, cx + ICON * 0.5F, centerY, ICON, HudKit.accent());
-        HudStyle.text(matrix, brandFont, user, cx + ICON + 1.5F, y, HEIGHT, HudKit.TEXT_BRAND);
-        cx = x + PAD + brandWidth;
-        if (metrics.isEmpty()) return;
-        cx += GAP;
-        HudKit.rect(matrix, cx, centerY - 3.0F, 0.5F, 6.0F, 0.0F, 0x17EDF2FC);
-        cx += 0.5F;
-        for (Metric metric : metrics) {
-            cx += GAP;
-            HudKit.iconCenter(context, metric.icon, cx + ICON * 0.5F, centerY, ICON, HudKit.accent());
-            float textX = cx + ICON + 1.5F;
-            textX += HudStyle.text(matrix, valueFont, metric.value, textX, y, HEIGHT, HudKit.TEXT_BRAND) + 1.5F;
-            HudStyle.text(matrix, unitFont, metric.label, textX, y + 0.5F, HEIGHT, HudKit.MUTED_SOFT);
-            cx += compactWidth(metric, valueFont, unitFont);
+    private static void drawBrand(MatrixStack matrix, FontRenderer font, String brand, float x, float y) {
+        double phase = (System.nanoTime() % 2_400_000_000L) / 2_400_000_000.0 * Math.TAU;
+        int base = ColorUtil.overCol(HudKit.accent(), 0xFF646880, 0.18F);
+        float cursor = x - font.getStringBounds(brand).x();
+        float baseline = HudStyle.textY(font, brand, y, HEIGHT);
+        for (int i = 0; i < brand.length(); i++) {
+            float light = (float) (0.5 + 0.5 * Math.cos(phase - i * 0.85));
+            String letter = BRAND_LETTERS[i];
+            font.drawString(matrix, letter, cursor, baseline, ColorUtil.overCol(base, HudKit.TEXT, light));
+            cursor += font.getStringWidth(letter);
         }
     }
 
     private void refreshMetrics(Hud hud) {
         metrics.clear();
-        if (hud.watermarkMetrics.isSelected("FPS")) metrics.add(new Metric(HudKit.MICROCHIP, String.valueOf(fpsCount), "fps"));
-        if (hud.watermarkMetrics.isSelected("PING")) metrics.add(new Metric(HudKit.WIFI, String.valueOf(ping()), "ms"));
+        if (hud.watermarkMetrics.isSelected("FPS")) metrics.add(new Metric("U", String.valueOf(fpsCount), "fps"));
+        if (hud.watermarkMetrics.isSelected("PING")) metrics.add(new Metric("|", String.valueOf(ping()), "ms"));
         if (hud.watermarkMetrics.isSelected("TPS")) {
             metrics.add(new Metric(HudKit.DATABASE, String.valueOf(Math.round(ServerUtil.TPS)), "tps"));
         }
-        if (hud.watermarkMetrics.isSelected("TIME")) metrics.add(new Metric(HudKit.CLOCK_COMPACT, cachedTime, "time"));
+        if (hud.watermarkMetrics.isSelected("TIME")) metrics.add(new Metric(HudKit.CLOCK_COMPACT, cachedTime, ""));
         if (mc.player != null && hud.watermarkMetrics.isSelected("COORDS")) {
             BlockPos pos = mc.player.getBlockPos();
-            metrics.add(new Metric(HudKit.USER, pos.getX() + " " + pos.getY() + " " + pos.getZ(), "xyz"));
+            metrics.add(new Metric("$", pos.getX() + " " + pos.getY() + " " + pos.getZ(), "xyz"));
         }
         if (mc.player != null && hud.watermarkMetrics.isSelected("BPS")) {
             float speed = (float) (MovingUtil.getSpeedSqrt(mc.player) * 20.0F);
@@ -356,12 +179,8 @@ public class Watermark extends AbstractDraggable {
                 cachedSpeed = speed;
                 cachedSpeedText = String.format(Locale.ROOT, "%.1f", speed);
             }
-            metrics.add(new Metric(HudKit.RUNNING, cachedSpeedText, "b/s"));
+            metrics.add(new Metric("c", cachedSpeedText, "b/s"));
         }
-    }
-
-    private static float compactWidth(Metric metric, FontRenderer valueFont, FontRenderer unitFont) {
-        return ICON + 1.5F + HudKit.width(valueFont, metric.value) + 1.5F + HudKit.width(unitFont, metric.label);
     }
 
     private String userName() {
@@ -382,6 +201,18 @@ public class Watermark extends AbstractDraggable {
         return (bossCount - 1) * 22 + 19;
     }
 
-    private record Metric(String icon, String value, String label) {
+    private record Metric(String icon, String value, String label, float width) {
+        Metric(String icon, String value, String label) {
+            this(icon, value, label.isEmpty() ? "" : " " + label,
+                    10 + offset(icon, value) + HudKit.width(HudKit.font(13), value)
+                            + (label.isEmpty() ? 0 : HudKit.width(HudKit.font(13), " " + label)));
+        }
+
+        static float offset(String icon, String value) {
+            if (icon.isEmpty()) return 0;
+            float size = icon.equals("head") ? 10 : icon.equals(HudKit.LOGO) ? 13 : 6.5F;
+            return size + (value.isEmpty() ? 0 : 4);
+        }
+
     }
 }
