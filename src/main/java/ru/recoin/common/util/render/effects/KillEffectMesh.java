@@ -5,7 +5,7 @@ import org.joml.Vector3f;
 
 import java.nio.ByteBuffer;
 
-final class PulseKillMesh {
+final class KillEffectMesh {
     private final FloatArrayList vertices = new FloatArrayList();
 
     void vertex(float... attributes) {

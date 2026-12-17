@@ -74,13 +74,6 @@ import ru.recoin.implement.features.modules.render.Hud;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.*;
-import ru.recoin.implement.features.modules.movement.ElytraTarget;
-import ru.recoin.implement.features.modules.combat.killaura.target.TargetSelector;
-import ru.recoin.implement.features.modules.render.Hud;
-
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -143,7 +136,8 @@ public class Aura extends Module {
             .setValue(14.0F).range(1.0F, 20.0F).step(1.0F).visible(() -> pvpMode.isSelected("1.8"));
 
     SelectSetting aimMode = new SelectSetting("Rotation Type", "Allows you to select the rotation type")
-            .value("ReallyWorld", "Polar", "Snap", ShardTestSmoothMode.MODE, HoweMineSmoothMode.MODE, "Smooth", "FunTime", SpookyTestSmoothMode.NAME,
+            .value("ReallyWorld", "Polar", "Snap", ShardTestSmoothMode.MODE, HoweMineSmoothMode.MODE, "Smooth", "FunTime",
+                    SpookyTestSmoothMode.NAME, SpookyTimeTestSmoothMode.NAME,
                     "HVH", "Custom", "Neuro", "Legit / Funtime", "HolyFake", ShardSmoothMode.MODE, "FunTime 1", "FunTime 2")
             .selected("ReallyWorld");
 
@@ -258,6 +252,7 @@ public class Aura extends Module {
         if (cachedSmoothMode instanceof ShardTestSmoothMode shard) shard.reset();
         funTimeCombat.reset();
         if (cachedSmoothMode instanceof FunTimeSmoothMode funTime) funTime.reset();
+        if (cachedSmoothMode instanceof SpookyTimeTestSmoothMode spookyTest) spookyTest.onResetComplete();
         rotationHoldTarget = null;
         rotationHoldStartedAt = 0L;
         target = null;
@@ -600,6 +595,10 @@ public class Aura extends Module {
         Pair<Vec3d, Box> computedPoint;
         if (smoothMode instanceof FunTimeSmoothMode funTime) {
             computedPoint = new Pair<>(funTime.aimPoint(target, targetBox, ignoreWalls()), targetBox);
+        } else if (smoothMode instanceof SpookyTimeTestSmoothMode spookyTest) {
+            targetBox = spookyTest.targetBox(target);
+            computedPoint = new Pair<>(spookyTest.aimPoint(targetBox,
+                    getAttackDistance() + extraAimDistance.getValue(), ignoreWalls()), targetBox);
         } else if (aimMode.isSelected("Snap")) {
             computedPoint = pointFinder.computeSnapHitVector(target, aimDistance, AngleUtil.cameraAngle(),
                     ignoreWalls(), partialOnly());
@@ -717,6 +716,7 @@ public class Aura extends Module {
             case HoweMineSmoothMode.MODE -> new HoweMineSmoothMode();
             case "Smooth" -> new SmoothMode();
             case SpookyTestSmoothMode.NAME -> new SpookyTestSmoothMode();
+            case SpookyTimeTestSmoothMode.NAME -> new SpookyTimeTestSmoothMode();
             case "HVH" -> new HvhSmoothMode();
             case "Neuro" -> new AiRotationSmoothMode();
             case "HolyFake", "FunTime 1", "FunTime 2" -> new ModelRotation(selected);

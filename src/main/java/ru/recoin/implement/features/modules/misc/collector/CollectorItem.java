@@ -94,14 +94,60 @@ public final class CollectorItem {
 
     public int maxTarget() {
         if (accessory != null) return 1;
-        if (bundleItem != null) return 36;
+        if (item == Items.BUNDLE) return 36;
         if (item == Items.POTION) return 16;
         if (item == Items.TOTEM_OF_UNDYING || item == Items.SPLASH_POTION) return 6;
         return item.getMaxCount();
     }
 
+    public String crusherName() {
+        if (item == Items.NETHERITE_HELMET) return "Шлем Крушителя";
+        if (item == Items.NETHERITE_CHESTPLATE) return "Нагрудник Крушителя";
+        if (item == Items.NETHERITE_LEGGINGS) return "Поножи Крушителя";
+        if (item == Items.NETHERITE_BOOTS) return "Ботинки Крушителя";
+        if (item == Items.NETHERITE_SWORD) return "Меч Крушителя";
+        if (item == Items.CROSSBOW) return "Арбалет Крушителя";
+        if (item == Items.MACE) return "Булава Крушителя";
+        return null;
+    }
+
+    public boolean crusher() {
+        return filters.stream().anyMatch(f -> f.brand() && f.enabled);
+    }
+
+    boolean configurable(Filter filter) {
+        return filter.editable() && !(item == Items.NETHERITE_SWORD && filter.excluded());
+    }
+
+    private boolean applies(Filter filter, boolean branded) {
+        return !branded || item == Items.NETHERITE_SWORD || filter.excluded() || filter.brand();
+    }
+
+    public List<Filter> editableFilters() {
+        boolean branded = crusher();
+        return filters.stream().filter(this::configurable).filter(f -> applies(f, branded))
+                .sorted(java.util.Comparator.comparingInt(f -> f.brand() ? -1 : f.knockback() ? 1 : 0)).toList();
+    }
+
+    public java.util.Map<String, Integer> options() {
+        var rules = new java.util.LinkedHashMap<String, Integer>();
+        for (Filter f : filters) if (configurable(f))
+            rules.put(f.id, (f.enabled ? 1 : -1) * Math.max(1, f.level));
+        return java.util.Map.copyOf(rules);
+    }
+
+    public void apply(java.util.Map<String, Integer> rules) {
+        if (rules == null) return;
+        for (Filter f : filters) {
+            Integer value = rules.get(f.id);
+            if (value == null || !configurable(f)) continue;
+            f.setLevel(Math.abs(value));
+            f.setEnabled(value > 0);
+        }
+    }
+
     public boolean requiresMending() {
-        return filters.stream().anyMatch(rule -> rule.enabled && !rule.excluded
+        return !crusher() && filters.stream().anyMatch(rule -> rule.enabled && !rule.excluded
                 && net.minecraft.enchantment.Enchantments.MENDING.equals(rule.enchantment));
     }
 
@@ -118,18 +164,26 @@ public final class CollectorItem {
     }
 
     public boolean matches(ItemStack stack, List<Text> tooltip) {
-        if (bundleItem != null) {
+        if (item == Items.BUNDLE) {
+            if (!acceptsType(stack)) return false;
             var contents = stack.get(DataComponentTypes.BUNDLE_CONTENTS);
+            if (bundleItem == null) return contents == null || contents.isEmpty();
             return contents != null && !contents.isEmpty()
                     && contents.stream().allMatch(bundleItem);
         }
         if (!stack.isOf(item)) return false;
-        if (accessory != null) return AutoBuy.matchesSpookyListing(accessory, stack, tooltip);
+        boolean branded = crusher();
+        if (branded) {
+            String title = normalize(stack.getName().getString());
+            String expected = normalize(crusherName());
+            if (!title.equals(expected) && !title.endsWith(" " + expected)) return false;
+        } else if (accessory != null && crusherName() == null && !AutoBuy.matchesSpookyListing(accessory, stack, tooltip)) return false;
         if (item == Items.TOTEM_OF_UNDYING
                 && (stack.hasGlint() || normalize(stack.getName().getString()).contains("талисман"))) return false;
         List<String> lore = filters.stream().anyMatch(rule -> rule.enchantment == null)
                 ? tooltip.stream().skip(1).map(line -> normalize(line.getString())).toList() : List.of();
         for (Filter filter : filters) {
+            if (filter.brand() || !applies(filter, branded)) continue;
             if (!filter.matches(stack, lore)) return false;
         }
         if (effects.isEmpty()) return true;
@@ -189,15 +243,22 @@ public final class CollectorItem {
         public int level() { return level; }
 
         public String label() {
+            if (excluded && editable()) return "Без шипов";
+            if (knockback()) return "КБ · Откидывание";
             if (enchantment == null) return id;
             return Text.translatable(enchantment.getValue().toTranslationKey("enchantment")).getString();
         }
 
-        public void setEnabled(boolean value) { if (!excluded) enabled = value; }
+        public boolean brand() { return id.equals("Крушителя"); }
+        public boolean knockback() { return !excluded && id.equals("minecraft:knockback"); }
+        public boolean editable() { return !excluded || id.equals("minecraft:thorns"); }
+        public void setEnabled(boolean value) { if (editable()) enabled = value; }
         public void setLevel(int value) { if (hasLevel()) level = Math.clamp(value, 1, maxLevel); }
 
         private boolean matches(ItemStack stack, List<String> lore) {
+            if (knockback()) return enabled == matchesEnchant(stack);
             if (!enabled) return true;
+            if (excluded && editable() && lore.stream().anyMatch(line -> line.matches("шипы(?: [ivx0-9]+)?"))) return false;
             boolean found = enchantment == null ? lore.stream().anyMatch(this::matchesLore) : matchesEnchant(stack);
             return excluded != found;
         }

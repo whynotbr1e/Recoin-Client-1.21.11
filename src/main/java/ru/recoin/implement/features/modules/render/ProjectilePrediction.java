@@ -8,15 +8,11 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ChargedProjectilesComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.projectile.*;
 import net.minecraft.entity.projectile.thrown.*;
 import net.minecraft.item.*;
@@ -26,14 +22,15 @@ import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.*;
-import net.minecraft.util.Identifier;
 import net.minecraft.world.RaycastContext;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
 import ru.recoin.api.system.font.FontRenderer;
-import ru.recoin.api.system.font.Fonts;
+import ru.recoin.common.util.render.MatrixStackCompat;
+import ru.recoin.implement.features.draggables.HudKit;
+import ru.recoin.implement.features.draggables.HudStyle;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.entity.PlayerIntersectionUtil;
 import ru.recoin.common.util.item.PotionTrackerUtil;
@@ -140,14 +137,7 @@ public class ProjectilePrediction extends Module {
     @EventHandler
     public void onDraw(DrawEvent e) {
         if (points.isEmpty()) return;
-        DrawContext context = e.getDrawContext();
-
-        EntityESP.getInstance().beginTagBatch(context);
-        try {
-            drawPointTags(context);
-        } finally {
-            EntityESP.getInstance().endTagBatch();
-        }
+        drawPointTags(e.getDrawContext());
     }
 
     private void drawPointTags(DrawContext context) {
@@ -156,55 +146,39 @@ public class ProjectilePrediction extends Module {
             java.util.Arrays.fill(durationLabels, null);
             durationLocale = locale;
         }
-        FontRenderer font = Fonts.getSize(13, Fonts.Type.INTER_SEMI);
-        FontRenderer ownerFont = Fonts.getSize(11, Fonts.Type.INTER_SEMI);
+        MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
+        FontRenderer font = HudKit.font(12);
+        final float height = 15, padding = 6, icon = 8, gap = 3, space = 4;
         for (Point point : points) {
-            Vec3d vec3d = ProjectionUtil.worldSpaceToScreenSpace(point.pos);
+            Vec3d screen = ProjectionUtil.worldSpaceToScreenSpace(point.pos);
+            if (screen.z <= 0 || screen.z >= 1 || !ProjectionUtil.canSee(point.pos)) continue;
             int ticks = point.ticks;
-            if (vec3d.z <= 0.0D || vec3d.z >= 1.0D || !ProjectionUtil.canSee(point.pos)) continue;
-            String text = durationLabels[ticks];
-            if (text == null) text = durationLabels[ticks] = String.format(locale, "%.1f", ticks * 50 / 1000.0) + " сек";
-            String owner = point.owner == null ? "" : point.owner.getName().getString();
-            float padding = 3.0F;
-            float mainWidth = 8.0F + padding + font.getStringWidth(text) + padding * 2.0F;
-            float ownerWidth = owner.isEmpty() ? 0.0F
-                    : 8.0F + padding + ownerFont.getStringWidth(owner) + padding * 2.0F;
-            float posX = (float) vec3d.getX();
-            float posY = (float) (vec3d.getY() + 4);
-            float mainX = posX - mainWidth / 2.0F;
-
-            EntityESP.getInstance().drawTagBackground(
-                    ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices()),
-                    mainX, posY - padding, mainWidth, 10.0F);
-            font.drawString(ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices()), text,
-                    mainX + 8.0F + padding * 2.0F, posY + 0.5F, -1);
-            Render2DUtil.defaultDrawStack(context, point.stack, mainX + 2.0F, posY - padding, true, false, 0.5F);
-
-            if (!owner.isEmpty()) {
-                float ownerX = posX - ownerWidth / 2.0F;
-                float ownerY = posY + 8.0F;
-                float ownerTextY = ownerY + 4.0F;
-                EntityESP.getInstance().drawTagBackground(
-                        ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices()),
-                        ownerX, ownerY, ownerWidth, 10.0F);
-                drawOwnerHead(context, point.owner, ownerX + 2.0F, ownerY + 1.0F);
-                ownerFont.drawString(ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices()), owner,
-                        ownerX + 8.0F + padding * 2.0F, ownerTextY, 0xFFFFFFFF);
+            // Remote players' item cooldowns are not synchronized to this client.
+            if (mc.player != null && point.owner == mc.player) {
+                var manager = mc.player.getItemCooldownManager();
+                var entry = manager.entries.get(manager.getGroup(point.stack));
+                if (entry != null && entry.endTick() > manager.tick) ticks = entry.endTick() - manager.tick;
             }
+            String time = ticks < durationLabels.length ? durationLabels[ticks] : null;
+            if (time == null) {
+                time = String.format(locale, "%.1f с", ticks / 20.0);
+                if (ticks < durationLabels.length) durationLabels[ticks] = time;
+            }
+            String owner = point.owner == null ? "" : point.owner.getName().getString();
+            float timeWidth = HudKit.width(font, time);
+            float width = 2 * padding + icon + gap + timeWidth
+                    + (owner.isBlank() ? 0 : space + HudKit.width(font, owner));
+            float left = (float) screen.x - width * 0.5F;
+            float top = (float) screen.y - height - 4;
+            HudKit.panel(matrix, left, top, width, height, HudKit.RADIUS, 0, 0.5F);
+            HudKit.rect(matrix, left, top, width, height, Hud.getInstance().resolveHudRadius(HudKit.RADIUS, width, height), 0x55000000);
+            // defaultDrawStack adds a one-unit inset.
+            Render2DUtil.defaultDrawStack(context, point.stack, left + padding - 1,
+                    top + (height - icon) * 0.5F - 1, false, false, icon / 16);
+            float cursor = left + padding + icon + gap;
+            HudStyle.text(matrix, font, time, cursor, top, height, HudKit.accent());
+            if (!owner.isBlank()) HudStyle.text(matrix, font, owner, cursor + timeWidth + space, top, height, HudKit.TEXT);
         }
-    }
-
-    private void drawOwnerHead(DrawContext context, Entity owner, float x, float y) {
-        if (!(owner instanceof LivingEntity living)) return;
-        EntityRenderer<? super LivingEntity, ?> baseRenderer = mc.getEntityRenderDispatcher().getRenderer(living);
-        if (!(baseRenderer instanceof LivingEntityRenderer<?, ?, ?>)) return;
-        @SuppressWarnings("unchecked")
-        LivingEntityRenderer<LivingEntity, LivingEntityRenderState, ?> renderer =
-                (LivingEntityRenderer<LivingEntity, LivingEntityRenderState, ?>) baseRenderer;
-        LivingEntityRenderState state = renderer.getAndUpdateRenderState(living, tickCounter.getTickProgress(false));
-        Identifier texture = renderer.getTexture(state);
-        Render2DUtil.drawRoundedTexture(context, texture, x, y, 8.0F, 1.5F,
-                8, 8, 8, 8, 64, 64, 0xFFFFFFFF);
     }
 
     @EventHandler

@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 
 @UtilityClass
 public class Mods {
-	private final Set<String> OURS = Set.of("minecraft", "java", "fabricloader", "fabric-api", "mixinextras", "zakoopt", "insidethesystem");
+	private final Set<String> OURS = Set.of("minecraft", "java", "fabricloader", "fabric-api", "mixinextras", "zakoopt", "recoin");
 	private final Pattern HANDLER = Pattern.compile("^[a-zA-Z]+\\$[a-z0-9]+\\$([a-z][a-z0-9_-]*)\\$");
 	private Map<Path, ModContainer> byPath;
 

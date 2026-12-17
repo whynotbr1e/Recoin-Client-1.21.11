@@ -47,7 +47,7 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
-public final class PulseKillRenderer implements AutoCloseable {
+public final class KillEffectRenderer implements AutoCloseable {
     static final BlendFunction ADDITIVE = new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE,
             SourceFactor.ZERO, DestFactor.ONE);
     private static final VertexFormatElement[][] FLOAT_ELEMENTS = new VertexFormatElement[5][4];
@@ -56,27 +56,27 @@ public final class PulseKillRenderer implements AutoCloseable {
     private static final VertexFormat FORM = format("UV0", 2, "Pivot", 3, "Aux", 4, "Tint", 3);
     private static final VertexFormat ICE_FORM = format("UV0", 2, "Pivot", 3, "Aux", 4, "Edge", 3, "Tint", 3);
     private static final Vector3f ZERO = new Vector3f();
-    private static final EnumMap<PulseKillStyle, RenderPipeline> PIPELINES = new EnumMap<>(PulseKillStyle.class);
+    private static final EnumMap<KillEffectStyle, RenderPipeline> PIPELINES = new EnumMap<>(KillEffectStyle.class);
     private static final int MAX_EFFECTS = 12;
 
     private final MinecraftClient client = MinecraftClient.getInstance();
     private final List<Effect> effects = new ArrayList<>();
-    private final PulseKillScenes scenes = new PulseKillScenes(this);
+    private final KillEffectScenes scenes = new KillEffectScenes(this);
     private ByteBuffer meshBytes;
     private GpuBuffer largeUniform;
 
-    public void spawn(PulseKillStyle style, LivingEntity target, long time, Integer customColor, boolean sound) {
+    public void spawn(KillEffectStyle style, LivingEntity target, long time, Integer customColor, boolean sound) {
         long seed = ThreadLocalRandom.current().nextLong();
-        PulseKillModel model = style.usesModel() ? PulseKillModel.capture(client, target, style, seed) : null;
+        KillEffectModel model = style.usesModel() ? KillEffectModel.capture(client, target, style, seed) : null;
         Vec3d targetPosition = target.getEntityPos();
         Vec3d position = targetPosition;
-        PulseKillMesh ground = null;
-        if (style == PulseKillStyle.PRISON || style == PulseKillStyle.SHAHED) {
-            position = PulseKillScenes.groundPosition(target);
-            ground = PulseKillScenes.captureGround(target, position);
+        KillEffectMesh ground = null;
+        if (style == KillEffectStyle.PRISON || style == KillEffectStyle.SHAHED) {
+            position = KillEffectScenes.groundPosition(target);
+            ground = KillEffectScenes.captureGround(target, position);
         }
         if (effects.size() == MAX_EFFECTS) effects.removeFirst();
-        float shahedYaw = style == PulseKillStyle.SHAHED ? shahedHeading(position, (seed & 1L) == 0) : 0.0F;
+        float shahedYaw = style == KillEffectStyle.SHAHED ? shahedHeading(position, (seed & 1L) == 0) : 0.0F;
         effects.add(new Effect(style, target.getUuid(), position, target.getHeight(), time, seed,
                 customColor == null ? style.color : customColor, model, ground, sound, shahedYaw, targetPosition));
         tick(time);
@@ -100,10 +100,10 @@ public final class PulseKillRenderer implements AutoCloseable {
         if (client.world == null) return;
         for (Effect effect : effects) {
             float age = effect.age(now);
-            if (effect.style == PulseKillStyle.SHAHED && !effect.impactParticles
-                    && age >= PulseKillScenes.SHAHED_IMPACT_TIME) {
+            if (effect.style == KillEffectStyle.SHAHED && !effect.impactParticles
+                    && age >= KillEffectScenes.SHAHED_IMPACT_TIME) {
                 effect.impactParticles = true;
-                if (age < PulseKillScenes.SHAHED_IMPACT_TIME + 0.35F) spawnShahedSparks(effect);
+                if (age < KillEffectScenes.SHAHED_IMPACT_TIME + 0.35F) spawnShahedSparks(effect);
             }
             if (!effect.sound) continue;
             switch (effect.style) {
@@ -170,7 +170,7 @@ public final class PulseKillRenderer implements AutoCloseable {
             switch (effect.style) {
                 case PRISON -> scenes.prison(frame, effect, age);
                 case SHAHED -> {
-                    if (effect.model != null && age < PulseKillScenes.SHAHED_IMPACT_TIME) renderShahedTarget(frame, effect);
+                    if (effect.model != null && age < KillEffectScenes.SHAHED_IMPACT_TIME) renderShahedTarget(frame, effect);
                     scenes.shahed(frame, effect, age);
                 }
                 case BURN, FREEZE, SINGULARITY, SEVER -> renderModel(frame, effect, age);
@@ -219,7 +219,7 @@ public final class PulseKillRenderer implements AutoCloseable {
         }
     }
 
-    private void billboard(Frame frame, Effect effect, PulseKillStyle style, float centerY, float halfWidth,
+    private void billboard(Frame frame, Effect effect, KillEffectStyle style, float centerY, float halfWidth,
                            float halfHeight, float progress, boolean ground, boolean upright) {
         Vector3f right;
         Vector3f up;
@@ -239,8 +239,8 @@ public final class PulseKillRenderer implements AutoCloseable {
         up.mul(halfHeight);
         int color = effect.color;
         float alpha = (color >>> 24) * 2.0F;
-        PulseKillMesh mesh = new PulseKillMesh();
-        PulseKillMesh.quad((u, v) -> {
+        KillEffectMesh mesh = new KillEffectMesh();
+        KillEffectMesh.quad((u, v) -> {
             Vector3f p = new Vector3f(0, centerY, 0).fma(u * 2 - 1, right).fma(v * 2 - 1, up);
             mesh.vertex(p.x, p.y, p.z, alpha + u, v, red(color), green(color), blue(color), progress);
         });
@@ -253,14 +253,14 @@ public final class PulseKillRenderer implements AutoCloseable {
 
     private void renderModel(Frame frame, Effect effect, float age) {
         if (effect.model == null) {
-            billboard(frame, effect, PulseKillStyle.IMPACT, effect.height * 0.55F, 1.2F, 1.2F,
+            billboard(frame, effect, KillEffectStyle.IMPACT, effect.height * 0.55F, 1.2F, 1.2F,
                     age / effect.style.seconds, false, false);
             return;
         }
-        PulseKillStyle style = effect.style;
+        KillEffectStyle style = effect.style;
         float progress = age / style.seconds;
         Matrix4f world = frame.world(effect.position);
-        RenderPipeline pipeline = PIPELINES.computeIfAbsent(style, PulseKillRenderer::modelPipeline);
+        RenderPipeline pipeline = PIPELINES.computeIfAbsent(style, KillEffectRenderer::modelPipeline);
         Vector3f camera = frame.localCamera(effect.position);
         int color = effect.color;
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -270,7 +270,7 @@ public final class PulseKillRenderer implements AutoCloseable {
                     Vector3f wind = new Vector3f((float) Math.cos(effect.angle()), 0, (float) Math.sin(effect.angle()));
                     params.f(progress, style.seconds, effect.random(), effect.height).vec3(wind)
                             .vec3(new Vector3f(0.25F * wind.x, 0.94F, 0.25F * wind.z).normalize())
-                            .vec2(-0.35F, effect.height + 0.25F).f(PulseKillModel.VOXEL_SIZE).vec3(camera).color(color);
+                            .vec2(-0.35F, effect.height + 0.25F).f(KillEffectModel.VOXEL_SIZE).vec3(camera).color(color);
                     drawForm(frame, effect, pipeline, params);
                 }
                 case FREEZE -> {
@@ -280,13 +280,13 @@ public final class PulseKillRenderer implements AutoCloseable {
                 case SINGULARITY -> singularity(frame, effect, age, pipeline, world, camera, stack);
                 case SEVER -> {
                     params.f(progress).color(color);
-                    for (PulseKillModel.Layer layer : effect.model.layers()) {
+                    for (KillEffectModel.Layer layer : effect.model.layers()) {
                         var texture = texture(layer.texture());
                         if (texture != null) draw(pipeline, "KillFormParams", params,
-                                PulseKillModel.sever(layer, Math.max(0.0F, age - 0.05F), effect.seed), frame, texture);
+                                KillEffectModel.sever(layer, Math.max(0.0F, age - 0.05F), effect.seed), frame, texture);
                     }
                     float flash = Math.min(1.0F, progress * 2.4F);
-                    if (flash < 1.0F) billboard(frame, effect, PulseKillStyle.IMPACT, effect.height * 0.6F,
+                    if (flash < 1.0F) billboard(frame, effect, KillEffectStyle.IMPACT, effect.height * 0.6F,
                             effect.height, effect.height, flash, false, false);
                 }
                 default -> { }
@@ -296,7 +296,7 @@ public final class PulseKillRenderer implements AutoCloseable {
     }
 
     private void renderShahedTarget(Frame frame, Effect effect) {
-        RenderPipeline pipeline = PIPELINES.computeIfAbsent(PulseKillStyle.SHAHED, PulseKillRenderer::modelPipeline);
+        RenderPipeline pipeline = PIPELINES.computeIfAbsent(KillEffectStyle.SHAHED, KillEffectRenderer::modelPipeline);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             float ambient = shahedAmbient(effect.targetPosition);
             Params pose = new Params(stack, 96).matrix(frame.world(effect.targetPosition))
@@ -306,7 +306,7 @@ public final class PulseKillRenderer implements AutoCloseable {
     }
 
     private void drawForm(Frame frame, Effect effect, RenderPipeline pipeline, Params params) {
-        for (PulseKillModel.Layer layer : effect.model.layers()) {
+        for (KillEffectModel.Layer layer : effect.model.layers()) {
             var texture = texture(layer.texture());
             if (texture != null) draw(pipeline, "KillFormParams", params, layer.form(), frame, texture);
         }
@@ -340,20 +340,20 @@ public final class PulseKillRenderer implements AutoCloseable {
             float extent = radius * (disk ? 3.57F : part == 4 ? 3.0F + (progress - 0.83F) * 15.0F : 3.0F);
             Vector3f right = new Vector3f(disk ? diskRight : horizonRight).mul(extent);
             Vector3f up = new Vector3f(disk ? diskUp : horizonUp).mul(extent);
-            PulseKillMesh mesh = new PulseKillMesh();
-            PulseKillMesh.quad((u, v) -> PulseKillModel.vertex(mesh,
-                    PulseKillModel.corner(center, right, up, ZERO, u, v), 2 * u - 1, 2 * v - 1, center, 0, 0, 0, 0, null));
+            KillEffectMesh mesh = new KillEffectMesh();
+            KillEffectMesh.quad((u, v) -> KillEffectModel.vertex(mesh,
+                    KillEffectModel.corner(center, right, up, ZERO, u, v), 2 * u - 1, 2 * v - 1, center, 0, 0, 0, 0, null));
             draw(pipeline, "KillFormParams", uniforms, mesh, frame, skin);
         }
     }
 
-    private static RenderPipeline modelPipeline(PulseKillStyle style) {
-        if (style == PulseKillStyle.SHAHED) {
+    private static RenderPipeline modelPipeline(KillEffectStyle style) {
+        if (style == KillEffectStyle.SHAHED) {
             return pipeline("shahed_target", "sever", FloatFormat.FORM, "KillFormParams",
                     BlendFunction.TRANSLUCENT, true, false, "Sampler0");
         }
-        String shader = style == PulseKillStyle.SEVER ? "sever" : style.shader;
-        return pipeline(shader, shader, style == PulseKillStyle.FREEZE ? FloatFormat.ICE_FORM : FloatFormat.FORM,
+        String shader = style == KillEffectStyle.SEVER ? "sever" : style.shader;
+        return pipeline(shader, shader, style == KillEffectStyle.FREEZE ? FloatFormat.ICE_FORM : FloatFormat.FORM,
                 "KillFormParams", BlendFunction.TRANSLUCENT, true, false, "Sampler0");
     }
 
@@ -361,7 +361,7 @@ public final class PulseKillRenderer implements AutoCloseable {
                                    BlendFunction blend, boolean depth, boolean ground, String... samplers) {
         RenderPipeline.Builder builder = RenderPipeline.builder();
         if (!vertex.equals("billboard") && !vertex.equals("fullscreen")) {
-            builder.withUniform("PulseProjection", UniformType.UNIFORM_BUFFER);
+            builder.withUniform("KillEffectProjection", UniformType.UNIFORM_BUFFER);
         }
         builder.withLocation(Identifier.of("recoin", "pipeline/kill_" + fragment + (ground ? "_ground" : "")))
                 .withVertexShader(Identifier.of("recoin", "core/kill_" + vertex))
@@ -400,7 +400,7 @@ public final class PulseKillRenderer implements AutoCloseable {
         throw new IllegalStateException("No vertex format slots available for Pulse kill effects");
     }
 
-    void draw(RenderPipeline pipeline, String block, Params params, PulseKillMesh mesh, Frame frame, GpuTextureView skin) {
+    void draw(RenderPipeline pipeline, String block, Params params, KillEffectMesh mesh, Frame frame, GpuTextureView skin) {
         Framebuffer fb = frame.framebuffer;
         if (mesh.size() == 0) return;
         var device = RenderSystem.getDevice();
@@ -409,7 +409,7 @@ public final class PulseKillRenderer implements AutoCloseable {
         GpuBufferSlice effectUniform;
         if (uniform.remaining() > 256) {
             if (largeUniform == null) {
-                largeUniform = device.createBuffer(() -> "pulse:kill_scene_uniform", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 1024);
+                largeUniform = device.createBuffer(() -> "recoin:kill_scene_uniform", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 1024);
             }
             encoder.writeToBuffer(largeUniform.slice(), uniform);
             effectUniform = largeUniform.slice();
@@ -424,7 +424,7 @@ public final class PulseKillRenderer implements AutoCloseable {
                     fb.getColorAttachmentView(), OptionalInt.empty(), fb.getDepthAttachmentView(), OptionalDouble.empty())) {
                 pass.setPipeline(pipeline);
                 pass.disableScissor();
-                if (projectionUniform != null) pass.setUniform("PulseProjection", projectionUniform);
+                if (projectionUniform != null) pass.setUniform("KillEffectProjection", projectionUniform);
                 pass.setUniform(block, effectUniform);
                 if (skin != null) pass.bindTexture("Sampler0", skin, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
                 pass.setVertexBuffer(0, vertices);
@@ -433,7 +433,7 @@ public final class PulseKillRenderer implements AutoCloseable {
         }
     }
 
-    private GpuBuffer upload(VertexFormat format, PulseKillMesh mesh) {
+    private GpuBuffer upload(VertexFormat format, KillEffectMesh mesh) {
         if (meshBytes == null || meshBytes.capacity() < mesh.size()) {
             meshBytes = ByteBuffer.allocateDirect(Math.max(65536, mesh.size())).order(ByteOrder.nativeOrder());
         }
@@ -451,8 +451,8 @@ public final class PulseKillRenderer implements AutoCloseable {
     static float blue(int color) { return (color & 255) / 255.0F; }
 
     enum FloatFormat {
-        BILLBOARD(PulseKillRenderer.BILLBOARD), FORM(PulseKillRenderer.FORM), ICE_FORM(PulseKillRenderer.ICE_FORM),
-        GROUND(PulseKillRenderer.GROUND), EMPTY(VertexFormats.EMPTY),
+        BILLBOARD(KillEffectRenderer.BILLBOARD), FORM(KillEffectRenderer.FORM), ICE_FORM(KillEffectRenderer.ICE_FORM),
+        GROUND(KillEffectRenderer.GROUND), EMPTY(VertexFormats.EMPTY),
         PRISON(format("Normal", 3, "Face", 4, "Mat", 4, "Look", 4, "Hull", 3, "Local", 3)),
         SHAHED(format("Normal", 3, "Mat", 4, "Local", 3));
 
@@ -462,15 +462,15 @@ public final class PulseKillRenderer implements AutoCloseable {
     }
 
     static final class Effect {
-        final PulseKillStyle style;
+        final KillEffectStyle style;
         final UUID target;
         final Vec3d position;
         final float height;
         final long start;
         final long seed;
         final int color;
-        final PulseKillModel model;
-        final PulseKillMesh ground;
+        final KillEffectModel model;
+        final KillEffectMesh ground;
         final boolean sound;
         final float shahedYaw;
         final Vec3d targetPosition;
@@ -478,8 +478,8 @@ public final class PulseKillRenderer implements AutoCloseable {
         boolean modelRendered;
         boolean impactParticles;
 
-        Effect(PulseKillStyle style, UUID target, Vec3d position, float height, long start, long seed,
-               int color, PulseKillModel model, PulseKillMesh ground, boolean sound, float shahedYaw, Vec3d targetPosition) {
+        Effect(KillEffectStyle style, UUID target, Vec3d position, float height, long start, long seed,
+               int color, KillEffectModel model, KillEffectMesh ground, boolean sound, float shahedYaw, Vec3d targetPosition) {
             this.style = style;
             this.target = target;
             this.position = position;
@@ -492,7 +492,7 @@ public final class PulseKillRenderer implements AutoCloseable {
             this.sound = sound;
             this.shahedYaw = shahedYaw;
             this.targetPosition = targetPosition;
-            modelRendered = style == PulseKillStyle.SHAHED && model != null;
+            modelRendered = style == KillEffectStyle.SHAHED && model != null;
         }
 
         float age(long now) { return Math.max(0L, now - start) / 1000.0F; }

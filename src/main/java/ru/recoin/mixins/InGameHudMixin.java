@@ -1,5 +1,6 @@
 package ru.recoin.mixins;
 
+import ru.recoin.implement.features.draggables.HudKit;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -205,7 +206,7 @@ public abstract class InGameHudMixin implements QuickImports {
                 hud.updateHudScale(tickCounter.getTickProgress(false));
                 MatrixStack matrix = ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices());
                 boolean editingHud = client.currentScreen instanceof ChatScreen && hud.isState();
-                boolean showShimmer = editingHud || hud.hudShimmer.isValue();
+                boolean showShimmer = hud.hudShimmer.isValue();
                 if (editingHud) {
                     HudEditorOverlay.renderBackdrop(context, hud, tickCounter.getTickProgress(false));
                 }
@@ -233,7 +234,7 @@ public abstract class InGameHudMixin implements QuickImports {
                                 Render2DUtil.setHudDecorationActive(true);
                                 ShapeShaderRenderer.beginHudShimmer(showShimmer);
                                 try {
-                                    draggable.drawDraggable(context);
+                                    HudKit.drawWidget(draggable, context);
                                     Render2DUtil.onRender(context);
                                     context.drawDeferredElements();
                                     ru.recoin.api.system.font.FontRenderer.flushQueuedText(context);

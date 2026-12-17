@@ -1,4 +1,4 @@
-package ru.recoin.common.util.warden.luxury;
+package ru.recoin.common.util.warden.navigation;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;

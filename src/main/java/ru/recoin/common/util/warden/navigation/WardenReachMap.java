@@ -1,4 +1,4 @@
-package ru.recoin.common.util.warden.luxury;
+package ru.recoin.common.util.warden.navigation;
 
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;

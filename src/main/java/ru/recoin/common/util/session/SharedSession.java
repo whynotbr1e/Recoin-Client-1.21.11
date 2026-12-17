@@ -97,7 +97,7 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.chunk.WorldChunk;
-import ru.recoin.common.util.warden.luxury.WardenBossBars;
+import ru.recoin.common.util.warden.navigation.WardenBossBars;
 import ru.recoin.mixins.PlayerListS2CPacketAccessor;
 
 import java.lang.reflect.InvocationHandler;

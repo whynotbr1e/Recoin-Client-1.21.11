@@ -1,4 +1,4 @@
-package ru.recoin.common.util.warden.luxury;
+package ru.recoin.common.util.warden.navigation;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import java.util.function.Predicate;

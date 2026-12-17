@@ -1,6 +1,6 @@
 #version 150
 
-layout(std140) uniform PulseProjection {
+layout(std140) uniform KillEffectProjection {
     mat4 ProjMat;
 };
 

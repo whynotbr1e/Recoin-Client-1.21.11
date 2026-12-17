@@ -134,6 +134,8 @@ public class RotationController implements QuickImports {
             double differenceFromCurrentToPlayer = computeRotationDifference(serverAngle, resetAngle);
             boolean resetReady = activePlan.getAngleSmooth() instanceof ru.recoin.implement.features.modules.combat.killaura.rotation.angle.FunTimeSmoothMode funTime
                     ? funTime.canCompleteReset()
+                    : activePlan.getAngleSmooth() instanceof ru.recoin.implement.features.modules.combat.killaura.rotation.angle.SpookyTimeTestSmoothMode spookyTest
+                    ? spookyTest.canCompleteReset(getRotation(), resetAngle)
                     : differenceFromCurrentToPlayer < activePlan.getResetThreshold();
             if (activePlan.getTicksUntilReset() <= resetTicks && resetReady) {
                 activePlan.getAngleSmooth().onResetComplete();
@@ -300,6 +302,18 @@ public class RotationController implements QuickImports {
         if (!funTimeMovementTickPending) return;
         funTimeMovementTickPending = false;
         updateRotations();
+    }
+
+    @EventHandler
+    public void onSpookyPlayerTick(TickEvent event) {
+        // Update on both MinecraftClient.tick and ClientPlayerEntity.tick.
+        RotationPlan plan = rotationPlanTaskProcessor.fetchActiveTaskValue();
+        Module provider = rotationPlanTaskProcessor.fetchActiveTaskProvider();
+        if (mc.player != null && mc.world != null && provider instanceof Aura aura && aura.isState()
+                && aura.getTarget() != null && aura.getTarget().isAlive() && plan != null
+                && plan.getAngleSmooth() instanceof ru.recoin.implement.features.modules.combat.killaura.rotation.angle.SpookyTimeTestSmoothMode) {
+            update();
+        }
     }
 
     private void updateRotations() {

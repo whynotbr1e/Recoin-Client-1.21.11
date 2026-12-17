@@ -31,7 +31,7 @@ import ru.recoin.implement.features.modules.combat.CrystalAura;
 import ru.recoin.implement.features.modules.render.esp.BloomTargetESP;
 import ru.recoin.implement.features.modules.render.esp.CrystalTargetESP;
 import ru.recoin.implement.features.modules.render.esp.CustomTargetESP;
-import ru.recoin.implement.features.modules.render.esp.DebudaGhostTargetESP;
+import ru.recoin.implement.features.modules.render.esp.GlowGhostTargetESP;
 import ru.recoin.implement.features.modules.render.esp.OrbitGhostTargetESP;
 import ru.recoin.implement.features.modules.render.esp.GarlandTargetESP;
 import ru.recoin.implement.features.modules.render.esp.SakuraTargetESP;
@@ -113,7 +113,7 @@ public class TargetESP extends Module {
     private final BloomTargetESP bloomTargetESP = new BloomTargetESP();
     private final SwordTargetESP swordTargetESP = new SwordTargetESP();
     private final CrystalTargetESP crystalTargetESP = new CrystalTargetESP();
-    private final DebudaGhostTargetESP debudaGhostTargetESP = new DebudaGhostTargetESP();
+    private final GlowGhostTargetESP glowGhostTargetESP = new GlowGhostTargetESP();
     private final OrbitGhostTargetESP orbitGhostTargetESP = new OrbitGhostTargetESP();
     private final GarlandTargetESP garlandTargetESP = new GarlandTargetESP();
     private final SakuraTargetESP sakuraTargetESP = SakuraTargetESP.sakura();
@@ -185,7 +185,7 @@ public class TargetESP extends Module {
         hitAnim = 0.0F;
         lastTarget = null;
         lightningTargetESP.reset();
-        debudaGhostTargetESP.reset();
+        glowGhostTargetESP.reset();
         orbitGhostTargetESP.reset();
         sakuraTargetESP.reset();
         roseTargetESP.reset();
@@ -239,7 +239,7 @@ public class TargetESP extends Module {
         }
         if (!isOrbitGhost()) orbitGhostTargetESP.reset();
         if (!mode.isSelected("Ghosts") || !ghostType.isSelected("Вид 3")) {
-            debudaGhostTargetESP.reset();
+            glowGhostTargetESP.reset();
         }
         float tickDelta = event.getPartialTicks();
         if (mode.isSelected("Гирлянда")) {
@@ -281,7 +281,7 @@ public class TargetESP extends Module {
         if (animation.isFinished(Direction.BACKWARDS)) {
             lastTarget = null;
             hitAnim = 0.0F;
-            debudaGhostTargetESP.reset();
+            glowGhostTargetESP.reset();
             orbitGhostTargetESP.reset();
             Render3DUtil.resetCircleSmoothing();
             lightningTargetESP.reset();
@@ -334,7 +334,7 @@ public class TargetESP extends Module {
                     orbitGhostTargetESP.render(event.getStack(), lastTarget, anim, red, ghostSpeed.getValue(), redGhosts.isValue(), style,
                             ghostRadius.getValue(), ghostSize.getValue(), ghostSwingSpeed.getValue(), ghostWorldTrails.isValue());
                 } else if (ghostType.isSelected("Вид 3")) {
-                    debudaGhostTargetESP.render(event.getStack(), lastTarget, anim, red, ghostSpeed.getValue(), redGhosts.isValue());
+                    glowGhostTargetESP.render(event.getStack(), lastTarget, anim, red, ghostSpeed.getValue(), redGhosts.isValue());
                 } else if (ghostType.isSelected("Вид 2")) {
                     Render3DUtil.drawGhosts2(event.getStack(), lastTarget, anim, red, ghostSpeed.getValue(), redGhosts.isValue());
                 } else {

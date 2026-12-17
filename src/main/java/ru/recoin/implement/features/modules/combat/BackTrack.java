@@ -13,6 +13,8 @@ import ru.recoin.api.event.types.Priority;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.BooleanSetting;
+import ru.recoin.api.feature.module.setting.implement.ColorSetting;
+import ru.recoin.implement.features.modules.render.BlockOverlay;
 import ru.recoin.api.feature.module.setting.implement.SelectSetting;
 import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.api.repository.friend.FriendUtils;
@@ -29,14 +31,14 @@ public final class BackTrack extends Module {
     private static final String SMOOTH_MODE = "Новые";
     private static final String FUNTIME_MODE = "FunTime";
     private static final double SLOWDOWN_DISTANCE_SQUARED = 2.5D * 2.5D;
-    private static final double MODEL_LAG_FRACTION = 0.75D;
-    private static final double MAX_MODEL_LAG = 1.5D;
-    private static final long MAX_RENDER_GAP_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
+    private static final double MAX_SMOOTH_GAP_SQUARED = 4.0D * 4.0D;
 
-    private final SelectSetting mode = new SelectSetting("Режим BackTrack", "Классика сохраняет прошлую позицию цели. В режиме «Новые» с 2,5 блока отстаёт только модель удаляющейся цели. FunTime задерживает обновления позиции")
+    private final SelectSetting mode = new SelectSetting("Режим BackTrack", "Классика сохраняет прошлую позицию цели. В режиме «Новые» с 2,5 блока плавно задерживаются обновления цели. FunTime задерживает обновления позиции")
             .value("Классика", SMOOTH_MODE, FUNTIME_MODE);
     private final ValueSetting delay = new ValueSetting("Задержка, мс", "Через сколько миллисекунд обновлять сохранённую позицию и область попадания цели")
             .setValue(200.0F).range(10.0F, 1000.0F).step(10.0F).visible(this::isClassicMode);
+    private final ValueSetting smoothDelay = new ValueSetting("Задержка движения, мс", "Плавно накапливать задержку движения цели, затем применять обновления по очереди")
+            .setValue(300.0F).range(50.0F, 1000.0F).step(10.0F).visible(() -> mode.isSelected(SMOOTH_MODE));
     private final ValueSetting funTimeDelay = new ValueSetting("FunTime Packet Delay", "На сколько миллисекунд задерживать обновления позиции цели. При долгом удержании используется отдельное время")
             .setValue(120.0F).range(50.0F, 1500.0F).step(10.0F).visible(this::isFunTimeMode);
     private final ValueSetting funTimeMinRange = new ValueSetting("FunTime Min Range", "Ниже этой дистанции задержка позиции не начинается. Расстояние измеряется до области попадания цели")
@@ -68,21 +70,45 @@ public final class BackTrack extends Module {
             .setValue(4.0F).range(3.0F, 6.0F).step(0.1F).visible(() -> isClassicMode() && sync.isValue());
     private final BooleanSetting showGhost = new BooleanSetting("Показывать призрак", "Классика показывает рамку сохранённой позиции; Новые и FunTime — рамку реальной позиции, если модель отстаёт от неё")
             .setValue(true);
+    private final SelectSetting ghostStyle = new SelectSetting("Стиль бокса", "Вид контура сохранённой позиции")
+            .value("Линии", "Неон", "Без контура").selected("Линии").visible(showGhost::isValue);
+    private final BooleanSetting themeGhost = new BooleanSetting("Цвет темы", "Использовать цвет клиента для бокса")
+            .setValue(true).visible(showGhost::isValue);
+    private final ColorSetting ghostColor = new ColorSetting("Цвет бокса", "Цвет контура и заливки")
+            .setColor(0xFF408AFF).visible(() -> showGhost.isValue() && !themeGhost.isValue());
+    private final ValueSetting brightness = new ValueSetting("Яркость бокса", "Яркость цвета в процентах")
+            .setValue(100).range(0, 200).step(5).visible(showGhost::isValue);
+    private final ValueSetting fillOpacity = new ValueSetting("Заливка бокса", "Непрозрачность заливки в процентах")
+            .setValue(14).range(0, 100).step(1).visible(showGhost::isValue);
+    private final ValueSetting outlineOpacity = new ValueSetting("Непрозрачность контура", "В процентах")
+            .setValue(85).range(0, 100).step(1).visible(this::hasOutline);
+    private final ValueSetting outlineWidth = new ValueSetting("Толщина контура", "Толщина линий и неоновых трубок")
+            .setValue(2).range(0.5F, 5).step(0.1F).visible(this::hasOutline);
+    private final ValueSetting neonStrength = new ValueSetting("Свечение неона", "Интенсивность ореола вокруг трубок")
+            .setValue(100).range(0, 250).step(5).visible(() -> showGhost.isValue() && ghostStyle.isSelected("Неон"));
+    private final BooleanSetting throughWalls = new BooleanSetting("Бокс сквозь стены", "Отображать призрак за блоками")
+            .setValue(true).visible(showGhost::isValue);
+
+    private boolean hasOutline() {
+        return showGhost.isValue() && !ghostStyle.isSelected("Без контура");
+    }
+
     private LivingEntity trackedTarget;
     private ClientWorld trackedWorld;
     private Entity trackedPlayer;
     private Box snapshot;
+    private Box renderedGhost;
+    private long lastGhostFrame;
+    private float ghostAlpha;
     private Vec3d snapshotPosition;
     private long capturedAt;
-    private Vec3d lastModelPosition;
-    private Vec3d modelOffset = Vec3d.ZERO;
-    private long lastModelRenderAt;
     private final FunTimeBackTrackPackets packetQueue = new FunTimeBackTrackPackets();
 
     public BackTrack() {
         super("BackTrack", "BackTrack", ModuleCategory.COMBAT);
-        setup(mode, delay, funTimeDelay, longHold, holdTime, holdCooldown, funTimeMinRange, funTimeMaxRange, recoil,
-                strictReach, onlyAura, onlyRetreating, flushApproach, flushKnockback, sync, range, showGhost);
+        setup(mode, delay, smoothDelay, funTimeDelay, longHold, holdTime, holdCooldown, funTimeMinRange, funTimeMaxRange, recoil,
+                strictReach, onlyAura, onlyRetreating, flushApproach, flushKnockback, sync, range, showGhost,
+                ghostStyle, themeGhost, ghostColor, brightness, fillOpacity, outlineOpacity, outlineWidth, neonStrength, throughWalls);
     }
 
     public static BackTrack getInstance() {
@@ -131,6 +157,13 @@ public final class BackTrack extends Module {
             trackedWorld = mc.world;
             trackedPlayer = mc.player;
         }
+        if (mode.isSelected(SMOOTH_MODE)) {
+            snapshot = null;
+            snapshotPosition = null;
+            packetQueue.updateSmooth(target, isState() && !isPositionFrozen(target),
+                    TimeUnit.MILLISECONDS.toNanos(smoothDelay.getInt()), this::withinSmoothRange);
+            return;
+        }
         if (!isClassicMode()) {
             snapshot = null;
             snapshotPosition = null;
@@ -152,25 +185,71 @@ public final class BackTrack extends Module {
     @EventHandler
     public void onWorldRender(WorldRenderEvent event) {
         LivingEntity target = currentTarget();
-        if (!showGhost.isValue() || target == null) return;
+        if (!showGhost.isValue() || target == null || target != trackedTarget || isPositionFrozen(target)) {
+            resetGhost();
+            return;
+        }
         Box ghost;
-        if (mode.isSelected(SMOOTH_MODE)) {
-            if (target != trackedTarget || isPositionFrozen(target) || modelOffset.lengthSquared() < 0.0001D) return;
-            ghost = target.getBoundingBox();
-        } else if (isFunTimeMode()) {
-            if (isPositionFrozen(target)) return;
+        if (mode.isSelected(SMOOTH_MODE) || isFunTimeMode()) {
             Vec3d actual = packetQueue.realPosition();
             if (actual == null) actual = target.getTrackedPosition().getPos();
             Vec3d lag = actual.subtract(target.getEntityPos());
-            if (lag.lengthSquared() < 1.0E-6D) return;
             ghost = target.getBoundingBox().offset(lag);
         } else {
             ghost = box(target);
-            if (ghost == null || ghost.equals(target.getBoundingBox())) return;
+            if (ghost == null) {
+                resetGhost();
+                return;
+            }
         }
-        int accent = ColorUtil.getClientColor();
-        Render3DUtil.drawBox(ghost, ColorUtil.multAlpha(accent, 0.14F / 0.3F), 2.0F, false, true, false);
-        Render3DUtil.drawBox(ghost, ColorUtil.multAlpha(accent, 0.85F), 2.0F, true, false, false);
+        ghost = smoothGhost(ghost, target.getBoundingBox());
+        if (ghostAlpha < 0.005F) return;
+        int base = themeGhost.isValue() ? ColorUtil.getClientColor() : ghostColor.getColor();
+        float light = brightness.getValue() / 100.0F;
+        int color = ColorUtil.multAlpha(ColorUtil.overCol(base, (base & 0xFF000000) | (light > 1 ? 0xFFFFFF : 0), Math.abs(light - 1)), ghostAlpha);
+        float width = outlineWidth.getValue();
+        boolean through = throughWalls.isValue();
+        if (fillOpacity.getValue() > 0) {
+            Render3DUtil.drawBox(null, ghost, color, width, false, true, !through, fillOpacity.getValue() / 100.0F);
+        }
+        if (!hasOutline() || outlineOpacity.getValue() <= 0) return;
+        float alpha = outlineOpacity.getValue() / 100.0F;
+        if (ghostStyle.isSelected("Неон")) {
+            BlockOverlay.drawNeonBox(event, ghost, color, alpha * (color >>> 24) / 255.0F,
+                    width, through, neonStrength.getValue() / 100.0F);
+        } else {
+            Render3DUtil.drawBox(ghost, ColorUtil.multAlpha(color, alpha), width, true, false, !through);
+        }
+    }
+
+    // Smooth only the displayed box. Targeting always uses the original snapshot.
+    private Box smoothGhost(Box next, Box current) {
+        long now = System.nanoTime();
+        double dt = (now - lastGhostFrame) * 1.0E-9;
+        lastGhostFrame = now;
+        if (renderedGhost == null || dt > 0.25
+                || renderedGhost.getCenter().squaredDistanceTo(next.getCenter()) > MAX_SMOOTH_GAP_SQUARED) {
+            renderedGhost = next;
+            ghostAlpha = 0;
+            dt = 0.016;
+        } else {
+            double response = isClassicMode() ? Math.clamp(delay.getValue() * 0.0004, 0.035, 0.15) : 0.045;
+            double t = -Math.expm1(-dt / response);
+            Box from = renderedGhost;
+            renderedGhost = new Box(
+                    from.minX + (next.minX - from.minX) * t, from.minY + (next.minY - from.minY) * t,
+                    from.minZ + (next.minZ - from.minZ) * t, from.maxX + (next.maxX - from.maxX) * t,
+                    from.maxY + (next.maxY - from.maxY) * t, from.maxZ + (next.maxZ - from.maxZ) * t);
+        }
+        boolean visible = renderedGhost.getCenter().squaredDistanceTo(current.getCenter()) > 1.0E-5;
+        ghostAlpha += ((visible ? 1.0F : 0.0F) - ghostAlpha) * (float) -Math.expm1(-dt / 0.055);
+        return renderedGhost;
+    }
+
+    private void resetGhost() {
+        renderedGhost = null;
+        lastGhostFrame = 0;
+        ghostAlpha = 0;
     }
 
     private LivingEntity currentTarget() {
@@ -235,49 +314,15 @@ public final class BackTrack extends Module {
         return mode.isSelected(FUNTIME_MODE);
     }
 
-    private boolean isTrackedTarget(Entity entity) {
-        return isState() && entity == trackedTarget && entity != null && trackedWorld == mc.world
-                && trackedPlayer == mc.player && entity == currentTarget() && !isPositionFrozen(entity);
-    }
-
-    public Vec3d smoothModelOffset(Entity entity, double x, double y, double z) {
-        if (entity != trackedTarget || !isTrackedTarget(entity)) return Vec3d.ZERO;
-        if (!mode.isSelected(SMOOTH_MODE)) {
-            resetModelOffset();
-            return Vec3d.ZERO;
-        }
-
-        long now = System.nanoTime();
-        long elapsed = now - lastModelRenderAt;
-        Vec3d actual = new Vec3d(x, y, z);
-        Vec3d previous = lastModelPosition;
-        lastModelPosition = actual;
-        lastModelRenderAt = now;
-        if (previous == null || elapsed > MAX_RENDER_GAP_NANOS
-                || previous.squaredDistanceTo(actual) > MAX_MODEL_LAG * MAX_MODEL_LAG) {
-            modelOffset = Vec3d.ZERO;
-            return modelOffset;
-        }
-
-        Vec3d movement = new Vec3d(x - previous.x, 0.0D, z - previous.z);
-        Vec3d eye = mc.player.getEyePos();
-        Vec3d away = new Vec3d(x - eye.x, 0.0D, z - eye.z);
-        boolean retreating = movement.dotProduct(away) > 0.0D;
-        if (retreating && mc.player.squaredDistanceTo(entity) >= SLOWDOWN_DISTANCE_SQUARED) {
-            modelOffset = modelOffset.subtract(movement.multiply(MODEL_LAG_FRACTION));
-            double lag = modelOffset.length();
-            if (lag > MAX_MODEL_LAG) modelOffset = modelOffset.multiply(MAX_MODEL_LAG / lag);
-        } else {
-            modelOffset = modelOffset.multiply(Math.exp(-elapsed / 100_000_000.0D));
-            if (modelOffset.lengthSquared() < 0.0001D) modelOffset = Vec3d.ZERO;
-        }
-        return modelOffset;
-    }
-
-    private void resetModelOffset() {
-        lastModelPosition = null;
-        lastModelRenderAt = 0L;
-        modelOffset = Vec3d.ZERO;
+    private boolean withinSmoothRange(Vec3d actual) {
+        if (trackedTarget == null || mc.player == null) return false;
+        Vec3d gap = actual.subtract(trackedTarget.getEntityPos());
+        if (gap.lengthSquared() >= MAX_SMOOTH_GAP_SQUARED) return false;
+        if (packetQueue.hasPackets()) return true;
+        Aura aura = Aura.getInstance();
+        double startRange = aura == null ? 3.0D : aura.getAttackDistance() + 0.5D;
+        return mc.player.squaredDistanceTo(trackedTarget) >= SLOWDOWN_DISTANCE_SQUARED
+                && trackedTarget.getBoundingBox().squaredMagnitude(mc.player.getEyePos()) <= startRange * startRange;
     }
 
     public boolean interceptFunTimePacket(net.minecraft.network.packet.Packet<?> packet,
@@ -326,13 +371,14 @@ public final class BackTrack extends Module {
 
     private static Vec3d offset(Entity entity) {
         BackTrack backTrack = getInstance();
-        return backTrack != null && backTrack.box(entity) != null
+        if (backTrack == null) return Vec3d.ZERO;
+        return backTrack.box(entity) != null
                 ? backTrack.snapshotPosition.subtract(entity.getEntityPos()) : Vec3d.ZERO;
     }
 
     private void reset() {
+        resetGhost();
         packetQueue.reset();
-        resetModelOffset();
         trackedTarget = null;
         trackedWorld = null;
         trackedPlayer = null;

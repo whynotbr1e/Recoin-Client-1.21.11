@@ -67,9 +67,20 @@ public final class ModelRotation extends AngleSmoothMode {
 
     @Override
     public Angle limitAngleChange(Angle current, Angle aim, Vec3d point, Entity target) {
-        if (target == null || mc.player == null || mc.world == null) {
+        if (mc.player == null || mc.world == null || aim == null) {
             onResetComplete();
             return aim == null ? current : aim;
+        }
+        if (target == null) {
+            onResetComplete();
+            float gcd = Math.max(0.05F, FunTimeSensitivity.step());
+            float yawDelta = MathHelper.wrapDegrees(aim.getYaw() - current.getYaw());
+            float pitchDelta = aim.getPitch() - current.getPitch();
+            float stepYaw = smoothReturnStep(yawDelta, 0.32F, 24.0F, gcd);
+            float stepPitch = smoothReturnStep(pitchDelta, 0.32F, 16.0F, gcd);
+            return new Angle(
+                    current.getYaw() + stepYaw,
+                    MathHelper.clamp(current.getPitch() + stepPitch, -90.0F, 90.0F));
         }
         int age = mc.player.age;
         if (player == mc.player && previous == target && tick == age && last != null) return last;
@@ -141,6 +152,15 @@ public final class ModelRotation extends AngleSmoothMode {
         Vec3d diff = aim.subtract(eye);
         return new TargetFrame(yaw(delta),half,top,feet,yaw(diff),
                 (float)-Math.toDegrees(Math.atan2(diff.y,diff.horizontalLength())),alternate);
+    }
+
+    private static float smoothReturnStep(float delta, float factor, float maxStep, float gcd) {
+        float abs = Math.abs(delta);
+        if (abs <= gcd) return delta;
+        float raw = MathHelper.clamp(delta * factor, -maxStep, maxStep);
+        float quantized = Math.round(raw / gcd) * gcd;
+        if (quantized == 0.0F) quantized = Math.copySign(gcd, delta);
+        return Math.abs(quantized) >= abs ? delta : quantized;
     }
 
     private static float yaw(Vec3d delta) { return (float)Math.toDegrees(Math.atan2(delta.z,delta.x))-90F; }

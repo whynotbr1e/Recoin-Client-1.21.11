@@ -3,7 +3,7 @@
 // 1.21.11: рисуется пайплайном через VertexBatch; юниформы 1.21.4 собраны в блок KillFormParams
 // (пишет KillFormRenderer), ProjMat/ModelViewMat — ванильные Projection/DynamicTransforms.
 
-layout(std140) uniform PulseProjection {
+layout(std140) uniform KillEffectProjection {
     mat4 ProjMat;
 };
 

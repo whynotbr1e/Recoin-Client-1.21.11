@@ -6,8 +6,6 @@ import lombok.experimental.FieldDefaults;
 import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
 import net.minecraft.client.gui.screen.ingame.ShulkerBoxScreen;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.BundleItem;
 import net.minecraft.item.ItemStack;
@@ -390,17 +388,8 @@ public class ScreenWalk extends Module {
     }
 
     private boolean isPhysicalMovePressed() {
-        return isKeyPressed(mc.options.forwardKey)
-                || isKeyPressed(mc.options.backKey)
-                || isKeyPressed(mc.options.leftKey)
-                || isKeyPressed(mc.options.rightKey)
-                || isKeyPressed(mc.options.jumpKey)
-                || isKeyPressed(mc.options.sprintKey);
-    }
-
-    private boolean isKeyPressed(KeyBinding keyBinding) {
-        return keyBinding != null
-                && InputUtil.isKeyPressed(mc.getWindow(), keyBinding.getDefaultKey().getCode());
+        return PlayerInventoryComponent.moveKeys.stream().anyMatch(PlayerInventoryComponent::isBoundKeyPressed)
+                || PlayerInventoryComponent.isBoundKeyPressed(mc.options.sprintKey);
     }
     @Override
     public void deactivate() {

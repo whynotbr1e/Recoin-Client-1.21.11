@@ -33,8 +33,8 @@ build/
 run/
 out/
 *.jar
-!compile-libs/baritone-luxury-1.21.11.jar
-!compile-libs/nether-pathfinder-luxury-1.6.jar
+!compile-libs/baritone-fabric-1.21.11.jar
+!compile-libs/nether-pathfinder-1.6.jar
 !compile-libs/zakoopt-2.1.3+1.21.11.jar
 !compile-libs/ImmediatelyFast-Fabric-1.14.3+1.21.11.jar
 

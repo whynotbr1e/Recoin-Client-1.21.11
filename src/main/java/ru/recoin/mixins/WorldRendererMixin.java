@@ -45,6 +45,7 @@ import ru.recoin.implement.features.modules.render.EntityESP;
 import ru.recoin.implement.features.modules.render.OutlineTarget;
 import ru.recoin.implement.features.modules.render.BlockOverlay;
 import ru.recoin.implement.features.modules.render.ShaderESP;
+import ru.recoin.implement.features.modules.render.ItemShader;
 import ru.recoin.implement.features.modules.render.ScanWorld;
 
 @Mixin(WorldRenderer.class)
@@ -54,6 +55,7 @@ public abstract class WorldRendererMixin {
     private final ShaderEspGlowPipeline recoin$shaderEspGlow = new ShaderEspGlowPipeline();
     @Unique private boolean recoin$hasGlassModels;
     @Unique private boolean recoin$hasGlowModels;
+    @Unique private boolean recoin$hasItemModels;
 
     @Inject(method = "render", at = @At("HEAD"), require = 0)
     private void recoin$captureWorldMatrices(ObjectAllocator allocator, RenderTickCounter tickCounter, boolean renderBlockOutline,
@@ -68,6 +70,7 @@ public abstract class WorldRendererMixin {
         recoin$shaderEspGlow.beginFrame();
         recoin$hasGlassModels = false;
         recoin$hasGlowModels = false;
+        recoin$hasItemModels = false;
         if (!ru.recoin.common.util.bot.BotViewRenderer.isRendering()) Render3DUtil.setWorldFrustum(null);
     }
 
@@ -92,6 +95,7 @@ public abstract class WorldRendererMixin {
     private Object recoin$noteVisibleOutline(Object value) {
         if (value instanceof net.minecraft.client.render.entity.state.EntityRenderState state) {
             int outline = state.outlineColor;
+            if (ItemShader.isMarker(outline)) recoin$hasItemModels = true;
             if (outline == PlayerGlassPipeline.MARKER_COLOR) recoin$hasGlassModels = true;
             if (outline == ShaderEspOutlinePipeline.TEXTURE_MARKER || outline == ShaderEspOutlinePipeline.FRIEND_MARKER)
                 recoin$hasGlowModels = true;
@@ -164,8 +168,9 @@ public abstract class WorldRendererMixin {
             sharedMask = pipeline.maskSince(previousMask);
         }
         ShaderESP shader = ShaderESP.getInstance();
-        if (recoin$hasGlowModels && shader != null && shader.isState()) {
-            recoin$shaderEspGlow.captureModels(entityOutlineFramebuffer, sharedMask, shader.isCustomColor(), shader.getGlowColor(), shader.getGlowDivisor());
+        boolean models = recoin$hasGlowModels && shader != null && shader.isState();
+        if (models || recoin$hasItemModels) {
+            recoin$shaderEspGlow.captureModels(entityOutlineFramebuffer, sharedMask, models ? shader.getGlowDivisor() : 2);
         }
     }
 
@@ -307,14 +312,16 @@ public abstract class WorldRendererMixin {
 
     @Inject(method = "render", at = @At("TAIL"))
     private void recoin$drawShaderEspGlow(CallbackInfo ci) {
-        ShaderESP shader = ShaderESP.getInstance();
+        if (!recoin$hasGlowModels && !recoin$hasItemModels) return;
+        ShaderESP shader = recoin$hasGlowModels ? ShaderESP.getInstance() : null;
+        ItemShader items = recoin$hasItemModels ? ItemShader.getInstance() : null;
         Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
-        if (shader == null || !shader.isState() || main == null || entityOutlineFramebuffer == null) return;
+        if (main == null || entityOutlineFramebuffer == null) return;
         Main instance = Main.getInstance();
         if (instance == null) {
-            recoin$shaderEspGlow.drawModels(main, shader);
+            recoin$shaderEspGlow.drawModels(main, shader, items);
         } else {
-            instance.renderWorldOverlay(() -> recoin$shaderEspGlow.drawModels(main, shader));
+            instance.renderWorldOverlay(() -> recoin$shaderEspGlow.drawModels(main, shader, items));
         }
     }
 }

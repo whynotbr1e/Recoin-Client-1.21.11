@@ -5,7 +5,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
-import ru.recoin.common.util.warden.luxury.WardenSupport.WardenReconnect;
+import ru.recoin.common.util.warden.navigation.WardenSupport.WardenReconnect;
 
 public final class WardenReconnectScreen extends Screen {
     private final String name;

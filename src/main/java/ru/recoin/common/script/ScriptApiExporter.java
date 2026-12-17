@@ -11,7 +11,7 @@ import java.nio.file.StandardCopyOption;
 
 @UtilityClass
 public class ScriptApiExporter {
-    private final String RESOURCE = "/assets/insidethesystem/scripts/";
+    private final String RESOURCE = "/assets/recoin/scripts/";
     private final String README = """
             Библиотека скриптов Recoin.
 

@@ -25,7 +25,7 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
     private int x, y, width, height;
     private int preferredX, preferredY;
     private final int defaultX, defaultY;
-    private final float nursultanScale;
+    private final float compactScale;
     private float elementScale = 1.0F;
     private boolean dragging, canDrag;
     private float dragVisualX, dragVisualY;
@@ -34,7 +34,7 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
         this(name, x, y, width, height, canDrag, 1.0F);
     }
 
-    protected AbstractDraggable(String name, int x, int y, int width, int height, boolean canDrag, float nursultanScale) {
+    protected AbstractDraggable(String name, int x, int y, int width, int height, boolean canDrag, float compactScale) {
         this.name = name;
         this.x = x;
         this.y = y;
@@ -45,7 +45,7 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
         this.width = width;
         this.height = height;
         this.canDrag = canDrag;
-        this.nursultanScale = nursultanScale;
+        this.compactScale = compactScale;
     }
 
     public final Animation scaleAnimation = new DecelerateAnimation().setValue(1).setMs(450);
@@ -272,8 +272,7 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
             animatedElementScale += (elementScale - animatedElementScale) * factor;
         }
         Hud hud = Hud.getInstance();
-        float styleScale = hud.hudStyleSetting.isSelected("Nursultan HUD") ? nursultanScale : 1.0F;
-        return hud.getRenderedHudScale() * animatedElementScale * styleScale;
+        return hud.getRenderedHudScale() * animatedElementScale;
     }
 
     public void setElementScale(float scale) {

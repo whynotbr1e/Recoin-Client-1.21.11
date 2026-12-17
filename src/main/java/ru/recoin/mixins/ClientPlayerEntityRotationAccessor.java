@@ -13,6 +13,12 @@ public interface ClientPlayerEntityRotationAccessor {
     @Accessor("lastPitchClient")
     float recoin$getLastPitch();
 
+    @Accessor("lastYawClient")
+    void recoin$setLastYaw(float yaw);
+
+    @Accessor("lastPitchClient")
+    void recoin$setLastPitch(float pitch);
+
     @Accessor("lastSprinting")
     boolean recoin$lastSprinting();
 

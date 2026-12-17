@@ -399,7 +399,7 @@ public class DropdownMenuComponent extends AbstractComponent {
                             case MISC -> "Miscellaneous";
                             default -> category.getReadableName();
                         };
-                drawNavigationLabel(matrix, row, categoryIcon(category), label, selection);
+                drawNavigationLabel(matrix, row, MenuIcon.forCategory(category), label, selection);
             }
             drawNavigationHeading(matrix, russian ? "Прочее" : "Other", otherHeading - navigationScroll);
             otherTop -= navigationScroll;
@@ -3908,17 +3908,6 @@ public class DropdownMenuComponent extends AbstractComponent {
 
     private int accent() {
         return MenuStyle.accent();
-    }
-
-    private MenuIcon categoryIcon(ModuleCategory category) {
-        return switch (category) {
-            case COMBAT -> MenuIcon.COMBAT;
-            case MOVEMENT -> MenuIcon.MOVEMENT;
-            case PLAYER -> MenuIcon.PLAYER;
-            case RENDER -> MenuIcon.VISUALS;
-            case MISC -> MenuIcon.MISC;
-            case SCRIPTS -> MenuIcon.SCRIPTS;
-        };
     }
 
     private record Bounds(float x, float y, float width, float height) {

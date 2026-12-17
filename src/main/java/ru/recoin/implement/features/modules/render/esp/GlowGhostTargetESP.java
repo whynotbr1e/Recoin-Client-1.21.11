@@ -23,8 +23,8 @@ import ru.recoin.compat.render.ShaderProgramKeys;
 
 import java.util.Arrays;
 
-public final class DebudaGhostTargetESP implements QuickImports {
-    private static final Identifier GLOW = Identifier.of("recoin", "textures/target/debuda_glow.png");
+public final class GlowGhostTargetESP implements QuickImports {
+    private static final Identifier GLOW = Identifier.of("recoin", "textures/target/ghost_glow.png");
     private static final int LENGTH = 20;
     private static final float SIZE = 0.4F;
     private static final double RADIUS = 0.67D;

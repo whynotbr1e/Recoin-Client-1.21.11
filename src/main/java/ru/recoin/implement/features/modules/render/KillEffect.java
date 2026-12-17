@@ -44,8 +44,8 @@ import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.render.LegacyRenderSystem;
 import ru.recoin.common.util.render.Render3DUtil;
 import ru.recoin.common.util.render.effects.BloodKillEffect;
-import ru.recoin.common.util.render.effects.PulseKillRenderer;
-import ru.recoin.common.util.render.effects.PulseKillStyle;
+import ru.recoin.common.util.render.effects.KillEffectRenderer;
+import ru.recoin.common.util.render.effects.KillEffectStyle;
 import ru.recoin.compat.render.BufferRenderer;
 import ru.recoin.compat.render.ShaderProgramKeys;
 import ru.recoin.implement.events.packet.PacketEvent;
@@ -85,11 +85,11 @@ public class KillEffect extends Module {
     }
 
     public boolean replacesModel(LivingEntity entity) {
-        return isState() && effectWorld == entity.getEntityWorld() && pulse.replacesModel(entity, System.currentTimeMillis());
+        return isState() && effectWorld == entity.getEntityWorld() && effectRenderer.replacesModel(entity, System.currentTimeMillis());
     }
 
     final SelectSetting mode = new SelectSetting("Mode", "Style of kill effect")
-            .value(PulseKillStyle.choices("Blood", "Black Flash", "Lightning"))
+            .value(KillEffectStyle.choices("Blood", "Black Flash", "Lightning"))
             .selected("Blood");
 
     final ValueSetting duration = new ValueSetting("Duration", "Kill effect duration in seconds")
@@ -127,15 +127,15 @@ public class KillEffect extends Module {
     final ValueSetting bloodTime = new ValueSetting("Stain Lifetime", "Seconds before surface stains dry and fade")
             .setValue(12.0F).range(1.0F, 30.0F).step(0.5F).visible(() -> mode.isSelected("Blood"));
 
-    final BooleanSetting pulseCustomColor = new BooleanSetting("Pulse Custom Color", "Override the effect preset color")
-            .setValue(false).visible(this::supportsPulseColor);
-    final ColorSetting pulseColor = new ColorSetting("Pulse Color", "Color of the selected Pulse effect")
-            .setColor(0xFFD49CFF).visible(() -> supportsPulseColor() && pulseCustomColor.isValue());
-    final BooleanSetting pulseSound = new BooleanSetting("Pulse Sound", "Play the original Pulse effect sound")
-            .setValue(true).visible(this::supportsPulseSound);
+    final BooleanSetting effectCustomColor = new BooleanSetting("Custom Effect Color", "Override the effect preset color")
+            .setValue(false).visible(this::supportsEffectColor);
+    final ColorSetting effectColor = new ColorSetting("Effect Color", "Color of the selected effect")
+            .setColor(0xFFD49CFF).visible(() -> supportsEffectColor() && effectCustomColor.isValue());
+    final BooleanSetting effectSound = new BooleanSetting("Effect Sound", "Play the selected effect sound")
+            .setValue(true).visible(this::supportsEffectSound);
 
     final BloodKillEffect blood = new BloodKillEffect();
-    final PulseKillRenderer pulse = new PulseKillRenderer();
+    final KillEffectRenderer effectRenderer = new KillEffectRenderer();
     final ArrayBlockingQueue<DeathNotification> pendingDeaths = new ArrayBlockingQueue<>(64);
     final Map<Integer, ProcessedKill> processedKills = new HashMap<>();
     final Map<Integer, RecentTarget> recentTargets = new HashMap<>();
@@ -147,24 +147,24 @@ public class KillEffect extends Module {
     public KillEffect() {
         super("KillEffect", "Kill Effect", ModuleCategory.RENDER);
         setup(mode, duration, lightningDuration, strikes, thunder, colorMode, customColor, bloodColor, bloodAmount, bloodPower,
-                bloodSize, bloodTime, pulseCustomColor, pulseColor, pulseSound);
+                bloodSize, bloodTime, effectCustomColor, effectColor, effectSound);
     }
 
-    private boolean supportsPulseColor() {
-        PulseKillStyle style = PulseKillStyle.fromLabel(mode.getSelected());
-        return style != null && style != PulseKillStyle.PRISON && style != PulseKillStyle.SHAHED;
+    private boolean supportsEffectColor() {
+        KillEffectStyle style = KillEffectStyle.fromLabel(mode.getSelected());
+        return style != null && style != KillEffectStyle.PRISON && style != KillEffectStyle.SHAHED;
     }
 
-    private boolean supportsPulseSound() {
-        PulseKillStyle style = PulseKillStyle.fromLabel(mode.getSelected());
-        return style == PulseKillStyle.PRISON || style == PulseKillStyle.SHAHED || style == PulseKillStyle.SEVER;
+    private boolean supportsEffectSound() {
+        KillEffectStyle style = KillEffectStyle.fromLabel(mode.getSelected());
+        return style == KillEffectStyle.PRISON || style == KillEffectStyle.SHAHED || style == KillEffectStyle.SEVER;
     }
 
     @Override
     public void deactivate() {
         resetEffects();
         blood.close();
-        pulse.close();
+        effectRenderer.close();
         effectWorld = null;
         super.deactivate();
     }
@@ -177,7 +177,7 @@ public class KillEffect extends Module {
 
     private void resetEffects() {
         blood.clear();
-        pulse.clear();
+        effectRenderer.clear();
         pendingDeaths.clear();
         processedKills.clear();
         recentTargets.clear();
@@ -228,7 +228,7 @@ public class KillEffect extends Module {
 
         long now = System.currentTimeMillis();
         blood.tick(true);
-        pulse.tick(now);
+        effectRenderer.tick(now);
         processedKills.entrySet().removeIf(entry -> {
             Entity entity = mc.world.getEntityById(entry.getKey());
             return entity == null ? now - entry.getValue().time > RECENT_ATTACK_MS
@@ -267,7 +267,7 @@ public class KillEffect extends Module {
         if (mc.gameRenderer == null) return;
         blood.render(event, true);
         long now = System.currentTimeMillis();
-        pulse.render(event, now);
+        effectRenderer.render(event, now);
         if (activeEffects.isEmpty()) return;
         List<ActiveKillEffect> lightningEffects = null;
 
@@ -482,9 +482,9 @@ public class KillEffect extends Module {
         ProcessedKill previous = processedKills.get(entity.getId());
         if (previous != null && previous.uuid.equals(entity.getUuid())) return;
         processedKills.put(entity.getId(), new ProcessedKill(entity.getUuid(), now));
-        PulseKillStyle pulseStyle = PulseKillStyle.fromLabel(mode.getSelected());
-        if (pulseStyle != null) {
-            pulse.spawn(pulseStyle, entity, now, pulseCustomColor.isValue() ? pulseColor.getColor() : null, pulseSound.isValue());
+        KillEffectStyle effectStyle = KillEffectStyle.fromLabel(mode.getSelected());
+        if (effectStyle != null) {
+            effectRenderer.spawn(effectStyle, entity, now, effectCustomColor.isValue() ? effectColor.getColor() : null, effectSound.isValue());
         } else if (mode.isSelected("Blood")) {
             float width = MathHelper.clamp(entity.getWidth(), 0.3F, 1.6F);
             float height = MathHelper.clamp(entity.getHeight(), 0.3F, 2.6F);

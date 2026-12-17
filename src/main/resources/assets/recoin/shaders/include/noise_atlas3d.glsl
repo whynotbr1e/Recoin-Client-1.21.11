@@ -1,5 +1,5 @@
-#ifndef PULSE_NOISE3D_GLSL
-#define PULSE_NOISE3D_GLSL
+#ifndef RECOIN_NOISE_ATLAS3D_GLSL
+#define RECOIN_NOISE_ATLAS3D_GLSL
 
 // 26.3 pipelines cannot sample 3D textures. The tiling 64^3 RG8 noise volume (former NoiseVolume:
 // R - Perlin fbm, G - Worley fbm) lives in a 2D atlas (NoiseAtlas): slice z is a 66x66 tile, i.e.

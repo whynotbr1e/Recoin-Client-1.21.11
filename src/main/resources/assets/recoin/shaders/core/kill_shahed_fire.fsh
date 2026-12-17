@@ -2,12 +2,12 @@
 
 // 1.21.11: проход на весь экран пайплайном с vanilla core/screenquad; юниформы 1.21.4 собраны в блок ShahedFire
 // (пишет ShahedStrike), ProjMat/ModelViewMat — ванильные Projection/DynamicTransforms.
-// 26.3: глубина reversed-Z (небо — 0.0), NDC z — по устройству (pulse:depth.glsl, RENDERPEARL_DEPTH_IS_ZERO_TO_ONE); InvViewProj —
+// 26.3: глубина reversed-Z (небо — 0.0), NDC z — по устройству (recoin:depth.glsl, RENDERPEARL_DEPTH_IS_ZERO_TO_ONE); InvViewProj —
 // обратная reversed-Z матрица, которой нарисован кадр. 3D-текстур в пайплайнах 26.3 нет — объём шума
-// лежит в 2D-атласе NoiseAtlas (pulse:pulse_noise3d.glsl, noise3d(p) = прежний texture(Noise, p).rg).
+// лежит в 2D-атласе NoiseAtlas (recoin:noise_atlas3d.glsl, noise3d(p) = прежний texture(Noise, p).rg).
 
 #moj_import <recoin:depth.glsl>
-#moj_import <recoin:pulse_noise3d.glsl>
+#moj_import <recoin:noise_atlas3d.glsl>
 
 layout(std140) uniform ShahedFire {
     mat4 InvViewProj;  // NDC с глубиной → точка мира относительно камеры
@@ -64,7 +64,7 @@ vec2 noise(vec3 p) {
 }
 
 vec3 unproject(float depth) {
-    vec4 p = InvViewProj * vec4(ndc, pulse_depth_to_ndc(depth), 1.0);
+    vec4 p = InvViewProj * vec4(ndc, recoin_depth_to_ndc(depth), 1.0);
     return p.xyz / p.w;
 }
 
@@ -282,7 +282,7 @@ void main() {
     // глубина того же текселя экрана, что берёт сведение
     ivec2 full = textureSize(SceneDepth, 0);
     float depth = texelFetch(SceneDepth, min(ivec2(gl_FragCoord.xy * scale), full - 1), 0).r;
-    vec3 rd = normalize(unproject(PULSE_DEPTH_FAR));
+    vec3 rd = normalize(unproject(RECOIN_DEPTH_FAR));
     float sceneDist = depth >= 1.0 - 1.0e-7 ? 1.0e6 : length(unproject(depth));
 
     vec2 a = sphereHit(cameraLocal, rd, bound);

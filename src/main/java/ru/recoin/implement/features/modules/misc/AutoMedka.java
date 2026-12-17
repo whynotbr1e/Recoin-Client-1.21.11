@@ -17,7 +17,7 @@ import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.warden.FarmStats;
 import ru.recoin.common.util.warden.MedkaLootPolicy;
 import ru.recoin.common.util.warden.WardenSafeNavigator;
-import ru.recoin.common.util.warden.luxury.WardenBaritone;
+import ru.recoin.common.util.warden.navigation.WardenBaritone;
 
 import java.util.ArrayList;
 import java.util.HashMap;

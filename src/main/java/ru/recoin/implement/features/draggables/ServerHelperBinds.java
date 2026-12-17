@@ -4,7 +4,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.ItemCooldownManager;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import ru.recoin.api.feature.draggable.AbstractDraggable;
 import ru.recoin.api.system.font.FontRenderer;
 import ru.recoin.common.util.entity.PlayerIntersectionUtil;
@@ -28,22 +27,11 @@ public class ServerHelperBinds extends AbstractDraggable {
     private static final float DIVIDER_LENGTH = 6.0F;
     private static final float GAP = 2.5F;
     private static final float EDGE = 4.0F;
-    private static final float COMPACT_ITEM = 5.0F;
-    private static final float COMPACT_PAD = 2.0F;
-    private static final float COMPACT_KEY_INSET = COMPACT_PAD + COMPACT_ITEM + 1.25F;
-
-    private static final List<DisplayBind> COMPACT_PREVIEW = List.of(
-            new DisplayBind(Items.ENDER_EYE.getDefaultStack(), "G", false),
-            new DisplayBind(Items.FIRE_CHARGE.getDefaultStack(), "M5", false),
-            new DisplayBind(Items.SNOWBALL.getDefaultStack(), "U", false),
-            new DisplayBind(Items.SUGAR.getDefaultStack(), "H", false),
-            new DisplayBind(Items.PHANTOM_MEMBRANE.getDefaultStack(), "V", false));
-
     private final List<ServerHelper.KeyBind> binds = new ArrayList<>();
     private final List<ItemStack> stacks = new ArrayList<>();
 
     public ServerHelperBinds() {
-        super("ServerHelper Binds", 210, 10, MIN_WIDTH, (int) HEIGHT, true, 0.82F);
+        super("ServerHelper Binds", 215, 110, MIN_WIDTH, (int) HEIGHT, true, 0.82F);
     }
 
     @Override
@@ -79,15 +67,6 @@ public class ServerHelperBinds extends AbstractDraggable {
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
 
         List<DisplayBind> displayBinds = getDisplayBinds();
-        if (NursultanHud.active()) {
-            if (displayBinds.isEmpty()) {
-                if (!PlayerIntersectionUtil.isChat(mc.currentScreen)) return;
-                displayBinds = COMPACT_PREVIEW;
-            }
-            boolean separate = Hud.getInstance().nursultanBindsStyle.isSelected("Separate");
-            drawCompactBinds(context, matrix, displayBinds, separate);
-            return;
-        }
         FontRenderer font = HudKit.font(11);
         if (displayBinds.isEmpty()) {
             displayBinds = preview();
@@ -115,40 +94,6 @@ public class ServerHelperBinds extends AbstractDraggable {
         if (right && !isDragging()) setX(screen - getWidth());
         if (separate) drawSeparateColumn(context, matrix, font, displayBinds, right);
         else drawCombinedColumn(context, matrix, font, displayBinds);
-    }
-
-    private void drawCompactBinds(DrawContext context, MatrixStack matrix, List<DisplayBind> displayBinds, boolean separate) {
-        FontRenderer font = HudKit.font(8);
-        float height = NursultanHud.CHIP_HEIGHT;
-        float gap = separate ? 0.75F : 0.0F;
-        float width = gap * (displayBinds.size() - 1);
-        for (DisplayBind bind : displayBinds) width += compactBindWidth(font, bind);
-        setWidth((int) Math.ceil(width));
-        setHeight((int) Math.ceil(height));
-
-        float left = getX();
-        float top = getY();
-        if (!separate) NursultanHud.panel(matrix, left, top, width, height, 1.65F);
-        for (int i = 0; i < displayBinds.size(); i++) {
-            DisplayBind bind = displayBinds.get(i);
-            float bindWidth = compactBindWidth(font, bind);
-            if (separate) NursultanHud.panel(matrix, left, top, bindWidth, height, 1.65F);
-            else if (i > 0) NursultanHud.divider(matrix, left, top, height, 0x20FFFFFF);
-            left += bindWidth + gap;
-        }
-
-        HudKit.flush(context);
-        left = getX();
-        for (DisplayBind bind : displayBinds) {
-            HudKit.item(context, bind.stack(), left + COMPACT_PAD, top + (height - COMPACT_ITEM) * 0.5F, COMPACT_ITEM);
-            HudStyle.text(matrix, font, bind.key(), left + COMPACT_KEY_INSET, top, height,
-                    bind.cooldown() ? HudKit.MUTED_SOFT : NursultanHud.TEXT);
-            left += compactBindWidth(font, bind) + gap;
-        }
-    }
-
-    private static float compactBindWidth(FontRenderer font, DisplayBind bind) {
-        return COMPACT_KEY_INSET + HudKit.width(font, bind.key()) + COMPACT_PAD;
     }
 
     private void drawCombinedRow(DrawContext context, MatrixStack matrix, FontRenderer font, List<DisplayBind> displayBinds) {
@@ -190,7 +135,8 @@ public class ServerHelperBinds extends AbstractDraggable {
         for (DisplayBind bind : displayBinds) {
             float pill = separateWidth(font, bind);
             panel(matrix, cx, y, pill, HEIGHT);
-            drawContent(context, matrix, font, bind, cx + PAD, y, HEIGHT);
+            if (HudKit.isHud2()) drawIndicator(context, matrix, bind, cx, y, pill);
+            else drawContent(context, matrix, font, bind, cx + PAD, y, HEIGHT);
             cx += pill + GAP;
         }
     }
@@ -203,9 +149,17 @@ public class ServerHelperBinds extends AbstractDraggable {
             float pill = separateWidth(font, bind);
             float px = right ? edge - pill : edge;
             panel(matrix, px, y, pill, HEIGHT);
-            drawContent(context, matrix, font, bind, px + PAD, y, HEIGHT);
+            if (HudKit.isHud2()) drawIndicator(context, matrix, bind, px, y, pill);
+            else drawContent(context, matrix, font, bind, px + PAD, y, HEIGHT);
             y += HEIGHT + GAP;
         }
+    }
+
+    private static void drawIndicator(DrawContext context, MatrixStack matrix, DisplayBind bind, float x, float y, float width) {
+        HudKit.item(context, bind.stack(), x + (width - ITEM) / 2, y + 2, ITEM);
+        HudKit.flush(context);
+        HudKit.textCenter(matrix, HudKit.font(9), 9, bind.key(), x + width / 2, y + 9,
+                bind.cooldown() ? HudKit.DANGER : HudKit.TEXT);
     }
 
     private static void panel(MatrixStack matrix, float x, float y, float width, float height) {
@@ -239,7 +193,9 @@ public class ServerHelperBinds extends AbstractDraggable {
     }
 
     private static float separateWidth(FontRenderer font, DisplayBind bind) {
-        return PAD + contentWidth(font, bind) + PAD;
+        return HudKit.isHud2()
+                ? Math.max(HEIGHT, HudKit.width(HudKit.font(9), bind.key()) + 4)
+                : PAD + contentWidth(font, bind) + PAD;
     }
 
     private static float combinedRowWidth(FontRenderer font, List<DisplayBind> displayBinds) {

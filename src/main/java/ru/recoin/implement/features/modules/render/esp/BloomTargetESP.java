@@ -39,10 +39,9 @@ public final class BloomTargetESP implements QuickImports {
 
         Vec3d cameraPos = camera.getCameraPos();
         Vec3d center = new Vec3d(
-                MathHelper.lerp(tickDelta, target.lastRenderX, target.getX()),
-                MathHelper.lerp(tickDelta, target.lastRenderY, target.getY()),
-                MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ())
-        );
+                    MathHelper.lerp(tickDelta, target.lastRenderX, target.getX()),
+                    MathHelper.lerp(tickDelta, target.lastRenderY, target.getY()),
+                    MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ()));
         double time = System.currentTimeMillis() / 1000.0D * PARTICLE_SPEED;
         int particleCount = MathHelper.clamp(count, 1, MAX_PARTICLES);
         float entityHeight = target.getHeight();

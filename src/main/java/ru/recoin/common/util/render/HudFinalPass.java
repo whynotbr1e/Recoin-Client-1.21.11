@@ -1,5 +1,6 @@
 package ru.recoin.common.util.render;
 
+import ru.recoin.implement.features.draggables.HudKit;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.DrawContext;
@@ -153,7 +154,7 @@ public final class HudFinalPass implements QuickImports {
                     ShapeShaderRenderer.beginHudShimmer(showShimmer);
                     try {
                         ru.recoin.api.system.shape.implement.Rectangle.beginBatch();
-                        draggable.drawDraggable(context);
+                        HudKit.drawWidget(draggable, context);
                         Render2DUtil.onRender(context);
                         context.drawDeferredElements();
                         ru.recoin.api.system.font.FontRenderer.flushQueuedText(context);

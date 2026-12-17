@@ -107,7 +107,7 @@ public class TargetHud extends AbstractDraggable {
     private long lastEatingFrame;
 
     public TargetHud() {
-        super("Target Hud", 10, 40, 86, 28, true, 0.70F);
+        super("Target Hud", 10, 58, 110, 32, true, 0.70F);
     }
 
     @Override
@@ -245,7 +245,8 @@ public class TargetHud extends AbstractDraggable {
         float width = Math.max(HudKit.width(font, "WIN"), HudKit.width(font, "LOSE")) + 6.0F;
         float height = HudKit.lineHeight(10) + 4.0F;
         float x = getX() + (getWidth() - width) * 0.5F;
-        float equipmentHeight = shouldDrawTargetItems() ? LIST_ITEM + 3.0F : 0.0F;
+        float equipmentHeight = shouldDrawTargetItems()
+                && !(HudKit.isHud2() && Hud.getInstance().targetHealthStyle.isSelected("Circle")) ? LIST_ITEM + 3.0F : 0.0F;
         float y = getY() - equipmentHeight - height - 3.0F + (1.0F - resultAlpha) * 2.5F;
         int tint = ColorUtil.overCol(0xFFFF7F87, 0xFF71F0A2, winBlend);
         HudStyle.withAlpha(resultAlpha, () -> {
@@ -391,21 +392,19 @@ public class TargetHud extends AbstractDraggable {
     }
 
     private void drawList(DrawContext context, MatrixStack matrix) {
+        boolean hud2 = HudKit.isHud2();
         FontRenderer font = HudKit.font(11);
-        FontRenderer nameFont = HudKit.font(12);
-        float nameHeight = HudKit.lineHeight(12);
+        int nameSize = hud2 ? 14 : 12;
+        FontRenderer nameFont = HudKit.font(nameSize);
+        float nameHeight = HudKit.lineHeight(nameSize);
         float rowHeight = HudKit.lineHeight(11);
-        float infoX = 28.5F;
+        float infoX = hud2 ? 30.0F : 28.5F;
         if (cachedNameTarget != lastTarget || cachedNameAge != lastTarget.age) {
             cachedNameTarget = lastTarget;
             cachedNameAge = lastTarget.age;
             cachedName = lastTarget.getName().getString();
         }
         String name = cachedName;
-        if (NursultanHud.active()) {
-            drawNursultan(context, matrix, name);
-            return;
-        }
         String value = healthKnown ? String.valueOf((int) Math.ceil(shownHealth())) : "Неизвестно";
         String bonusText = healthKnown && textAbsorption > 0.05F ? "+" + (int) Math.ceil(textAbsorption) : null;
         float hpWidth = HudKit.width(font, value) + (healthKnown ? HudKit.width(font, "hp") : 0.0F)
@@ -414,16 +413,19 @@ public class TargetHud extends AbstractDraggable {
         boolean thickBar = hud.targetHealthStyle.isSelected("Thick Bar");
         boolean bar = thickBar || hud.targetHealthStyle.isSelected("Bar");
         boolean circle = hud.targetHealthStyle.isSelected("Circle");
-        float circleSpace = circle ? CIRCLE + 4.0F : 0.0F;
+        float circleSpace = circle ? CIRCLE + (hud2 ? 5.0F : 4.0F) : 0.0F;
         float contentWidth = Math.max(HudKit.width(nameFont, name), hpWidth);
-        float width = Math.max(thickBar ? 96.0F : 86.0F, infoX + contentWidth + 4.0F + circleSpace);
+        float minWidth = hud2 ? 110.0F : (thickBar ? 96.0F : 86.0F);
+        float width = Math.max(minWidth, infoX + contentWidth + 4.0F + circleSpace);
+        float panelHeight = hud2 ? 31.5F : 27.5F;
         setWidth((int) Math.ceil(width));
-        setHeight(28);
+        setHeight(hud2 ? 32 : 28);
         float x = getX();
         float y = getY();
-        HudKit.panel(matrix, x, y, width, 27.5F, 0);
+        if (hud2) HudKit.panel(matrix, x, y, width, panelHeight, 7.0F, 0, 0);
+        else HudKit.panel(matrix, x, y, width, panelHeight, 0);
         float faceSize = bar || circle ? 22.0F : 18.0F;
-        float faceInset = (27.5F - faceSize) * 0.5F;
+        float faceInset = (panelHeight - faceSize) * 0.5F;
         drawFace(context, matrix, x + faceInset, y + faceInset, faceSize, 3.0F);
         HudKit.flush(context);
         float baseHp = healthKnown ? Math.max(0.0F, textHealth) : 0.0F;
@@ -432,25 +434,26 @@ public class TargetHud extends AbstractDraggable {
         float hp = HudStyle.clamp01(baseHp / total);
         float abs = HudStyle.clamp01(bonus / total);
         float left = x + infoX;
-        float nameTop = y + 4.75F;
+        float nameTop = y + (hud2 && circle && healthKnown && !hasEquipment() ? (panelHeight - nameHeight) / 2 : 4.75F);
         float rowTop = thickBar ? nameTop + nameHeight + 0.25F
                 : bar ? nameTop + nameHeight + (y + 20.75F - nameTop - nameHeight - rowHeight) * 0.5F : y + 22.75F - rowHeight;
 
         if (bar) {
             float barWidth = x + width - 6.0F - left;
-            float barY = y + (thickBar ? 20.0F : 20.75F);
-            float barHeight = thickBar ? 5.0F : 2.0F;
+            float barY = y + (hud2 ? (thickBar ? 22.0F : 23.0F) : (thickBar ? 20.0F : 20.75F));
+            float barHeight = thickBar ? 5.0F : (hud2 ? 3.0F : 2.0F);
             float barRadius = barHeight * 0.5F;
             HudKit.rect(matrix, left, barY, barWidth, barHeight, barRadius, HudKit.TRACK);
             if (abs > 0.0F) HudKit.rect(matrix, left, barY, barWidth * Math.min(1.0F, hp + abs), barHeight, barRadius, HudKit.GOLD);
             if (hp > 0.0F) HudKit.rect(matrix, left, barY, barWidth * hp, barHeight, barRadius, HudKit.accent());
         } else if (circle) {
             float circleX = x + width - 4.0F - CIRCLE;
-            float circleY = y + (27.5F - CIRCLE) * 0.5F;
+            float circleY = y + (panelHeight - CIRCLE) * 0.5F;
             drawHealthCircle(matrix, circleX, circleY, hp, abs, healthKnown ? value : "", bonusText);
         } else {
-            float ringX = x + 2.75F;
-            float ringY = y + 2.75F;
+            float ringInset = hud2 ? 4.75F : 2.75F;
+            float ringX = x + ringInset;
+            float ringY = y + ringInset;
             HudKit.squarePath(matrix, ringX, ringY, 22.0F, 5.0F, RING, 0.0F, 1.0F, HudKit.TRACK_DIM);
             HudKit.squarePath(matrix, ringX, ringY, 22.0F, 5.0F, RING, 0.0F, hp, HudKit.accent());
             HudKit.squarePath(matrix, ringX, ringY, 22.0F, 5.0F, RING, hp, Math.min(1.0F, hp + abs), HudKit.GOLD);
@@ -466,7 +469,22 @@ public class TargetHud extends AbstractDraggable {
         }
     }
 
+    private boolean hasEquipment() {
+        for (EquipmentSlot slot : LIST_EQUIPMENT) if (!safeEquipment(slot).isEmpty()) return true;
+        return false;
+    }
+
     private void drawEquipment(DrawContext context) {
+        if (HudKit.isHud2() && Hud.getInstance().targetHealthStyle.isSelected("Circle") && healthKnown) {
+            float x = getX() + 30;
+            for (EquipmentSlot slot : LIST_EQUIPMENT) {
+                ItemStack stack = safeEquipment(slot);
+                if (stack.isEmpty()) continue;
+                HudKit.item(context, renderedStack(stack), x, getY() + 16, LIST_ITEM);
+                x += LIST_ITEM + 1;
+            }
+            return;
+        }
         if (!shouldDrawTargetItems()) return;
         float itemsWidth = LIST_EQUIPMENT.length * LIST_ITEM + (LIST_EQUIPMENT.length - 1) * ITEM_GAP;
         float itemX = getX() + getWidth() - 1.0F - itemsWidth;
@@ -513,45 +531,6 @@ public class TargetHud extends AbstractDraggable {
     private ItemStack safeEquipment(EquipmentSlot slot) {
         ItemStack stack = lastTarget.getEquippedStack(slot);
         return stack == null ? ItemStack.EMPTY : stack;
-    }
-
-    private void drawNursultan(DrawContext context, MatrixStack matrix, String name) {
-        FontRenderer title = HudKit.font(12);
-        FontRenderer value = HudKit.font(10);
-        float baseHp = shownHealth();
-        float bonusHp = Math.max(0.0F, textAbsorption);
-        boolean hasAbsorption = healthKnown && bonusHp > 0.05F;
-        String health = healthKnown ? String.format(Locale.ROOT, "HP: %.1f", baseHp) : "Неизвестно";
-        if (hasAbsorption) health += String.format(Locale.ROOT, " (%.1f)", bonusHp);
-        int width = Math.max(78, (int) Math.ceil(30 + Math.max(HudKit.width(title, name), HudKit.width(value, health))));
-        setWidth(width);
-        setHeight(26);
-        float x = getX();
-        float y = getY();
-        NursultanHud.panel(matrix, x, y, width, 26.0F, 5.0F);
-        HudKit.rect(matrix, x + 1.0F, y + 1.0F, 24.0F, 24.0F, 4.0F, 0xAA14141B);
-        drawFace(context, matrix, x + 2.0F, y + 2.0F, 22.0F, 3.0F);
-        HudKit.flush(context);
-        float left = x + 26.0F;
-        HudStyle.text(matrix, title, name, left, y + 2.5F, 8.0F, NursultanHud.TEXT);
-        HudStyle.text(matrix, value, health, left, y + 10.0F, 7.0F, HudKit.TEXT);
-        float barWidth = width - 29.0F;
-        float barY = y + 18.5F;
-        float visibleAbsorption = hasAbsorption ? bonusHp : 0.0F;
-        float combinedHp = baseHp + visibleAbsorption;
-        float total = Math.max(Math.max(1.0F, lastTarget.getMaxHealth()), combinedHp);
-        HudKit.rect(matrix, left, barY, barWidth, 5.0F, 2.5F, HudKit.TRACK);
-        if (baseHp > 0.0F) {
-            int themeColor = NursultanHud.themeAccent();
-            int shadow = ColorUtil.overCol(themeColor, 0xFF24202B, 0.35F);
-            int highlight = ColorUtil.overCol(themeColor, 0xFFFFFFFF, 0.22F);
-            HudStyle.gradientBar(matrix, left, barY, barWidth * combinedHp / total,
-                    5.0F, 2.5F, shadow, highlight);
-        }
-        if (hasAbsorption) {
-            HudStyle.gradientBar(matrix, left, barY, barWidth * visibleAbsorption / total,
-                    5.0F, 2.5F, HudKit.GOLD, HudKit.GOLD);
-        }
     }
 
     private boolean shouldDrawTargetItems() {

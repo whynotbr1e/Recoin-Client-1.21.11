@@ -83,9 +83,13 @@ public class LightningTargetESP implements QuickImports {
                 RaycastContext.FluidHandling.NONE, mc.player)).getType() != HitResult.Type.MISS;
         updateOcclusion(hidden, delta);
 
-        float relX = (float) (MathHelper.lerp(tickDelta, target.lastRenderX, target.getX()) - camPos.x);
-        float relY = (float) (MathHelper.lerp(tickDelta, target.lastRenderY, target.getY()) - camPos.y);
-        float relZ = (float) (MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ()) - camPos.z);
+        Vec3d relativeCenter = new Vec3d(
+                    MathHelper.lerp(tickDelta, target.lastRenderX, target.getX()),
+                    MathHelper.lerp(tickDelta, target.lastRenderY, target.getY()),
+                    MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ())).subtract(camPos);
+        float relX = (float) relativeCenter.x;
+        float relY = (float) relativeCenter.y;
+        float relZ = (float) relativeCenter.z;
 
         float height = target.getHeight();
         float radius = target.getWidth() * 0.75F + 0.16F;

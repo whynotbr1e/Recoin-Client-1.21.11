@@ -59,8 +59,8 @@ public final class AtmospherePipeline implements AutoCloseable {
 
     private static Map<String, Program> programs() {
         Map<String, Program> result = new LinkedHashMap<>();
-        try (var stream = AtmospherePipeline.class.getResourceAsStream("/assets/recoin/atmosphere/systemdlc/uniforms.json")) {
-            if (stream == null) throw new IllegalStateException("Missing SystemDLC atmosphere programs");
+        try (var stream = AtmospherePipeline.class.getResourceAsStream("/assets/recoin/atmosphere/world/uniforms.json")) {
+            if (stream == null) throw new IllegalStateException("Missing world atmosphere programs");
             JsonObject root = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
             for (var value : root.getAsJsonArray("programs")) {
                 JsonObject entry = value.getAsJsonObject();
@@ -87,7 +87,7 @@ public final class AtmospherePipeline implements AutoCloseable {
                 result.put(name, new Program(RenderPipelines.register(builder.build()), List.copyOf(samplers)));
             }
         } catch (Exception exception) {
-            throw new IllegalStateException("Unable to load SystemDLC atmosphere pipelines", exception);
+            throw new IllegalStateException("Unable to load world atmosphere pipelines", exception);
         }
         return Map.copyOf(result);
     }

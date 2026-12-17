@@ -22,6 +22,8 @@ public class DraggableRepository {
         Armor armor = new Armor();
         register(
                 new TargetHud(),
+                new HudReadouts.Coordinates(),
+                new HudReadouts.Speed(),
                 new Potions(),
                 new HotKeys(),
                 new ModuleArrayList(),

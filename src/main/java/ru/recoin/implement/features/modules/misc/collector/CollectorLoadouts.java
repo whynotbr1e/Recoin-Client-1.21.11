@@ -47,6 +47,15 @@ public final class CollectorLoadouts {
         items.put("Зелье Палладина", 2);
         items.put("Зелье Ассасина", 4);
         items.put("Кровавая стрела", 32);
+        items.put("Элитры", 1);
+        items.put("Фейерверк", 64);
+        items.put("Перка", 16);
+        items.put("Арбалет", 1);
+        items.put("Заряд ветра", 32);
+        items.put("Золотая морковь", 64);
+        items.put("Снежок заморозка", 4);
+        items.put("Трезубец", 1);
+        items.put("Зелье Радиации", 3);
         return new Loadout(name, items);
     }
 
@@ -64,17 +73,25 @@ public final class CollectorLoadouts {
         SafeFile.write(FILE, writer -> JSON.toJson(loadouts, writer));
     }
 
-    public record Loadout(String name, Map<String, Integer> items) {
+    public record Loadout(String name, Map<String, Integer> items, Map<String, Map<String, Integer>> options,
+                          Map<Integer, String> positions) {
+        public Loadout(String name, Map<String, Integer> items) { this(name, items, Map.of(), Map.of()); }
         public Loadout {
             if (name == null || name.isBlank() || items == null) throw new IllegalArgumentException();
+            options = options == null ? Map.of() : Map.copyOf(options);
             items = Collections.unmodifiableMap(new LinkedHashMap<>(items));
+            positions = positions == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(positions));
         }
 
         public List<CollectorItem> resolve(Map<String, CollectorItem> catalog) {
             List<CollectorItem> result = new ArrayList<>();
             items.forEach((name, quantity) -> {
                 CollectorItem item = catalog.get(name);
-                if (item != null && quantity != null && quantity > 0) result.add(item.withTarget(quantity));
+                if (item != null && quantity != null && quantity > 0) {
+                    var copy = item.withTarget(quantity);
+                    copy.apply(options.get(name));
+                    result.add(copy);
+                }
             });
             return result;
         }

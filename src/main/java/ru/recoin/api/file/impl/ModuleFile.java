@@ -336,8 +336,17 @@ public class ModuleFile extends ClientFile {
 
     private void updateSettingFromJsonObject(JsonObject moduleObject, Setting setting) {
         JsonElement settingElement = moduleObject.get(setting.getName());
-        if (settingElement == null && "Репортить обидчиков".equals(setting.getName())) {
-            settingElement = moduleObject.get("Репортить киллеров");
+        if (settingElement == null) {
+            String previousName = switch (setting.getName()) {
+                case "Репортить обидчиков" -> "Репортить киллеров";
+                case "Compact ServerHelper Binds Style" -> "Nursultan ServerHelper Binds Style";
+                case "Compact Watermark Parts" -> "Nursultan Watermark Parts";
+                case "Custom Effect Color" -> "Pulse Custom Color";
+                case "Effect Color" -> "Pulse Color";
+                case "Effect Sound" -> "Pulse Sound";
+                default -> null;
+            };
+            if (previousName != null) settingElement = moduleObject.get(previousName);
         }
         if (settingElement == null || settingElement.isJsonNull()) return;
 
@@ -411,7 +420,9 @@ public class ModuleFile extends ClientFile {
         }
         if (setting instanceof SelectSetting selectSetting) {
             String selected = settingElement.getAsString();
-            if ("Ghost Type".equals(setting.getName()) && "Вид 4 (Debuda)".equals(selected)) {
+            if (("Nursultan HUD".equals(selected) || "Compact HUD".equals(selected)) && selectSetting.getList().contains("Блюр")) {
+                selected = "Блюр";
+            } else if ("Ghost Type".equals(setting.getName()) && "Вид 4 (Debuda)".equals(selected)) {
                 selected = "Вид 4";
             } else if ("Jump Mode".equals(setting.getName()) && "Debuda".equals(selected)) {
                 selected = "Instant";

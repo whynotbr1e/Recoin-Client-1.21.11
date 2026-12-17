@@ -46,7 +46,9 @@ public class Hud extends Module {
     private transient int appliedAccentColor = 0xFF6C9AFD;
 
     public MultiSelectSetting interfaceSettings = new MultiSelectSetting("Elements", "Customize the interface elements")
-                .value("Watermark", "Banner", "Hot Keys", ModuleArrayList.NAME, "ServerHelper Binds", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Inventory", "Notifications", "Media Player", "Totem Counter", "Bot Views", WardenFlyHud.NAME);
+                .value("Watermark", "Banner", "Hot Keys", ModuleArrayList.NAME, "ServerHelper Binds", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Inventory", "Notifications", "Media Player", "Totem Counter", "Bot Views", WardenFlyHud.NAME,
+                        "Coordinates", "Speed")
+                .selected("Watermark", "Hot Keys", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Notifications", "Totem Counter");
 
     public SelectSetting arrayListCategory = new SelectSetting("Категория Array List", "Какие включённые модули показывать в Array List")
             .value("Все", "Combat", "Movement", "Player", "Misc", "Scripts")
@@ -89,8 +91,8 @@ public class Hud extends Module {
     public SelectSetting targetHealthStyle =new SelectSetting("Target Health Style", "Target HUD health indicator")
             .value("Ring", "Bar", "Thick Bar", "Circle").selected("Ring").visible(() -> false);
     public SelectSetting serverHelperBindsStyle = new SelectSetting("ServerHelper Binds Style", "ServerHelper binds view")
-            .value("Combined", "Separate").selected("Combined").visible(() -> false);
-    public SelectSetting nursultanBindsStyle = new SelectSetting("Nursultan ServerHelper Binds Style", "ServerHelper binds in Nursultan HUD")
+            .value("Combined", "Separate").selected("Separate").selected("Combined").visible(() -> false);
+    public SelectSetting compactBindsStyle = new SelectSetting("Compact ServerHelper Binds Style", "ServerHelper binds in Compact HUD")
             .value("Combined", "Separate").selected("Combined").visible(() -> false);
     public BooleanSetting potionsSide = new BooleanSetting("Potions Side", "Render effects as separate side blocks").visible(() -> false);
     public SelectSetting armorDurabilityMode = new SelectSetting("Armor Durability", "Armor durability text")
@@ -112,9 +114,9 @@ public class Hud extends Module {
             .value("BPS", "COORDS", "PING", "TIME", "TPS", "FPS")
             .selected("FPS", "PING", "TIME")
             .visible(() -> false);
-    public MultiSelectSetting nursultanWatermarkParts = new MultiSelectSetting("Nursultan Watermark Parts",
-            "Visible branding and identity fields in the Nursultan watermark")
-            .value("Logo", "Release", "Name", "Server")
+    public MultiSelectSetting compactWatermarkParts = new MultiSelectSetting("Compact Watermark Parts",
+            "Visible fields in the compact watermark")
+            .value("Logo", "Name", "Server")
             .selected("Logo", "Name")
             .visible(() -> false);
 
@@ -158,8 +160,11 @@ public class Hud extends Module {
             .setColor(0xFF121212)
             .presets(0xFF121212, 0xFF000000, 0xFF111827, 0xFFFFFFFF, 0xFF6C9AFD, 0xFF8C7FFF,
                     0xFF45D5FF, 0xFF55E6B2, 0xFFFF6B9A);
+    public SelectSetting hudVariantSetting = new SelectSetting("HUD Type", "Select HUD design (1 — classic, 2 — new)")
+            .value("1", "2")
+            .selected("1");
     public SelectSetting hudStyleSetting = new SelectSetting("Стиль HUD", "Оформление элементов HUD")
-            .value("Блюр", "Жидкое стекло", "Nursultan HUD")
+            .value("Блюр", "Жидкое стекло")
             .selected("Блюр");
     public BooleanSetting hudShimmer = new BooleanSetting("Блики HUD", "Показывать бегущие блики на элементах HUD во время игры");
     public ColorSetting guiAccentColorSetting =new ColorSetting("GUI Accent Color", "Цвет иконок и элементов управления GUI")
@@ -233,14 +238,14 @@ public class Hud extends Module {
 
     public Hud() {
         super("Interface", ModuleCategory.RENDER);
-        setup(languageSetting, interfaceSettings, arrayListCategory, botViewCount, botViewFps, bannerPromoCode, bannerDiscount, openThemeEditor,
+        setup(languageSetting, interfaceSettings, hudVariantSetting, arrayListCategory, botViewCount, botViewFps, bannerPromoCode, bannerDiscount, openThemeEditor,
                 guiScaleSetting, guiOpacitySetting, blurQualitySetting, hudStyleSetting, hudShimmer,
                 hudOpacitySetting, hudBlurStrengthSetting, hudRoundnessSetting, hudBlurColorSetting, interface3DSetting, interfaceWorldSetting,
                 notificationSettings, cooldownReadyChat,
                 targetRedOnHit, targetHitParticles, targetShowOnHover, targetFunTimeDurability, targetEnemyCooldowns,
                 targetWinLose, targetEating, targetHealthStyle,
-                serverHelperBindsStyle, nursultanBindsStyle, mediaPlayerLyrics, mediaPlayerLyricsDelay, potionsSide, armorDurabilityMode, armorHudStyle, armorHudOrientation, armorHudSeparateSlots,
-                watermarkCentered, watermarkRecoinText, watermarkSantaHat, watermarkSeparateElements, watermarkMetrics, nursultanWatermarkParts,
+                serverHelperBindsStyle, compactBindsStyle, mediaPlayerLyrics, mediaPlayerLyricsDelay, potionsSide, armorDurabilityMode, armorHudStyle, armorHudOrientation, armorHudSeparateSlots,
+                watermarkCentered, watermarkRecoinText, watermarkSantaHat, watermarkSeparateElements, watermarkMetrics, compactWatermarkParts,
                 disableBlurSetting, disableBlurTargets,
                 disableShadowsSetting, disableShadowsTargets,
                 disableOutlineSetting, disableOutlineTargets,
@@ -249,6 +254,10 @@ public class Hud extends Module {
                 customInactiveOutlineColor, customActiveModuleColor, customInactiveModuleColor,
                 customInactiveTextColor, customSliderColor, customInactiveSliderColor, customThemeName,
                 shadowStrengthSetting, guiAccentColorSetting, guiBackgroundColorSetting);
+    }
+
+    public boolean isHud2() {
+        return hudVariantSetting.isSelected("2");
     }
 
     public java.util.List<ru.recoin.api.feature.module.setting.Setting> getGuiSettings() {
@@ -300,8 +309,10 @@ public class Hud extends Module {
                 && shouldDisableOutline(true, false);
     }
 
+    public static final float BASE_HUD_SCALE = 0.9F;
+
     public float getHudScale() {
-        return hudStyleSetting.isSelected("Nursultan HUD") ? 1.75F : 1.0F;
+        return BASE_HUD_SCALE * Math.min(1.0F, 2.0F / (float) window.getScaleFactor());
     }
 
     public float updateHudScale(float delta) {

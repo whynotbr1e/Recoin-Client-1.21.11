@@ -114,6 +114,7 @@ public final class ModuleDescriptionProvider {
             case "AutoJump" -> "Автоматически прыгает, при необходимости только с целью Aura";
             case "HealthHelper" -> "Подсвечивает лечебные и опасные предметы в инвентаре";
             case "HandsShader" -> "Накладывает визуальные шейдеры и свечение на руки";
+            case "ItemShader" -> "Подсвечивает выпавшие предметы неоном, голограммой или дымкой";
             case "EntityESP" -> "Подсвечивает сущности и показывает их предметы сквозь блоки";
             case "ChinaHat" -> "Рисует декоративную китайскую шляпу над игроком";
             case "PenisESP" -> "Рисует стилизованный пенис на своей модели; только клиентское отображение";
@@ -328,6 +329,7 @@ public final class ModuleDescriptionProvider {
             case "AutoJump" -> "Automatically jumps when moving or targeting";
             case "HealthHelper" -> "Highlights healing and hazardous items in inventory";
             case "HandsShader" -> "Applies custom shaders and glow to hands";
+            case "ItemShader" -> "Highlights dropped items with neon, holograms or drifting mist";
             case "EntityESP" -> "Draws ESP info and items for entities";
             case "ChinaHat" -> "Renders a decorative conical hat on player";
             case "PenisESP" -> "Renders a stylized penis on your own player model; client-side only";

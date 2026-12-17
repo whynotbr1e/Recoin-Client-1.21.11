@@ -9,17 +9,19 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.util.InputUtil;
+import org.lwjgl.glfw.GLFW;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.common.QuickImports;
+import ru.recoin.common.util.logger.LoggerUtil;
 import ru.recoin.common.util.task.TaskPriority;
 import ru.recoin.common.util.task.scripts.Script;
 import ru.recoin.common.util.world.ServerUtil;
 import ru.recoin.implement.events.player.InputEvent;
-import ru.recoin.implement.events.player.PostMotionEvent;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.AngleUtil;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationConfig;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
+import ru.recoin.implement.features.modules.movement.ScreenWalk;
 import ru.recoin.implement.screens.menu.MenuScreen;
 
 import java.util.ArrayDeque;
@@ -28,6 +30,7 @@ import java.util.Queue;
 
 @UtilityClass
 public class PlayerInventoryComponent implements QuickImports {
+    private static final int MAX_FROZEN_INPUT_TICKS = 60;
     public final List<KeyBinding> moveKeys = List.of(mc.options.forwardKey, mc.options.backKey, mc.options.leftKey, mc.options.rightKey, mc.options.jumpKey);
     public static final Script script = new Script(), postScript = new Script();
     private final Queue<Runnable> inventoryActions = new ArrayDeque<>();
@@ -41,6 +44,7 @@ public class PlayerInventoryComponent implements QuickImports {
     public void tick() {
         checkContext();
         updateScript(script);
+        if (!canMove && script.isFinished()) releaseMoveKeys();
         updateInventoryActions();
         ScreenWalkInventorySync.runNextPendingAction();
     }
@@ -51,12 +55,14 @@ public class PlayerInventoryComponent implements QuickImports {
     }
 
     public void input(InputEvent e) {
-        if (canMove) frozenInputTicks = 0;
-        else frozenInputTicks++;
-        if (!canMove) {
-            e.inputNonePreservingSneak();
-            if (automatedJump) e.setJumping(true);
+        if (canMove) return;
+        if (++frozenInputTicks > MAX_FROZEN_INPUT_TICKS) {
+            abortInventoryScript(script);
+            LoggerUtil.warn("Inventory operation timed out while movement was blocked");
+            return;
         }
+        e.inputNonePreservingSneak();
+        if (automatedJump) e.setJumping(true);
     }
 
     public void setAutomatedJump(boolean jumping) {
@@ -171,10 +177,8 @@ public class PlayerInventoryComponent implements QuickImports {
         ScreenWalkInventorySync.clearPendingOperations();
         inventoryLockTicks = 0;
         inventoryActionRunning = false;
-        canMove = true;
         automatedJump = false;
-        var screenWalk = ru.recoin.implement.features.modules.movement.ScreenWalk.getInstance();
-        if (screenWalk != null) screenWalk.setExternalInventorySwapBlocked(false);
+        releaseMoveKeys();
     }
 
     private boolean shouldQueueInventoryAction() {
@@ -203,8 +207,21 @@ public class PlayerInventoryComponent implements QuickImports {
         inventoryActionRunning = true;
         try {
             targetScript.update();
+        } catch (RuntimeException | LinkageError failure) {
+            abortInventoryScript(targetScript);
+            LoggerUtil.error("Inventory operation failed", failure);
         } finally {
             inventoryActionRunning = false;
+        }
+    }
+
+    private void abortInventoryScript(Script targetScript) {
+        targetScript.cleanup();
+        targetScript.setInterrupt(false);
+        unlockInventoryActions();
+        if (targetScript == script) {
+            automatedJump = false;
+            releaseMoveKeys();
         }
     }
 
@@ -226,9 +243,20 @@ public class PlayerInventoryComponent implements QuickImports {
     }
 
     public void enableMoveKeys() {
-        PlayerInventoryUtil.closeScreen(true);
+        try {
+            PlayerInventoryUtil.closeScreen(true);
+        } finally {
+            releaseMoveKeys();
+        }
+    }
+
+    public void releaseMoveKeys() {
+        boolean wasBlocked = !canMove;
         canMove = true;
-        updateMoveKeys();
+        frozenInputTicks = 0;
+        ScreenWalk screenWalk = ScreenWalk.getInstance();
+        if (screenWalk != null) screenWalk.setExternalInventorySwapBlocked(false);
+        if (wasBlocked) updateMoveKeys();
     }
 
     public void unPressMoveKeys() {
@@ -236,7 +264,25 @@ public class PlayerInventoryComponent implements QuickImports {
     }
 
     public void updateMoveKeys() {
-        moveKeys.forEach(keyBinding -> keyBinding.setPressed(InputUtil.isKeyPressed(mc.getWindow(), keyBinding.getDefaultKey().getCode())));
+        moveKeys.forEach(keyBinding -> keyBinding.setPressed(isBoundKeyPressed(keyBinding)));
+    }
+
+    public boolean isBoundKeyPressed(KeyBinding binding) {
+        if (binding == null || !mc.isWindowFocused() || mc.getWindow() == null) return false;
+        InputUtil.Key key = InputUtil.fromTranslationKey(binding.getBoundKeyTranslationKey());
+        if (key.getCode() < 0) return false;
+        return switch (key.getCategory()) {
+            case MOUSE -> GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), key.getCode()) == GLFW.GLFW_PRESS;
+            case KEYSYM -> InputUtil.isKeyPressed(mc.getWindow(), key.getCode());
+            case SCANCODE -> isScanCodePressed(key.getCode());
+        };
+    }
+
+    private boolean isScanCodePressed(int scanCode) {
+        for (int keyCode = GLFW.GLFW_KEY_SPACE; keyCode <= GLFW.GLFW_KEY_LAST; keyCode++) {
+            if (GLFW.glfwGetKeyScancode(keyCode) == scanCode && InputUtil.isKeyPressed(mc.getWindow(), keyCode)) return true;
+        }
+        return false;
     }
 
     public boolean shouldSkipExecution() {

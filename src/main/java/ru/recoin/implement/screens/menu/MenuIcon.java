@@ -4,6 +4,7 @@ import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
+import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.common.util.render.Render2DUtil;
 import ru.recoin.common.util.render.ShapeShaderRenderer;
 import ru.recoin.core.Main;
@@ -19,6 +20,17 @@ public enum MenuIcon {
     private static final Identifier ATLAS = Identifier.of("recoin", "textures/gui/clickgui_icons.png");
     private final int x, y, width, height;
     private final String glyph;
+
+    public static MenuIcon forCategory(ModuleCategory category) {
+        return switch (category) {
+            case COMBAT -> COMBAT;
+            case MOVEMENT -> MOVEMENT;
+            case PLAYER -> PLAYER;
+            case RENDER -> VISUALS;
+            case MISC -> MISC;
+            case SCRIPTS -> SCRIPTS;
+        };
+    }
 
     MenuIcon(String glyph) {
         this(glyph, 8);

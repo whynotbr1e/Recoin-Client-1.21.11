@@ -15,7 +15,7 @@ import java.util.Set;
 
 @Mixin(ShaderLoader.class)
 public abstract class ShaderLoaderMixin {
-    private static final String MOD_ID = "insidethesystem";
+    private static final String MOD_ID = "recoin";
     private static final String ASSET_NAMESPACE = "recoin";
     private static final Set<String> PROTECTED_MENU_SHADERS = Set.of(
             "shaders/core/recoin_menu_background.vsh",

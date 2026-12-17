@@ -119,9 +119,14 @@ public class Blur implements Shape, QuickImports {
 
         Bounds bounds = bounds(shape);
         float scale = hudShapeScale(shape);
+        if (hud && !gui) {
+            DropShadowPipeline.INSTANCE.drawHudShadow(bounds.x, bounds.y, bounds.width, bounds.height,
+                    remapRadii(shape), scale, Hud.getInstance().hudOpacitySetting.getValue());
+            return;
+        }
         DropShadowPipeline.INSTANCE.draw(bounds.x, bounds.y, bounds.width, bounds.height,
                 remapRadii(shape), 8.6F * scale, 0.5F * scale,
-                Render2DUtil.applyRenderAlpha(ColorUtil.getColor(0, 0, 0, hud && !gui ? 0.32F : 0.25F)));
+                Render2DUtil.applyRenderAlpha(ColorUtil.getColor(0, 0, 0, 0.25F)));
     }
 
     private int themeShadowColor() {
@@ -329,7 +334,7 @@ public class Blur implements Shape, QuickImports {
 
     private float styledBlurRadius() {
         if (isHudContext() && !isGuiContext()) {
-            float guiScale = (float) mc.getWindow().getScaleFactor();
+            float guiScale = Math.min(2.0F, (float) mc.getWindow().getScaleFactor());
             return Math.max(1.0F, HUD_BLUR_SIGMA * SIGMA_TO_RADIUS * guiScale
                     * Hud.getInstance().hudBlurStrengthSetting.getValue());
         }

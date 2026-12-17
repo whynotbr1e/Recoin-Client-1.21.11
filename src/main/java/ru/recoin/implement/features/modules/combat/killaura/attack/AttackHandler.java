@@ -144,7 +144,8 @@ public class AttackHandler implements QuickImports {
             return;
         }
         if (!isWithinAttackRange(config)
-                || (aura != null && (aura.getAimMode().isSelected(ShardTestSmoothMode.MODE) || aura.getAimMode().isSelected(HoweMineSmoothMode.MODE))
+                || (aura != null && (aura.getAimMode().isSelected(ShardTestSmoothMode.MODE)
+                        || aura.getAimMode().isSelected(HoweMineSmoothMode.MODE))
                         && !aura.isShardReady(config.getTarget()))) {
             if (aura != null) damageAccessorySwap.restore();
             restorePacketSprintReset();
@@ -762,7 +763,8 @@ public class AttackHandler implements QuickImports {
             return false;
         }
         BackTrack backTrack = BackTrack.getInstance();
-        boolean syncBackTrack = auraOwner(config) != null && backTrack != null && backTrack.isSync();
+        Aura owner = auraOwner(config);
+        boolean syncBackTrack = owner != null && backTrack != null && backTrack.isSync();
         if (syncBackTrack) {
             Box ghost = backTrack.box(config.getTarget());
             if (ghost == null || !ghost.equals(config.getBox())) return false;

@@ -30,11 +30,9 @@ public class Potions extends AbstractDraggable {
     private static final float MIN_WIDTH = 83.5F;
     private static final float ROW_STEP = 9.5F;
     private static final float SECTION_GAP = 9.0F;
-    private static final String[] ROMAN = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
-    protected final List<Potion> list = new java.util.concurrent.CopyOnWriteArrayList<>();
+    protected final List<Potion> list = new ArrayList<>();
     private final List<Potion> positive = new ArrayList<>();
     private final List<Potion> negative = new ArrayList<>();
-    private final List<Potion> displayed = new ArrayList<>();
     private boolean sideWasEnabled;
     private int normalX = 210;
     private int normalY = 10;
@@ -60,28 +58,16 @@ public class Potions extends AbstractDraggable {
 
     @Override
     public void tick() {
-        list.removeIf(p -> p.anim.isFinished(Direction.BACKWARDS));
-        if (mc.player == null || mc.world == null) return;
-
-        list.replaceAll(p -> {
-            StatusEffectInstance effect = p.effect;
-
-            if (!effect.isInfinite() && effect.getDuration() <= 1)
-                p.anim.setDirection(Direction.BACKWARDS);
-
-            if (!effect.isInfinite() && effect.getDuration() > 0) {
-                effect = new StatusEffectInstance(
-                        effect.getEffectType(),
-                        effect.getDuration() - 1,
-                        effect.getAmplifier(),
-                        effect.isAmbient(),
-                        effect.shouldShowParticles(),
-                        effect.shouldShowIcon()
-                );
+        if (mc.player == null || mc.world == null || list.isEmpty()) return;
+        for (int i = list.size() - 1; i >= 0; i--) {
+            Potion potion = list.get(i);
+            if (potion.anim.isFinished(Direction.BACKWARDS)) {
+                list.remove(i);
+            } else if (!potion.effect.isInfinite()) {
+                if (potion.remaining <= 1) potion.anim.setDirection(Direction.BACKWARDS);
+                if (potion.remaining > 0) potion.remaining--;
             }
-
-            return new Potion(effect, p.anim, p.maxDuration);
-        });
+        }
     }
 
     @Override
@@ -110,7 +96,7 @@ public class Potions extends AbstractDraggable {
                         return;
                     }
 
-                    list.add(new Potion(instance, NursultanHud.rowAnimation(), effect.getDuration()));
+                    list.add(new Potion(instance, DimasikHud.rowAnimation(), effect.getDuration()));
                 }
             }
 
@@ -144,51 +130,22 @@ public class Potions extends AbstractDraggable {
             sideWasEnabled = false;
         }
 
-        displayed.clear();
-        displayed.addAll(list.isEmpty() && !NursultanHud.active() ? PREVIEW : list);
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
-        if (NursultanHud.active()) drawCompactRows(context, matrix);
-        else drawList(context, matrix);
+        List<Potion> displayed = list.isEmpty() ? PREVIEW : list;
+        if (HudKit.isHud2()) drawRows(context, matrix, displayed);
+        else drawList(context, matrix, displayed);
     }
 
-    private final NursultanHud.Rows compactLayout = new NursultanHud.Rows();
-
-    private void drawCompactRows(DrawContext context, MatrixStack matrix) {
-        FontRenderer font = HudKit.font(8);
-        float width = 44.0F;
-        for (Potion potion : displayed) {
-            StatusEffectInstance effect = potion.effect;
-            width = Math.max(width, NursultanHud.rowWidth(font, listName(effect), getDuration(effect), true));
-        }
-        setWidth((int) Math.ceil(width));
-        compactLayout.update(displayed.size(), index -> displayed.get(index).anim.getOutput().floatValue());
-        setHeight((int) Math.ceil(compactLayout.height()));
-        float x = getX();
-        float y = getY();
-        NursultanHud.rowsHeader(context, matrix, x, y, getWidth(), HudKit.POTION, "Active potions",
-                displayed.size(), compactLayout::alpha);
-        for (int i = 0; i < displayed.size(); i++) {
-            Potion potion = displayed.get(i);
-            StatusEffectInstance effect = potion.effect;
-            float alpha = compactLayout.alpha(i);
-            float top = y + compactLayout.top(i) - (1.0F - alpha) * NursultanHud.ROW_HEIGHT * 0.5F;
-            HudStyle.withAlpha(alpha, () -> {
-                NursultanHud.row(matrix, font, x, top, getWidth(), listName(effect), getDuration(effect), true);
-                HudKit.effect(context, effect.getEffectType(), x + getWidth() - 6.0F,
-                        top + (NursultanHud.ROW_HEIGHT - NursultanHud.ROW_ICON) * 0.5F, NursultanHud.ROW_ICON);
-            });
-        }
-    }
-
-    private void drawList(DrawContext context, MatrixStack matrix) {
+    private void drawList(DrawContext context, MatrixStack matrix, List<Potion> displayed) {
         FontRenderer font = HudKit.font(11);
         positive.clear();
         negative.clear();
         float width = MIN_WIDTH;
         for (Potion potion : displayed) {
+            potion.refresh();
             (beneficial(potion) ? positive : negative).add(potion);
-            width = Math.max(width, 14.0F + HudKit.width(font, listName(potion.effect)) + 4.0F
-                    + chipWidth(font, getDuration(potion.effect)) + 6.0F);
+            width = Math.max(width, 14.0F + HudKit.width(font, potion.label) + 4.0F
+                    + chipWidth(font, potion.duration) + 6.0F);
         }
         setWidth((int) Math.ceil(width));
         float x = getX();
@@ -226,19 +183,19 @@ public class Potions extends AbstractDraggable {
             float alpha = HudStyle.clamp01(potion.anim.getOutput().floatValue());
             StatusEffectInstance effect = potion.effect;
             float currentTop = rowTop;
-            float warning = expirationBlink(effect);
+            float warning = expirationBlink(potion);
             HudStyle.withAlpha(alpha, () -> {
                 HudKit.effect(context, effect.getEffectType(), x + 6.0F, currentTop + 1.0F, 4.5F);
                 int nameColor = beneficial(potion) ? HudKit.TEXT : HudKit.DANGER;
                 float nameX = x + 14.0F;
-                nameX += HudKit.text(matrix, font, 11, effectName(effect), nameX, currentTop, nameColor);
+                nameX += HudKit.text(matrix, font, 11, potion.effectName, nameX, currentTop, nameColor);
                 if (effect.getAmplifier() > 0) {
-                    HudKit.text(matrix, font, 11, String.valueOf(effect.getAmplifier() + 1), nameX + font.getStringWidth(" "), currentTop, HudKit.accent());
+                    HudKit.text(matrix, font, 11, String.valueOf(effect.getAmplifier() + 1),
+                            nameX + font.getStringWidth(" "), currentTop, HudKit.accent());
                 }
-                String duration = getDuration(effect);
-                float chip = chipWidth(font, duration);
+                float chip = chipWidth(font, potion.duration);
                 HudKit.chip(matrix, right - chip, currentTop - 0.5F, chip, 7.5F, 2.5F, HudKit.CHIP, HudKit.CHIP, 0.25F);
-                HudKit.text(matrix, font, 11, duration, right - chip + 2.5F, currentTop,
+                HudKit.text(matrix, font, 11, potion.duration, right - chip + 2.5F, currentTop,
                         ColorUtil.multAlpha(HudKit.accent(), warning));
             });
             last = rowTop;
@@ -251,37 +208,48 @@ public class Potions extends AbstractDraggable {
         return potion.effect.getEffectType().value().isBeneficial();
     }
 
-    private static String effectName(StatusEffectInstance effect) {
-        return HudKit.effectName(effect.getEffectType().value());
-    }
-
-    private static String listName(StatusEffectInstance effect) {
-        return effectName(effect) + (effect.getAmplifier() > 0 ? " " + (effect.getAmplifier() + 1) : "");
-    }
-
-    private static String gridName(StatusEffectInstance effect) {
-        int level = effect.getAmplifier();
-        if (level <= 0) return effectName(effect);
-        return effectName(effect) + " " + (level < ROMAN.length ? ROMAN[level] : String.valueOf(level + 1));
-    }
-
     private static float chipWidth(FontRenderer font, String duration) {
         return Math.max(16.0F, HudKit.width(font, duration) + 5.0F);
     }
 
-    protected String getDuration(StatusEffectInstance effect) {
-        int duration = effect.getDuration();
-        int mins = duration / 1200;
-
-        if (effect.isInfinite() || mins > 60) return "**:**";
-
-        int seconds = (duration % 1200) / 20;
-        return mins + ":" + (seconds < 10 ? "0" : "") + seconds;
+    private static float expirationBlink(Potion potion) {
+        if (potion.effect.isInfinite() || potion.remaining < 0 || potion.remaining > 120) return 1.0F;
+        return MathUtil.blinking(1000, 8);
     }
 
-    protected float expirationBlink(StatusEffectInstance effect) {
-        if (effect.getDuration() == -1 || effect.getDuration() > 120) return 1.0F;
-        return MathUtil.blinking(1000, 8);
+    private final DimasikHud.Rows layout = new DimasikHud.Rows();
+
+    private void drawRows(DrawContext context, MatrixStack matrix, List<Potion> displayed) {
+        FontRenderer font = HudKit.font(13);
+        float width = 63.0F;
+        for (Potion potion : displayed) {
+            potion.refresh();
+            width = Math.max(width, DimasikHud.rowWidth(font, potion.label, potion.duration, true));
+        }
+        setWidth((int) Math.ceil(width));
+        layout.update(displayed.size(), index -> displayed.get(index).anim.getOutputValue());
+        setHeight((int) Math.ceil(layout.height()));
+        float x = getX();
+        float y = getY();
+        DimasikHud.header(matrix, x, y, getWidth(), getHeight(), "E", "Potions");
+        for (int i = 0; i < displayed.size(); i++) {
+            Potion potion = displayed.get(i);
+            StatusEffectInstance effect = potion.effect;
+            float alpha = layout.alpha(i);
+            float top = y + layout.top(i) - (1.0F - alpha) * DimasikHud.ROW_HEIGHT * 0.5F;
+            HudStyle.withAlpha(alpha, () -> {
+                DimasikHud.row(matrix, font, x, top, getWidth(), potion.label, potion.duration, true);
+                HudKit.effect(context, effect.getEffectType(), x + 5.0F,
+                        top + (DimasikHud.ROW_HEIGHT - DimasikHud.ROW_ICON) * 0.5F, DimasikHud.ROW_ICON);
+            });
+        }
+    }
+
+    private static String durationLabel(int ticks) {
+        int mins = ticks / 1200;
+        if (ticks < 0 || mins > 60) return "**:**";
+        int seconds = ticks % 1200 / 20;
+        return mins + ":" + (seconds < 10 ? "0" : "") + seconds;
     }
 
     private static Potion preview(RegistryEntry<StatusEffect> effect, int amplifier, int seconds) {
@@ -295,5 +263,29 @@ public class Potions extends AbstractDraggable {
             preview(StatusEffects.POISON, 0, 90),
             preview(StatusEffects.NAUSEA, 0, 90));
 
-    protected record Potion(StatusEffectInstance effect, Animation anim, int maxDuration) {}
+    protected static final class Potion {
+        final StatusEffectInstance effect;
+        final Animation anim;
+        int remaining;
+        int displayedSecond = Integer.MIN_VALUE;
+        String effectName, label, duration;
+
+        Potion(StatusEffectInstance effect, Animation anim, int ticks) {
+            this.effect = effect;
+            this.anim = anim;
+            remaining = ticks;
+        }
+
+        void refresh() {
+            String name = HudKit.effectName(effect.getEffectType().value());
+            if (!name.equals(effectName)) {
+                effectName = name;
+                label = effect.getAmplifier() > 0 ? name + " " + (effect.getAmplifier() + 1) : name;
+            }
+            if (remaining / 20 != displayedSecond) {
+                displayedSecond = remaining / 20;
+                duration = durationLabel(remaining);
+            }
+        }
+    }
 }

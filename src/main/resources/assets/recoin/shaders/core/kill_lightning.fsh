@@ -1,6 +1,6 @@
 #version 330
 
-// Adapted from pulse-1.21.4. 1.21.11 has no per-draw `time`/`color` uniforms in our
+// Minecraft 1.21.11 has no per-draw `time`/`color` uniforms in our
 // custom pipelines, so we encode them per-vertex:
 //   vertexColor.rgb = effect color, vertexColor.a = animation time in [0..1] (8-bit).
 

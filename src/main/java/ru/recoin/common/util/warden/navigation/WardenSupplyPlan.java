@@ -1,4 +1,4 @@
-package ru.recoin.common.util.warden.luxury;
+package ru.recoin.common.util.warden.navigation;
 
 public record WardenSupplyPlan(int food, int speed, int invisibility, boolean useSpeed, boolean useInvisibility) {
     public static final int FOOD_TARGET = 3;

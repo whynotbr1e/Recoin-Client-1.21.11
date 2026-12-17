@@ -10,6 +10,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
+import ru.recoin.api.feature.draggable.AbstractDraggable;
 import ru.recoin.api.system.font.FontRenderer;
 import ru.recoin.api.system.font.Fonts;
 import ru.recoin.api.system.shape.ShapeProperties;
@@ -22,6 +23,7 @@ import ru.recoin.common.util.render.ShapeShaderRenderer;
 public final class HudKit implements QuickImports {
     public static final int BACKGROUND = 0xE6121212;
     public static final int PANEL_FILL = 0xC2121212;
+    public static final int PANEL_FILL_V2 = 0x99121212;
     public static final int OUTLINE = 0x05FFFFFF;
     public static final int CHIP = 0x05FFFFFF;
     public static final int CHIP_OUTLINE = 0x0DFFFFFF;
@@ -40,6 +42,7 @@ public final class HudKit implements QuickImports {
     public static final int GOLD = 0xFFFFED87;
 
     public static final float RADIUS = 5.0F;
+    public static final float RADIUS_V2 = 6.0F;
     public static final float CELL_W = 39.0F;
     public static final float CELL_H = 15.5F;
     public static final float CELL_GAP = 2.0F;
@@ -86,6 +89,22 @@ public final class HudKit implements QuickImports {
     public static final String CLOCK_COMPACT = "\uE003";
     public static final int TEXT_BRAND = 0xFFEDF2FC;
 
+    public static void drawWidget(AbstractDraggable widget, DrawContext context) {
+        // Only batch widgets whose text never sits behind another layer.
+        if (!(widget instanceof Watermark || widget instanceof HotKeys || widget instanceof StaffList
+                || widget instanceof Potions || widget instanceof CoolDowns || widget instanceof HudReadouts)) {
+            widget.drawDraggable(context);
+            return;
+        }
+        boolean previous = FontRenderer.isMenuTextBatchActive();
+        FontRenderer.setMenuTextBatchActive(true);
+        try {
+            widget.drawDraggable(context);
+        } finally {
+            FontRenderer.setMenuTextBatchActive(previous);
+        }
+    }
+
     private HudKit() {
     }
 
@@ -93,8 +112,13 @@ public final class HudKit implements QuickImports {
         return HudStyle.accent();
     }
 
+    public static boolean isHud2() {
+        ru.recoin.implement.features.modules.render.Hud hud = ru.recoin.implement.features.modules.render.Hud.getInstance();
+        return hud != null && hud.isHud2();
+    }
+
     public static FontRenderer font(int size) {
-        return Fonts.getSize(size, Fonts.Type.INTER_SEMI);
+        return Fonts.getSize(size, isHud2() ? Fonts.Type.DIMASIK : Fonts.Type.INTER_SEMI);
     }
 
     public static ItemStack defaultStack(net.minecraft.item.Item item) {
@@ -144,21 +168,17 @@ public final class HudKit implements QuickImports {
     }
 
     public static void panel(MatrixStack matrix, float x, float y, float width, float height, int outline) {
-        panel(matrix, x, y, width, height, RADIUS, outline, 0.5F);
+        panel(matrix, x, y, width, height, isHud2() ? RADIUS_V2 : RADIUS, outline, 0.5F);
     }
 
     public static void panel(MatrixStack matrix, float x, float y, float width, float height, float radius,
                              int outline, float thickness) {
-        if (NursultanHud.active()) {
-            NursultanHud.panel(matrix, x, y, width, height, Math.min(radius, 3.5F));
-            return;
-        }
         float resolvedRadius = ru.recoin.implement.features.modules.render.Hud.getInstance()
                 .resolveHudRadius(radius, width, height);
         blur.render(ShapeProperties.create(matrix, x, y, width, height)
                 .round(resolvedRadius).softness(5).thickness(0.0F).quality(50)
                 .outlineColor(0x00000000).color(BACKGROUND).build());
-        rect(matrix, x, y, width, height, resolvedRadius, HudStyle.background(PANEL_FILL));
+        rect(matrix, x, y, width, height, resolvedRadius, HudStyle.background(isHud2() ? PANEL_FILL_V2 : PANEL_FILL));
         if (outline != 0) {
             HudStyle.outlined(matrix, x, y, width, height, resolvedRadius, 0x00000000, outline, thickness);
         }

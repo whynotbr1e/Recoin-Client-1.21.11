@@ -1,15 +1,15 @@
 
 {
   "schemaVersion": 1,
-  "accessWidener": "matebal.accesswidener",
-  "id": "insidethesystem",
+  "accessWidener": "recoin.accesswidener",
+  "id": "recoin",
   "version": "2.0",
-  "name": "Inside The System",
+  "name": "Recoin DLC",
   "description": "Minecraft Modification",
   "authors": [
     "dregir5"
   ],
-  "icon": "insidethesystem-icon.png",
+  "icon": "recoin-icon.png",
   "contact": {
     "website": "https://recoindlc.fun",
     "repo": "none"

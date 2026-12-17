@@ -141,13 +141,8 @@ public class ClientPlayerInteractionManagerMixin {
             return;
         }
 
-        Angle resume = RotationController.INSTANCE.getRotation();
         recoin$sendProjectileLook(network, player, shot);
-        try {
-            original.call(network, release);
-        } finally {
-            recoin$sendProjectileLook(network, player, resume);
-        }
+        original.call(network, release);
     }
 
     @WrapOperation(method = "interactItem", at = @At(value = "INVOKE", target =
@@ -162,15 +157,12 @@ public class ClientPlayerInteractionManagerMixin {
         }
 
         Angle previous = RotationController.getForcedInteractAngle();
-        Angle resume = RotationController.INSTANCE.getRotation();
+        recoin$sendProjectileLook(client.getNetworkHandler(), player, shot);
         RotationController.setForcedInteractAngle(shot);
         try {
             original.call(manager, world, creator);
         } finally {
             RotationController.setForcedInteractAngle(previous);
-            if (client.getNetworkHandler() != null) {
-                recoin$sendProjectileLook(client.getNetworkHandler(), player, resume);
-            }
         }
     }
 
@@ -178,6 +170,11 @@ public class ClientPlayerInteractionManagerMixin {
     private static void recoin$sendProjectileLook(ClientPlayNetworkHandler network, PlayerEntity player, Angle angle) {
         network.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(angle.getYaw(), angle.getPitch(),
                 player.isOnGround(), player.horizontalCollision));
+        // Let the next normal movement update return to the current view direction.
+        // Its look-change check must compare against the angle sent for this shot.
+        var rotation = (ClientPlayerEntityRotationAccessor) player;
+        rotation.recoin$setLastYaw(angle.getYaw());
+        rotation.recoin$setLastPitch(angle.getPitch());
     }
 
     @Inject(method = "interactItem", at = @At(value = "HEAD"), cancellable = true)
