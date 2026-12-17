@@ -1,6 +1,11 @@
 package ru.recoin.mixins;
 
 import net.minecraft.client.gui.DrawContext;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.render.item.KeyedItemRenderState;
+import ru.recoin.common.util.render.GuiItemState;
+import ru.recoin.common.util.render.Render2DUtil;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,6 +18,16 @@ import ru.recoin.common.util.render.ItemGuiAlpha;
 
 @Mixin(DrawContext.class)
 public class DrawContextMixin {
+    @WrapOperation(method = "drawItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;III)V",
+            at = @At(value = "NEW", target = "()Lnet/minecraft/client/render/item/KeyedItemRenderState;"), require = 0)
+    private KeyedItemRenderState recoin$borrowHudItem(Operation<KeyedItemRenderState> original) {
+        if (Render2DUtil.getActiveContext() == (Object) this
+                && (Object) ((DrawContextAccessor) (Object) this).recoin$getState() instanceof GuiItemState.Owner owner) {
+            return owner.recoin$borrowItemState();
+        }
+        return original.call();
+    }
+
     @ModifyArg(
             method = {"drawItemBar", "drawCooldownProgress"},
             at = @At(

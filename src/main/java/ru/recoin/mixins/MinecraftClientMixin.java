@@ -191,6 +191,8 @@ public abstract class MinecraftClientMixin implements QuickImports {
         if (medka != null && medka.controlsPotBreaking()) ci.cancel();
         var appleFarm = ru.recoin.implement.features.modules.misc.AppleFarm.getInstance();
         if (appleFarm != null && appleFarm.controlsBlockBreaking()) ci.cancel();
+        var autoMine = ru.recoin.implement.features.modules.misc.AutoMine.getInstance();
+        if (autoMine != null && autoMine.controlsBlockBreaking()) ci.cancel();
     }
     private int recoin$lastScaledWidth;
     private int recoin$lastScaledHeight;
@@ -218,6 +220,9 @@ public abstract class MinecraftClientMixin implements QuickImports {
 
     @Inject(method = "render", at = @At("HEAD"))
     private void recoin$ensureDarkTitleBar(boolean tick, CallbackInfo ci) {
+        if (currentScreen != null && mc.world == null && mc.isFinishedLoading() && mc.getOverlay() == null) {
+            ru.recoin.common.util.render.pipeline.HudPipelineWarmup.step();
+        }
         if (!ru.recoin.common.util.render.WindowsTitleBar.isApplied()) {
             ru.recoin.common.util.render.WindowsTitleBar.applyDarkTitleBar(window.getHandle());
         }

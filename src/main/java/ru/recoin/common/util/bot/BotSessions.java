@@ -22,6 +22,7 @@ import net.minecraft.network.ClientConnection;
 import net.minecraft.network.DisconnectionInfo;
 import net.minecraft.network.NetworkSide;
 import net.minecraft.network.NetworkingBackend;
+import ru.recoin.implement.features.modules.misc.WardenFly;
 import net.minecraft.network.listener.PacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.login.LoginHelloC2SPacket;
@@ -82,6 +83,11 @@ public class BotSessions implements QuickImports {
 
     public boolean isBackground() {
         return context != null && mc.isOnThread();
+    }
+
+    public WardenFly backgroundWarden() {
+        BotSession session = contextSession();
+        return session == null || session.brain == null ? null : session.brain.wardenFly();
     }
 
     public BotSession contextSession() {
@@ -237,6 +243,13 @@ public class BotSessions implements QuickImports {
                     || connection.getPacketListener() != listener) return;
             if (!listener.accepts(packet)) return;
             try {
+                WardenFly warden = backgroundWarden();
+                if (warden != null && warden.isState() && listener instanceof ClientPlayNetworkHandler handler) {
+                    if (packet instanceof net.minecraft.network.packet.s2c.play.GameMessageS2CPacket chat && !chat.overlay()) {
+                        WardenFly.onChat(chat.content().getString());
+                    }
+                    if (warden.incoming(mc, packet) || warden.packets.方忸(handler, packet)) return;
+                }
                 ((Packet<PacketListener>) packet).apply(listener);
             } catch (Exception error) {
                 listener.onPacketException(packet, error);
@@ -423,7 +436,15 @@ public class BotSessions implements QuickImports {
         boolean baritone = brain.hasBaritone();
         if (baritone) brain.preTick(true);
         ru.recoin.common.util.warden.luxury.WardenBaritone.tickBackground(false);
+        WardenFly warden = brain.wardenFly();
+        if (warden != null && warden.isState()) {
+            warden.packets.方怀(mc);
+            warden.frame(mc);
+            warden.beforeTick(mc);
+            warden.packets.方怂(mc);
+        }
         mc.world.tickEntities();
+        if (warden != null && warden.isState()) warden.afterTick(mc);
         ru.recoin.common.util.warden.luxury.WardenBaritone.tickBackground(true);
         mc.world.tick(() -> true);
         ClientPlayNetworkHandler handler = mc.getNetworkHandler();

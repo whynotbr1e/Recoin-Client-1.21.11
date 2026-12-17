@@ -12,14 +12,14 @@ import java.util.stream.Stream;
 
 public final class AiRotationCommand extends Command {
     public AiRotationCommand() {
-        super("ai", "airot", "airotation");
+        super("neuro", "neurorot", "neurorotation");
     }
 
     @Override
     public void execute(String label, IArgConsumer args) {
         String raw = args.rawRest().trim();
         if (raw.isEmpty()) {
-            logDirect("Использование: .ai <train|learn|run|stop|status|log|profile|list> [профиль]", Formatting.GRAY);
+            logDirect("Использование: .neuro <train|learn|run|stop|status|log|profile|list> [профиль]", Formatting.GRAY);
             return;
         }
         String[] split = raw.split("\\s+", 2);
@@ -41,15 +41,15 @@ public final class AiRotationCommand extends Command {
             }
             case "stop" -> result = NeuroRotation.stop();
             case "status" -> result = NeuroRotation.getStatus();
-            case "log" -> result = "AI log: " + NeuroRotation.logPath().toAbsolutePath();
+            case "log" -> result = "Neuro log: " + NeuroRotation.logPath().toAbsolutePath();
             case "profile" -> result = split.length > 1
                     ? NeuroRotation.setProfile(requestedProfile)
-                    : "Активный AI-профиль: " + NeuroRotation.getProfile();
+                    : "Активный Neuro-профиль: " + NeuroRotation.getProfile();
             case "list" -> {
                 List<String> profiles = NeuroRotation.listProfiles();
-                result = profiles.isEmpty() ? "AI-профили не найдены." : "AI-профили: " + String.join(", ", profiles);
+                result = profiles.isEmpty() ? "Neuro-профили не найдены." : "Neuro-профили: " + String.join(", ", profiles);
             }
-            default -> result = "Использование: .ai <train|learn|run|stop|status|log|profile|list> [профиль]";
+            default -> result = "Использование: .neuro <train|learn|run|stop|status|log|profile|list> [профиль]";
         }
         logDirect(result, Formatting.LIGHT_PURPLE);
     }
@@ -75,17 +75,17 @@ public final class AiRotationCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Запись, обучение и запуск AI-ротации";
+        return "Запись, обучение и запуск Neuro-ротации";
     }
 
     @Override
     public List<String> getLongDesc() {
         return List.of(
-                "> ai train <профиль> — записать ручной аим",
-                "> ai stop — сохранить запись или остановить AI",
-                "> ai learn <профиль> — обучить GRU-модель 17→32→19",
-                "> ai run <профиль> — запустить модель",
-                "> ai status — показать состояние"
+                "> neuro train <профиль> — записать ручной аим",
+                "> neuro stop — сохранить запись или остановить Neuro",
+                "> neuro learn <профиль> — обучить GRU-модель 17→32→19",
+                "> neuro run <профиль> — запустить модель",
+                "> neuro status — показать состояние"
         );
     }
 }

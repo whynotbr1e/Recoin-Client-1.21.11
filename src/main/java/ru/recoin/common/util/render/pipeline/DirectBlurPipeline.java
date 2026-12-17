@@ -82,6 +82,9 @@ public class DirectBlurPipeline {
 
     private static final long MAX_SNAPSHOT_AGE_NS = 5_000_000L;
     private boolean frameSnapshotValid;
+    private boolean reusablePrepass;
+    private int preparedLeft, preparedBottom, preparedRight, preparedTop;
+    private float preparedX, preparedY, preparedWidth, preparedHeight, preparedRadius;
     private long lastSnapshotNanos;
     private float lastScreenWidth = -1.0F;
     private float lastScreenHeight = -1.0F;
@@ -126,6 +129,7 @@ public class DirectBlurPipeline {
         if (liveMode || recreated || !frameSnapshotValid || (now - lastSnapshotNanos) >= MAX_SNAPSHOT_AGE_NS) {
             encoder.copyTextureToTexture(ru.recoin.common.util.render.HudLayer.source(client.getFramebuffer()).getColorAttachment(), copyTexture,
                     0, 0, 0, 0, 0, fbWidth, fbHeight);
+            reusablePrepass = false;
             frameSnapshotValid = true;
             lastSnapshotNanos = now;
         }
@@ -134,32 +138,58 @@ public class DirectBlurPipeline {
                 .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
         GpuSampler sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
 
+        // The horizontal shader ignores tint and corner radii. Keep every composite in order.
         int samples = Math.max(1, Math.min(10, (int) Math.ceil(radius)));
-        float margin = (samples + 3) / Math.max(guiScale, 0.001F);
-        prepareUniformData(x - margin, y - margin, width + margin * 2.0F, height + margin * 2.0F,
-                screenWidth, screenHeight, fbWidth, fbHeight, guiScale, radius, radii, color);
-        GpuBufferSlice prepassUniform = EffectUniforms.write(dataBuffer);
+        int left = 0, bottom = 0, right = fbWidth, top = fbHeight;
+        if (scissorActive) {
+            int scale = (int) client.getWindow().getScaleFactor();
+            int pad = samples + 3;
+            left = Math.max(0, scissorBounds[0] * scale - pad);
+            bottom = Math.max(0, client.getWindow().getHeight() - (scissorBounds[1] + scissorBounds[3]) * scale - pad);
+            right = Math.min(fbWidth, (scissorBounds[0] + scissorBounds[2]) * scale + pad);
+            top = Math.min(fbHeight, client.getWindow().getHeight() - scissorBounds[1] * scale + pad);
+        }
+        // The second pass only moves along Y. Its X footprint is the quad plus
+        // the one-pixel vertex expansion, linear filtering and rounding.
+        if (client.getWindow().getFramebufferWidth() == fbWidth) {
+            left = Math.max(left, (int) Math.floor(x * guiScale - 3.0F));
+            right = Math.min(right, (int) Math.ceil((x + width) * guiScale + 3.0F));
+            if (right <= left) return;
+        }
+        if (!reusablePrepass || preparedLeft != left || preparedBottom != bottom
+                || preparedRight != right || preparedTop != top || preparedX != x || preparedY != y
+                || preparedWidth != width || preparedHeight != height || preparedRadius != radius) {
+            reusablePrepass = false;
+            float margin = (samples + 3) / Math.max(guiScale, 0.001F);
+            prepareUniformData(x - margin, y - margin, width + margin * 2.0F, height + margin * 2.0F,
+                    screenWidth, screenHeight, fbWidth, fbHeight, guiScale, radius, radii, color);
+            GpuBufferSlice prepassUniform = EffectUniforms.write(dataBuffer);
 
-        try (RenderPass renderPass = encoder.createRenderPass(
-                () -> "recoin:direct_blur_prepass",
-                prepassTextureView,
-                OptionalInt.empty())) {
-            renderPass.setPipeline(PREPASS_PIPELINE);
-            renderPass.setVertexBuffer(0, dummyVertexBuffer);
-            renderPass.bindTexture("Sampler0", copyTextureView, sampler);
-            RenderSystem.bindDefaultUniforms(renderPass);
-            renderPass.setUniform("DynamicTransforms", dynamicTransforms);
-            renderPass.setUniform("BlurData", prepassUniform);
-            if (scissorActive) {
-                int scale = (int) client.getWindow().getScaleFactor();
-                int pad = samples + 3;
-                int left = Math.max(0, scissorBounds[0] * scale - pad);
-                int bottom = Math.max(0, client.getWindow().getHeight() - (scissorBounds[1] + scissorBounds[3]) * scale - pad);
-                int right = Math.min(fbWidth, (scissorBounds[0] + scissorBounds[2]) * scale + pad);
-                int top = Math.min(fbHeight, client.getWindow().getHeight() - scissorBounds[1] * scale + pad);
-                renderPass.enableScissor(left, bottom, Math.max(0, right - left), Math.max(0, top - bottom));
+            try (RenderPass renderPass = encoder.createRenderPass(
+                    () -> "recoin:direct_blur_prepass",
+                    prepassTextureView,
+                    OptionalInt.empty())) {
+                renderPass.setPipeline(PREPASS_PIPELINE);
+                renderPass.setVertexBuffer(0, dummyVertexBuffer);
+                renderPass.bindTexture("Sampler0", copyTextureView, sampler);
+                RenderSystem.bindDefaultUniforms(renderPass);
+                renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+                renderPass.setUniform("BlurData", prepassUniform);
+                if (scissorActive || left > 0 || right < fbWidth) {
+                    renderPass.enableScissor(left, bottom, Math.max(0, right - left), Math.max(0, top - bottom));
+                }
+                renderPass.draw(0, 6);
             }
-            renderPass.draw(0, 6);
+            preparedX = x;
+            preparedY = y;
+            preparedWidth = width;
+            preparedHeight = height;
+            preparedRadius = radius;
+            preparedLeft = left;
+            preparedBottom = bottom;
+            preparedRight = right;
+            preparedTop = top;
+            reusablePrepass = true;
         }
 
         prepareUniformData(x, y, width, height, screenWidth, screenHeight, fbWidth, fbHeight,

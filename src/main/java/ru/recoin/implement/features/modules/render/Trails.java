@@ -24,7 +24,6 @@ import ru.recoin.api.repository.friend.FriendUtils;
 import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.other.Instance;
-import ru.recoin.common.util.particle.ParticleUpdateExecutor;
 import ru.recoin.common.util.render.TrailRenderer;
 import ru.recoin.common.util.spatial.BlockCollisionGrid;
 import ru.recoin.implement.events.player.TickEvent;
@@ -35,12 +34,10 @@ import ru.recoin.implement.screens.menu.MenuPlayerPreview;
 
 import java.awt.Color;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
-import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Getter
@@ -272,13 +269,16 @@ public class Trails extends Module implements IParticleModule {
             collisionGrid = particleCollisionGrid;
         }
 
-        List<WorldParticle> expired = ParticleUpdateExecutor.updateParticles(
-                particles, now, particle -> true, collisionGrid);
-        if (!expired.isEmpty()) {
-            Set<WorldParticle> expiredSet = Collections.newSetFromMap(new IdentityHashMap<>(expired.size() * 2));
-            expiredSet.addAll(expired);
-            particles.removeIf(expiredSet::contains);
+        // Trails are capped at 450 particles. Compact in update order without a removal list or set.
+        int kept = 0;
+        int count = particles.size();
+        for (int i = 0; i < count; i++) {
+            WorldParticle particle = particles.get(i);
+            if (particle.update(now, true, collisionGrid)) continue;
+            if (kept != i) particles.set(kept, particle);
+            kept++;
         }
+        if (kept < count) particles.subList(kept, count).clear();
     }
 
     private void renderParticles(WorldRenderEvent event) {

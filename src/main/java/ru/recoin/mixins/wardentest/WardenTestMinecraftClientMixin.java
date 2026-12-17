@@ -18,9 +18,9 @@ public abstract class WardenTestMinecraftClientMixin {
       WardenFly mod = WardenFly.getInstance();
       if (mod != null && mod.isState()) {
          MinecraftClient mc = (MinecraftClient) (Object) this;
-         Class_1d497ace.字撎.方怀(mc);
+         Class_1d497ace.current().方怀(mc);
          mod.beforeTick(mc);
-         if (Class_1f7ad3e8.isFunTime(mc)) Class_1d497ace.字撎.方怂(mc);
+         if (Class_1f7ad3e8.isFunTime(mc)) Class_1d497ace.current().方怂(mc);
       }
    }
 

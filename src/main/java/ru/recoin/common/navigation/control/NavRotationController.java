@@ -7,8 +7,6 @@ import net.minecraft.util.math.Vec3d;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.Angle;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 import ru.recoin.implement.features.modules.movement.Baritone;
-import ru.recoin.common.navigation.NavigationManager;
-import ru.recoin.common.navigation.tasks.GotoTask;
 
 public class NavRotationController {
    private final MinecraftClient mc = MinecraftClient.getInstance();
@@ -54,11 +52,19 @@ public class NavRotationController {
    }
 
    private boolean usesClientLook() {
-      return !(NavigationManager.getInstance().getCurrentTask() instanceof GotoTask)
-         || Baritone.INSTANCE != null && !Baritone.INSTANCE.freeLook.isValue();
+      return Baritone.INSTANCE != null && !Baritone.INSTANCE.freeLook.isValue();
    }
 
    public void update(float maxTurnSpeed, boolean clientLook) {
+      this.updateWithProfile(maxTurnSpeed, clientLook, 26.0F, 9.0F, 16.0F, 6.0F, 0.55F);
+   }
+
+   public void updateMining() {
+      this.updateWithProfile(40.0F, this.usesClientLook(), 36.0F, 16.0F, 24.0F, 12.0F, 0.65F);
+   }
+
+   private void updateWithProfile(float maxTurnSpeed, boolean clientLook,
+                                  float yawLimit, float yawAccel, float pitchLimit, float pitchAccel, float responsiveness) {
       this.clientLook = clientLook;
       if (this.active && this.mc.player != null) {
          if (clientLook && this.initialized
@@ -69,8 +75,11 @@ public class NavRotationController {
          }
 
          if (!this.initialized) {
-            Angle initial = clientLook ? new Angle(this.mc.player.getYaw(), this.mc.player.getPitch())
-               : RotationController.INSTANCE.getServerAngle();
+            Angle initial = clientLook
+               ? new Angle(this.mc.player.getYaw(), this.mc.player.getPitch())
+               : (RotationController.INSTANCE.hasActiveRotation()
+                  ? RotationController.INSTANCE.getRotation()
+                  : RotationController.INSTANCE.getServerAngle());
             this.currentYaw = initial.getYaw();
             this.currentPitch = initial.getPitch();
             this.velYaw = 0.0F;
@@ -81,15 +90,15 @@ public class NavRotationController {
          float remYaw = MathHelper.wrapDegrees(this.targetYaw - this.currentYaw);
          float remPitch = this.targetPitch - this.currentPitch;
          float totalDist = (float)Math.hypot(remYaw, remPitch);
-         if (totalDist < 0.1F && Math.abs(this.velYaw) < 0.2F && Math.abs(this.velPitch) < 0.2F) {
+         if (totalDist < 0.35F && Math.abs(this.velYaw) < 0.5F && Math.abs(this.velPitch) < 0.5F) {
             this.currentYaw += remYaw;
             this.currentPitch = this.targetPitch;
             this.velYaw = 0.0F;
             this.velPitch = 0.0F;
             this.apply();
          } else {
-            float stepYaw = SmoothTurn.step(remYaw, this.velYaw, 12.0F, 2.4F);
-            float stepPitch = SmoothTurn.step(remPitch, this.velPitch, 6.0F, 1.2F);
+            float stepYaw = SmoothTurn.step(remYaw, this.velYaw, yawLimit, yawAccel, responsiveness);
+            float stepPitch = SmoothTurn.step(remPitch, this.velPitch, pitchLimit, pitchAccel, responsiveness);
             if (maxTurnSpeed > 0.0F && maxTurnSpeed < 360.0F) {
                stepYaw = MathHelper.clamp(stepYaw, -maxTurnSpeed, maxTurnSpeed);
                stepPitch = MathHelper.clamp(stepPitch, -maxTurnSpeed, maxTurnSpeed);
@@ -137,7 +146,7 @@ public class NavRotationController {
    }
 
    public void reset() {
-      if (this.active) NavSilentRotation.stop();
+      if (this.active) NavSilentRotation.releaseSmooth();
       this.active = false;
       this.initialized = false;
       this.velYaw = 0.0F;

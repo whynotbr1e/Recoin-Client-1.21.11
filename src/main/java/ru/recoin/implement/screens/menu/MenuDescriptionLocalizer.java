@@ -772,7 +772,7 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_EN.put("Сохранять состояние падения во время зависания", "Preserve falling state while frozen");
         DESCRIPTIONS_EN.put("Список анарх через запятую, например 215,503,509. Пусто — Анка 1-3", "Comma-separated anarchy list, e.g. 215,503,509. Empty uses Anarchy 1-3");
         DESCRIPTIONS_EN.put("Список ботов, чат, инвентари и настройки входа.", "Bot list, chat, inventories and login settings");
-        DESCRIPTIONS_EN.put("Сразу идти на шахту, если до открытия меньше стольких секунд", "Head to the mine immediately if fewer than this many seconds remain");
+        DESCRIPTIONS_EN.put("За сколько секунд до обновления шахты начинать путь к ней", "How many seconds before the mine resets to start heading there");
         DESCRIPTIONS_EN.put("Статистика задержек", "Latency statistics");
         DESCRIPTIONS_EN.put("Статистика поиска", "Search statistics");
         DESCRIPTIONS_EN.put("Стелющийся туман в оврагах и у воды", "Low-lying mist in valleys and near water");
@@ -838,6 +838,11 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_EN.put("Яркость свечения частиц", "Particle glow brightness");
         DESCRIPTIONS_EN.put("Яркость солнечных лучей", "Sunbeam brightness");
         DESCRIPTIONS_EN.put("Состояние", "Status");
+        DESCRIPTIONS_EN.put("Ресурсы для добычи", "Ores to mine");
+        DESCRIPTIONS_EN.put("Пить зелье скорости (стремительности) после /warp mine во время телепортации", "Drink a Speed potion during /warp mine teleportation");
+        DESCRIPTIONS_EN.put("Включать авто-скупку выбранных ресурсов через /buyer (клавиша Q)", "Enable auto-sell for selected resources in /buyer (Q key)");
+        DESCRIPTIONS_EN.put("Какие руды продавать в /buyer и не сейвить на базу", "Ores to auto-sell in /buyer instead of saving to base");
+        DESCRIPTIONS_EN.put("Номер анархии базы для сейва ресурсов и починки кирки", "Base anarchy number for saving resources and pickaxe repair");
     }
 
 

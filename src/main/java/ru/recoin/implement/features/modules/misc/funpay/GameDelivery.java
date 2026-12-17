@@ -13,6 +13,7 @@ import static ru.recoin.implement.features.modules.misc.funpay.DeliveryJournal.t
 final class GameDelivery {
     private static final String COINS = "((?:0|[1-9][0-9]*|[1-9][0-9]{0,2}(?:,[0-9]{3})+))";
     private static final Pattern BALANCE = Pattern.compile("^\\[\\$] Ваш баланс: \\$" + COINS + "[.!]?$");
+    private static final Pattern AUCTION_BUY = Pattern.compile("^(?:\\[[^\\]]+\\]\\s*)?Вы (?:успешно купили|приобрели) .+ за \\$" + COINS + "[.!]?$", 66);
     private static final long WIRE_TIMEOUT = 15_000L;
     private final Path file;
     private final JsonObject journal;
@@ -32,19 +33,45 @@ final class GameDelivery {
         this.file = file;
         this.game = game;
         journal = DeliveryJournal.read(file);
-        for (var entry : journal.entrySet()) {
-            JsonObject record = entry.getValue().getAsJsonObject();
-            if ("SENDING".equals(text(record, "state"))) record.addProperty("state", "REVIEW");
+        var iterator = journal.entrySet().iterator();
+        while (iterator.hasNext()) {
+            JsonObject record = iterator.next().getValue().getAsJsonObject();
+            String recordState = text(record, "state");
+            if ("SENDING".equals(recordState) || "REVIEW".equals(recordState)) {
+                if (number(record, "spent") > 0) record.addProperty("state", "PARTIAL");
+                else iterator.remove();
+            }
         }
         save();
     }
 
     void tick(DeliveryRequest request, long now) throws IOException {
+        boolean hasScoreboard = refreshBalanceFromScoreboard(now);
         if (pending != null) {
             boolean auction = pending.settings().method() == DeliverySettings.Method.AUCTION;
-            if (!game.matches(pending.settings()) || now - sentAt > WIRE_TIMEOUT || auction && !game.auctionAvailable()) {
-                finish("REVIEW", now);
-            } else if (auction && now >= nextAction && askedBalanceAt == 0) {
+            if (auction && hasScoreboard) {
+                JsonObject payment = journal.getAsJsonObject(pending.id());
+                long delta = number(payment, "balanceBefore") - balance;
+                if (delta == number(payment, "attemptAmount")) {
+                    confirm(delta, now);
+                    return;
+                }
+            }
+            if (!game.matches(pending.settings()) || auction && !game.auctionAvailable()) {
+                finish("PARTIAL", now);
+                return;
+            }
+            if (now - sentAt > WIRE_TIMEOUT) {
+                if (hasScoreboard) {
+                    JsonObject payment = journal.getAsJsonObject(pending.id());
+                    long delta = number(payment, "balanceBefore") - balance;
+                    if (delta == number(payment, "attemptAmount")) {
+                        confirm(delta, now);
+                        return;
+                    }
+                }
+                finish("PARTIAL", now);
+            } else if (auction && !hasScoreboard && now >= nextAction && (askedBalanceAt == 0 || now - askedBalanceAt >= 5_000L)) {
                 askBalance(now);
             }
             return;
@@ -54,14 +81,19 @@ final class GameDelivery {
         if (record != null && !"PARTIAL".equals(text(record, "state"))) return;
         long spent = record == null ? 0 : number(record, "spent");
         long remaining = request.total() - spent;
-        if (record != null && (!matches(record, request) || spent <= 0 || remaining <= 0)) {
-            record.addProperty("state", "REVIEW");
+        if (record != null && (spent <= 0 || remaining <= 0)) {
+            if (remaining <= 0 && spent > 0) {
+                record.addProperty("spent", request.total());
+                record.addProperty("state", "DONE");
+            } else {
+                journal.remove(request.id());
+            }
             save();
             return;
         }
         boolean auction = request.settings().method() == DeliverySettings.Method.AUCTION;
         if (auction ? !game.auctionAvailable() : !game.playerPresent(request.nickname())) return;
-        if (balanceAt == 0 || now - balanceAt > 30_000L) {
+        if (!hasScoreboard && (balanceAt == 0 || now - balanceAt > 30_000L)) {
             if (askedBalanceAt == 0 || now - askedBalanceAt >= 5_000L) askBalance(now);
             return;
         }
@@ -87,7 +119,7 @@ final class GameDelivery {
 
     void message(String message, long now) throws IOException {
         if (pending != null && !game.matches(pending.settings())) {
-            finish("REVIEW", now);
+            finish("PARTIAL", now);
             return;
         }
         var money = BALANCE.matcher(message);
@@ -101,12 +133,27 @@ final class GameDelivery {
                 JsonObject payment = journal.getAsJsonObject(pending.id());
                 long delta = number(payment, "balanceBefore") - balance;
                 if (delta == number(payment, "attemptAmount")) confirm(delta, now);
-                else if (delta != 0) finish("REVIEW", now);
+                else if (delta != 0) finish("PARTIAL", now);
                 else nextAction = now + 2_000L;
             }
             return;
         }
-        if (pending == null || pending.settings().method() != DeliverySettings.Method.PAY) return;
+        if (pending == null) return;
+        if (pending.settings().method() == DeliverySettings.Method.AUCTION) {
+            var buyMatch = AUCTION_BUY.matcher(message);
+            if (buyMatch.matches()) {
+                long paid = parseCoins(buyMatch.group(1));
+                long attempt = number(journal.getAsJsonObject(pending.id()), "attemptAmount");
+                if (paid == attempt) {
+                    if (balance >= paid) balance -= paid;
+                    balanceAt = now;
+                    confirm(paid, now);
+                } else if (paid > 0) {
+                    finish("PARTIAL", now);
+                }
+            }
+            return;
+        }
         String nickname = Pattern.quote(pending.nickname());
         var confirmation = Pattern.compile("^\\[\\$] \\$" + COINS + " отправлено игроку " + nickname + "[.!]?$", 66).matcher(message);
         if (!confirmation.matches()) {
@@ -142,7 +189,6 @@ final class GameDelivery {
         record.addProperty("nickname", request.nickname());
         record.addProperty("total", request.total());
         record.addProperty("method", request.settings().method().name());
-        record.addProperty("host", request.settings().host());
         record.addProperty("account", request.settings().account());
         record.addProperty("anarchy", request.settings().anarchy());
         record.addProperty("spent", spent);
@@ -166,48 +212,40 @@ final class GameDelivery {
     }
 
     private void finish(String outcome, long now) throws IOException {
+        boolean auction = pending != null && pending.settings().method() == DeliverySettings.Method.AUCTION;
         var record = journal.getAsJsonObject(pending.id());
-        if ("PARTIAL".equals(outcome) && number(record, "spent") == 0
-                && pending.settings().method() == DeliverySettings.Method.AUCTION) {
-            // A rejected local click sent no purchase. Keep prior confirmed progress if any.
+        if ("PARTIAL".equals(outcome) && number(record, "spent") == 0) {
             journal.remove(pending.id());
         } else {
             record.addProperty("state", outcome);
         }
         save();
+        if (auction) game.closeAuction();
         pending = null;
         nextAction = now + 5_000L;
-        resetContext();
+        resetContext("DONE".equals(outcome) || "PARTIAL".equals(outcome));
     }
 
     void disconnect(long now) throws IOException {
-        if (pending != null) finish("REVIEW", now);
-        resetContext();
-    }
-
-    boolean resolve(String id, String outcome) throws IOException {
-        if (pending != null || !DeliverySettings.ORDER_ID.matcher(id).matches()) return false;
-        var record = journal.getAsJsonObject(id);
-        if (record != null && !java.util.Set.of("PARTIAL", "REVIEW").contains(text(record, "state"))) return false;
-        if (record == null) {
-            record = new JsonObject();
-            journal.add(id, record);
-        }
-        record.addProperty("state", outcome);
-        save();
-        return true;
+        if (pending != null) finish("PARTIAL", now);
+        resetContext(false);
     }
 
     String progress() {
-        if (pending != null) return "Ожидаю подтверждение по заказу " + pending.id() + ".";
-        return journal.entrySet().stream()
-                .filter(entry -> "REVIEW".equals(text(entry.getValue().getAsJsonObject(), "state")))
-                .map(entry -> "Требуется проверка заказа " + entry.getKey() + ".")
-                .findFirst().orElse("");
+        return pending != null ? "Ожидаю подтверждение по заказу " + pending.id() + "." : "";
     }
 
-    private void resetContext() {
-        balanceAt = 0;
+    private boolean refreshBalanceFromScoreboard(long now) {
+        long scoreboardCoins = game.scoreboardBalance();
+        if (scoreboardCoins < 0) return false;
+        balance = scoreboardCoins;
+        balanceAt = now;
+        askedBalanceAt = 0;
+        return true;
+    }
+
+    private void resetContext(boolean keepBalance) {
+        if (!keepBalance) balanceAt = 0;
         askedBalanceAt = 0;
         searchOrder = "";
     }
@@ -224,7 +262,6 @@ final class GameDelivery {
     private static boolean matches(JsonObject record, DeliveryRequest request) {
         return request.total() == number(record, "total") && request.nickname().equals(text(record, "nickname"))
                 && request.settings().method().name().equals(text(record, "method"))
-                && request.settings().host().equalsIgnoreCase(text(record, "host"))
                 && request.settings().account().equalsIgnoreCase(text(record, "account"))
                 && request.settings().anarchy() == number(record, "anarchy");
     }
@@ -252,6 +289,8 @@ final class GameDelivery {
         void openAuction(String nickname);
         AuctionListing findListing(String nickname, long budget);
         boolean buy(AuctionListing listing);
+        void closeAuction();
+        long scoreboardBalance();
     }
 
     record AuctionListing(int window, int revision, int slot, String seller, long price) {}

@@ -72,6 +72,7 @@ public class OcclusionCull {
 	private final Long2IntOpenHashMap verdicts = new Long2IntOpenHashMap();
 	private final Filter filter = new Filter();
 	private final SectionRenderDataStorage[] storages = new SectionRenderDataStorage[PASSES.length];
+	private final int[] viewport = new int[4];
 	private final float[] corner = new float[4];
 
 	private long sections, culled, weightAll, weightCulled, cpuNs, statFrames, windowStart;
@@ -333,7 +334,6 @@ public class OcclusionCull {
 		GL13C.glActiveTexture(GL13C.GL_TEXTURE0);
 		int prevTexture = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
 		int prevPack = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
-		int[] viewport = new int[4];
 		GL11C.glGetIntegerv(GL11C.GL_VIEWPORT, viewport);
 		boolean depthTest = GL11C.glIsEnabled(GL11C.GL_DEPTH_TEST), blend = GL11C.glIsEnabled(GL11C.GL_BLEND), cull = GL11C.glIsEnabled(GL11C.GL_CULL_FACE),
 				scissor = GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST);
@@ -374,17 +374,17 @@ public class OcclusionCull {
 		GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, pbos[s]);
 		int rowLength = GL11C.glGetInteger(GL11C.GL_PACK_ROW_LENGTH), skipRows = GL11C.glGetInteger(GL11C.GL_PACK_SKIP_ROWS),
 				skipPixels = GL11C.glGetInteger(GL11C.GL_PACK_SKIP_PIXELS), alignment = GL11C.glGetInteger(GL11C.GL_PACK_ALIGNMENT);
-		GL11C.glPixelStorei(GL11C.GL_PACK_ROW_LENGTH, 0);
-		GL11C.glPixelStorei(GL11C.GL_PACK_SKIP_ROWS, 0);
-		GL11C.glPixelStorei(GL11C.GL_PACK_SKIP_PIXELS, 0);
-		GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, 4);
+		if (rowLength != 0) GL11C.glPixelStorei(GL11C.GL_PACK_ROW_LENGTH, 0);
+		if (skipRows != 0) GL11C.glPixelStorei(GL11C.GL_PACK_SKIP_ROWS, 0);
+		if (skipPixels != 0) GL11C.glPixelStorei(GL11C.GL_PACK_SKIP_PIXELS, 0);
+		if (alignment != 4) GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, 4);
 		GL30C.glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, fbo);
 		GL11C.glReadBuffer(GL30C.GL_COLOR_ATTACHMENT0);
 		GL11C.glReadPixels(0, 0, w, h, GL11C.GL_RED, GL11C.GL_FLOAT, 0);
-		GL11C.glPixelStorei(GL11C.GL_PACK_ROW_LENGTH, rowLength);
-		GL11C.glPixelStorei(GL11C.GL_PACK_SKIP_ROWS, skipRows);
-		GL11C.glPixelStorei(GL11C.GL_PACK_SKIP_PIXELS, skipPixels);
-		GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, alignment);
+		if (rowLength != 0) GL11C.glPixelStorei(GL11C.GL_PACK_ROW_LENGTH, rowLength);
+		if (skipRows != 0) GL11C.glPixelStorei(GL11C.GL_PACK_SKIP_ROWS, skipRows);
+		if (skipPixels != 0) GL11C.glPixelStorei(GL11C.GL_PACK_SKIP_PIXELS, skipPixels);
+		if (alignment != 4) GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, alignment);
 		fences[s] = GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
 		slotFrame[s] = frame;
 		slotWidth[s] = w;

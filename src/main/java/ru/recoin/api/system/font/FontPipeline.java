@@ -156,7 +156,39 @@ public class FontPipeline {
     private int currentOutlineColor;
     private final List<GuiTextBatch> guiTextBatches = new ArrayList<>();
     private final List<GuiTextBatch> guiTextBatchPool = new ArrayList<>();
+    private final GuiGlyphBuffer clipA = new GuiGlyphBuffer();
+    private final GuiGlyphBuffer clipB = new GuiGlyphBuffer();
     private final GuiGlyphBuffer queuedCharScratch = new GuiGlyphBuffer();
+    private final TextSlot[] textSlots = new TextSlot[512];
+
+    // Store only repeated, stationary labels. Never retain a pooled GUI snapshot:
+    // clearing a layer allows its buffers to be overwritten by the next draw.
+    private static final class TextSlot {
+        FontAtlas atlas;
+        String text;
+        float x, y, size, sx, sy, tx, ty;
+        int color;
+        MsdfGuiElement element;
+
+        boolean matches(FontAtlas atlas, String text, float x, float y, float size, int color,
+                        float sx, float sy, float tx, float ty) {
+            if (this.atlas == atlas && this.x == x && this.y == y && this.size == size
+                    && this.color == color && this.sx == sx && this.sy == sy && this.tx == tx
+                    && this.ty == ty && text.equals(this.text)) return true;
+            this.atlas = atlas;
+            this.text = text;
+            this.x = x;
+            this.y = y;
+            this.size = size;
+            this.color = color;
+            this.sx = sx;
+            this.sy = sy;
+            this.tx = tx;
+            this.ty = ty;
+            element = null;
+            return false;
+        }
+    }
     private final Vector2f queuedGlyphP0 = new Vector2f();
     private final Vector2f queuedGlyphP1 = new Vector2f();
     private final Vector2f queuedGlyphP2 = new Vector2f();
@@ -272,6 +304,7 @@ public class FontPipeline {
     }
 
     void close() {
+        java.util.Arrays.fill(textSlots, null);
         charCountInBatch = 0;
         guiTextBatches.clear();
         guiTextBatchPool.clear();
@@ -318,6 +351,21 @@ public class FontPipeline {
         var matrices = context.getMatrices();
         boolean affine = matrices.m01() == 0.0F && matrices.m10() == 0.0F;
         float m00 = matrices.m00(), m11 = matrices.m11(), m20 = matrices.m20(), m21 = matrices.m21();
+        TextSlot repeated = null;
+        if (affine && !menuTextBatchActive && !glow && text.length() <= 64) {
+            int hash = 31 * (31 * text.hashCode() + Float.hashCode(x)) + Float.hashCode(y);
+            int index = (hash ^ (hash >>> 16)) & (textSlots.length - 1);
+            TextSlot slot = textSlots[index];
+            if (slot == null) textSlots[index] = slot = new TextSlot();
+            if (slot.matches(atlas, text, x, y, size, color, m00, m11, m20, m21)) {
+                if (slot.element != null && Objects.equals(slot.element.scissor(),
+                        Main.getInstance().getScissorManager().currentScreenRect())) {
+                    ((DrawContextAccessor) context).recoin$getState().addSimpleElement(slot.element);
+                    return;
+                }
+                repeated = slot;
+            }
+        }
         boolean hasFormatting = text.indexOf('\u00A7') >= 0 || text.indexOf('&') >= 0
                 || text.indexOf('\uFFFD') >= 0 || text.indexOf('\u23CF') >= 0 || text.indexOf('\u0412') >= 0;
         float minX = Float.MAX_VALUE;
@@ -414,7 +462,10 @@ public class FontPipeline {
                         Math.max(1, (int) Math.ceil(maxX) - (int) Math.floor(minX)),
                         Math.max(1, (int) Math.ceil(maxY) - (int) Math.floor(minY)));
                 var state = ((DrawContextAccessor) context).recoin$getState();
-                state.addSimpleElement(new MsdfGuiElement(snapshotGlyphs(state, chars), atlas.getTextureId(), bounds, scissor, glow));
+                GuiGlyphBuffer glyphs = repeated == null ? snapshotGlyphs(state, chars) : new GuiGlyphBuffer(chars);
+                MsdfGuiElement element = new MsdfGuiElement(glyphs, atlas.getTextureId(), bounds, scissor, glow);
+                if (repeated != null) repeated.element = element;
+                state.addSimpleElement(element);
             }
         }
         chars.clear();
@@ -442,16 +493,17 @@ public class FontPipeline {
                 if (occlusion.x() >= batch.maxX || occlusion.y() >= batch.maxY
                         || occlusion.x() + occlusion.width() <= batch.minX
                         || occlusion.y() + occlusion.height() <= batch.minY) continue;
-                GuiGlyphBuffer clipped = new GuiGlyphBuffer(visible.size());
+                GuiGlyphBuffer clipped = visible == clipA ? clipB : clipA;
+                clipped.clear();
                 for (int i = 0; i < visible.size(); i++) {
                     clipped.addOutside(visible, i, occlusion.x(), occlusion.y(), occlusion.width(), occlusion.height());
                 }
                 visible = clipped;
                 if (visible.isEmpty()) break;
             }
-            // Queued elements outlive the pooled batch. Only a clipped buffer is already detached.
-            if (visible == batch.chars) visible = snapshotGlyphs(state, visible);
+            // Neither scratch buffer can escape into deferred GUI commands.
             if (!visible.isEmpty()) {
+                visible = snapshotGlyphs(state, visible);
                 state.addSimpleElement(
                         new MsdfGuiElement(visible, batch.texture, batch.bounds(), batch.scissor));
             }

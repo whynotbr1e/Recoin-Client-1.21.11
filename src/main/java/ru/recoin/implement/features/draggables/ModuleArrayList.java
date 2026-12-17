@@ -40,6 +40,8 @@ public final class ModuleArrayList extends AbstractDraggable {
     );
 
     private final List<Module> modules = new ArrayList<>();
+    private int rowCursor;
+    private final List<Row> rowPool = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
     private final List<PreviewEntry> preview = new ArrayList<>(3);
 
@@ -91,6 +93,7 @@ public final class ModuleArrayList extends AbstractDraggable {
         FontRenderer font = HudKit.font(FONT_SIZE);
         float maxLabelWidth = Math.max(0.0F, (window.getScaledWidth() - MARGIN * 2.0F) / scale - PADDING * 2.0F - ICON_SIZE - ICON_GAP);
         rows.clear();
+        rowCursor = 0;
         for (Module module : modules) {
             float progress = HudStyle.clamp01((float) module.getAnimation().getOutputValue());
             if (progress > 0.0F) {
@@ -103,7 +106,11 @@ public final class ModuleArrayList extends AbstractDraggable {
                 rows.add(createRow(font, entry.label, categoryIcon(entry.category), maxLabelWidth, 1.0F));
             }
         }
-        rows.sort(ROW_ORDER);
+        for (int i = 1; i < rows.size(); i++) {
+            if (ROW_ORDER.compare(rows.get(i - 1), rows.get(i)) <= 0) continue;
+            rows.sort(ROW_ORDER);
+            break;
+        }
 
         int capacity = Math.max(1, (int) ((window.getScaledHeight() - MARGIN * 2.0F) / scale / ROW_STEP));
         if (rows.size() > capacity) {
@@ -124,9 +131,17 @@ public final class ModuleArrayList extends AbstractDraggable {
         setHeight((int) Math.ceil(Math.max(ROW_HEIGHT, height)));
     }
 
-    private static Row createRow(FontRenderer font, String label, MenuIcon icon, float maxWidth, float progress) {
+    private Row createRow(FontRenderer font, String label, MenuIcon icon, float maxWidth, float progress) {
         String fitted = HudKit.fit(font, label, maxWidth);
-        return new Row(fitted, HudKit.width(font, fitted), icon, progress);
+        float width = HudKit.width(font, fitted);
+        Row row = rowCursor < rowPool.size() ? rowPool.get(rowCursor) : null;
+        if (row == null || row.textWidth != width || row.icon != icon || row.progress != progress || !row.label.equals(fitted)) {
+            row = new Row(fitted, width, icon, progress);
+            if (rowCursor == rowPool.size()) rowPool.add(row);
+            else rowPool.set(rowCursor, row);
+        }
+        rowCursor++;
+        return row;
     }
 
     private boolean isRightAligned() {

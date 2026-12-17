@@ -78,6 +78,16 @@ public final class PlayerGlassPipeline {
     private GpuTextureView sceneDepthView;
     private GpuTexture maskCopy;
     private GpuTextureView maskCopyView;
+    private long maskVersion;
+
+    public long maskVersion() {
+        return maskVersion;
+    }
+
+    /** Only lend a snapshot produced by the immediately preceding draw, never a deferred overlay. */
+    public GpuTextureView maskSince(long previousVersion) {
+        return previousVersion != maskVersion ? maskCopyView : null;
+    }
     private int width;
     private int height;
     private boolean captured;
@@ -143,6 +153,7 @@ public final class PlayerGlassPipeline {
         if (readsColor && !capturedColor) return;
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(outline.getColorAttachment(), maskCopy, 0, 0, 0, 0, 0, width, height);
+        maskVersion++;
 
         data.clear();
         float time = (System.nanoTime() % 600_000_000_000L) / 1.0E9F;

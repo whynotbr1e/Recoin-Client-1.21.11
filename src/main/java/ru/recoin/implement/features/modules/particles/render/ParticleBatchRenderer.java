@@ -63,7 +63,7 @@ public class ParticleBatchRenderer implements QuickImports {
     public static void queueTexturedParticle(MatrixStack matrices, Identifier texture, float size,
                                              float alpha, int color, boolean useVertexGradient,
                                              int[] gradientColors, IParticleModule module) {
-        TEXTURED_GROUPS.computeIfAbsent(texture, key -> new ArrayList<>()).add(new TexturedParticleData(
+        TEXTURED_GROUPS.computeIfAbsent(texture, key -> new ArrayList<>()).add(acquireSprite(
                 acquireMatrix(matrices.peek().getPositionMatrix()),
                 size, alpha, color, useVertexGradient, gradientColors
         ));
@@ -72,7 +72,7 @@ public class ParticleBatchRenderer implements QuickImports {
 
     public static void queueTexturedParticle(Matrix4f matrix, float offsetX, float offsetY, Identifier texture,
                                              float size, float alpha, int color) {
-        TEXTURED_GROUPS.computeIfAbsent(texture, key -> new ArrayList<>()).add(new TexturedParticleData(
+        TEXTURED_GROUPS.computeIfAbsent(texture, key -> new ArrayList<>()).add(acquireSprite(
                 acquireMatrix(matrix).translate(offsetX, offsetY, 0.0F),
                 size, alpha, color, false, null
         ));
@@ -131,6 +131,9 @@ public class ParticleBatchRenderer implements QuickImports {
         BLOOM_PARTICLES.clear();
         FIREFLY_TRAILS.clear();
         LINE_3D_PARTICLES.clear();
+        for (var group : TEXTURED_GROUPS.values()) {
+            for (var sprite : group) recycleSprite(sprite);
+        }
         TEXTURED_GROUPS.clear();
         BUBBLE_GROUPS.clear();
     }
@@ -197,7 +200,7 @@ public class ParticleBatchRenderer implements QuickImports {
                     bufferBuilder.vertex(data.matrix, data.size, 0, 0).texture(1, 0).color(col);
                     bufferBuilder.vertex(data.matrix, 0, 0, 0).texture(0, 0).color(col);
                 }
-                releaseMatrix(data.matrix);
+                recycleSprite(data);
             }
 
             BufferRenderer.drawWithGlobalProgram(bufferBuilder.end());
@@ -428,8 +431,35 @@ public class ParticleBatchRenderer implements QuickImports {
         queueTexturedParticle(matrices, texture, size, alpha, color, useVertexGradient, gradientColors, module);
     }
 
-    private record TexturedParticleData(Matrix4f matrix, float size, float alpha,
-                                        int color, boolean useVertexGradient, int[] gradientColors) {
+    private static final ArrayDeque<TexturedParticleData> SPRITES = new ArrayDeque<>();
+
+    private static final class TexturedParticleData {
+        Matrix4f matrix;
+        float size, alpha;
+        int color;
+        boolean useVertexGradient;
+        int[] gradientColors;
+    }
+
+    private static TexturedParticleData acquireSprite(Matrix4f matrix, float size, float alpha,
+                                                       int color, boolean gradient, int[] colors) {
+        TexturedParticleData sprite = SPRITES.poll();
+        if (sprite == null) sprite = new TexturedParticleData();
+        sprite.matrix = matrix;
+        sprite.size = size;
+        sprite.alpha = alpha;
+        sprite.color = color;
+        sprite.useVertexGradient = gradient;
+        sprite.gradientColors = colors;
+        return sprite;
+    }
+
+    private static void recycleSprite(TexturedParticleData sprite) {
+        if (sprite.matrix == null) return;
+        releaseMatrix(sprite.matrix);
+        sprite.matrix = null;
+        sprite.gradientColors = null;
+        if (SPRITES.size() < MATRIX_POOL_SIZE) SPRITES.add(sprite);
     }
 
     private record CubeParticleData(Matrix4f matrix, float size, float alpha, int color) {

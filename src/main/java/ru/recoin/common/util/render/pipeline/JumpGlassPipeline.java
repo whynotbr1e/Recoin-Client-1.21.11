@@ -29,7 +29,6 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.util.List;
-import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
 public final class JumpGlassPipeline {
@@ -61,6 +60,9 @@ public final class JumpGlassPipeline {
     private final Vector3f edgeA = new Vector3f();
     private final Vector3f edgeB = new Vector3f();
     private final Vector3f faceCenter = new Vector3f();
+    private static final int VERTICES_PER_BOX = 6 * 4;
+    private static final int INDICES_PER_BOX = 6 * 6;
+    private GpuBufferSlice[] ringUniforms = new GpuBufferSlice[8];
     private ByteBuffer data;
     private GpuTexture scene;
     private GpuTextureView sceneView;
@@ -102,11 +104,14 @@ public final class JumpGlassPipeline {
         if (framebuffer == null || framebuffer.getColorAttachment() == null || framebuffer.getDepthAttachment() == null
                 || framebuffer.getColorAttachmentView() == null
                 || framebuffer.textureWidth <= 0 || framebuffer.textureHeight <= 0) return;
-        ensure(framebuffer.textureWidth, framebuffer.textureHeight);
+        GpuTextureView directDepth = ScreenEffectResources.sampleableDepth(framebuffer);
+        ensure(framebuffer.textureWidth, framebuffer.textureHeight, directDepth == null);
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(framebuffer.getColorAttachment(), scene, 0, 0, 0, 0, 0, width, height);
-        encoder.copyTextureToTexture(framebuffer.getDepthAttachment(), depth, 0, 0, 0, 0, 0, width, height);
+        if (directDepth == null) {
+            encoder.copyTextureToTexture(framebuffer.getDepthAttachment(), depth, 0, 0, 0, 0, 0, width, height);
+        }
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                 .write(RenderSystem.getModelViewMatrix(), WHITE, OFFSET, TEXTURE_MATRIX);
         float time = (System.currentTimeMillis() % 3_600_000L) / 1000.0F;
@@ -115,18 +120,24 @@ public final class JumpGlassPipeline {
         view.transformDirection(0.0F, 1.0F, 0.0F, axisY).normalize();
         view.transformDirection(0.0F, 0.0F, 1.0F, axisZ).normalize();
 
+        if (rings.size() > ringUniforms.length) ringUniforms = new GpuBufferSlice[rings.size()];
+        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION);
+        int count = 0;
         for (Ring ring : rings) {
             view.transformPosition(ring.x, ring.y, ring.z, center);
             measureGround(ring);
-            BuiltBuffer built = buildBox(view, ring);
-            if (built == null) continue;
+            appendBox(buffer, view, ring);
             writeData(ring, strength, time);
-            GpuBufferSlice uniform = EffectUniforms.write(data);
-            drawBox(encoder, framebuffer, built, transforms, uniform);
+            ringUniforms[count++] = EffectUniforms.write(data);
+        }
+        try (BuiltBuffer built = buffer.end()) {
+            drawBoxes(encoder, framebuffer, built, transforms, count, directDepth != null ? directDepth : depthView);
+        } finally {
+            java.util.Arrays.fill(ringUniforms, 0, count, null);
         }
     }
 
-    private BuiltBuffer buildBox(Matrix4f view, Ring ring) {
+    private void appendBox(BufferBuilder buffer, Matrix4f view, Ring ring) {
         float r = ring.extent();
         int i = 0;
         for (int yi = 0; yi < 2; yi++) {
@@ -138,14 +149,12 @@ public final class JumpGlassPipeline {
                 }
             }
         }
-        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION);
         face(buffer, 0, 1, 3, 2);
         face(buffer, 4, 5, 7, 6);
         face(buffer, 0, 1, 5, 4);
         face(buffer, 2, 3, 7, 6);
         face(buffer, 0, 2, 6, 4);
         face(buffer, 1, 3, 7, 5);
-        return buffer.endNullable();
     }
 
     private void face(BufferBuilder buffer, int a, int b, int c, int d) {
@@ -197,26 +206,26 @@ public final class JumpGlassPipeline {
         data.flip();
     }
 
-    private void drawBox(CommandEncoder encoder, Framebuffer framebuffer, BuiltBuffer built,
-                         GpuBufferSlice transforms, GpuBufferSlice uniform) {
-        try (built) {
-            BuiltBuffer.DrawParameters parameters = built.getDrawParameters();
-            GpuBuffer vertices = parameters.format().uploadImmediateVertexBuffer(built.getBuffer());
-            RenderSystem.ShapeIndexBuffer indices = RenderSystem.getSequentialBuffer(parameters.mode());
-            GpuBuffer indexBuffer = indices.getIndexBuffer(parameters.indexCount());
-            try (RenderPass pass = encoder.createRenderPass(() -> "recoin:jump_glass",
-                    framebuffer.getColorAttachmentView(), OptionalInt.empty(),
-                    framebuffer.useDepthAttachment ? framebuffer.getDepthAttachmentView() : null, OptionalDouble.empty())) {
-                pass.setPipeline(PIPELINE);
-                pass.disableScissor();
-                pass.setVertexBuffer(0, vertices);
-                pass.setIndexBuffer(indexBuffer, indices.getIndexType());
-                pass.bindTexture("SceneSampler", sceneView, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
-                pass.bindTexture("DepthSampler", depthView, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
-                RenderSystem.bindDefaultUniforms(pass);
-                pass.setUniform("DynamicTransforms", transforms);
-                pass.setUniform("JumpGlassData", uniform);
-                pass.drawIndexed(0, 0, parameters.indexCount(), 1);
+    private void drawBoxes(CommandEncoder encoder, Framebuffer framebuffer, BuiltBuffer built,
+                         GpuBufferSlice transforms, int count, GpuTextureView sampledDepth) {
+        BuiltBuffer.DrawParameters parameters = built.getDrawParameters();
+        GpuBuffer vertices = parameters.format().uploadImmediateVertexBuffer(built.getBuffer());
+        RenderSystem.ShapeIndexBuffer indices = RenderSystem.getSequentialBuffer(parameters.mode());
+        GpuBuffer indexBuffer = indices.getIndexBuffer(INDICES_PER_BOX);
+        try (RenderPass pass = encoder.createRenderPass(() -> "recoin:jump_glass",
+                framebuffer.getColorAttachmentView(), OptionalInt.empty())) {
+            pass.setPipeline(PIPELINE);
+            pass.disableScissor();
+            pass.setVertexBuffer(0, vertices);
+            pass.setIndexBuffer(indexBuffer, indices.getIndexType());
+            pass.bindTexture("SceneSampler", sceneView, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+            pass.bindTexture("DepthSampler", sampledDepth, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setUniform("DynamicTransforms", transforms);
+            // Keep blend order and per-ring uniforms while sharing one vertex upload.
+            for (int i = 0; i < count; i++) {
+                pass.setUniform("JumpGlassData", ringUniforms[i]);
+                pass.drawIndexed(i * VERTICES_PER_BOX, 0, INDICES_PER_BOX, 1);
             }
         }
     }
@@ -236,9 +245,9 @@ public final class JumpGlassPipeline {
         height = 0;
     }
 
-    private void ensure(int targetWidth, int targetHeight) {
+    private void ensure(int targetWidth, int targetHeight, boolean copyDepth) {
         if (data == null) data = MemoryUtil.memAlloc(256);
-        if (scene != null && width == targetWidth && height == targetHeight) return;
+        if (scene != null && width == targetWidth && height == targetHeight && (depthView != null) == copyDepth) return;
         if (sceneView != null) sceneView.close();
         if (scene != null) scene.close();
         if (depthView != null) depthView.close();
@@ -247,10 +256,14 @@ public final class JumpGlassPipeline {
                 GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8,
                 targetWidth, targetHeight, 1, 1);
         sceneView = RenderSystem.getDevice().createTextureView(scene);
-        depth = RenderSystem.getDevice().createTexture(() -> "recoin:jump_glass_depth",
-                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.DEPTH32,
-                targetWidth, targetHeight, 1, 1);
-        depthView = RenderSystem.getDevice().createTextureView(depth);
+        depth = null;
+        depthView = null;
+        if (copyDepth) {
+            depth = RenderSystem.getDevice().createTexture(() -> "recoin:jump_glass_depth",
+                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.DEPTH32,
+                    targetWidth, targetHeight, 1, 1);
+            depthView = RenderSystem.getDevice().createTextureView(depth);
+        }
         width = targetWidth;
         height = targetHeight;
     }

@@ -39,6 +39,8 @@ public final class TelegramEventsService {
     private volatile String endpointUrl = DEFAULT_URL;
     private volatile String botName = "@SpookyTimeBot";
     private volatile List<ServerEvent> events = List.of();
+    private volatile MineSnapshot mines = new MineSnapshot(List.of(), 0, "");
+    private volatile boolean firstPollComplete;
     private volatile long updatedAtMs;
     private volatile boolean connected;
     private volatile String lastError = "";
@@ -82,6 +84,20 @@ public final class TelegramEventsService {
     public List<ServerEvent> getEvents() {
         return events;
     }
+
+    public record Mine(int anarchy, String level, long resetAt) {
+        public long leftMillis() { return resetAt - System.currentTimeMillis(); }
+    }
+
+    public record MineSnapshot(List<Mine> mines, long updatedAtMs, String error) {
+        public boolean fresh() {
+            long age = System.currentTimeMillis() - updatedAtMs;
+            return !mines.isEmpty() && age >= -5000 && age <= 90000;
+        }
+    }
+
+    public MineSnapshot getMines() { return mines; }
+    public boolean firstPollComplete() { return firstPollComplete; }
 
     public long getUpdatedAtMs() {
         return updatedAtMs;
@@ -152,6 +168,11 @@ public final class TelegramEventsService {
                     .thenComparingInt(ServerEvent::anarchy)
                     .thenComparingInt(ServerEvent::slot));
             this.events = List.copyOf(parsed);
+            List<Mine> valid = payload.mines == null ? List.of() : payload.mines.stream()
+                    .filter(m -> m != null && m.anarchy() > 0 && m.anarchy() <= 99999 && m.resetAt() > 0)
+                    .sorted(Comparator.comparingLong(Mine::resetAt).thenComparingInt(Mine::anarchy))
+                    .toList();
+            mines = new MineSnapshot(valid, payload.minesUpdatedAtMs, safe(payload.minesError));
             if (payload.bot != null && !payload.bot.isBlank()) {
                 this.botName = payload.bot;
             }
@@ -163,6 +184,7 @@ public final class TelegramEventsService {
             String msg = ex.getMessage();
             this.lastError = (msg == null || msg.isBlank()) ? ex.getClass().getSimpleName() : msg;
         } finally {
+            firstPollComplete = true;
             fetching.set(false);
         }
     }
@@ -261,6 +283,9 @@ public final class TelegramEventsService {
         long updatedAtMs;
         String error;
         List<RawEvent> events;
+        List<Mine> mines;
+        long minesUpdatedAtMs;
+        String minesError;
     }
 
     private static final class RawEvent {

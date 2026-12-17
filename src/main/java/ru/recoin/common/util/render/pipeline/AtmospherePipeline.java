@@ -100,17 +100,25 @@ public final class AtmospherePipeline implements AutoCloseable {
         ensure();
         if (settings.kind() >= 0 && settings.kind() != 8) world.update(client.gameRenderer.getCamera().getCameraPos());
         int width = fb.textureWidth, height = fb.textureHeight;
-        scene.ensure(width, height, fb.getColorAttachment().getFormat(), false);
-        effect.ensure(width, height, fb.getColorAttachment().getFormat(), true);
         frame.update(settings, world, uniforms, projection, client.gameRenderer.getCamera(), width, height);
         if (settings.kind() == 1 && (!terrainCaptured || terrainWorld != client.world
                 || terrainDepth.texture == null || terrainDepth.texture.getWidth(0) != width
                 || terrainDepth.texture.getHeight(0) != height)) uniforms.put("SnowCover", 0.0F);
         terrainCaptured = false;
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        copyScene(encoder, fb);
-        copyDepth(encoder, fb);
-        GpuTextureView auxiliary = world.ready() ? world.view() : scene.view;
+        boolean hasProps = frame.propVertices() > 0;
+        boolean drawParticles = frame.particleVertices() > 0 && world.ready();
+        boolean keepResult = !hasProps && drawParticles;
+        // Only the offscreen composite can read the original color without feedback.
+        GpuTextureView input = keepResult ? fb.getColorAttachmentView() : null;
+        if (input == null || (fb.getColorAttachment().usage() & GpuTexture.USAGE_TEXTURE_BINDING) == 0
+                || input.getWidth(0) != width || input.getHeight(0) != height) {
+            scene.ensure(width, height, fb.getColorAttachment().getFormat(), false);
+            copyScene(encoder, fb);
+            input = scene.view;
+        }
+        GpuTextureView depth = sampleDepth(encoder, fb);
+        GpuTextureView auxiliary = world.ready() ? world.view() : input;
         if (settings.kind() >= 0 && uniforms.get("Lights") > 0.001F) {
             int w = Math.max(1, width / 4), h = Math.max(1, height / 4);
             lights.ensure(w, h, TextureFormat.RGBA8, true);
@@ -119,7 +127,7 @@ public final class AtmospherePipeline implements AutoCloseable {
             uniforms.put("OutSize", w, h);
             uniforms.put("Threshold", 0.65F);
             uniforms.put("Focus", 0.0F);
-            if (!drawPass(encoder, "mood_lights", lights.view, null, scene.view, sceneDepth.view, scene.view, 3)) return;
+            if (!drawPass(encoder, "mood_lights", lights.view, null, input, depth, input, 3)) return;
             uniforms.put("MaxRadius", 5.0F);
             uniforms.put("Gain", 1.0F);
             if (!drawPass(encoder, "mood_bokeh", bokeh.view, null, lights.view, lights.view, lights.view, 3)) return;
@@ -131,21 +139,19 @@ public final class AtmospherePipeline implements AutoCloseable {
         }
         uniforms.put("OutSize", width, height);
         String name = settings.kind() < 0 ? "dawn" : "mood_" + settings.mode();
-        if (!drawPass(encoder, name, effect.view, null, scene.view, sceneDepth.view, auxiliary, 3)) return;
-        encoder.copyTextureToTexture(effect.texture, fb.getColorAttachment(), 0, 0, 0, 0, 0, width, height);
-        boolean hasProps = frame.propVertices() > 0;
+        if (keepResult) effect.ensure(width, height, fb.getColorAttachment().getFormat(), true);
+        if (!drawPass(encoder, name, keepResult ? effect.view : fb.getColorAttachmentView(),
+                null, input, depth, auxiliary, 3)) return;
+        if (keepResult) encoder.copyTextureToTexture(effect.texture, fb.getColorAttachment(), 0, 0, 0, 0, 0, width, height);
         if (hasProps) {
-            drawPass(encoder, "prop", fb.getColorAttachmentView(), fb.getDepthAttachmentView(), scene.view,
-                    sceneDepth.view, auxiliary, frame.propVertices());
+            // Geometry uses hardware depth testing. Neither program samples depth.
+            drawPass(encoder, "prop", fb.getColorAttachmentView(), fb.getDepthAttachmentView(),
+                    null, null, null, frame.propVertices());
         }
-        if (frame.particleVertices() > 0 && world.ready()) {
-            GpuTextureView precipScene = hasProps ? scene.view : effect.view;
-            if (hasProps) {
-                copyScene(encoder, fb);
-                copyDepth(encoder, fb);
-            }
-            drawPass(encoder, "precip", fb.getColorAttachmentView(), fb.getDepthAttachmentView(), precipScene,
-                    sceneDepth.view, world.view(), frame.particleVertices());
+        if (drawParticles) {
+            if (hasProps) copyScene(encoder, fb);
+            drawPass(encoder, "precip", fb.getColorAttachmentView(), fb.getDepthAttachmentView(),
+                    hasProps ? scene.view : effect.view, null, world.view(), frame.particleVertices());
         }
     }
 
@@ -153,10 +159,13 @@ public final class AtmospherePipeline implements AutoCloseable {
         encoder.copyTextureToTexture(fb.getColorAttachment(), scene.texture, 0, 0, 0, 0, 0, fb.textureWidth, fb.textureHeight);
     }
 
-    private void copyDepth(CommandEncoder encoder, Framebuffer fb) {
+    private GpuTextureView sampleDepth(CommandEncoder encoder, Framebuffer fb) {
+        GpuTextureView direct = ScreenEffectResources.sampleableDepth(fb);
+        if (direct != null) return direct;
         sceneDepth.ensure(fb.textureWidth, fb.textureHeight, fb.getDepthAttachment().getFormat(), false);
         encoder.copyTextureToTexture(fb.getDepthAttachment(), sceneDepth.texture,
                 0, 0, 0, 0, 0, fb.textureWidth, fb.textureHeight);
+        return sceneDepth.view;
     }
 
     private static boolean validProjection(Matrix4f projection) {
@@ -184,7 +193,6 @@ public final class AtmospherePipeline implements AutoCloseable {
                 || fb.textureWidth <= 0 || fb.textureHeight <= 0) return;
         ensure();
         scene.ensure(fb.textureWidth, fb.textureHeight, fb.getColorAttachment().getFormat(), false);
-        effect.ensure(fb.textureWidth, fb.textureHeight, fb.getColorAttachment().getFormat(), true);
         uniforms.clear();
         uniforms.matrix("InvViewProj", new Matrix4f(rotation).mul(new Matrix4f(projection).invert()));
         uniforms.put("CamPos", camera.x, camera.y, camera.z);
@@ -196,11 +204,8 @@ public final class AtmospherePipeline implements AutoCloseable {
         uniforms.put("SunDir", -(float) Math.cos(sunAngle), (float) Math.sin(sunAngle), 0.0F);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         copyScene(encoder, fb);
-        copyDepth(encoder, fb);
-        if (drawPass(encoder, "world_fog", effect.view, null, scene.view, sceneDepth.view, scene.view, 3)) {
-            encoder.copyTextureToTexture(effect.texture, fb.getColorAttachment(),
-                    0, 0, 0, 0, 0, fb.textureWidth, fb.textureHeight);
-        }
+        GpuTextureView depth = sampleDepth(encoder, fb);
+        drawPass(encoder, "world_fog", fb.getColorAttachmentView(), null, scene.view, depth, scene.view, 3);
     }
 
     private boolean drawPass(CommandEncoder encoder, String name, GpuTextureView output, GpuTextureView depth,

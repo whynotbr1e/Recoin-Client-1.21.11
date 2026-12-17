@@ -207,6 +207,17 @@ public final class Class_356c1bf9 {
       this.字悿 = var1;
       if (!var1.opened()) {
          if (var1.seconds() >= 0) {
+            if (!this.字惀 && var1.seconds() > 20 && this.字惁 && this.方屚() <= 0) {
+               字悴.info("Сундук {}: снова таймер {} с — уже залутан, жду следующего открытия", this.字悽, var1.seconds());
+               this.字悹.方怊(var2 + (var1.seconds() + 1L) * 1000L);
+               this.字惂 = true;
+               this.字惍 = this.字惇 = 0;
+               this.字惃 = false;
+               this.字惈++;
+               this.字惋 = 0;
+               this.字悻 = Class_1f5dd709.waiting;
+               return;
+            }
             if (var4) {
                long var7 = var2 + (var1.seconds() + 1L) * 1000L;
                if (this.字惀 || this.字惍 == 0L || var5 || var7 > this.字惍 + 3000L) {

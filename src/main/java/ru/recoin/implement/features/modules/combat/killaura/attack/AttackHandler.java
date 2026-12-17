@@ -35,6 +35,8 @@ import ru.recoin.core.listener.impl.EventListener;
 import ru.recoin.implement.events.item.UsingItemEvent;
 import ru.recoin.implement.events.packet.PacketEvent;
 import ru.recoin.implement.features.modules.combat.Aura;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.HoweMineSmoothMode;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.ShardTestSmoothMode;
 import ru.recoin.implement.features.modules.combat.TriggerBot;
 import ru.recoin.mixins.HeldItemRendererAccessor;
 import ru.recoin.implement.features.modules.combat.BackTrack;
@@ -142,7 +144,8 @@ public class AttackHandler implements QuickImports {
             return;
         }
         if (!isWithinAttackRange(config)
-                || (aura != null && aura.getAimMode().isSelected("Shard") && !aura.isShardReady(config.getTarget()))) {
+                || (aura != null && (aura.getAimMode().isSelected(ShardTestSmoothMode.MODE) || aura.getAimMode().isSelected(HoweMineSmoothMode.MODE))
+                        && !aura.isShardReady(config.getTarget()))) {
             if (aura != null) damageAccessorySwap.restore();
             restorePacketSprintReset();
             restoreManualSprintKey(config);
@@ -853,7 +856,7 @@ public class AttackHandler implements QuickImports {
 
     private float criticalThreshold(AttackPerpetrator.AttackPerpetratorConfigurable config, Aura aura) {
         if (!config.isRandomizeHits()) return 0.01F;
-        if (aura == null || !aura.getAimMode().isSelected("Shard")) {
+        if (aura == null || !aura.getAimMode().isSelected(ShardTestSmoothMode.MODE)) {
             return java.util.concurrent.ThreadLocalRandom.current().nextFloat(0.01F, 0.08F);
         }
         // PRE prediction and POST validation must use the same threshold this tick.

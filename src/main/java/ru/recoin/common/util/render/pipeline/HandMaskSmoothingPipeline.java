@@ -90,28 +90,27 @@ public final class HandMaskSmoothingPipeline {
         initialized = true;
     }
 
-    private void ensureTextures(int targetWidth, int targetHeight) {
-        if (historyTextureA != null && width == targetWidth && height == targetHeight) return;
-
-        cleanupTextures();
+    private void ensureTextures(int targetWidth, int targetHeight, boolean spatial) {
+        if (width != targetWidth || height != targetHeight) {
+            cleanupTextures();
+            width = targetWidth;
+            height = targetHeight;
+        }
+        if (spatial ? spatialTexture != null : historyTextureA != null) return;
         int usage = GpuTexture.USAGE_COPY_DST
                 | GpuTexture.USAGE_TEXTURE_BINDING
                 | GpuTexture.USAGE_RENDER_ATTACHMENT;
 
+        if (spatial) {
+            spatialTexture = createTexture("recoin:hand_mask_spatial", targetWidth, targetHeight, usage);
+            spatialView = RenderSystem.getDevice().createTextureView(spatialTexture);
+            RenderSystem.getDevice().createCommandEncoder().clearColorTexture(spatialTexture, 0);
+            return;
+        }
         historyTextureA = createTexture("recoin:hand_mask_history_a", targetWidth, targetHeight, usage);
         historyTextureB = createTexture("recoin:hand_mask_history_b", targetWidth, targetHeight, usage);
-        spatialTexture = createTexture("recoin:hand_mask_spatial", targetWidth, targetHeight, usage);
         historyViewA = RenderSystem.getDevice().createTextureView(historyTextureA);
         historyViewB = RenderSystem.getDevice().createTextureView(historyTextureB);
-        spatialView = RenderSystem.getDevice().createTextureView(spatialTexture);
-
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.clearColorTexture(historyTextureA, 0);
-        encoder.clearColorTexture(historyTextureB, 0);
-        encoder.clearColorTexture(spatialTexture, 0);
-
-        width = targetWidth;
-        height = targetHeight;
         historyAIsCurrent = true;
         historyValid = false;
     }
@@ -131,7 +130,7 @@ public final class HandMaskSmoothingPipeline {
     public GpuTextureView smoothSpatial(GpuTextureView source, int targetWidth, int targetHeight, float radiusPx) {
         if (source == null) return null;
         ensureInitialized();
-        ensureTextures(targetWidth, targetHeight);
+        ensureTextures(targetWidth, targetHeight, true);
         render(source, source, spatialView, targetWidth, targetHeight, radiusPx, 0F);
         return spatialView;
     }
@@ -140,7 +139,7 @@ public final class HandMaskSmoothingPipeline {
                                          float radiusPx, float historyFade) {
         if (source == null) return null;
         ensureInitialized();
-        ensureTextures(targetWidth, targetHeight);
+        ensureTextures(targetWidth, targetHeight, false);
 
         if (!historyValid) {
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();

@@ -98,6 +98,10 @@ public class ProjectionUtil implements QuickImports {
         }
 
         public boolean project(Entity entity, Vector4d bounds) {
+            return project(entity, bounds, false);
+        }
+
+        public boolean project(Entity entity, Vector4d bounds, boolean rejectLeft) {
             Box box = entity.getBoundingBox();
             double x = entity.getX(), y = entity.getY(), z = entity.getZ();
             double lerpedX = MathHelper.lerp(tickProgress, entity.lastX, x);
@@ -116,6 +120,13 @@ public class ProjectionUtil implements QuickImports {
                     + m13 * (m13 < 0 ? minY : maxY)
                     + m23 * (m23 < 0 ? minZ : maxZ) + m33;
             if (maxW <= 0.0F) return false;
+            // Only ESP rejects bounds entirely left of the viewport. Keep near-plane cases exact.
+            if (rejectLeft && maxW > 0.001F && scaledWidth > 0) {
+                float maxClipX = m00 * (m00 < 0 ? minX : maxX)
+                        + m10 * (m10 < 0 ? minY : maxY)
+                        + m20 * (m20 < 0 ? minZ : maxZ) + m30;
+                if (maxClipX < -maxW * 1.0001F) return false;
+            }
 
             boolean projected = false;
             float halfW = scaledWidth * 0.5F;

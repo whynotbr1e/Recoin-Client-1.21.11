@@ -39,7 +39,8 @@ public final class MiningRoutePlanner {
                     if (!grid.contains(next) || !grid.supports(next.add(0, -1, 0))) continue;
                     double cost = occupancyCost(grid, next);
                     if (dy > 0) cost += grid.breakCost(current.cell().add(0, 2, 0));
-                    offer(open, best, current, next, 1 + Math.abs(dy) * 0.5 + cost, target);
+                    double verticalPenalty = dy > 0 && target.y() <= current.cell().y() + 2 ? 3.0 : Math.abs(dy) * 0.5;
+                    offer(open, best, current, next, 1 + verticalPenalty + cost, target);
                 }
             }
             Cell down = current.cell().add(0, -1, 0);
@@ -51,7 +52,9 @@ public final class MiningRoutePlanner {
     }
 
     private static double occupancyCost(Grid grid, Cell cell) {
-        return grid.breakCost(cell) + grid.breakCost(cell.add(0, 1, 0));
+        double feet = grid.breakCost(cell);
+        double head = grid.breakCost(cell.add(0, 1, 0));
+        return Math.max(feet, head);
     }
 
     private static void offer(PriorityQueue<Node> open, Map<Cell, Double> best, Node current,

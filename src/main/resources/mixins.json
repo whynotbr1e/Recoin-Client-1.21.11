@@ -45,6 +45,8 @@
   },
   "client": [
     "warden.BaritoneFactory",
+    "warden.ChunkSnapshotAccessor",
+    "warden.BaritoneBlockSnapshotMixin",
     "warden.WardenBaritoneProviderMixin",
     "warden.WardenBaritoneContextMixin",
     "warden.WardenBaritoneEventsMixin",

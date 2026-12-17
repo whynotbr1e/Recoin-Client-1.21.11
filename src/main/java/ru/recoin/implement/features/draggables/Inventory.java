@@ -16,6 +16,10 @@ public class Inventory extends AbstractDraggable {
     private static final float SLOT_W = 12.0F;
     private static final float SLOT_H = 11.0F;
     private static final float ITEM = 9.0F;
+    private static final String[] COUNTS = new String[100];
+    static {
+        for (int i = 2; i < COUNTS.length; i++) COUNTS[i] = Integer.toString(i);
+    }
     protected final List<ItemStack> stacks = new ArrayList<>(27);
     protected final ItemStackFade[] stackFades = new ItemStackFade[27];
     private final float[] crossAlpha = new float[27];
@@ -68,14 +72,15 @@ public class Inventory extends AbstractDraggable {
             HudKit.rect(matrix, slotX(left, i), slotY(top, i), SLOT_W, SLOT_H, 1.5F, HudKit.SLOT);
         }
         for (int i = 0; i < stacks.size(); i++) {
-            stackFades[i].draw(context, stacks.get(i), slotX(left, i) + 0.5F, slotY(top, i), false, false, ITEM / 16.0F);
+            ItemStack stack = stacks.get(i);
+            stackFades[i].draw(context, stack, slotX(left, i) + 0.5F, slotY(top, i), false, false, ITEM / 16.0F);
         }
         HudKit.flush(context);
         FontRenderer font = HudKit.font(8);
         for (int i = 0; i < stacks.size(); i++) {
-            ItemStack stack = stacks.get(i);
-            if (stack.getCount() <= 1) continue;
-            HudKit.textRight(matrix, font, 8, String.valueOf(stack.getCount()), slotX(left, i) + SLOT_W - 1.0F,
+            int count = stacks.get(i).getCount();
+            if (count <= 1) continue;
+            HudKit.textRight(matrix, font, 8, count < COUNTS.length ? COUNTS[count] : Integer.toString(count), slotX(left, i) + SLOT_W - 1.0F,
                     slotY(top, i) + 6.0F, HudKit.TEXT);
         }
     }

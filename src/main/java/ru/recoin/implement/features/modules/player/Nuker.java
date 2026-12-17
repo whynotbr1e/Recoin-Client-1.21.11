@@ -7,6 +7,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
+import ru.recoin.common.util.mining.MineBounds;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
@@ -31,8 +32,7 @@ import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationCon
 @Getter
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class Nuker extends Module {
-    private static final BlockPos MINE_MIN = new BlockPos(-68, 69, 24);
-    private static final BlockPos MINE_MAX = new BlockPos(-48, 78, 44);
+
     public BlockPos pos;
     private VoxelShape shape;
 
@@ -117,9 +117,7 @@ public class Nuker extends Module {
     }
 
     private boolean insideMine(int x, int y, int z, boolean mineOnly) {
-        return !mineOnly || (x >= MINE_MIN.getX() && x <= MINE_MAX.getX()
-                && y >= MINE_MIN.getY() && y <= MINE_MAX.getY()
-                && z >= MINE_MIN.getZ() && z <= MINE_MAX.getZ());
+        return !mineOnly || MineBounds.containsBlock(x, y, z);
     }
 }
 

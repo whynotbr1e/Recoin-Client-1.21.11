@@ -184,6 +184,7 @@ public class ModuleRepository {
                 new BaseAssistant(),
                 new CreeperFarm(),
                 new AncientFarmer(),
+                new AncientBot(),
                 new AutoMine(),
                 new AnchorFarming(),
                 new AutoWarden(),

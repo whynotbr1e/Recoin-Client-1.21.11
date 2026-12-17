@@ -62,8 +62,9 @@ public final class PlayerGlass extends Module {
     public boolean shouldGlass(Entity entity) {
         if (!isState() || !(entity instanceof PlayerEntity player) || player.isInvisible()) return false;
         if (player == mc.player) return targets.isSelected("Себя");
-        if (FriendUtils.isFriend(player)) return targets.isSelected("Друзей");
-        return targets.isSelected("Игроков");
+        boolean friends = targets.isSelected("Друзей");
+        boolean others = targets.isSelected("Игроков");
+        return friends == others ? friends : FriendUtils.isFriend(player) == friends;
     }
 
     public int getMarkerColor() {

@@ -19,4 +19,8 @@ void main() {
     sum += texture(Sampler0, clamp(uv - vec2(halfpixel.x, -halfpixel.y), vec2(0.005), vec2(0.995)));
 
     fragColor = sum / 8.0;
+#ifdef ITEM_GLOW
+    // The packed alpha holds coverage for the final composite, not Kawase blending.
+    fragColor.a = 1.0;
+#endif
 }

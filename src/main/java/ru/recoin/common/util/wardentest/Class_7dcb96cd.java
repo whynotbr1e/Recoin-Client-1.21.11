@@ -99,7 +99,7 @@ public final class Class_7dcb96cd {
          this.字懼 = false;
          this.字懻 = 0L;
          this.字懹.方怈();
-         Class_1d497ace.字撎.方忶();
+         Class_1d497ace.current().方忶();
 
          for (int var2 = 0; var2 < this.字愢.playerScreenHandler.slots.size(); var2++) {
             ItemStack var3 = this.字愢.playerScreenHandler.getSlot(var2).getStack();

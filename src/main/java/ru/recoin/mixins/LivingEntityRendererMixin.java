@@ -35,7 +35,6 @@ import ru.recoin.implement.events.render.EntityColorEvent;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 import ru.recoin.implement.features.modules.render.EntityESP;
 import ru.recoin.implement.features.modules.render.KillEffect;
-import ru.recoin.implement.features.modules.render.ShaderESP;
 import ru.recoin.implement.features.modules.render.TargetESP;
 import ru.recoin.implement.features.modules.render.Trails;
 import ru.recoin.implement.features.modules.render.custommodels.CustomPlayerModelRenderer;
@@ -204,15 +203,6 @@ public abstract class LivingEntityRendererMixin implements QuickImports {
         recoin$applyVisualRotation(entity, state, delta);
         KillEffect killEffect = KillEffect.getInstance();
         state.setData(RECOIN_KILL_EFFECT_MODEL, killEffect != null && killEffect.replacesModel(entity) ? Boolean.TRUE : null);
-        ShaderESP shader = ShaderESP.getInstance();
-        if (shader != null && shader.shouldHighlight(entity)) {
-            state.outlineColor = shader.getOutlineColor(entity);
-        }
-        ru.recoin.implement.features.modules.render.PlayerGlass glass =
-                ru.recoin.implement.features.modules.render.PlayerGlass.getInstance();
-        if (glass != null && glass.shouldGlass(entity)) {
-            state.outlineColor = glass.getMarkerColor();
-        }
     }
 
     @Unique

@@ -16,11 +16,13 @@ public final class DeliverySession {
     private final Path orders;
     private final CountDownLatch stopped = new CountDownLatch(1);
     private volatile DeliveryRequest request;
+    private volatile DeliverySettings liveSettings;
     private volatile boolean gameReady;
     private volatile String status = "Подключение к FunPay";
 
     public DeliverySession(Path folder, DeliverySettings settings, GoldenKeySetting key, MinecraftDelivery gameAdapter)
             throws IOException {
+        this.liveSettings = settings;
         Files.createDirectories(folder);
         orders = folder.resolve("orders.json");
         Path payments = folder.resolve("payments.json");
@@ -69,7 +71,7 @@ public final class DeliverySession {
             while (!Thread.currentThread().isInterrupted()) {
                 try {
                     request = null;
-                    request = queue.poll(payments, gameReady);
+                    request = queue.poll(payments, gameReady, liveSettings);
                     status = gameReady ? "FunPay подключён, выдача активна" : "FunPay подключён, ожидаю аккаунт и анархию";
                 } catch (IOException retry) {
                     status = retry.getMessage();
@@ -79,6 +81,10 @@ public final class DeliverySession {
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    public void updateSettings(DeliverySettings updated) {
+        if (updated != null) liveSettings = updated;
     }
 
     public void tick(boolean ready) throws IOException {
@@ -110,13 +116,5 @@ public final class DeliverySession {
     public String status() {
         String progress = game.progress();
         return progress.isEmpty() ? status : status + ". " + progress;
-    }
-
-    public boolean resolve(String id, boolean delivered) throws IOException {
-        if (!worker.isAlive() || !DeliverySettings.ORDER_ID.matcher(id).matches()) return false;
-        var stored = DeliveryJournal.read(orders).getAsJsonObject("orders");
-        var order = stored == null ? null : stored.getAsJsonObject(id);
-        return order != null && Set.of("SUBMITTED", "REVIEW").contains(DeliveryJournal.text(order, "state"))
-                && game.resolve(id, delivered ? "DONE" : "CANCELLED");
     }
 }

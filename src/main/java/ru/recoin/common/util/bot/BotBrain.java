@@ -15,6 +15,7 @@ import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.common.util.logger.LoggerUtil;
 import ru.recoin.core.Main;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
+import ru.recoin.implement.features.modules.misc.WardenFly;
 import ru.recoin.implement.features.modules.misc.AutoWarden;
 import ru.recoin.implement.features.modules.misc.AutoMine;
 import ru.recoin.implement.features.modules.misc.BaseFinder;
@@ -28,6 +29,7 @@ final class BotBrain {
     static final Map<String, Supplier<Module>> MODULES = new LinkedHashMap<>();
 
     static {
+        MODULES.put("WardenFly", () -> new WardenFly(true));
         MODULES.put("AutoWarden", AutoWarden::new);
         MODULES.put("AutoMine", AutoMine::new);
         MODULES.put("BaseFinder", BaseFinder::new);
@@ -44,6 +46,10 @@ final class BotBrain {
         rotation = new RotationController();
         Main.getInstance().getEventManager().unregister(rotation);
         bus.register(rotation);
+    }
+
+    WardenFly wardenFly() {
+        return (WardenFly) modules.get("WardenFly");
     }
 
     boolean isEnabled(String name) {

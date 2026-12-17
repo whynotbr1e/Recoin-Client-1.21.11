@@ -4,6 +4,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
+import ru.recoin.common.util.mining.MineBounds;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
@@ -19,8 +20,8 @@ import java.util.Map;
 
 public final class MineHelper extends Module {
     private static final int BLOCKS_PER_TICK = 4096;
-    private static final BlockPos MINE_MIN = new BlockPos(-68, 69, 24);
-    private static final BlockPos MINE_MAX = new BlockPos(-48, 78, 44);
+    private static final BlockPos MINE_MIN = new BlockPos(MineBounds.MIN_X, MineBounds.MIN_Y, MineBounds.MIN_Z);
+    private static final BlockPos MINE_MAX = new BlockPos(MineBounds.MAX_X, MineBounds.MAX_Y, MineBounds.MAX_Z);
 
     private final MultiSelectSetting ores = new MultiSelectSetting("Ores", "Ores shown by the scanner")
             .value("Diamond", "Gold", "Iron", "Redstone", "Lapis",
@@ -89,7 +90,10 @@ public final class MineHelper extends Module {
 
     private boolean isMineWorld() {
         net.minecraft.util.Identifier dimension = mc.world.getRegistryKey().getValue();
-        if (!"minecraft".equals(dimension.getNamespace()) || !"lobby".equals(dimension.getPath())) return false;
+        String path = dimension.getPath();
+        if (!"minecraft".equals(dimension.getNamespace())
+                || (!"lobby".equals(path) && !"spawn".equals(path))) return false;
+        if (ru.recoin.common.util.mining.MiningServerContext.isHub()) return false;
         String server = ServerUtil.server;
         if ("FunTime".equals(server) || "SpookyTime".equals(server)) return true;
         String address = mc.getNetworkHandler() != null && mc.getNetworkHandler().getServerInfo() != null

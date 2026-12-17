@@ -371,15 +371,14 @@ public class FontRenderer {
 
     private String processText(String text) {
         if (text == null) return "";
-        if (TEXT_CACHE.size() > 2048) {
-            TEXT_CACHE.clear();
-        }
+        trimMeasurements(TEXT_CACHE);
         if (isTextStable()) {
             String fixed = TEXT_CACHE.get(text);
             return fixed != null ? fixed : TEXT_CACHE.computeIfAbsent(text, FontRenderer::fixMojibake);
         }
         long now = System.nanoTime();
-        if (now - protectedCacheReset > 1_000_000_000L || PROTECTED_CACHE.size() > 2048) {
+        trimMeasurements(PROTECTED_CACHE);
+        if (now - protectedCacheReset > 1_000_000_000L) {
             PROTECTED_CACHE.clear();
             protectedCacheReset = now;
         }

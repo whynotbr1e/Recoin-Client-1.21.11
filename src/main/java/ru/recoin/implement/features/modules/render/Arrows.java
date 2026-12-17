@@ -178,6 +178,8 @@ public class Arrows extends Module {
         context.getMatrices().popMatrix();
     }
 
+    private static final String[] METERS = new String[512];
+
     private void drawDistance(MatrixStack matrix, float middleW, float middleH, float posY, float size,
                               float yaw, int distance) {
         FontRenderer font = Fonts.getSize(13);
@@ -188,7 +190,11 @@ public class Arrows extends Module {
         float centerX = middleW - localY * sine;
         float centerY = middleH + localY * cosine;
         float halfHeight = size / 2F * (Math.abs(sine) + Math.abs(cosine));
-        String text = distance + "m";
+        String text;
+        if (distance >= 0 && distance < METERS.length) {
+            text = METERS[distance];
+            if (text == null) METERS[distance] = text = distance + "m";
+        } else text = distance + "m";
         font.drawCenteredString(matrix, text, centerX,
                 centerY - halfHeight - font.getStringHeight(text) - 3, ColorUtil.getText());
     }

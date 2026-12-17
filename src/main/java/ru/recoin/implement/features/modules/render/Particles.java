@@ -30,6 +30,7 @@ import ru.recoin.api.feature.module.setting.implement.SelectSetting;
 import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.Fx3D;
+import ru.recoin.common.util.render.Render3DUtil;
 import ru.recoin.implement.events.packet.PacketEvent;
 import ru.recoin.implement.events.player.AttackEvent;
 import ru.recoin.implement.events.player.TickEvent;
@@ -211,17 +212,23 @@ public final class Particles extends Module {
             long now = System.nanoTime();
             float gain = brightness.getValue() / 3f;
             double delta = event.getPartialTicks();
+            var frustum = Render3DUtil.getWorldFrustum();
             for (Mote p : motes) {
                 float fade = 1 - (float) (now - p.birth) / p.life;
-                if (fade <= 0) continue;
+                if (fade <= 0.004F) continue;
+                Vec3d a = p.previous, b = p.position;
+                double x = MathHelper.lerp(delta, a.x, b.x);
+                double y = MathHelper.lerp(delta, a.y, b.y) + .1;
+                double z = MathHelper.lerp(delta, a.z, b.z);
+                // Enclose the entire rotated 0.2-block sprite, including its corners.
+                if (frustum != null && !frustum.isVisible(new net.minecraft.util.math.Box(
+                        x - .16, y - .16, z - .16, x + .16, y + .16, z + .16))) continue;
                 if (p.lastGain != gain) {
                     p.lastGain = gain;
                     p.tint = Math.round((p.color >> 16 & 255) * gain) << 16
                             | Math.round((p.color >> 8 & 255) * gain) << 8 | Math.round((p.color & 255) * gain);
                 }
-                Vec3d a = p.previous, b = p.position;
-                Fx3D.billboard(MathHelper.lerp(delta, a.x, b.x), MathHelper.lerp(delta, a.y, b.y) + .1,
-                        MathHelper.lerp(delta, a.z, b.z), .2f, p.tint, fade);
+                Fx3D.billboard(x, y, z, .2f, p.tint, fade);
             }
         } finally {
             Fx3D.end(layer);

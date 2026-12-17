@@ -38,18 +38,28 @@ vec3 modelColor(vec4 sampleColor) {
     return color + 0.17 * sqrt(color);
 }
 
+void edgeSample(ivec2 pixel, float weight, inout vec3 color, inout float coverage) {
+    vec4 nearby = texelFetch(MaskSampler, pixel, 0);
+    if (selected(nearby)) {
+        color = max(color, modelColor(nearby) * weight);
+        coverage += weight;
+    }
+}
+
 vec3 silhouetteEdge(ivec2 pixel, ivec2 limit) {
     vec3 color = vec3(0.0);
     float coverage = 0.0;
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            vec4 nearby = texelFetch(MaskSampler, clamp(pixel + ivec2(x, y), ivec2(0), limit), 0);
-            if (!selected(nearby)) continue;
-            float weight = (x == 0 || y == 0) ? 0.85 : 0.45;
-            color = max(color, modelColor(nearby) * weight);
-            coverage += weight;
-        }
-    }
+    // The center was rejected by selected() in main. Clamp only once per axis.
+    ivec2 lo = max(pixel - 1, ivec2(0));
+    ivec2 hi = min(pixel + 1, limit);
+    edgeSample(lo, 0.45, color, coverage);
+    edgeSample(ivec2(pixel.x, lo.y), 0.85, color, coverage);
+    edgeSample(ivec2(hi.x, lo.y), 0.45, color, coverage);
+    edgeSample(ivec2(lo.x, pixel.y), 0.85, color, coverage);
+    edgeSample(ivec2(hi.x, pixel.y), 0.85, color, coverage);
+    edgeSample(ivec2(lo.x, hi.y), 0.45, color, coverage);
+    edgeSample(ivec2(pixel.x, hi.y), 0.85, color, coverage);
+    edgeSample(hi, 0.45, color, coverage);
     return color * smoothstep(0.0, 1.35, coverage);
 }
 #endif

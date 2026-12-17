@@ -11,7 +11,6 @@ import ru.recoin.common.util.bot.BotSessions;
 import ru.recoin.implement.features.modules.movement.Baritone;
 
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.Set;
 
 public final class MineNavigator {
@@ -55,6 +54,25 @@ public final class MineNavigator {
         if (!allowBreak) mining.cancel();
     }
 
+    public MineEntrance descend(int skipped) {
+        MineEntrance nearest = null;
+        MineDescentTask route = null;
+        double distance = Double.MAX_VALUE;
+        for (MineEntrance side : MineEntrance.values()) {
+            if ((skipped & (1 << side.ordinal())) != 0) continue;
+            double candidate = mc.player.squaredDistanceTo(side.x + 0.5, side.y, side.z + 0.5);
+            if (candidate >= distance) continue;
+            MineDescentTask task = MineDescentTask.find(side);
+            if (task != null) {
+                nearest = side;
+                route = task;
+                distance = candidate;
+            }
+        }
+        if (route != null) start(route);
+        return nearest;
+    }
+
     public void mine(Block[] blocks, Set<BlockPos> blacklist) {
         Set<Block> selected = Set.copyOf(Arrays.asList(blocks));
         mine((pos, state) -> selected.contains(state.getBlock()), blacklist);
@@ -62,13 +80,18 @@ public final class MineNavigator {
 
     public void mine(java.util.function.BiPredicate<BlockPos, net.minecraft.block.BlockState> wanted, Set<BlockPos> blacklist) {
         if (!allowBreak || mc.player == null || mc.world == null) return;
-        BlockPos target = BlockPos.stream(-68, 69, 24, -48, 78, 44)
-                .filter(pos -> mc.world.isChunkLoaded(pos) && !blacklist.contains(pos)
-                        && wanted.test(pos, mc.world.getBlockState(pos)))
-                .min(Comparator.comparingDouble(pos -> pos.getSquaredDistance(mc.player.getEntityPos())))
-                .map(BlockPos::toImmutable).orElse(null);
-        double reach = Baritone.INSTANCE != null ? Baritone.INSTANCE.blockReach.getValue() : 3.6;
-        if (target != null) start(new MineDigTask(target, reach));
+        BlockPos target = MineDigTask.selectTarget(mc.world, mc.player, wanted, blacklist, Set.of());
+        double reach = MineDigTask.effectiveReach(mc.player);
+        if (target != null) start(new MineDigTask(target, wanted, blacklist, reach));
+    }
+
+    public boolean isActivelyDigging() {
+        return ownsTask() && ownedTask instanceof MineDigTask;
+    }
+
+    public boolean hasRecentDigProgress(long withinMillis) {
+        return ownsTask() && ownedTask instanceof MineDigTask dig
+                && System.currentTimeMillis() - dig.getLastProgressMillis() <= withinMillis;
     }
 
     private boolean ownsTask() {
@@ -100,11 +123,10 @@ public final class MineNavigator {
         public void setGoalAndPath(GoalBlock goal) {
             if (mc.player == null || mc.world == null) return;
             BlockPos target = new BlockPos(goal.x(), goal.y(), goal.z());
-            boolean mineBlock = target.getX() >= -68 && target.getX() <= -48 && target.getY() >= 69
-                    && target.getY() <= 78 && target.getZ() >= 24 && target.getZ() <= 44
+            boolean mineBlock = MineBounds.containsBlock(target.getX(), target.getY(), target.getZ())
                     && !mc.world.getBlockState(target).getCollisionShape(mc.world, target).isEmpty();
-            if (mineBlock) start(new MineDigTask(target, Baritone.INSTANCE != null ? Baritone.INSTANCE.blockReach.getValue() : 3.6));
-            else start(new GotoTask(target).walkingOnly());
+            if (mineBlock) start(new MineDigTask(target, MineDigTask.effectiveReach(mc.player)));
+            else start(new GotoTask(target).walkingOnly().sprinting());
         }
     }
 
@@ -112,6 +134,7 @@ public final class MineNavigator {
         public void clearAllKeys() {
             mc.options.attackKey.setPressed(false);
             mc.options.useKey.setPressed(false);
+            mc.options.sprintKey.setPressed(false);
             if (ownsTask()) manager().getMovementController().reset();
         }
     }

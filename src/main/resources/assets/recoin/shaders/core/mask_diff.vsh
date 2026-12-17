@@ -1,9 +1,5 @@
 #version 150
 
-layout(std140) uniform MaskData {
-    vec4 params;
-};
-
 out vec2 texCoord;
 
 void main() {

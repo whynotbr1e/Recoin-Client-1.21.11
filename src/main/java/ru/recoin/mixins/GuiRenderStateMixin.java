@@ -10,9 +10,20 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.recoin.common.util.render.GuiRenderFlusher;
 import ru.recoin.common.util.render.ItemGuiAlpha;
+import ru.recoin.common.util.render.GuiItemState;
+import net.minecraft.client.render.item.KeyedItemRenderState;
 
 @Mixin(GuiRenderState.class)
-public class GuiRenderStateMixin implements GuiGlyphBuffer.SnapshotOwner {
+public class GuiRenderStateMixin implements GuiGlyphBuffer.SnapshotOwner, GuiItemState.Owner {
+    @Unique
+    private GuiItemState.Pool recoin$itemStates;
+
+    @Override
+    public KeyedItemRenderState recoin$borrowItemState() {
+        if (recoin$itemStates == null) recoin$itemStates = new GuiItemState.Pool();
+        return recoin$itemStates.borrow();
+    }
+
     @Unique
     private GuiGlyphBuffer.SnapshotPool recoin$glyphSnapshots;
 
@@ -34,6 +45,7 @@ public class GuiRenderStateMixin implements GuiGlyphBuffer.SnapshotOwner {
 
     @Inject(method = "clear", at = @At("RETURN"))
     private void recoin$markClean(CallbackInfo ci) {
+        if (recoin$itemStates != null) recoin$itemStates.reset();
         if (recoin$glyphSnapshots != null) recoin$glyphSnapshots.reset();
         GuiRenderFlusher.markStateClean((GuiRenderState) (Object) this);
     }

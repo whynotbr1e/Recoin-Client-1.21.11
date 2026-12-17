@@ -141,39 +141,47 @@ public class TrailRenderer implements QuickImports {
         }
     }
 
+    private final ThreadSample[] samples = new ThreadSample[MAX_THREAD_SAMPLES];
+    private final Vec3d[] centers = new Vec3d[MAX_THREAD_SAMPLES], sides = new Vec3d[MAX_THREAD_SAMPLES];
+    private final float[] fades = new float[MAX_THREAD_SAMPLES], widths = new float[MAX_THREAD_SAMPLES];
+    private final double[] profiles = new double[MAX_THREAD_SAMPLES];
+    private final float[] fadeFactors = new float[MAX_THREAD_SAMPLES], widthFactors = new float[MAX_THREAD_SAMPLES];
+
     private void appendThreads(BufferBuilder buffer, TrailData data, Vec3d camera, long now) {
         List<Trails.Trail> trails = data.trails;
         int count = Math.clamp(data.module.threadCount.getInt(), 1, 24);
         float opacity = data.module.trailAlpha.getValue() / 100.0F;
         float glow = data.module.threadGlow.isValue() ? data.module.threadGlowStrength.getValue() / 100.0F : 0.0F;
-        ThreadSample[] samples = threadSamples(trails, now);
-        Vec3d[] centers = new Vec3d[samples.length];
-        Vec3d[] sides = new Vec3d[samples.length];
-        float[] fades = new float[samples.length];
-        float[] widths = new float[samples.length];
-
+        int length = threadSamples(trails, now);
+        for (int i = 0; i < length; i++) {
+            float age = samples[i].age;
+            profiles[i] = Math.sin(age * Math.PI);
+            fadeFactors[i] = (float) Math.pow(1.0F - age, 0.8);
+            widthFactors[i] = (float) Math.pow(1.0F - age, 0.45);
+        }
         for (int thread = 0; thread < count; thread++) {
             double phase = thread * 2.399963229728653;
-            double strandHeight = 0.5 + Math.sin(phase) * 0.43;
-            double sourceOffset = Math.cos(phase) * 0.85;
-            for (int i = 0; i < samples.length; i++) {
+            double sinPhase = Math.sin(phase), cosPhase = Math.cos(phase);
+            double strandHeight = 0.5 + sinPhase * 0.43;
+            double sourceOffset = cosPhase * 0.85;
+            for (int i = 0; i < length; i++) {
                 ThreadSample sample = samples[i];
                 double wave = sample.time * 1.8 + phase;
-                double profile = Math.sin(sample.age * Math.PI);
-                double spread = Math.cos(phase) * (0.14 + profile * 0.24);
+                double profile = profiles[i];
+                double spread = cosPhase * (0.14 + profile * 0.24);
                 double lateralDrift = (spread + Math.sin(wave + sample.age * 3.0) * 0.10) * sample.flare;
                 double verticalDrift = Math.sin(wave * 0.8 + phase) * (0.06 + profile * 0.18) * sample.flare;
                 List<Trails.BodyPart> parts = sample.anchor.parts();
                 Trails.BodyPart source = parts.get(thread % parts.size());
                 centers[i] = source.point(strandHeight, sourceOffset)
                         .add(sample.side.multiply(lateralDrift)).add(0.0, verticalDrift, 0.0).subtract(camera);
-                fades[i] = opacity * (float) Math.pow(1.0F - sample.age, 0.8)
+                fades[i] = opacity * fadeFactors[i]
                         * (0.88F + 0.12F * (float) Math.sin(wave));
-                widths[i] = (0.006F + (float) Math.sin(phase) * 0.0015F)
-                        * (float) Math.pow(1.0F - sample.age, 0.45) * (0.55F + 0.45F * sample.flare);
+                widths[i] = (0.006F + (float) sinPhase * 0.0015F)
+                        * widthFactors[i] * (0.55F + 0.45F * sample.flare);
             }
-            for (int i = 0; i < samples.length; i++) {
-                Vec3d tangent = centers[Math.min(samples.length - 1, i + 1)].subtract(centers[Math.max(0, i - 1)]);
+            for (int i = 0; i < length; i++) {
+                Vec3d tangent = centers[Math.min(length - 1, i + 1)].subtract(centers[Math.max(0, i - 1)]);
                 Vec3d side = tangent.crossProduct(centers[i].negate());
                 if (side.lengthSquared() < 1.0E-10) side = tangent.crossProduct(UP);
                 side = side.lengthSquared() < 1.0E-10 ? samples[i].side : side.normalize();
@@ -182,7 +190,7 @@ public class TrailRenderer implements QuickImports {
             }
             int color = ColorUtil.fade(thread * 360 / count);
             int core = ColorUtil.overCol(color, 0xFFFFFFFF, 0.82F);
-            for (int i = 0; i < samples.length - 1; i++) {
+            for (int i = 0; i < length - 1; i++) {
                 if (centers[i].squaredDistanceTo(centers[i + 1]) > 16.0) continue;
                 if (glow > 0.0F) {
                     threadBand(buffer, data.matrix, centers, sides, widths, fades, i, 7.0F, 0.12F * glow, color);
@@ -191,11 +199,11 @@ public class TrailRenderer implements QuickImports {
                 threadBand(buffer, data.matrix, centers, sides, widths, fades, i, 1.0F, 1.0F, core);
             }
         }
+        java.util.Arrays.fill(samples, 0, length, null);
     }
 
-    private ThreadSample[] threadSamples(List<Trails.Trail> trails, long now) {
+    private int threadSamples(List<Trails.Trail> trails, long now) {
         int count = Math.min(trails.size(), MAX_THREAD_SAMPLES);
-        ThreadSample[] samples = new ThreadSample[count];
         Vec3d previous = null;
         double distanceFromTip = 0.0;
         for (int i = count - 1; i >= 0; i--) {
@@ -216,7 +224,7 @@ public class TrailRenderer implements QuickImports {
             if (side.dotProduct(anchor.side()) < 0.0) side = side.negate();
             samples[i] = new ThreadSample(anchor, side, trail.progress(now), trail.creationTime() / 1000.0, flare);
         }
-        return samples;
+        return count;
     }
 
     private void threadBand(BufferBuilder buffer, Matrix4f matrix, Vec3d[] centers, Vec3d[] sides,

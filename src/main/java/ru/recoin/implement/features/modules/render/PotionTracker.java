@@ -47,6 +47,7 @@ public class PotionTracker extends Module {
     private final BooleanSetting showHitChance = new BooleanSetting("Показывать шанс попадания", "Показывать процент попадания")
             .setValue(true);
 
+    private final transient it.unimi.dsi.fastutil.ints.IntOpenHashSet current = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
     private final Map<Integer, PotionData> trackedPotions = new HashMap<>();
     private final Map<Integer, HeldPotion> heldPotions = new HashMap<>();
     private final Map<Integer, ItemStack> lastHeldPotions = new HashMap<>();
@@ -82,9 +83,9 @@ public class PotionTracker extends Module {
         pendingThrows.values().forEach(queue -> queue.removeIf(entry -> now - entry.seenAt > HELD_POTION_TTL_MS));
         pendingThrows.entrySet().removeIf(entry -> entry.getValue().isEmpty());
 
-        Set<Integer> current = new HashSet<>();
-        PlayerIntersectionUtil.streamEntities().forEach(entity -> {
-            if (!(entity instanceof PotionEntity potion) || mc.player.distanceTo(entity) > 100.0D) return;
+        current.clear();
+        for (var entity : mc.world.getEntities()) {
+            if (!(entity instanceof PotionEntity potion) || mc.player.distanceTo(entity) > 100.0D) continue;
 
             current.add(entity.getId());
             PotionData data = trackedPotions.get(entity.getId());
@@ -99,12 +100,13 @@ public class PotionTracker extends Module {
                 data.lastY = entity.getY();
                 data.lastZ = entity.getZ();
             }
-        });
+        }
 
-        Set<Integer> removed = new HashSet<>(trackedPotions.keySet());
-        removed.removeAll(current);
-        for (int id : removed) {
-            PotionData data = trackedPotions.remove(id);
+        for (var it = trackedPotions.entrySet().iterator(); it.hasNext();) {
+            var entry = it.next();
+            if (current.contains(entry.getKey().intValue())) continue;
+            PotionData data = entry.getValue();
+            it.remove();
             if (data != null && isRealSplash(data)) processSplash(data);
         }
     }
@@ -212,10 +214,9 @@ public class PotionTracker extends Module {
     private void processSplash(PotionData data) {
         Box area = new Box(data.lastX - 4.0D, data.lastY - 2.0D, data.lastZ - 4.0D,
                 data.lastX + 4.0D, data.lastY + 2.0D, data.lastZ + 4.0D);
-        PlayerIntersectionUtil.streamEntities()
-                .filter(entity -> entity instanceof PlayerEntity && entity.getBoundingBox().intersects(area))
-                .map(entity -> (PlayerEntity) entity)
-                .forEach(player -> handlePlayerHit(player, data));
+        for (PlayerEntity player : mc.world.getPlayers()) {
+            if (player.getBoundingBox().intersects(area)) handlePlayerHit(player, data);
+        }
     }
 
     private void handlePlayerHit(LivingEntity player, PotionData data) {

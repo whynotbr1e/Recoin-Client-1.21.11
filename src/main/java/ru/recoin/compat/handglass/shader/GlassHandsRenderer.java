@@ -26,8 +26,6 @@ public class GlassHandsRenderer {
     private GpuTextureView sceneAfterTextureView;
     private GpuTexture depthBeforeTexture;
     private GpuTextureView depthBeforeTextureView;
-    private GpuTexture depthAfterTexture;
-    private GpuTextureView depthAfterTextureView;
     private GpuTexture maskTexture;
     private GpuTextureView maskTextureView;
 
@@ -182,14 +180,6 @@ public class GlassHandsRenderer {
         );
         depthBeforeTextureView = RenderSystem.getDevice().createTextureView(depthBeforeTexture);
 
-        depthAfterTexture = RenderSystem.getDevice().createTexture(
-                () -> "minecraft:glass_depth_after",
-                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT,
-                TextureFormat.DEPTH32,
-                width, height, 1, 1
-        );
-        depthAfterTextureView = RenderSystem.getDevice().createTextureView(depthAfterTexture);
-
         maskTexture = RenderSystem.getDevice().createTexture(
                 () -> "minecraft:glass_mask",
                 GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT,
@@ -227,14 +217,6 @@ public class GlassHandsRenderer {
             depthBeforeTexture.close();
             depthBeforeTexture = null;
         }
-        if (depthAfterTextureView != null) {
-            depthAfterTextureView.close();
-            depthAfterTextureView = null;
-        }
-        if (depthAfterTexture != null) {
-            depthAfterTexture.close();
-            depthAfterTexture = null;
-        }
         if (maskTextureView != null) {
             maskTextureView.close();
             maskTextureView = null;
@@ -246,12 +228,13 @@ public class GlassHandsRenderer {
     }
 
     public void captureSceneBeforeHands() {
+        capturing = false;
         if (!enabled) return;
 
         ensureInitialized();
 
         Framebuffer fb = client.getFramebuffer();
-        if (fb == null || fb.getColorAttachment() == null) return;
+        if (fb == null || fb.getColorAttachment() == null || fb.getDepthAttachment() == null) return;
 
         int width = fb.textureWidth;
         int height = fb.textureHeight;
@@ -267,59 +250,26 @@ public class GlassHandsRenderer {
                 width, height
         );
 
-        if (fb.getDepthAttachment() != null) {
-            encoder.copyTextureToTexture(
-                    fb.getDepthAttachment(),
-                    depthBeforeTexture,
-                    0, 0, 0, 0, 0,
-                    width, height
-            );
-        }
-
+        encoder.copyTextureToTexture(fb.getDepthAttachment(), depthBeforeTexture, 0, 0, 0, 0, 0, width, height);
         capturing = true;
-    }
-
-    public void captureSceneAfterHands() {
-        if (!enabled || !capturing) return;
-
-        Framebuffer fb = client.getFramebuffer();
-        if (fb == null || fb.getColorAttachment() == null) return;
-
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-
-        encoder.copyTextureToTexture(
-                fb.getColorAttachment(),
-                sceneAfterTexture,
-                0, 0, 0, 0, 0,
-                lastWidth, lastHeight
-        );
-
-        if (fb.getDepthAttachment() != null) {
-            encoder.copyTextureToTexture(
-                    fb.getDepthAttachment(),
-                    depthAfterTexture,
-                    0, 0, 0, 0, 0,
-                    lastWidth, lastHeight
-            );
-        }
     }
 
     public void renderGlassEffect() {
         if (!enabled || !capturing) return;
-
+        capturing = false;
         Framebuffer fb = client.getFramebuffer();
-        if (fb == null || fb.getColorAttachment() == null) {
-            capturing = false;
-            return;
-        }
+        if (fb == null || fb.getColorAttachment() == null || fb.getDepthAttachmentView() == null
+                || fb.textureWidth != lastWidth || fb.textureHeight != lastHeight) return;
 
+        // Composition writes to the main color attachment. Depth is only read in the separate mask pass.
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+                fb.getColorAttachment(), sceneAfterTexture, 0, 0, 0, 0, 0, lastWidth, lastHeight);
         maskDiff.createMask(
                 maskTextureView,
                 sceneBeforeTextureView,
                 sceneAfterTextureView,
                 depthBeforeTextureView,
-                depthAfterTextureView,
-                lastWidth, lastHeight
+                fb.getDepthAttachmentView(), false
         );
 
         GpuTextureView blurredView = kawaseBlur.blur(
@@ -328,10 +278,7 @@ public class GlassHandsRenderer {
                 blurIterations, blurRadius
         );
 
-        if (blurredView == null) {
-            capturing = false;
-            return;
-        }
+        if (blurredView == null) return;
 
         glassComposite.composite(
                 fb.getColorAttachmentView(),
@@ -352,8 +299,6 @@ public class GlassHandsRenderer {
                 haloReach,
                 opacity
         );
-
-        capturing = false;
     }
 
     public boolean isCapturing() {

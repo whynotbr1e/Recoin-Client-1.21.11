@@ -27,6 +27,7 @@ public class ItemStackFade {
 
     public void draw(DrawContext context, ItemStack currentStack, float x, float y, boolean rect, boolean drawItemInSlot, float scale) {
         ItemStack stack = currentStack == null ? ItemStack.EMPTY : currentStack;
+        if (stack.isEmpty() && visibleStack.isEmpty() && fadingStack.isEmpty()) return;
         long now = System.currentTimeMillis();
 
         if (!isSameVisualStack(stack, visibleStack)) {

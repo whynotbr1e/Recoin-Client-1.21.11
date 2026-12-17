@@ -26,7 +26,7 @@ public abstract class WardenTestClientConnectionMixin {
       ClientPlayNetworkHandler handler = mc.getNetworkHandler();
       if (handler != null && handler.getConnection() == (Object) this) {
          mod.outgoing(mc, packet);
-         if (Class_1f7ad3e8.isFunTime(mc) && Class_1d497ace.字撎.方忿(handler, packet)) {
+         if (Class_1f7ad3e8.isFunTime(mc) && Class_1d497ace.current().方忿(handler, packet)) {
             ci.cancel();
          }
       }
@@ -40,7 +40,7 @@ public abstract class WardenTestClientConnectionMixin {
             KTLeave.onPacket(packet);
             WardenFly mod = WardenFly.getInstance();
             if (mod != null && mod.isState()
-               && (mod.incoming(mc, packet) || Class_1f7ad3e8.isFunTime(mc) && Class_1d497ace.字撎.方忸(handler, packet))) {
+               && (mod.incoming(mc, packet) || Class_1f7ad3e8.isFunTime(mc) && Class_1d497ace.current().方忸(handler, packet))) {
                ci.cancel();
             }
          }

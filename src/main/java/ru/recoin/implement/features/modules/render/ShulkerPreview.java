@@ -40,7 +40,7 @@ import java.util.Map;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ShulkerPreview extends Module {
     static Identifier TEXTURE = Identifier.of("recoin", "textures/gui/3x9.png");
-    static Map<Object, List<ItemStack>> CONTAINER_ITEMS = new IdentityHashMap<>();
+    static it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap<Object, List<ItemStack>> CONTAINER_ITEMS = new it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap<>();
     transient Map<String, List<ItemStack>> bundleMemory = new LinkedHashMap<>();
 
     BooleanSetting inInventory = new BooleanSetting("In Inventory", "Показывать в инвентаре").setValue(true);
@@ -56,7 +56,7 @@ public class ShulkerPreview extends Module {
         if (isBundle(stack)) {
             BundleContentsComponent contents = stack.get(DataComponentTypes.BUNDLE_CONTENTS);
             if (contents != null) {
-                List<ItemStack> cached = CONTAINER_ITEMS.get(contents);
+                List<ItemStack> cached = CONTAINER_ITEMS.getAndMoveToLast(contents);
                 if (cached != null) return cached;
             }
             List<ItemStack> items = new ArrayList<>(4);
@@ -70,7 +70,7 @@ public class ShulkerPreview extends Module {
         }
         ContainerComponent container = stack.get(DataComponentTypes.CONTAINER);
         if (container != null) {
-            List<ItemStack> cached = CONTAINER_ITEMS.get(container);
+            List<ItemStack> cached = CONTAINER_ITEMS.getAndMoveToLast(container);
             if (cached != null) return cached;
             List<ItemStack> list = new ArrayList<>();
             container.stream().forEach(list::add);
@@ -81,7 +81,7 @@ public class ShulkerPreview extends Module {
     }
 
     private static void cacheContainerItems(Object component, List<ItemStack> items) {
-        if (CONTAINER_ITEMS.size() >= 256) CONTAINER_ITEMS.clear();
+        if (CONTAINER_ITEMS.size() >= 256) CONTAINER_ITEMS.removeFirst();
         CONTAINER_ITEMS.put(component, items);
     }
 
@@ -190,17 +190,17 @@ public class ShulkerPreview extends Module {
     public void onDraw(DrawEvent event) {
         if (!inWorld.isValue() || mc.world == null || mc.player == null) return;
 
-        for (ItemEntity itemEntity : RenderEntityIndex.HUD.forWorld(mc.world).items) {
+        for (ItemEntity itemEntity : RenderEntityIndex.HUD.itemsFor(mc.world)) {
             if (mc.player.squaredDistanceTo(itemEntity) > 4096.0D) continue;
             ItemStack stack = itemEntity.getStack();
-            List<ItemStack> items = previewItems(stack);
-            if (items == null || items.isEmpty()) continue;
-
+            boolean bundle = isBundle(stack);
+            if (!bundle && !(stack.getItem() instanceof BlockItem block && block.getBlock() instanceof ShulkerBoxBlock)) continue;
             Vec3d pos = MathUtil.interpolate(itemEntity).add(0.0D, 0.85D, 0.0D);
             Vec3d screen = ProjectionUtil.worldSpaceToScreenSpace(pos);
             if (screen.z <= 0.0D) continue;
 
-            boolean bundle = isBundle(stack);
+            List<ItemStack> items = previewItems(stack);
+            if (items == null || items.isEmpty()) continue;
             float scale = bundle ? 1.0F : 0.45F;
             float width = (bundle ? 56.0F : 175.0F) * scale;
             float height = (bundle ? 17.0F : 70.0F) * scale;

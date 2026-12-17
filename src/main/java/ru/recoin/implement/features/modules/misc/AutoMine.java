@@ -6,10 +6,16 @@ import ru.recoin.api.event.EventHandler;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.api.feature.module.setting.implement.*;
 import ru.recoin.common.util.mining.*;
+import ru.recoin.implement.screens.menu.TelegramEventsService;
+import ru.recoin.implement.screens.menu.TelegramEventsService.Mine;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -21,9 +27,11 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.util.Hand;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.screen.GenericContainerScreenHandler;
@@ -32,11 +40,18 @@ import net.minecraft.screen.slot.Slot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.text.Text;
 import net.minecraft.world.World;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.ChestBlock;
+import net.minecraft.block.WallSignBlock;
+import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.block.entity.SignBlockEntity;
+import net.minecraft.block.enums.ChestType;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.Vec3d;
@@ -46,69 +61,81 @@ public class AutoMine extends Module {
    private final MineNavigator navigator = new MineNavigator();
    private static AutoMine instance() { return MiningServerContext.module(AutoMine.class); }
    MultiSelectSetting selectedOres;
-   TextSetting firstAnarchy;
-   TextSetting secondAnarchy;
-   TextSetting thirdAnarchy;
-   BooleanSetting autoEat;
-   BooleanSetting saveResources;
-   ValueSetting stacksBeforeSave;
    TextSetting saveAnarchy;
-   TextSetting anarchyList;
    BooleanSetting digAll;
    BooleanSetting eliteOnly;
    ValueSetting maxCooldown;
-   BooleanSetting dropJunk;
-   BooleanSetting autoRepair;
-   BooleanSetting diamondStubs;
-   BooleanSetting telegramMines;
-   TextSetting telegramApiId;
-   TextSetting telegramApiHash;
-   TextSetting telegramPhone;
-   final MiningStopwatch telegramNoticeStopwatch = new MiningStopwatch();
-   final Map<String, String> levelByAnarchy = new HashMap<>();
+   BooleanSetting autoSell;
+   MultiSelectSetting sellOres;
+   BooleanSetting useSpeedPotion;
+   private final TelegramEventsService bridge = TelegramEventsService.getInstance();
+
+   private final MiningStopwatch bridgeNoticeStopwatch = new MiningStopwatch();
    final MiningStopwatch junkDropStopwatch = new MiningStopwatch();
    final MiningStopwatch repairStopwatch = new MiningStopwatch();
    final MiningStopwatch repairUseStopwatch = new MiningStopwatch();
    int repairBuyAttempts;
-   long repairLastBuyClick;
    int repairBottlesUsed;
    int repairDurabilityAtStart;
    boolean repairPickaxeInOffhand;
+   boolean repairHadSphereInOffhand;
+   boolean repairTeleportedToBase;
+   boolean repairBaseArrived;
+   boolean repairReturning;
+   boolean repairReturnArrived;
+   boolean repairTookFromChest;
+   String repairReturnAnarchy = "";
+   BlockPos repairChest;
+   int repairChestOpenAttempts;
    boolean repairDisabled;
-   boolean levelWarned;
-   static final String LEVEL_COMMON = "обычная";
-   static final String LEVEL_MYTHIC = "мифическая";
-   static final String LEVEL_LEGENDARY = "легендарная";
-   public static final int MINE_MIN_X = -68;
-   public static final int MINE_MAX_X = -48;
-   public static final int MINE_MIN_Y = 69;
-   public static final int MINE_MAX_Y = 78;
-   public static final int MINE_MIN_Z = 24;
-   public static final int MINE_MAX_Z = 44;
-   static final double doubleValue26 = -50.0;
-   static final double doubleValue29 = 78.0;
-   static final double doubleValue30 = 34.0;
-   static final double doubleValue27 = 2.5;
-   static final double doubleValue28 = 1.0;
+
+   final MiningStopwatch buyerStopwatch = new MiningStopwatch();
+   final MiningStopwatch buyerTotalStopwatch = new MiningStopwatch();
+   boolean buyerConfiguredForVisit;
+   boolean buyerInSubmenu;
+   boolean buyerTryingGems;
+   int buyerOpenAttempts;
+   final Set<BuyerOre> buyerToggledItems = EnumSet.noneOf(BuyerOre.class);
+   final Map<BuyerOre, Integer> buyerClickCounts = new HashMap<>();
+
+   boolean drinkingSpeed;
+   long speedStartedMillis;
+   int speedHotbarSlot = -1;
+   int speedSwappedFromSlot = -1;
+   int speedPreviousSlot = -1;
+   public static final int MINE_MIN_X = MineBounds.MIN_X;
+   public static final int MINE_MAX_X = MineBounds.MAX_X;
+   public static final int MINE_MIN_Y = MineBounds.MIN_Y;
+   public static final int MINE_MAX_Y = MineBounds.MAX_Y;
+   public static final int MINE_MIN_Z = MineBounds.MIN_Z;
+   public static final int MINE_MAX_Z = MineBounds.MAX_Z;
+   private static final BlockPos MINE_CENTER = new BlockPos(MineBounds.CENTER_X, MineBounds.CENTER_Y, MineBounds.CENTER_Z);
    static final long кI = 2000L;
    static final Pattern resetCountdownPattern = Pattern.compile(AutoMine.COUNTDOWN_REGEX);
    AutoMine.State phase;
-   MiningStopwatch stairsWarpStopwatch;
+   private Mine selectedReset;
+   private final Map<BlockPos, Block> beforeReset = new HashMap<>();
+   private boolean resetConfirmed;
+   private MineEntrance entrance;
+   private int skippedEntrances;
+   private int warpAttempts;
+   private final MiningStopwatch descentWatch = new MiningStopwatch();
+   private final MiningStopwatch resetScanWatch = new MiningStopwatch();
    MiningHumanBehavior humanBehavior;
    MiningStopwatch scanStopwatch;
    MiningStopwatch statusLogStopwatch;
-   MiningStopwatch hubStopwatch;
    MiningStopwatch mineWarpStopwatch;
    MiningStopwatch anarchySwitchStopwatch;
    MiningStopwatch armorStandCountStopwatch;
-   BlockPos positionBeforeMineWarp;
-   String tourTargetAnarchy;
    public String currentAnarchy;
    final Map<String, Long> resetTimesByAnarchy;
-   int tourIndex;
    String earliestResetAnarchy;
    AutoMine.Ore ore;
    boolean selectedOreAvailable;
+   int initialDiamondOres = -1;
+   boolean finishingMine;
+   boolean droppingJunkBatch;
+   boolean skipWarp;
    BlockPos pathGoal;
    BlockPos pickupTarget;
    private final Map<Object, Map<String, Set<BlockPos>>> blacklistsByOwner;
@@ -124,7 +151,6 @@ public class AutoMine extends Module {
    String returnAnarchy;
    int resourcesBeforeDeposit;
    int chestOpenAttempts;
-   int tourIndexBeforeSave;
    MiningStopwatch saveAnarchyStopwatch;
    MiningStopwatch chestOpenStopwatch;
    MiningStopwatch depositStopwatch;
@@ -139,6 +165,7 @@ public class AutoMine extends Module {
    MiningStopwatch stuckWarpStopwatch;
    BlockPos lastMovementPosition;
    boolean waitingForStuckWarp;
+   int stuckInMineRetries;
    MiningStopwatch blockedOreStopwatch;
    MiningStopwatch blockedOreScanStopwatch;
    BlockPos blockedOreTarget;
@@ -148,9 +175,6 @@ public class AutoMine extends Module {
    long pickaxeUseDelayMillis;
    private static final Set<Object> ownersRestrictingMineBounds = ConcurrentHashMap.newKeySet();
    MiningStopwatch unusedStopwatch;
-   boolean tourCooldown;
-   MiningStopwatch tourCooldownStopwatch;
-   int tourEmptyChecks;
    int anarchySwitchAttempts;
    private static final long ко = 8000L;
    private static final String MODULE_NAME = "AutoMine";
@@ -162,22 +186,9 @@ public class AutoMine extends Module {
    private static final String LAPIS_LABEL = "Лазурит";
    private static final String REDSTONE_LABEL = "Редстоун";
    private static final String IRON_LABEL = "Железо";
-   private static final String FIRST_ANARCHY_LABEL = "Анка 1";
-   private static final String FIRST_ANARCHY_DEFAULT = "/an215";
-   private static final String SECOND_ANARCHY_LABEL = "Анка 2";
-   private static final String SECOND_ANARCHY_DEFAULT = "/an503";
-   private static final String THIRD_ANARCHY_LABEL = "Анка 3";
-   private static final String THIRD_ANARCHY_DEFAULT = "/an509";
-   private static final String AUTO_EAT_LABEL = "Автоеда";
-   private static final String SAVE_RESOURCES_LABEL = "Сейвить ресы";
-   private static final String SAVE_RESOURCES_DESCRIPTION = "Ресурсы";
-   private static final String STACKS_BEFORE_SAVE_LABEL = "Стаков для сейва";
-   private static final float DEFAULT_STACKS_BEFORE_SAVE = 3.0F;
-   private static final float MAX_STACKS_BEFORE_SAVE = 9.0F;
-   private static final String STACKS_BEFORE_SAVE_DESCRIPTION = "Ресурсы";
+   private static final String COAL_LABEL = "Уголь";
    private static final String SAVE_ANARCHY_LABEL = "Анка сейва";
    private static final String SAVE_ANARCHY_DEFAULT = "/an509";
-   private static final String SAVE_ANARCHY_DESCRIPTION = "Ресурсы";
    private static final String BULLDOZER_PICKAXE_MESSAGE = "Нужна кирка с бульдозером — положите её в инвентарь";
    private static final String ERIDA_SPHERE_MESSAGE = "Обязательно: возьмите в левую руку Сферу Эрида";
    private static final String BULLDOZER_CUSTOM_DATA_TOKEN = "бульдозер";
@@ -198,17 +209,11 @@ public class AutoMine extends Module {
    private static final double SMOOTH_LOOK_SPEED = 0.85;
    private static final String STATUS_NO_DATA = "нет данных";
    private static final String STATUS_SCAN = "скан";
-   private static final String STATUS_ANARCHY_TOUR = "обход анархий";
    private static final String STATUS_MINING = "копает";
    private static final String STATUS_PICKUP = "подбирает";
-   private static final String STATUS_HUB = "хаб";
    private static final String STATUS_TRANSITION = "переход";
    private static final String STATUS_SAVE_RESOURCES = "сейв ресов";
    private static final String GUARD_CONTEXT = "Шахта";
-   private static final long STAIRS_WARP_RANDOM_BASE_MILLIS = 8000L;
-   private static final long STAIRS_WARP_RANDOM_RANGE_MILLIS = 2400L;
-   private static final double STAIRS_WARP_INTERVAL_MILLIS = 8000.0;
-   private static final String STAIRS_WARP_COMMAND = "/warp mine";
    private static final double SCAN_INTERVAL_MILLIS = 1000.0;
    private static final String BREAK_TRACE_CHANNEL = "mine";
    private static final String LOOKING_AROUND_SUFFIX = ", осматриваюсь";
@@ -223,25 +228,10 @@ public class AutoMine extends Module {
    private static final String ANARCHY_OBJECTIVE_TOKEN = "Анархия-";
    private static final String ANARCHY_SPLIT_TOKEN = "Анархия-";
    private static final String ANARCHY_NON_DIGITS_REGEX = "\\D+";
-   private static final String ANARCHY_STRIP_REGEX = "\\D";
    private static final long BLACKLIST_RESET_THRESHOLD_MILLIS = 5000L;
    private static final double ARMOR_STAND_COUNT_INTERVAL_MILLIS = 1000.0;
-   private static final String RESET_SUMMARY_EQUALS = "=";
-   private static final String RESET_SUMMARY_UNKNOWN = "?";
-   private static final long RESET_SUMMARY_SECONDS_DIVISOR = 1000L;
-   private static final String RESET_SUMMARY_SEPARATOR = " ";
-   private static final double COUNTDOWN_MIN_X = -52.5;
-   private static final double COUNTDOWN_MIN_Y = 75.5;
-   private static final double COUNTDOWN_MIN_Z = 31.5;
-   private static final double COUNTDOWN_MAX_X = -47.5;
-   private static final double COUNTDOWN_MAX_Y = 80.5;
-   private static final double COUNTDOWN_MAX_Z = 36.5;
    private static final long SECONDS_PER_MINUTE = 60L;
    private static final long MILLIS_PER_SECOND = 1000L;
-   private static final double TOUR_COOLDOWN_MILLIS = 30000.0;
-   private static final long TOUR_SWITCH_RANDOM_BASE_MILLIS = 1300L;
-   private static final long TOUR_SWITCH_RANDOM_RANGE_MILLIS = 800L;
-   private static final double TOUR_SWITCH_INTERVAL_MILLIS = 1000.0;
    private static final double PICKUP_TARGET_SEARCH_RADIUS = 1.5;
    private static final double INITIAL_PICKUP_DISTANCE_SQUARED = Double.MAX_VALUE;
    private static final double PICKUP_SCAN_RADIUS = 2.0;
@@ -250,35 +240,17 @@ public class AutoMine extends Module {
    private static final double PICKUP_NEAR_Y_THRESHOLD = 0.3;
    private static final double MAX_PICKUP_DISTANCE_SQUARED = 4.0;
    private static final int MAX_MINE_COUNT = Integer.MAX_VALUE;
-   private static final double WARP_MOVEMENT_THRESHOLD = 8.0;
-   private static final double WARP_MOVE_SETTLE_MILLIS = 1500.0;
-   private static final long WARP_RANDOM_BASE_MILLIS = 6000L;
-   private static final long WARP_RANDOM_RANGE_MILLIS = 2000L;
    private static final double WARP_INTERVAL_MILLIS = 6000.0;
    private static final String WARP_COMMAND = "/warp mine";
-   private static final String HUB_COMMAND = "/hub";
-   private static final long INITIAL_EARLIEST_RESET_TIME_MILLIS = Long.MAX_VALUE;
-   private static final long HUB_RANDOM_BASE_MILLIS = 4200L;
-   private static final long HUB_RANDOM_RANGE_MILLIS = 1600L;
-   private static final double HUB_INTERVAL_MILLIS = 4000.0;
-   private static final String HUB_RETRY_COMMAND = "/hub";
-   private static final long HUMAN_RESET_ENTRY_LEAD_MILLIS = 2000L;
-   private static final long RESET_ENTRY_LEAD_MILLIS = 2000L;
    private static final long ENTRY_SWITCH_RANDOM_BASE_MILLIS = 1300L;
    private static final long ENTRY_SWITCH_RANDOM_RANGE_MILLIS = 800L;
    private static final double ENTRY_SWITCH_INTERVAL_MILLIS = 1000.0;
    private static final String ENTRY_TRACE_CHANNEL = "mine";
-   private static final double POST_ENTRY_SCAN_WAIT_MILLIS = 2000.0;
-   private static final long POST_RESET_SCAN_EXTRA_WAIT_MILLIS = 1500L;
-   private static final double POST_RESET_SCAN_MAX_WAIT_MILLIS = 8000.0;
    private static final String ARRIVAL_ACTION_KEY = "arrive";
    private static final long ARRIVAL_ACTION_MIN_MILLIS = 120L;
    private static final long ARRIVAL_ACTION_MAX_MILLIS = 450L;
    private static final double ARRIVAL_ACTION_PROBABILITY = 0.3;
    private static final long ARRIVAL_ACTION_COOLDOWN_MILLIS = 1100L;
-   private static final double ARRIVAL_LOOK_X = -57.5;
-   private static final double ARRIVAL_LOOK_Y = 73.5;
-   private static final double ARRIVAL_LOOK_Z = 34.5;
    private static final float MIN_BREAK_HEALTH = 14.0F;
    private static final double OTHER_PLAYER_BREAK_DISTANCE_SQUARED = 256.0;
    private static final String COMMAND_PREFIX = "/";
@@ -313,8 +285,6 @@ public class AutoMine extends Module {
    private static final long RETURN_HUMAN_SETTLE_MAX_MILLIS = 3200L;
    private static final long SAVE_HUMAN_SETTLE_MIN_MILLIS = 2000L;
    private static final long SAVE_HUMAN_SETTLE_MAX_MILLIS = 3200L;
-   private static final long TOUR_HUMAN_COOLDOWN_MIN_MILLIS = 24000L;
-   private static final long TOUR_HUMAN_COOLDOWN_MAX_MILLIS = 38000L;
    private static final long HUMAN_PICKAXE_USE_MIN_MILLIS = 40000L;
    private static final long HUMAN_PICKAXE_USE_MAX_MILLIS = 120000L;
    private static final long HUMAN_STUCK_TIMEOUT_MIN_MILLIS = 6800L;
@@ -337,21 +307,11 @@ public class AutoMine extends Module {
    }
 
    private Box getCountdownBounds() {
-      return new Box(COUNTDOWN_MIN_X, COUNTDOWN_MIN_Y, COUNTDOWN_MIN_Z, COUNTDOWN_MAX_X, COUNTDOWN_MAX_Y, COUNTDOWN_MAX_Z);
+      return new Box(MINE_MIN_X, MINE_MAX_Y - 2, MINE_MIN_Z, MINE_MAX_X + 1, MineBounds.SURFACE_Y + 6, MINE_MAX_Z + 1);
    }
 
 
 
-
-   private void updateGoHub() {
-      if (this.isInHub()) {
-         this.phase = AutoMine.State.HUB_WAIT;
-      } else {
-         if (MiningHumanBehavior.TIMING_SPREAD_ENABLED ? this.hubStopwatch.hasElapsedRandomized(HUB_RANDOM_BASE_MILLIS, HUB_RANDOM_RANGE_MILLIS) : this.hubStopwatch.hasElapsed(HUB_INTERVAL_MILLIS, true)) {
-            this.sendChatOrCommand(HUB_RETRY_COMMAND);
-         }
-      }
-   }
 
    private boolean isSelectedPickupItem(Item item) {
       if (this.digAll.isValue()) {
@@ -370,30 +330,13 @@ public class AutoMine extends Module {
       return false;
    }
 
-   private String findEarliestResetAnarchy() {
-      String earliestAnarchy = null;
-      long earliestResetMillis = INITIAL_EARLIEST_RESET_TIME_MILLIS;
-
-      for (int tourIndex = 0; tourIndex < this.tourCount(); tourIndex++) {
-         String anarchy = this.getTourAnarchyDigits(tourIndex);
-         if (anarchy != null && !anarchy.isEmpty() && this.levelAllowed(anarchy)) {
-            Long resetMillis = this.resetTimesByAnarchy.get(anarchy);
-            if (resetMillis != null && resetMillis < earliestResetMillis) {
-               earliestResetMillis = resetMillis;
-               earliestAnarchy = anarchy;
-            }
-         }
-      }
-
-      return earliestAnarchy;
-   }
-
    private void updatePickup() {
       if (this.pickupTarget != null && this.hasPickupAt(this.pickupTarget)) {
          this.pathToBlock(this.pickupTarget);
       } else {
          this.pickupTarget = null;
          this.pathGoal = null;
+         this.resetConfirmed = true;
          this.phase = AutoMine.State.MINING;
       }
    }
@@ -412,14 +355,12 @@ public class AutoMine extends Module {
                this.phase == AutoMine.State.MINING
                   || this.phase == AutoMine.State.PICKUP
                   || this.phase == AutoMine.State.SCAN_ON_START
-                  || this.phase == AutoMine.State.TOUR_GO
             )
-            && !this.tourCooldown
             && !this.humanBehavior.isBehaviorWaiting();
          if (!canTrackMovement) {
             this.lastMovementPosition = mc.player.getBlockPos();
             this.movementStopwatch.reset();
-            this.cancelStalledPath();
+            if (this.phase != State.DESCEND) this.cancelStalledPath();
             return false;
          }
 
@@ -427,12 +368,20 @@ public class AutoMine extends Module {
          if (this.lastMovementPosition == null) {
             this.lastMovementPosition = position;
             this.movementStopwatch.reset();
+            this.stuckInMineRetries = 0;
             return false;
          }
 
          if (Math.sqrt(this.lastMovementPosition.getSquaredDistance(position)) > MOVEMENT_THRESHOLD) {
             this.lastMovementPosition = position;
             this.movementStopwatch.reset();
+            this.stuckInMineRetries = 0;
+            return false;
+         }
+
+         if (this.phase == State.MINING && this.navigator.hasRecentDigProgress(4500L)) {
+            this.movementStopwatch.reset();
+            this.stuckInMineRetries = 0;
             return false;
          }
 
@@ -440,6 +389,21 @@ public class AutoMine extends Module {
             return false;
          }
 
+         if (this.phase == State.MINING && (this.isInsideMineBounds() || this.atMineEntrance()) && this.stuckInMineRetries == 0) {
+            this.stuckInMineRetries = 1;
+            this.cancelMiningAndPathing();
+            this.movementStopwatch.reset();
+            this.startSelectedOreMining();
+            return false;
+         }
+         this.stuckInMineRetries = 0;
+
+         if (this.phase == State.MINING && this.selectedReset != null) {
+            this.warpAttempts = 0;
+            this.skippedEntrances = 0;
+            this.warpToMine();
+            return true;
+         }
          this.sendChatOrCommand(STUCK_WARP_COMMAND);
          this.waitingForStuckWarp = true;
          this.stuckWarpStopwatch.reset();
@@ -460,12 +424,12 @@ public class AutoMine extends Module {
 
    private void returnToMineBounds() {
       BlockPos position = mc.player.getBlockPos();
-      int x = Math.max(-67, Math.min(-49, position.getX()));
-      int z = Math.max(25, Math.min(43, position.getZ()));
+      int x = Math.max(MINE_MIN_X + 1, Math.min(MINE_MAX_X - 1, position.getX()));
+      int z = Math.max(MINE_MIN_Z + 1, Math.min(MINE_MAX_Z - 1, position.getZ()));
       BlockPos.Mutable scanPosition = new BlockPos.Mutable();
       BlockPos walkPosition = null;
 
-      for (int y = 78; y >= 69; y--) {
+      for (int y = MINE_MIN_Y; y <= MineBounds.SURFACE_Y; y++) {
          scanPosition.set(x, y, z);
          if (mc.world.isChunkLoaded(scanPosition)) {
             BlockState below = mc.world
@@ -483,75 +447,11 @@ public class AutoMine extends Module {
 
       if (walkPosition == null) {
          walkPosition = new BlockPos(
-            x, Math.max(69, Math.min(78, position.getY())), z
+            x, Math.max(MINE_MIN_Y, Math.min(MineBounds.SURFACE_Y, position.getY())), z
          );
       }
 
       this.pathToBlock(walkPosition);
-   }
-
-   private void updateTourCheck() {
-      if (this.tourTargetAnarchy == null) {
-         this.phase = AutoMine.State.TOUR_GO;
-      } else {
-         this.updateCurrentAnarchy();
-         if (this.currentAnarchy.equals(this.tourTargetAnarchy)) {
-            this.anarchySwitchAttempts = 0;
-            if (this.prepareMineScan()) {
-               this.updateResetTimes();
-               if (this.pickReadyMine()) {
-                  return;
-               }
-               this.scanSelectedOres();
-               if (this.resetTimesByAnarchy.containsKey(this.currentAnarchy) && this.digAll.isValue()) {
-                  this.tourEmptyChecks = 9;
-               }
-               if (this.tourCanMineHere()) {
-                  if (!this.performArrivalBehavior()) {
-                     this.tourTargetAnarchy = null;
-                     this.tourEmptyChecks = 0;
-                     this.phase = AutoMine.State.MINING;
-                  }
-               } else {
-                  this.tourEmptyChecks++;
-                  if (this.tourEmptyChecks >= 10) {
-                     this.tourEmptyChecks = 0;
-                     this.tourTargetAnarchy = null;
-                     if (!this.startSaveIfNeeded()) {
-                        this.tourIndex++;
-                        if (this.tourIndex >= this.tourCount()) {
-                           this.finishAnarchyTour();
-                        } else {
-                           this.phase = AutoMine.State.TOUR_GO;
-                        }
-                     }
-                  }
-               }
-            }
-         } else {
-            if (MiningHumanBehavior.TIMING_SPREAD_ENABLED ? this.anarchySwitchStopwatch.hasElapsedRandomized(TOUR_SWITCH_RANDOM_BASE_MILLIS, TOUR_SWITCH_RANDOM_RANGE_MILLIS) : this.anarchySwitchStopwatch.hasElapsed(TOUR_SWITCH_INTERVAL_MILLIS, true)) {
-               if (++this.anarchySwitchAttempts >= 15) {
-                  this.anarchySwitchAttempts = 0;
-                  this.tourEmptyChecks = 0;
-                  this.tourTargetAnarchy = null;
-                  if (this.startSaveIfNeeded()) {
-                     return;
-                  }
-
-                  this.tourIndex++;
-                  if (this.tourIndex >= this.tourCount()) {
-                     this.finishAnarchyTour();
-                  } else {
-                     this.phase = AutoMine.State.TOUR_GO;
-                  }
-
-                  return;
-               }
-
-               this.sendChatOrCommand("/an" + this.tourTargetAnarchy);
-            }
-         }
-      }
    }
 
    private void resetResourceSave() {
@@ -604,6 +504,7 @@ public class AutoMine extends Module {
 
    private void breakHeadObstruction() {
       BlockPos eyeBlock = BlockPos.ofFloored(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ());
+      if (!MineBounds.containsBlock(eyeBlock.getX(), eyeBlock.getY(), eyeBlock.getZ())) return;
       BlockState eyeState = mc.world.getBlockState(eyeBlock);
       if (!eyeState.isAir() && eyeState.getBlock() != Blocks.BEDROCK) {
          mc.interactionManager.updateBlockBreakingProgress(eyeBlock, Direction.UP);
@@ -638,93 +539,55 @@ public class AutoMine extends Module {
       }
    }
 
-   private void finishAnarchyTour() {
-      this.earliestResetAnarchy = this.findEarliestResetAnarchy();
-      if (this.earliestResetAnarchy == null) {
-         this.tourCooldown = true;
-         this.tourCooldownStopwatch.reset();
-         this.tourIndex = 0;
-         this.phase = AutoMine.State.TOUR_GO;
-      } else {
-         this.cancelMiningAndPathing();
-         this.sendChatOrCommand(HUB_COMMAND);
-         this.hubStopwatch.reset();
-         this.phase = AutoMine.State.GO_HUB;
-         MiningServerContext.message("минимальная анка " + this.earliestResetAnarchy + " (" + this.formatResetSummary() + ")");
-      }
-   }
-
-   private void updatePostEntryScan() {
-      this.updateResetTimes();
-      this.scanSelectedOres();
-      if (this.selectedOreAvailable) {
-         if (!this.performArrivalBehavior()) {
-            this.humanBehavior.scheduledOpeningAt = 0L;
-            this.phase = AutoMine.State.MINING;
-         }
-      } else {
-         boolean scanWaitElapsed = this.hubStopwatch.hasElapsedAtLeast(POST_ENTRY_SCAN_WAIT_MILLIS);
-         if (MiningHumanBehavior.HUB_LEAD_ENABLED && this.humanBehavior.scheduledOpeningAt > 0L && System.currentTimeMillis() < this.humanBehavior.scheduledOpeningAt + POST_RESET_SCAN_EXTRA_WAIT_MILLIS && !this.hubStopwatch.hasElapsedAtLeast(POST_RESET_SCAN_MAX_WAIT_MILLIS)) {
-            scanWaitElapsed = false;
-         }
-
-         if (scanWaitElapsed) {
-            this.hubStopwatch.reset();
-            this.humanBehavior.scheduledOpeningAt = 0L;
-            this.tourIndex = 0;
-            this.phase = AutoMine.State.TOUR_GO;
-         }
-      }
-   }
-
-   private void updateAnarchyTour() {
+   private void selectMine() {
       if (this.needsRepair()) {
          this.startRepair();
          return;
       }
-      if (this.tourCooldown) {
-         if (MiningHumanBehavior.TIMING_SPREAD_ENABLED ? !this.tourCooldownStopwatch.hasElapsedCached(() -> this.humanBehavior.sampleTriangularDelay(TOUR_HUMAN_COOLDOWN_MIN_MILLIS, TOUR_HUMAN_COOLDOWN_MAX_MILLIS)) : !this.tourCooldownStopwatch.hasElapsedAtLeast(TOUR_COOLDOWN_MILLIS)) {
-            return;
+      this.selectedReset = null;
+      this.earliestResetAnarchy = null;
+      var feed = this.bridge.getMines();
+      if (!feed.fresh()) {
+         if (this.bridgeNoticeStopwatch.hasElapsed(30000.0, true)) {
+            MiningServerContext.message("Жду свежие таймеры шахт. Проверьте start.bat.");
          }
-
-         this.tourCooldown = false;
-      }
-
-      if (this.telegramPick()) {
          return;
       }
 
-      String anarchy;
-      for (anarchy = this.getTourAnarchyDigits(this.tourIndex);
-         (anarchy == null || anarchy.isEmpty()) && this.tourIndex < this.tourCount();
-         anarchy = this.getTourAnarchyDigits(this.tourIndex)
-      ) {
-         this.tourIndex++;
+      String storage = this.getSaveAnarchyDigits();
+      Mine best = MineSelector.choose(feed.mines(), System.currentTimeMillis(),
+            (long)(this.maxCooldown.getValue() * 1000), this.eliteOnly.isValue(), storage);
+      if (best == null) {
+         if (this.bridgeNoticeStopwatch.hasElapsed(30000.0, true)) {
+            MiningServerContext.message("Жду подходящую шахту с КД до " + this.maxCooldown.getInt() + " с");
+         }
+         return;
       }
 
-      if (this.tourIndex >= this.tourCount()) {
-         this.finishAnarchyTour();
-      } else if (!this.currentAnarchy.equals(anarchy)) {
-         this.tourTargetAnarchy = anarchy;
-         this.sendChatOrCommand("/an" + anarchy);
+      this.earliestResetAnarchy = Integer.toString(best.anarchy());
+      this.resetTimesByAnarchy.put(this.earliestResetAnarchy, best.resetAt());
+      this.anarchySwitchAttempts = 0;
+      this.cancelMiningAndPathing();
+      this.selectedReset = best;
+      this.beforeReset.clear();
+      this.resetConfirmed = false;
+      this.buyerConfiguredForVisit = false;
+      this.initialDiamondOres = -1;
+      this.finishingMine = false;
+      this.droppingJunkBatch = false;
+      this.skipWarp = false;
+      this.warpAttempts = 0;
+      this.skippedEntrances = 0;
+      this.entrance = null;
+      String level = best.level() == null ? "уровень неизвестен" : best.level();
+      MiningServerContext.message("Анка " + best.anarchy() + " — следующая шахта " + level
+            + ", обновление через " + Math.max(0, best.leftMillis() / 1000) + " с");
+      if (this.earliestResetAnarchy.equals(MiningServerContext.anarchy())) {
+         this.approachMine();
+      } else {
+         this.sendChatOrCommand("/an" + this.earliestResetAnarchy);
          this.anarchySwitchStopwatch.reset();
-         this.phase = AutoMine.State.TOUR_CHECK;
-      } else if (this.prepareMineScan()) {
-         this.updateResetTimes();
-         if (this.pickReadyMine()) {
-            return;
-         }
-         this.scanSelectedOres();
-         if (this.tourCanMineHere()) {
-            if (!this.performArrivalBehavior()) {
-               this.phase = AutoMine.State.MINING;
-            }
-         } else if (!this.startSaveIfNeeded()) {
-            this.tourIndex++;
-            if (this.tourIndex >= this.tourCount()) {
-               this.finishAnarchyTour();
-            }
-         }
+         this.phase = State.ENTER_ANARCHY;
       }
    }
 
@@ -747,97 +610,245 @@ public class AutoMine extends Module {
    private void setAllowBreakOverride(Boolean allowBreak) { this.navigator.setAllowBreak(allowBreak); }
 
 
-   private void updateMining() {
+   private int countMineDiamondOres() {
+      if (mc.world == null) return 0;
+      int count = 0;
+      BlockPos.Mutable pos = new BlockPos.Mutable();
+      for (int y = MINE_MIN_Y; y <= MINE_MAX_Y; y++) {
+         for (int x = MINE_MIN_X; x <= MINE_MAX_X; x++) {
+            for (int z = MINE_MIN_Z; z <= MINE_MAX_Z; z++) {
+               pos.set(x, y, z);
+               if (!mc.world.isChunkLoaded(pos)) continue;
+               Block block = mc.world.getBlockState(pos).getBlock();
+               if (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE) {
+                  count++;
+               }
+            }
+         }
+      }
+      return count;
+   }
+
+   private boolean isDiamondQuotaReached() {
+      if (this.initialDiamondOres <= 0) return false;
+      int remaining = this.countMineDiamondOres();
+      int mined = this.initialDiamondOres - remaining;
+      return mined * 4 >= this.initialDiamondOres * 3;
+   }
+
+   private void finishCurrentMine() {
+      this.cancelMiningAndPathing();
+      if (this.hasJunk()) {
+         this.dropJunkTick();
+         return;
+      }
+      this.finishingMine = false;
       if (this.needsRepair()) {
          this.startRepair();
          return;
       }
-      if (!this.digAll.isValue() && this.freeInventorySlots() <= 1) {
-         if (this.startSaveIfNeeded()) {
-            return;
-         }
+      boolean saved = this.saveConfigured() && this.hasSaveableItems() && this.startResourceSaveNow();
+      if (!saved) {
+         this.phase = AutoMine.State.SELECT_MINE;
+      }
+   }
+
+   private void updateMining() {
+      if (this.finishingMine) {
+         this.finishCurrentMine();
+         return;
+      }
+      if (this.droppingJunkBatch) {
+         this.cancelMiningAndPathing();
          if (this.hasJunk()) {
-            this.cancelMiningAndPathing();
             this.dropJunkTick();
             return;
          }
+         this.droppingJunkBatch = false;
+      }
+      if (this.freeInventorySlots() <= 1 && this.hasJunk()) {
+         this.droppingJunkBatch = true;
+         this.cancelMiningAndPathing();
+         this.dropJunkTick();
+         return;
+      }
+      if (this.needsRepair()) {
+         this.cancelMiningAndPathing();
+         if (this.hasJunk()) {
+            this.dropJunkTick();
+            return;
+         }
+         this.startRepair();
+         return;
+      }
+      if (this.initialDiamondOres < 0 && mc.world.isChunkLoaded(MINE_CENTER)) {
+         this.initialDiamondOres = this.countMineDiamondOres();
+      }
+      if (this.isDiamondQuotaReached()) {
+         this.cancelMiningAndPathing();
+         BlockPos pickup = this.freeInventorySlots() > 0 ? this.findNearbyPickup() : null;
+         this.finishingMine = true;
+         if (pickup != null) {
+            this.pickupTarget = pickup;
+            this.phase = AutoMine.State.PICKUP;
+         } else {
+            this.finishCurrentMine();
+         }
+         return;
       }
       this.scanSelectedOres();
       boolean mineProcessActive = this.getPlayerBaritone().getMineProcess().isActive();
+      if (mineProcessActive) {
+         if (mc.player.age % 12 == 0) {
+            this.prepareDiamondStubs();
+         }
+         return;
+      }
       if (!mineProcessActive) {
-         if (this.digAll.isValue() && this.prepareDiamondStubs()) {
+         if (this.prepareDiamondStubs()) {
             return;
          }
          if (this.selectedOreAvailable && (this.digAll.isValue() || this.ore != null)) {
             this.startSelectedOreMining();
          } else {
-            BlockPos pickup = this.findNearbyPickup();
+            BlockPos pickup = this.freeInventorySlots() > 0 ? this.findNearbyPickup() : null;
             if (pickup != null) {
                this.pickupTarget = pickup;
                this.phase = AutoMine.State.PICKUP;
             } else {
-               this.cancelMiningAndPathing();
-               if (this.digAll.isValue() && this.hasJunk()) {
-                  this.dropJunkTick();
-                  return;
-               }
-               boolean saved = this.digAll.isValue() && this.saveConfigured() && this.hasDepositable()
-                  ? this.startResourceSaveNow()
-                  : this.startSaveIfNeeded();
-               if (!saved) {
-                  this.tourIndex = 0;
-                  this.phase = AutoMine.State.TOUR_GO;
-               }
+               this.finishingMine = true;
+               this.finishCurrentMine();
             }
          }
       }
    }
 
-   private boolean hasDepositable() {
-      for (int slot = 0; slot < 36; slot++) {
-         ItemStack stack = mc.player.getInventory().getStack(slot);
-         if (isDepositItem(stack.getItem()) && stack.getCount() >= 2) return true;
+   private boolean isAutoSoldItem(Item item) {
+      if (!this.autoSell.isValue()) return false;
+      for (BuyerOre bo : BuyerOre.values()) {
+         if (this.sellOres.isSelected(bo.label) && bo.matches(item)) {
+            return true;
+         }
       }
       return false;
    }
 
+   private boolean isSaveTargetItem(Item item) {
+      return this.isSelectedSaveItem(item) && !this.isAutoSoldItem(item);
+   }
+
+   private boolean hasSaveableItems() {
+      Map<Item, Integer> totals = new HashMap<>();
+      for (int slot = 0; slot < 36; slot++) {
+         ItemStack stack = mc.player.getInventory().getStack(slot);
+         if (stack.isEmpty()) continue;
+         Item item = stack.getItem();
+         if (!this.isSaveTargetItem(item)) continue;
+         int sum = totals.merge(item, stack.getCount(), Integer::sum);
+         if (sum >= 2) return true;
+      }
+      return false;
+   }
+
+   private static final Item[] INVENTORY_STUB_ORES = {
+      Items.EMERALD, Items.ANCIENT_DEBRIS,
+      Items.GOLD_INGOT, Items.RAW_GOLD,
+      Items.IRON_INGOT, Items.RAW_IRON,
+      Items.LAPIS_LAZULI, Items.REDSTONE, Items.COAL,
+      Items.COPPER_INGOT, Items.RAW_COPPER
+   };
+
    private boolean prepareDiamondStubs() {
-      if (!this.diamondStubs.isValue() || mc.player.currentScreenHandler != mc.player.playerScreenHandler
+      if (mc.player.currentScreenHandler != mc.player.playerScreenHandler
          || !mc.player.playerScreenHandler.getCursorStack().isEmpty()) {
          return false;
       }
+      int syncId = mc.player.playerScreenHandler.syncId;
       int bulldozer = this.findBulldozerSlot();
-      java.util.List<Integer> empty = new java.util.ArrayList<>();
-      for (int slot = 0; slot < 9; slot++) {
-         if (slot != bulldozer && mc.player.getInventory().getStack(slot).isEmpty()) empty.add(slot);
-      }
-      if (empty.isEmpty()) {
-         return false;
-      }
-      int source = -1;
-      int sourceCount = 1;
-      for (int slot = 35; slot >= 0; slot--) {
-         ItemStack stack = mc.player.getInventory().getStack(slot);
-         if (stack.isOf(Items.DIAMOND) && stack.getCount() > sourceCount) {
-            source = slot;
-            sourceCount = stack.getCount();
+
+      // 1. Move junk out of hotbar into empty main-inventory slots so diamonds can occupy the full hotbar.
+      for (int h = 0; h < 9; h++) {
+         if (h == bulldozer) continue;
+         ItemStack hStack = mc.player.getInventory().getStack(h);
+         if (!hStack.isEmpty() && isJunkItem(hStack.getItem())) {
+            for (int inv = 9; inv < 36; inv++) {
+               if (mc.player.getInventory().getStack(inv).isEmpty()) {
+                  mc.interactionManager.clickSlot(syncId, inv, h, SlotActionType.SWAP, mc.player);
+                  return true;
+               }
+            }
          }
       }
-      if (source < 0) {
+
+      // 2. Spread 1 Diamond into EVERY empty hotbar slot.
+      java.util.List<Integer> emptyHotbar = new java.util.ArrayList<>();
+      for (int slot = 0; slot < 9; slot++) {
+         if (slot != bulldozer && mc.player.getInventory().getStack(slot).isEmpty()) emptyHotbar.add(slot);
+      }
+      if (!emptyHotbar.isEmpty()) {
+         int source = -1;
+         int sourceCount = 1;
+         for (int slot = 35; slot >= 0; slot--) {
+            ItemStack stack = mc.player.getInventory().getStack(slot);
+            if (stack.isOf(Items.DIAMOND) && stack.getCount() > sourceCount) {
+               source = slot;
+               sourceCount = stack.getCount();
+            }
+         }
+         if (source >= 0) {
+            int spare = Math.min(emptyHotbar.size(), sourceCount - 1);
+            mc.interactionManager.clickSlot(syncId, playerScreenSlot(source), 0, SlotActionType.PICKUP, mc.player);
+            for (int i = 0; i < spare; i++) {
+               mc.interactionManager.clickSlot(syncId, playerScreenSlot(emptyHotbar.get(i)), 1, SlotActionType.PICKUP, mc.player);
+            }
+            mc.interactionManager.clickSlot(syncId, playerScreenSlot(source), 0, SlotActionType.PICKUP, mc.player);
+            return true;
+         }
+      }
+
+      // 3. Spread other non-auto-sold ores into 2-3 slots of 1 item in main inventory (9..35),
+      // while keeping at least 2 free inventory slots so new pickups always fit.
+      java.util.List<Integer> emptyMain = new java.util.ArrayList<>();
+      for (int slot = 9; slot < 36; slot++) {
+         if (mc.player.getInventory().getStack(slot).isEmpty()) emptyMain.add(slot);
+      }
+      if (emptyMain.size() <= 2) {
          return false;
       }
-      int syncId = mc.player.playerScreenHandler.syncId;
-      int spare = Math.min(empty.size(), sourceCount - 1);
-      mc.interactionManager.clickSlot(syncId, playerScreenSlot(source), 0, SlotActionType.PICKUP, mc.player);
-      for (int i = 0; i < spare; i++) {
-         mc.interactionManager.clickSlot(syncId, playerScreenSlot(empty.get(i)), 1, SlotActionType.PICKUP, mc.player);
+
+      for (Item oreItem : INVENTORY_STUB_ORES) {
+         if (this.isAutoSoldItem(oreItem)) continue;
+         int existingSlots = 0;
+         int source = -1;
+         int sourceCount = 1;
+         for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = mc.player.getInventory().getStack(slot);
+            if (stack.isOf(oreItem)) {
+               existingSlots++;
+               if (stack.getCount() > sourceCount) {
+                  source = slot;
+                  sourceCount = stack.getCount();
+               }
+            }
+         }
+         if (existingSlots < 3 && source >= 0) {
+            int maxAllowed = emptyMain.size() - 2;
+            int need = Math.min(3 - existingSlots, Math.min(maxAllowed, sourceCount - 1));
+            if (need <= 0) continue;
+            mc.interactionManager.clickSlot(syncId, playerScreenSlot(source), 0, SlotActionType.PICKUP, mc.player);
+            for (int i = 0; i < need; i++) {
+               mc.interactionManager.clickSlot(syncId, playerScreenSlot(emptyMain.get(i)), 1, SlotActionType.PICKUP, mc.player);
+            }
+            mc.interactionManager.clickSlot(syncId, playerScreenSlot(source), 0, SlotActionType.PICKUP, mc.player);
+            return true;
+         }
       }
-      mc.interactionManager.clickSlot(syncId, playerScreenSlot(source), 0, SlotActionType.PICKUP, mc.player);
-      return true;
+
+      return false;
    }
 
    private boolean saveConfigured() {
-      return this.saveResources.isValue() && !this.getSaveAnarchyDigits().isEmpty();
+      return !this.getSaveAnarchyDigits().isEmpty();
    }
 
    private boolean startResourceSaveNow() {
@@ -869,11 +880,13 @@ public class AutoMine extends Module {
    );
 
    private static final Set<Item> JUNK_ITEMS = Set.of(
-      Items.STONE, Items.COBBLESTONE, Items.DEEPSLATE, Items.COBBLED_DEEPSLATE, Items.ANDESITE, Items.DIORITE, Items.GRANITE,
+      Items.STONE, Items.SMOOTH_STONE, Items.COBBLESTONE, Items.DEEPSLATE, Items.COBBLED_DEEPSLATE,
+      Items.ANDESITE, Items.POLISHED_ANDESITE, Items.DIORITE, Items.POLISHED_DIORITE, Items.GRANITE, Items.POLISHED_GRANITE,
       Items.TUFF, Items.CALCITE, Items.DIRT, Items.COARSE_DIRT, Items.GRAVEL, Items.FLINT, Items.SAND, Items.RED_SAND,
       Items.SANDSTONE, Items.NETHERRACK, Items.BLACKSTONE, Items.BASALT, Items.SMOOTH_BASALT, Items.END_STONE,
       Items.MOSSY_COBBLESTONE, Items.CLAY_BALL, Items.CLAY, Items.DRIPSTONE_BLOCK, Items.POINTED_DRIPSTONE, Items.MAGMA_BLOCK,
-      Items.SOUL_SAND, Items.SOUL_SOIL, Items.TERRACOTTA, Items.STONE_BRICKS, Items.DEEPSLATE_BRICKS, Items.POLISHED_DEEPSLATE
+      Items.SOUL_SAND, Items.SOUL_SOIL, Items.TERRACOTTA, Items.STONE_BRICKS, Items.DEEPSLATE_BRICKS, Items.POLISHED_DEEPSLATE,
+      Items.GLASS_BOTTLE
    );
 
    static boolean isDepositItem(Item item) {
@@ -899,11 +912,12 @@ public class AutoMine extends Module {
       if (!this.hasJunk()) {
          return false;
       }
+      this.movementStopwatch.reset();
       if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
          mc.player.closeHandledScreen();
          return true;
       }
-      if (!this.junkDropStopwatch.hasElapsedAtLeast(150.0)) {
+      if (!this.junkDropStopwatch.hasElapsedAtLeast(40.0)) {
          return true;
       }
       for (int slot = 0; slot < 36; slot++) {
@@ -976,7 +990,7 @@ public class AutoMine extends Module {
    }
 
    private boolean needsRepair() {
-      return this.autoRepair.isValue() && !this.repairDisabled && this.pickaxeDurability() < 0.2F;
+      return !this.repairDisabled && this.pickaxeDurability() < 0.2F;
    }
 
    private int countBottles() {
@@ -988,91 +1002,176 @@ public class AutoMine extends Module {
       return count;
    }
 
+   private int findEridaSphereSlot() {
+      for (int slot = 0; slot < 36; slot++) {
+         if (isEridaSphere(mc.player.getInventory().getStack(slot))) return slot;
+      }
+      return -1;
+   }
+
    private void startRepair() {
       this.cancelMiningAndPathing();
+      this.stopSpeedPotion();
       this.releaseInteractionKeys();
       this.repairBuyAttempts = 0;
       this.repairBottlesUsed = 0;
-      this.repairStopwatch.setElapsed(10000L);
+      this.repairChest = null;
+      this.repairChestOpenAttempts = 0;
+      this.repairTeleportedToBase = false;
+      this.repairBaseArrived = false;
+      this.repairReturning = false;
+      this.repairReturnArrived = false;
+      this.repairTookFromChest = false;
+      this.repairReturnAnarchy = this.currentAnarchy == null ? "" : this.currentAnarchy;
+      this.repairHadSphereInOffhand = isEridaSphere(mc.player.getOffHandStack()) || this.findEridaSphereSlot() >= 0;
+      this.repairStopwatch.reset();
       this.repairUseStopwatch.reset();
       this.repairDurabilityAtStart = Math.round(this.pickaxeDurability() * 1000.0F);
       MiningServerContext.message("прочность кирки " + Math.round(this.pickaxeDurability() * 100.0F) + "% — чиню опытом");
-      this.phase = this.countBottles() > 0 ? AutoMine.State.REPAIR_USE : AutoMine.State.REPAIR_BUY;
+      if (this.countBottles() > 0) {
+         this.phase = AutoMine.State.REPAIR_USE;
+      } else {
+         this.goToBaseForRepair();
+      }
+   }
+
+   private void goToBaseForRepair() {
+      String baseDigits = this.getSaveAnarchyDigits();
+      if (baseDigits.isEmpty()) {
+         MiningServerContext.message("Укажите анку базы ('Анка сейва') с сундуком 'Опыт' — авто-починка пропущена", Formatting.RED);
+         this.repairDisabled = true;
+         this.phase = AutoMine.State.SELECT_MINE;
+         return;
+      }
+      this.repairChest = null;
+      this.repairChestOpenAttempts = 0;
+      this.repairStopwatch.reset();
+      if (baseDigits.equals(stripNonDigits(MiningServerContext.anarchy()))) {
+         this.setAllowBreakOverride(false);
+         this.phase = AutoMine.State.REPAIR_TAKE_XP;
+         return;
+      }
+      this.repairTeleportedToBase = true;
+      this.repairBaseArrived = false;
+      this.transitionOrigin = mc.player.getBlockPos();
+      this.transitionDimension = mc.world.getRegistryKey().getValue().toString();
+      this.stableArrivalPosition = null;
+      this.setAllowBreakOverride(false);
+      this.sendChatOrCommand("/an" + baseDigits);
+      this.phase = AutoMine.State.REPAIR_GO_BASE;
    }
 
    private static String screenTitle() {
-      return mc.currentScreen == null ? "" : MiningServerRules.clean(mc.currentScreen.getTitle().getString()).toLowerCase(java.util.Locale.ROOT);
+      return mc.currentScreen == null ? "" : MiningServerRules.clean(mc.currentScreen.getTitle().getString()).toLowerCase(Locale.ROOT);
    }
 
-   private void updateRepairBuy() {
-      if (this.countBottles() > 0) {
+   private void updateRepairGoBase() {
+      BlockPos position = mc.player.getBlockPos();
+      String dimension = mc.world.getRegistryKey().getValue().toString();
+      if (!this.repairBaseArrived) {
+         boolean arrived = !dimension.equals(this.transitionDimension)
+            || this.transitionOrigin != null && Math.sqrt(this.transitionOrigin.getSquaredDistance(position)) > SAVE_ARRIVAL_DISTANCE_THRESHOLD
+            || this.getSaveAnarchyDigits().equals(stripNonDigits(MiningServerContext.anarchy())) && this.repairStopwatch.hasElapsedAtLeast(2500.0);
+         if (arrived) {
+            this.repairBaseArrived = true;
+            this.stableArrivalPosition = position;
+            this.repairStopwatch.reset();
+         } else if (this.repairStopwatch.hasElapsed(8000.0, true)) {
+            if (++this.repairBuyAttempts > 4) {
+               MiningServerContext.message("Не удалось перейти на базу для починки кирки", Formatting.RED);
+               this.repairDisabled = true;
+               this.phase = AutoMine.State.SELECT_MINE;
+               return;
+            }
+            this.sendChatOrCommand("/an" + this.getSaveAnarchyDigits());
+         }
+      } else {
+         if (this.stableArrivalPosition == null || Math.sqrt(this.stableArrivalPosition.getSquaredDistance(position)) > SAVE_STABLE_DISTANCE_THRESHOLD) {
+            this.stableArrivalPosition = position;
+            this.repairStopwatch.reset();
+            return;
+         }
+         if (this.repairStopwatch.hasElapsedAtLeast(1800.0)) {
+            this.repairChest = null;
+            this.repairChestOpenAttempts = 0;
+            this.repairStopwatch.reset();
+            this.chestOpenStopwatch.setElapsed(10000L);
+            this.phase = AutoMine.State.REPAIR_TAKE_XP;
+         }
+      }
+   }
+
+   private void updateRepairTakeXp() {
+      if (this.freeInventorySlots() == 0 && this.hasJunk()) {
          if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
             mc.player.closeHandledScreen();
             return;
          }
+         this.dropJunkTick();
+         return;
+      }
+
+      if (mc.player.currentScreenHandler instanceof GenericContainerScreenHandler menu) {
+         if (!this.repairUseStopwatch.hasElapsedAtLeast(140.0)) return;
          this.repairUseStopwatch.reset();
-         this.phase = AutoMine.State.REPAIR_USE;
-         return;
-      }
-      if (!(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler menu)) {
-         if (this.repairStopwatch.hasElapsedAtLeast(6000.0)) {
-            this.repairStopwatch.reset();
-            if (++this.repairBuyAttempts > 5) {
-               MiningServerContext.message("не получилось купить опыт на аукционе — продолжаю без починки", Formatting.RED);
-               this.repairDisabled = true;
-               this.tourIndex = 0;
-               this.phase = AutoMine.State.TOUR_GO;
-               return;
-            }
-            this.sendChatOrCommand("/ah search опыт");
-         }
-         return;
-      }
-      if (!this.repairStopwatch.hasElapsedAtLeast(400.0)) {
-         return;
-      }
-      String title = screenTitle();
-      int containerSlots = Math.max(0, menu.slots.size() - 36);
-      if (title.contains("подтверж") || title.contains("покуп") || title.contains("confirm")) {
-         for (int i = 0; i < containerSlots; i++) {
-            ItemStack stack = menu.getSlot(i).getStack();
-            if (stack.isOf(Items.LIME_STAINED_GLASS_PANE) || stack.isOf(Items.GREEN_STAINED_GLASS_PANE)
-               || stack.isOf(Items.LIME_STAINED_GLASS) || stack.isOf(Items.GREEN_STAINED_GLASS)) {
-               mc.interactionManager.clickSlot(menu.syncId, i, 0, SlotActionType.PICKUP, mc.player);
-               this.repairStopwatch.reset();
-               return;
+         int containerSlots = Math.max(0, menu.slots.size() - 36);
+         if (this.countBottles() < 128 && this.freeInventorySlots() > 0) {
+            for (int i = 0; i < containerSlots; i++) {
+               ItemStack stack = menu.getSlot(i).getStack();
+               if (stack.isOf(Items.EXPERIENCE_BOTTLE)) {
+                  mc.interactionManager.clickSlot(menu.syncId, i, 0, SlotActionType.QUICK_MOVE, mc.player);
+                  this.repairTookFromChest = true;
+                  return;
+               }
             }
          }
          mc.player.closeHandledScreen();
-         this.repairStopwatch.reset();
+         if (this.countBottles() == 0) {
+            MiningServerContext.message("В сундуке с табличкой 'Опыт' нет пузырьков опыта", Formatting.RED);
+            this.repairDisabled = true;
+            this.finishRepairPhase();
+         } else {
+            this.repairDurabilityAtStart = Math.round(this.pickaxeDurability() * 1000.0F);
+            this.repairBottlesUsed = 0;
+            this.repairUseStopwatch.reset();
+            this.phase = AutoMine.State.REPAIR_USE;
+         }
          return;
       }
-      if (System.currentTimeMillis() - this.repairLastBuyClick < 2500L) {
-         return;
-      }
-      int best = -1;
-      double bestUnit = Double.MAX_VALUE;
-      for (int i = 0; i < containerSlots; i++) {
-         ItemStack stack = menu.getSlot(i).getStack();
-         if (!stack.isOf(Items.EXPERIENCE_BOTTLE)) continue;
-         java.util.List<net.minecraft.text.Text> tooltip = stack.getTooltip(Item.TooltipContext.DEFAULT, mc.player, net.minecraft.item.tooltip.TooltipType.BASIC);
-         if (ru.recoin.common.util.auction.AuctionListingUtil.isUnavailable(stack, tooltip)) continue;
-         long total = ru.recoin.common.util.auction.AuctionPriceParser.getTooltipTotal(tooltip);
-         if (total <= 0L) continue;
-         double unit = total / (double)Math.max(1, stack.getCount());
-         if (unit < bestUnit) {
-            bestUnit = unit;
-            best = i;
+
+      if (this.repairChest == null) {
+         this.repairChest = this.findExperienceChest(7);
+         if (this.repairChest != null) {
+            this.chestOpenStopwatch.setElapsed(10000L);
          }
       }
-      this.repairStopwatch.reset();
-      if (best < 0) {
-         mc.player.closeHandledScreen();
-         this.repairStopwatch.setElapsed(0L);
+      if (this.repairChest == null) {
+         if (this.repairStopwatch.hasElapsedAtLeast(12000.0)) {
+            MiningServerContext.message("Не найден сундук с табличкой 'Опыт' на базе — продолжаю без починки", Formatting.RED);
+            this.repairDisabled = true;
+            this.finishRepairPhase();
+         }
          return;
       }
-      mc.interactionManager.clickSlot(menu.syncId, best, 0, SlotActionType.QUICK_MOVE, mc.player);
-      this.repairLastBuyClick = System.currentTimeMillis();
+
+      double interactRange = mc.player.getBlockInteractionRange();
+      if (mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(this.repairChest)) > interactRange * interactRange) {
+         this.pathToBlock(this.repairChest);
+         return;
+      }
+      this.cancelMiningAndPathing();
+
+      if (this.chestOpenStopwatch.hasElapsed(2500.0, true)) {
+         if (++this.repairChestOpenAttempts > 4) {
+            MiningServerContext.message("Не удалось открыть сундук 'Опыт' на базе", Formatting.RED);
+            this.repairDisabled = true;
+            this.finishRepairPhase();
+            return;
+         }
+         this.lookAtBlock(this.repairChest);
+         BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(this.repairChest), Direction.UP, this.repairChest, false);
+         mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+      }
    }
 
    private void updateRepairUse() {
@@ -1085,24 +1184,26 @@ public class AutoMine extends Module {
       boolean useless = this.repairBottlesUsed >= 16 && Math.round(this.pickaxeDurability() * 1000.0F) <= this.repairDurabilityAtStart;
       if (done || noBottles || useless) {
          if (this.repairPickaxeInOffhand) {
-            if (!this.repairUseStopwatch.hasElapsedAtLeast(1500.0)) return;
+            if (!this.repairUseStopwatch.hasElapsedAtLeast(450.0)) return;
             this.restoreOffhandSphere();
             return;
          }
          if (useless) {
             MiningServerContext.message("кирка не чинится опытом — нужна Починка; авто-починка выключена до перезапуска модуля", Formatting.RED);
             this.repairDisabled = true;
-         } else if (noBottles && !done) {
-            this.phase = AutoMine.State.REPAIR_BUY;
-            this.repairStopwatch.setElapsed(10000L);
+            this.finishRepairPhase();
             return;
-         } else {
-            MiningServerContext.message("кирка починена: " + Math.round(this.pickaxeDurability() * 100.0F) + "%");
          }
-         this.tourIndex = 0;
-         this.phase = AutoMine.State.SCAN_ON_START;
+         if (noBottles && !done && !this.repairTookFromChest) {
+            this.goToBaseForRepair();
+            return;
+         }
+         MiningServerContext.message("кирка починена: " + Math.round(this.pickaxeDurability() * 100.0F) + "%");
+         this.finishRepairPhase();
          return;
       }
+
+      // 1. Move Bulldozer pickaxe into Left Hand (Offhand), swapping directly with Erida Sphere.
       if (!this.repairPickaxeInOffhand) {
          int pickaxe = this.findBulldozerSlot();
          if (pickaxe < 0) return;
@@ -1111,6 +1212,8 @@ public class AutoMine extends Module {
          this.repairUseStopwatch.reset();
          return;
       }
+
+      // 2. Put Experience Bottles into Main Hand (Right Hand) and throw downwards to repair.
       int bottleSlot = -1;
       for (int slot = 0; slot < 36; slot++) {
          if (mc.player.getInventory().getStack(slot).isOf(Items.EXPERIENCE_BOTTLE)) {
@@ -1120,63 +1223,455 @@ public class AutoMine extends Module {
       }
       if (bottleSlot < 0) return;
       if (bottleSlot > 8) {
-         mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, bottleSlot, mc.player.getInventory().getSelectedSlot(), SlotActionType.SWAP, mc.player);
+         int hotbarTarget = mc.player.getInventory().getSelectedSlot();
+         if (isEridaSphere(mc.player.getInventory().getStack(hotbarTarget))) {
+            for (int h = 0; h < 9; h++) {
+               if (!isEridaSphere(mc.player.getInventory().getStack(h))) {
+                  hotbarTarget = h;
+                  break;
+               }
+            }
+         }
+         mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, bottleSlot, hotbarTarget, SlotActionType.SWAP, mc.player);
+         mc.player.getInventory().setSelectedSlot(hotbarTarget);
          return;
       }
       if (mc.player.getInventory().getSelectedSlot() != bottleSlot) {
          mc.player.getInventory().setSelectedSlot(bottleSlot);
          return;
       }
-      mc.player.setPitch(90.0F);
-      if (this.repairUseStopwatch.hasElapsedAtLeast(250.0)) {
-         this.repairUseStopwatch.reset();
-         mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-         this.repairBottlesUsed++;
-      }
+      mc.player.setPitch(89.0F);
+      this.repairUseStopwatch.reset();
+      mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+      mc.player.swingHand(Hand.MAIN_HAND);
+      this.repairBottlesUsed++;
    }
 
    private void restoreOffhandSphere() {
-      for (int slot = 0; slot < 36; slot++) {
-         if (isEridaSphere(mc.player.getInventory().getStack(slot))) {
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, playerScreenSlot(slot), 40, SlotActionType.SWAP, mc.player);
-            break;
+      int syncId = mc.player.playerScreenHandler.syncId;
+      boolean swappedSphere = false;
+      if (this.repairHadSphereInOffhand || this.findEridaSphereSlot() >= 0) {
+         int sphereSlot = this.findEridaSphereSlot();
+         if (sphereSlot >= 0) {
+            mc.interactionManager.clickSlot(syncId, playerScreenSlot(sphereSlot), 40, SlotActionType.SWAP, mc.player);
+            swappedSphere = true;
          }
+      }
+      if (!swappedSphere && this.isBulldozerPickaxe(mc.player.getOffHandStack())) {
+         int hotbar = mc.player.getInventory().getSelectedSlot();
+         mc.interactionManager.clickSlot(syncId, playerScreenSlot(hotbar), 40, SlotActionType.SWAP, mc.player);
       }
       this.repairPickaxeInOffhand = false;
+      this.selectBulldozer();
    }
 
-   private void readMineLevel() {
-      if (this.currentAnarchy == null || this.currentAnarchy.isEmpty()) return;
-      Box area = new Box(MINE_MIN_X, MINE_MIN_Y, MINE_MIN_Z, MINE_MAX_X + 1, MINE_MAX_Y + 12, MINE_MAX_Z + 1).expand(48);
-      java.util.List<net.minecraft.entity.Entity> labels = new java.util.ArrayList<>();
-      for (net.minecraft.entity.Entity entity : mc.world.getOtherEntities(mc.player, area,
-            entity -> entity instanceof ArmorStandEntity && entity.hasCustomName() || entity instanceof net.minecraft.entity.decoration.DisplayEntity.TextDisplayEntity)) {
-         labels.add(entity);
+   private void finishRepairPhase() {
+      this.selectBulldozer();
+      if (this.repairTeleportedToBase && this.repairReturnAnarchy != null && !this.repairReturnAnarchy.isEmpty()
+            && !this.repairReturnAnarchy.equals(stripNonDigits(MiningServerContext.anarchy()))) {
+         this.setAllowBreakOverride(true);
+         this.repairReturning = true;
+         this.repairReturnArrived = false;
+         this.transitionOrigin = mc.player.getBlockPos();
+         this.transitionDimension = mc.world.getRegistryKey().getValue().toString();
+         this.stableArrivalPosition = null;
+         this.repairStopwatch.reset();
+         this.sendChatOrCommand("/an" + this.repairReturnAnarchy);
+         this.phase = AutoMine.State.REPAIR_RETURN;
+      } else {
+         this.setAllowBreakOverride(true);
+         this.repairTeleportedToBase = false;
+         this.phase = AutoMine.State.SELECT_MINE;
       }
-      String level = null;
-      for (net.minecraft.entity.Entity title : labels) {
-         if (!MiningServerRules.isMineTitle(labelText(title))) continue;
-         for (net.minecraft.entity.Entity label : labels) {
-            if (Math.hypot(label.getX() - title.getX(), label.getZ() - title.getZ()) > 4.0 || Math.abs(label.getY() - title.getY()) > 8.0) continue;
-            String text = labelText(label).toLowerCase(java.util.Locale.ROOT).replace('ё', 'е');
-            if (text.contains("легенд")) level = LEVEL_LEGENDARY;
-            else if (text.contains("мифич") && !LEVEL_LEGENDARY.equals(level)) level = LEVEL_MYTHIC;
-            else if (text.contains("обычн") && level == null) level = LEVEL_COMMON;
+   }
+
+   private void updateRepairReturn() {
+      BlockPos position = mc.player.getBlockPos();
+      String dimension = mc.world.getRegistryKey().getValue().toString();
+      if (!this.repairReturnArrived) {
+         boolean arrived = !dimension.equals(this.transitionDimension)
+            || this.transitionOrigin != null && Math.sqrt(this.transitionOrigin.getSquaredDistance(position)) > RETURN_ARRIVAL_DISTANCE_THRESHOLD
+            || this.repairReturnAnarchy.equals(MiningServerContext.anarchy()) && this.repairStopwatch.hasElapsedAtLeast(2500.0);
+         if (arrived) {
+            this.repairReturnArrived = true;
+            this.stableArrivalPosition = position;
+            this.repairStopwatch.reset();
+         } else if (this.repairStopwatch.hasElapsed(8000.0, true)) {
+            this.sendChatOrCommand("/an" + this.repairReturnAnarchy);
+         }
+      } else {
+         if (this.stableArrivalPosition == null || Math.sqrt(this.stableArrivalPosition.getSquaredDistance(position)) > RETURN_STABLE_DISTANCE_THRESHOLD) {
+            this.stableArrivalPosition = position;
+            this.repairStopwatch.reset();
+            return;
+         }
+         if (this.repairStopwatch.hasElapsedAtLeast(2000.0)) {
+            this.repairTeleportedToBase = false;
+            this.repairReturning = false;
+            this.scanStopwatch.reset();
+            this.phase = AutoMine.State.SCAN_ON_START;
          }
       }
-      if (level != null) {
-         this.levelByAnarchy.put(this.currentAnarchy, level);
-      } else if (this.eliteOnly.isValue() && !this.levelWarned && !labels.isEmpty()) {
-         this.levelWarned = true;
-         MiningServerContext.message("не вижу уровень шахты на голограмме — шахты без уровня не пропускаю", Formatting.YELLOW);
-      }
    }
 
-   private static String labelText(net.minecraft.entity.Entity entity) {
-      if (entity instanceof net.minecraft.entity.decoration.DisplayEntity.TextDisplayEntity display) {
-         return MiningServerRules.clean(display.getText().getString());
+   private static boolean signContainsExperience(SignBlockEntity sign) {
+      if (sign == null) return false;
+      for (Text line : sign.getFrontText().getMessages(false)) {
+         if (MiningServerRules.clean(line.getString()).toLowerCase(Locale.ROOT).contains("опыт")) return true;
       }
-      return MiningServerRules.clean(entity.getCustomName() == null ? "" : entity.getCustomName().getString());
+      for (Text line : sign.getBackText().getMessages(false)) {
+         if (MiningServerRules.clean(line.getString()).toLowerCase(Locale.ROOT).contains("опыт")) return true;
+      }
+      return false;
+   }
+
+   private boolean hasExperienceSignAttached(BlockPos singleChestPos) {
+      for (Direction dir : Direction.values()) {
+         BlockPos signPos = singleChestPos.offset(dir);
+         if (!mc.world.isChunkLoaded(signPos)) continue;
+         if (!(mc.world.getBlockEntity(signPos) instanceof SignBlockEntity sign)) continue;
+         if (!signContainsExperience(sign)) continue;
+         BlockState signState = mc.world.getBlockState(signPos);
+         if (signState.contains(WallSignBlock.FACING)) {
+            Direction attachedTo = signState.get(WallSignBlock.FACING).getOpposite();
+            if (signPos.offset(attachedTo).equals(singleChestPos)) return true;
+         } else if (dir == Direction.UP || dir.getAxis().isHorizontal()) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private boolean isExperienceChest(BlockPos chestPos) {
+      if (chestPos == null || mc.world == null || !mc.world.isChunkLoaded(chestPos)) return false;
+      if (this.hasExperienceSignAttached(chestPos)) return true;
+      BlockState state = mc.world.getBlockState(chestPos);
+      if (state.contains(ChestBlock.CHEST_TYPE) && state.get(ChestBlock.CHEST_TYPE) != ChestType.SINGLE) {
+         BlockPos otherHalf = chestPos.offset(ChestBlock.getFacing(state));
+         if (mc.world.isChunkLoaded(otherHalf) && mc.world.getBlockEntity(otherHalf) instanceof ChestBlockEntity) {
+            return this.hasExperienceSignAttached(otherHalf);
+         }
+      }
+      return false;
+   }
+
+   private BlockPos findExperienceChest(int radius) {
+      BlockPos position = mc.player.getBlockPos();
+      BlockPos nearest = null;
+      double nearestSq = Double.MAX_VALUE;
+      for (int ox = -radius; ox <= radius; ox++) {
+         for (int oy = -radius; oy <= radius; oy++) {
+            for (int oz = -radius; oz <= radius; oz++) {
+               BlockPos candidate = position.add(ox, oy, oz);
+               if (!mc.world.isChunkLoaded(candidate)) continue;
+               Block block = mc.world.getBlockState(candidate).getBlock();
+               if ((block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.BARREL)
+                     && this.isExperienceChest(candidate)) {
+                  double dSq = position.getSquaredDistance(candidate);
+                  if (dSq < nearestSq) {
+                     nearestSq = dSq;
+                     nearest = candidate;
+                  }
+               }
+            }
+         }
+      }
+      return nearest;
+   }
+
+   private boolean shouldConfigureBuyer() {
+      if (!this.autoSell.isValue() || this.buyerConfiguredForVisit) return false;
+      for (BuyerOre bo : BuyerOre.values()) {
+         if (this.sellOres.isSelected(bo.label)) return true;
+      }
+      return false;
+   }
+
+   private void startBuyerSetup() {
+      this.cancelMiningAndPathing();
+      this.buyerInSubmenu = false;
+      this.buyerTryingGems = false;
+      this.buyerOpenAttempts = 0;
+      this.buyerToggledItems.clear();
+      this.buyerClickCounts.clear();
+      this.buyerStopwatch.setElapsed(3000L);
+      this.buyerTotalStopwatch.reset();
+      this.phase = AutoMine.State.BUYER_SETUP;
+   }
+
+   private static List<String> cleanTooltipLines(ItemStack stack) {
+      if (stack == null || stack.isEmpty() || mc.player == null) return List.of();
+      List<String> clean = new ArrayList<>();
+      List<Text> raw = stack.getTooltip(Item.TooltipContext.DEFAULT, mc.player, TooltipType.BASIC);
+      for (Text line : raw) {
+         clean.add(MiningServerRules.clean(line.getString()).toLowerCase(Locale.ROOT));
+      }
+      var lore = stack.get(DataComponentTypes.LORE);
+      if (lore != null) {
+         for (Text line : lore.lines()) {
+            clean.add(MiningServerRules.clean(line.getString()).toLowerCase(Locale.ROOT));
+         }
+      }
+      return clean;
+   }
+
+   private static boolean isBuyerAutoSellEnabled(List<String> lines) {
+      for (String line : lines) {
+         if ((line.contains("авто-скупка") || line.contains("автоскупка") || line.contains("авто-продажа"))
+               && !line.contains("выключ")
+               && (line.contains("включ") || line.contains("актив") || line.contains("вкл"))) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private static boolean isBuyerSellableSlot(List<String> lines) {
+      for (String line : lines) {
+         if (line.contains("авто-скупка") || line.contains("автоскупка") || line.contains("авто-продажа")
+               || line.contains("цена за") || line.contains("продать")) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private static boolean hasAnySellableSlot(GenericContainerScreenHandler menu, int containerSlots) {
+      for (int i = 0; i < containerSlots; i++) {
+         ItemStack stack = menu.getSlot(i).getStack();
+         if (!stack.isEmpty() && isBuyerSellableSlot(cleanTooltipLines(stack))) return true;
+      }
+      return false;
+   }
+
+   private int findBuyerCategorySlot(GenericContainerScreenHandler menu, int containerSlots, boolean gemsCategory) {
+      for (int i = 0; i < containerSlots; i++) {
+         ItemStack stack = menu.getSlot(i).getStack();
+         if (stack.isEmpty()) continue;
+         String name = MiningServerRules.clean(stack.getName().getString()).toLowerCase(Locale.ROOT);
+         List<String> lines = cleanTooltipLines(stack);
+         if (!gemsCategory) {
+            if (name.contains("шахтёр") || name.contains("шахтер")) return i;
+            for (String line : lines) {
+               if (line.contains("шахтёр") || line.contains("шахтер")) return i;
+            }
+         } else {
+            if (name.contains("драгоцен") || name.contains("ювелир")) return i;
+            for (String line : lines) {
+               if (line.contains("драгоцен") || line.contains("ювелир")) return i;
+            }
+         }
+      }
+      // Fallback by slot position in 6x9 /buyer menu: РЕСУРСЫ is top-right (slot 16), ДРАГОЦЕННОСТИ is center (slot 22).
+      int fallback = gemsCategory ? 22 : 16;
+      if (fallback < containerSlots && !menu.getSlot(fallback).getStack().isEmpty()) {
+         List<String> lines = cleanTooltipLines(menu.getSlot(fallback).getStack());
+         for (String line : lines) {
+            if (line.contains("нажмите") && line.contains("перейти")) return fallback;
+         }
+      }
+      return -1;
+   }
+
+   private void finishBuyerSetup() {
+      if (mc.player.currentScreenHandler instanceof GenericContainerScreenHandler) {
+         mc.player.closeHandledScreen();
+      }
+      this.buyerConfiguredForVisit = true;
+      if (!this.skipWarp && !this.nearMine()) {
+         this.mineWarpStopwatch.reset();
+      }
+      this.phase = AutoMine.State.WARP_WAIT;
+   }
+
+   private void updateBuyerSetup() {
+      if (this.buyerTotalStopwatch.hasElapsedAtLeast(14000.0)) {
+         this.finishBuyerSetup();
+         return;
+      }
+
+      if (!(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler menu)) {
+         this.buyerInSubmenu = false;
+         if (this.buyerStopwatch.hasElapsedAtLeast(2500.0)) {
+            this.buyerStopwatch.reset();
+            if (++this.buyerOpenAttempts > 3) {
+               this.finishBuyerSetup();
+               return;
+            }
+            this.sendChatOrCommand("/buyer");
+         }
+         return;
+      }
+
+      if (!this.buyerStopwatch.hasElapsedAtLeast(450.0)) {
+         return;
+      }
+
+      int containerSlots = Math.max(0, menu.slots.size() - 36);
+      String title = screenTitle();
+      boolean submenuConfirmed = title.contains("скупщик") || title.contains("руд")
+            || title.contains("драгоцен") || hasAnySellableSlot(menu, containerSlots);
+      int categorySlot = this.findBuyerCategorySlot(menu, containerSlots, this.buyerTryingGems);
+      if (!submenuConfirmed) {
+         if (!this.buyerInSubmenu && categorySlot >= 0) {
+            mc.interactionManager.clickSlot(menu.syncId, categorySlot, 0, SlotActionType.PICKUP, mc.player);
+            this.buyerInSubmenu = true;
+            this.buyerStopwatch.reset();
+         }
+         return;
+      }
+
+      // Inside СКУПЩИК РУД (or ДРАГОЦЕННОСТИ): toggle Q ONCE only on selected ores that are NOT already enabled.
+      for (BuyerOre ore : BuyerOre.values()) {
+         if (!this.sellOres.isSelected(ore.label) || this.buyerToggledItems.contains(ore)) continue;
+         for (int i = 0; i < containerSlots; i++) {
+            ItemStack stack = menu.getSlot(i).getStack();
+            if (!stack.isOf(ore.buyerIcon)) continue;
+            List<String> lines = cleanTooltipLines(stack);
+            if (!isBuyerSellableSlot(lines)) continue;
+            if (isBuyerAutoSellEnabled(lines)) {
+               this.buyerToggledItems.add(ore);
+               break;
+            }
+            // Button 0 + SlotActionType.THROW sends a single 'Q' key press to enable auto-sell.
+            mc.interactionManager.clickSlot(menu.syncId, i, 0, SlotActionType.THROW, mc.player);
+            this.buyerToggledItems.add(ore);
+            this.buyerStopwatch.reset();
+            return;
+         }
+      }
+
+      // If Diamond was selected and wasn't present in СКУПЩИК РУД, check ДРАГОЦЕННОСТИ once.
+      if (this.sellOres.isSelected(BuyerOre.DIAMOND.label)
+            && !this.buyerToggledItems.contains(BuyerOre.DIAMOND)
+            && !this.buyerTryingGems) {
+         this.buyerTryingGems = true;
+         this.buyerInSubmenu = false;
+         mc.player.closeHandledScreen();
+         this.buyerOpenAttempts = 0;
+         this.buyerStopwatch.setElapsed(3000L);
+         return;
+      }
+
+      this.finishBuyerSetup();
+   }
+
+   private boolean hasActiveSpeed() {
+      if (mc.player == null) return false;
+      var effect = mc.player.getStatusEffect(StatusEffects.SPEED);
+      return effect != null && effect.getDuration() > 300;
+   }
+
+   private static boolean isSpeedPotionStack(ItemStack stack) {
+      if (stack == null || stack.isEmpty()) return false;
+      if (!stack.isOf(Items.POTION) && !stack.isOf(Items.SPLASH_POTION)) return false;
+      PotionContentsComponent contents = stack.get(DataComponentTypes.POTION_CONTENTS);
+      if (contents != null) {
+         for (var effect : contents.getEffects()) {
+            if (effect.getEffectType().equals(StatusEffects.SPEED)) return true;
+         }
+      }
+      String name = MiningServerRules.clean(stack.getName().getString()).toLowerCase(Locale.ROOT);
+      return name.contains("стремительност") || name.contains("скорост") || name.contains("swiftness");
+   }
+
+   private int findSpeedPotionSlot() {
+      int splashFallback = -1;
+      for (int slot = 0; slot < 36; slot++) {
+         ItemStack stack = mc.player.getInventory().getStack(slot);
+         if (!isSpeedPotionStack(stack)) continue;
+         if (stack.isOf(Items.POTION)) return slot;
+         if (splashFallback < 0) splashFallback = slot;
+      }
+      return splashFallback;
+   }
+
+   private void startSpeedPotion() {
+      if (!this.useSpeedPotion.isValue() || this.eating || this.hasActiveSpeed()) return;
+      if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) return;
+      int slot = this.findSpeedPotionSlot();
+      if (slot < 0) return;
+
+      this.speedPreviousSlot = mc.player.getInventory().getSelectedSlot();
+      this.speedSwappedFromSlot = -1;
+      int hotbarSlot = slot;
+      if (slot > 8) {
+         int bulldozer = this.findBulldozerSlot();
+         hotbarSlot = 8;
+         for (int h = 8; h >= 0; h--) {
+            if (h != bulldozer) {
+               hotbarSlot = h;
+               break;
+            }
+         }
+         mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, slot, hotbarSlot, SlotActionType.SWAP, mc.player);
+         this.speedSwappedFromSlot = slot;
+      }
+      this.speedHotbarSlot = hotbarSlot;
+      mc.player.getInventory().setSelectedSlot(hotbarSlot);
+      this.speedStartedMillis = System.currentTimeMillis();
+      this.drinkingSpeed = true;
+   }
+
+   private boolean updateSpeedPotion() {
+      if (!this.drinkingSpeed) return false;
+      if (mc.player == null || mc.interactionManager == null
+            || this.hasActiveSpeed()
+            || System.currentTimeMillis() - this.speedStartedMillis > 2800L) {
+         this.stopSpeedPotion();
+         return false;
+      }
+      if (this.speedHotbarSlot < 0 || this.speedHotbarSlot > 8) {
+         this.stopSpeedPotion();
+         return false;
+      }
+      if (mc.player.getInventory().getSelectedSlot() != this.speedHotbarSlot) {
+         mc.player.getInventory().setSelectedSlot(this.speedHotbarSlot);
+      }
+      ItemStack held = mc.player.getMainHandStack();
+      if (!isSpeedPotionStack(held)) {
+         this.stopSpeedPotion();
+         return false;
+      }
+      if (held.isOf(Items.SPLASH_POTION)) {
+         mc.player.setPitch(88.0F);
+         mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+         mc.player.swingHand(Hand.MAIN_HAND);
+         this.stopSpeedPotion();
+         return false;
+      }
+      this.setUsingMainHandItem(true);
+      return true;
+   }
+
+   private void stopSpeedPotion() {
+      if (!this.drinkingSpeed) return;
+      this.setUsingMainHandItem(false);
+      this.drinkingSpeed = false;
+      if (mc.player != null && mc.interactionManager != null
+            && mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
+         int syncId = mc.player.playerScreenHandler.syncId;
+         if (this.speedHotbarSlot >= 0 && this.speedHotbarSlot <= 8
+               && mc.player.getInventory().getStack(this.speedHotbarSlot).isOf(Items.GLASS_BOTTLE)) {
+            mc.interactionManager.clickSlot(syncId, playerScreenSlot(this.speedHotbarSlot), 1, SlotActionType.THROW, mc.player);
+         }
+         for (int slot = 0; slot < 36; slot++) {
+            if (mc.player.getInventory().getStack(slot).isOf(Items.GLASS_BOTTLE)) {
+               mc.interactionManager.clickSlot(syncId, playerScreenSlot(slot), 1, SlotActionType.THROW, mc.player);
+            }
+         }
+         if (this.speedSwappedFromSlot >= 9 && this.speedHotbarSlot >= 0 && this.speedHotbarSlot <= 8
+               && !mc.player.getInventory().getStack(this.speedHotbarSlot).isEmpty()) {
+            mc.interactionManager.clickSlot(syncId, this.speedSwappedFromSlot, this.speedHotbarSlot, SlotActionType.SWAP, mc.player);
+         } else if (this.speedPreviousSlot >= 0 && this.speedPreviousSlot <= 8) {
+            mc.player.getInventory().setSelectedSlot(this.speedPreviousSlot);
+         }
+         this.selectBulldozer();
+      }
+      this.speedHotbarSlot = -1;
+      this.speedSwappedFromSlot = -1;
+      this.speedPreviousSlot = -1;
+      this.speedStartedMillis = 0L;
    }
 
    private void updateResourceSave() {
@@ -1201,9 +1696,9 @@ public class AutoMine extends Module {
    }
 
    private boolean hasUnblacklistedOre(AutoMine.Ore ore, BlockPos.Mutable scanPosition, Set<BlockPos> blacklist) {
-      for (int y = 69; y <= 78; y++) {
-         for (int x = -68; x <= -48; x++) {
-            for (int z = 24; z <= 44; z++) {
+      for (int y = MINE_MIN_Y; y <= MINE_MAX_Y; y++) {
+         for (int x = MINE_MIN_X; x <= MINE_MAX_X; x++) {
+            for (int z = MINE_MIN_Z; z <= MINE_MAX_Z; z++) {
                scanPosition.set(x, y, z);
                if (mc.world.isChunkLoaded(scanPosition) && !blacklist.contains(scanPosition)) {
                   Block block = mc.world.getBlockState(scanPosition).getBlock();
@@ -1283,6 +1778,7 @@ public class AutoMine extends Module {
       }
       if (!this.navigator.getMineProcess().isActive() && this.ore != null) {
          this.pathGoal = null;
+         this.selectBulldozer();
          this.navigator.mine(this.ore.blocks, this.getCurrentAnarchyBlacklist());
       }
    }
@@ -1311,167 +1807,37 @@ public class AutoMine extends Module {
    public void activate() {
       super.activate();
       this.resetMining();
-      this.phase = AutoMine.State.TOUR_GO;
-      this.tourIndex = 0;
-      this.earliestResetAnarchy = null;
-      this.tourTargetAnarchy = null;
-      this.tourCooldown = false;
-      this.tourCooldownStopwatch.reset();
+      this.phase = AutoMine.State.SELECT_MINE;
 
       MiningServerContext.message(PICKAXE_RECOMMENDATION_MESSAGE, Formatting.RED);
       this.repairPickaxeInOffhand = false;
       this.repairDisabled = false;
-      this.levelWarned = false;
-      this.levelByAnarchy.clear();
+      this.buyerConfiguredForVisit = false;
+      this.stopSpeedPotion();
       if (!this.ensureRequirements()) return;
       if (!isState()) return;
-      if (this.telegramMines.isValue()) {
-         SpookyMinesFeed.Status status = SpookyMinesFeed.getInstance().status();
-         if (status == SpookyMinesFeed.Status.OFF || status == SpookyMinesFeed.Status.ERROR) {
-            this.connectTelegram();
-         }
-      }
+      this.bridge.ensureStarted();
+      if (this.bridge.firstPollComplete() && !this.bridge.getMines().fresh()) this.bridge.refreshNow(false);
       this.setAllowBreakOverride(true);
       this.getOwnerBlacklists().clear();
       this.getOwnerBlacklistResetTimes().clear();
       this.resetTimesByAnarchy.clear();
-      this.tourIndex = 0;
       this.earliestResetAnarchy = null;
-      this.tourTargetAnarchy = null;
       this.resetResourceSave();
+      this.stopSpeedPotion();
       this.stopEating();
       this.saveBaritoneSettings();
       this.configureMiningSettings();
-   }
-
-   private java.util.List<String> listedAnarchies() {
-      java.util.List<String> anarchies = new java.util.ArrayList<>();
-      String text = this.anarchyList.getText();
-      if (text != null) {
-         for (String part : text.split("[,;\\s]+")) {
-            String digits = stripNonDigits(part);
-            if (!digits.isEmpty() && !anarchies.contains(digits)) anarchies.add(digits);
-         }
-      }
-      return anarchies;
-   }
-
-   private int tourCount() {
-      java.util.List<String> listed = this.listedAnarchies();
-      return listed.isEmpty() ? 3 : listed.size();
-   }
-
-   private String getTourAnarchyDigits(int tourIndex) {
-      java.util.List<String> listed = this.listedAnarchies();
-      String anarchy;
-      if (!listed.isEmpty()) {
-         if (tourIndex < 0 || tourIndex >= listed.size()) return "";
-         anarchy = listed.get(tourIndex);
-      } else if (tourIndex >= 0 && tourIndex <= 2) {
-         anarchy = this.getConfiguredAnarchyCommand(tourIndex + 1).replaceAll(ANARCHY_STRIP_REGEX, "");
-      } else {
-         return "";
-      }
-      String saveAnarchy = stripNonDigits(this.saveAnarchy.getText());
-      return !saveAnarchy.isEmpty() && saveAnarchy.equals(anarchy) ? "" : anarchy;
-   }
-
-   private boolean levelAllowed(String anarchy) {
-      if (!this.eliteOnly.isValue()) return true;
-      String level = this.levelByAnarchy.get(anarchy);
-      return level == null || !level.equals(LEVEL_COMMON);
-   }
-
-   private String levelLabel(String anarchy) {
-      String level = this.levelByAnarchy.get(anarchy);
-      return level == null ? "уровень ?" : level;
    }
 
    public static AutoMine getInstance() {
       return instance();
    }
 
-   public void connectTelegram() {
-      SpookyMinesFeed.getInstance().connect(this.telegramApiId.getText() == null ? "" : this.telegramApiId.getText(),
-         this.telegramApiHash.getText() == null ? "" : this.telegramApiHash.getText(),
-         this.telegramPhone.getText() == null ? "" : this.telegramPhone.getText());
-   }
-
-   private boolean telegramActive() {
-      return this.telegramMines.isValue() && SpookyMinesFeed.getInstance().status() == SpookyMinesFeed.Status.READY;
-   }
-
-   private void syncTelegramMines() {
-      if (!this.telegramActive()) return;
-      SpookyMinesFeed feed = SpookyMinesFeed.getInstance();
-      feed.requestIfStale(20000L);
-      if (feed.ageMillis() > 90000L) return;
-      for (SpookyMinesFeed.Mine mine : feed.mines()) {
-         String anarchy = Integer.toString(mine.anarchy());
-         this.resetTimesByAnarchy.put(anarchy, mine.resetAt());
-         if (mine.level() != null) this.levelByAnarchy.put(anarchy, mine.level());
-      }
-   }
-
-   private boolean telegramPick() {
-      if (!this.telegramActive()) return false;
-      this.syncTelegramMines();
-      SpookyMinesFeed feed = SpookyMinesFeed.getInstance();
-      if (feed.ageMillis() > 90000L || feed.mines().isEmpty()) return false;
-      String saveAnarchy = this.getSaveAnarchyDigits();
-      long limit = (long)(this.maxCooldown.getValue() * 1000.0F);
-      SpookyMinesFeed.Mine best = null;
-      SpookyMinesFeed.Mine nearest = null;
-      for (SpookyMinesFeed.Mine mine : feed.mines()) {
-         String anarchy = Integer.toString(mine.anarchy());
-         if (anarchy.equals(saveAnarchy) || !this.levelAllowed(anarchy)) continue;
-         long left = mine.leftMillis();
-         if (left < 0L) continue;
-         if (nearest == null || left < nearest.leftMillis()) nearest = mine;
-         if (left <= limit && (best == null || left < best.leftMillis())) best = mine;
-      }
-      if (best == null) {
-         if (this.telegramNoticeStopwatch.hasElapsed(30000.0, true)) {
-            MiningServerContext.message(nearest == null
-               ? "в /mines нет подходящих шахт — жду"
-               : "жду шахту с КД до " + (int)this.maxCooldown.getValue() + "с, ближайшая: " + nearest.anarchy() + " ("
-                  + nearest.level() + ") через " + nearest.leftMillis() / 1000L + "с");
-         }
-         return true;
-      }
-      String anarchy = Integer.toString(best.anarchy());
-      this.earliestResetAnarchy = anarchy;
-      this.tourTargetAnarchy = null;
-      this.tourEmptyChecks = 0;
-      this.anarchySwitchAttempts = 0;
-      this.cancelMiningAndPathing();
-      this.sendChatOrCommand(HUB_COMMAND);
-      this.hubStopwatch.reset();
-      this.phase = AutoMine.State.GO_HUB;
-      MiningServerContext.message("из Telegram: шахта на " + anarchy + " (" + best.level() + ") откроется через " + best.leftMillis() / 1000L + "с — жду в хабе");
-      return true;
-   }
-
-   private boolean pickReadyMine() {
-      if (this.currentAnarchy == null || this.currentAnarchy.isEmpty() || !this.levelAllowed(this.currentAnarchy)) return false;
-      Long resetMillis = this.resetTimesByAnarchy.get(this.currentAnarchy);
-      if (resetMillis == null) return false;
-      long left = resetMillis - System.currentTimeMillis();
-      if (left < 0L || left > (long)(this.maxCooldown.getValue() * 1000.0F)) return false;
-      this.earliestResetAnarchy = this.currentAnarchy;
-      this.tourTargetAnarchy = null;
-      this.tourEmptyChecks = 0;
-      this.anarchySwitchAttempts = 0;
-      this.cancelMiningAndPathing();
-      this.sendChatOrCommand(HUB_COMMAND);
-      this.hubStopwatch.reset();
-      this.phase = AutoMine.State.GO_HUB;
-      MiningServerContext.message("шахта на " + this.currentAnarchy + " (" + this.levelLabel(this.currentAnarchy) + ") откроется через " + left / 1000L + "с — жду в хабе");
-      return true;
-   }
-
-   private boolean tourCanMineHere() {
-      return !this.digAll.isValue() && this.selectedOreAvailable && this.levelAllowed(this.currentAnarchy);
+   public boolean controlsBlockBreaking() {
+      return this.isState() && this.phase == State.MINING
+         && !this.eating && mc.currentScreen == null
+         && this.navigator.isActivelyDigging();
    }
 
    private void restoreBaritoneSettings() { this.navigator.restoreSettings(); }
@@ -1492,10 +1858,9 @@ public class AutoMine extends Module {
       this.getOwnerBlacklists().clear();
       this.getOwnerBlacklistResetTimes().clear();
       this.resetTimesByAnarchy.clear();
-      this.tourIndex = 0;
       this.earliestResetAnarchy = null;
-      this.tourTargetAnarchy = null;
       this.resetResourceSave();
+      this.stopSpeedPotion();
       this.stopEating();
       this.releaseInteractionKeys();
       this.setAllowBreakOverride(null);
@@ -1505,11 +1870,6 @@ public class AutoMine extends Module {
    private void startResourceSave() {
       this.cancelMiningAndPathing();
       this.returnAnarchy = this.currentAnarchy;
-      if (this.returnAnarchy == null || this.returnAnarchy.isEmpty()) {
-         this.returnAnarchy = this.getTourAnarchyDigits(0);
-      }
-
-      this.tourIndexBeforeSave = this.tourIndex;
       this.savingResources = true;
       this.saveAnarchyArrived = false;
       this.returningFromSave = false;
@@ -1537,10 +1897,12 @@ public class AutoMine extends Module {
    private void resetMining() {
       this.ore = null;
       this.selectedOreAvailable = false;
+      this.initialDiamondOres = -1;
+      this.finishingMine = false;
+      this.droppingJunkBatch = false;
+      this.skipWarp = false;
       this.pathGoal = null;
-      this.tourEmptyChecks = 0;
       this.pickupTarget = null;
-      this.tourTargetAnarchy = null;
       this.scanStopwatch.reset();
       this.lastMovementPosition = null;
       this.movementStopwatch.reset();
@@ -1609,7 +1971,8 @@ public class AutoMine extends Module {
                            position.getY() + offsetY,
                            position.getZ() + offsetZ
                         );
-                        if (!blacklist.contains(scanPosition)
+                        if (MineBounds.containsBlock(scanPosition.getX(), scanPosition.getY(), scanPosition.getZ())
+                           && !blacklist.contains(scanPosition)
                            && this.isSelectedOreBlock(mc.world.getBlockState(scanPosition).getBlock())) {
                            double distanceSquared = scanPosition.getSquaredDistance(position);
                            if (distanceSquared < nearestDistanceSquared) {
@@ -1660,8 +2023,59 @@ public class AutoMine extends Module {
 
    private void updateCurrentAnarchy() {
       String anarchy = MiningServerContext.anarchy();
-      if (!anarchy.isEmpty()) this.currentAnarchy = anarchy;
-      else if (this.isInHub()) this.currentAnarchy = "";
+      if (!anarchy.isEmpty()) {
+         if (!anarchy.equals(this.currentAnarchy)) {
+            this.buyerConfiguredForVisit = false;
+         }
+         this.currentAnarchy = anarchy;
+      } else if (this.isInHub()) {
+         this.currentAnarchy = "";
+         this.buyerConfiguredForVisit = false;
+      }
+   }
+
+   private int findChestSlotForItem(GenericContainerScreenHandler menu, ItemStack stackToPlace, int minNeededSpace) {
+      int firstEmpty = -1;
+      for (int slotIndex = 0; slotIndex < menu.slots.size(); slotIndex++) {
+         Slot slot = menu.slots.get(slotIndex);
+         if (slot.inventory != menu.getInventory()) continue;
+         ItemStack existing = slot.getStack();
+         if (existing.isEmpty()) {
+            if (firstEmpty == -1) firstEmpty = slotIndex;
+         } else if (ItemStack.areItemsAndComponentsEqual(existing, stackToPlace)
+               && existing.getMaxCount() - existing.getCount() >= minNeededSpace) {
+            return slotIndex;
+         }
+      }
+      return firstEmpty;
+   }
+
+   private boolean hasChestSpaceFor(GenericContainerScreenHandler menu, ItemStack stack) {
+      int remaining = stack.getCount();
+      for (int slotIndex = 0; slotIndex < menu.slots.size(); slotIndex++) {
+         Slot slot = menu.slots.get(slotIndex);
+         if (slot.inventory != menu.getInventory()) continue;
+         ItemStack existing = slot.getStack();
+         if (existing.isEmpty()) return true;
+         if (ItemStack.areItemsAndComponentsEqual(existing, stack)) {
+            remaining -= Math.max(0, existing.getMaxCount() - existing.getCount());
+            if (remaining <= 0) return true;
+         }
+      }
+      return false;
+   }
+
+   private Map<Item, Integer> countSingleStubSlots(GenericContainerScreenHandler menu) {
+      Map<Item, Integer> singles = new HashMap<>();
+      for (int slotIndex = 0; slotIndex < menu.slots.size(); slotIndex++) {
+         Slot slot = menu.slots.get(slotIndex);
+         if (slot.inventory != mc.player.getInventory()) continue;
+         ItemStack stack = slot.getStack();
+         if (!stack.isEmpty() && this.isSaveTargetItem(stack.getItem()) && stack.getCount() == 1) {
+            singles.merge(stack.getItem(), 1, Integer::sum);
+         }
+      }
+      return singles;
    }
 
    private void updateDeposit() {
@@ -1676,53 +2090,69 @@ public class AutoMine extends Module {
          int containerId = menu.syncId;
          ItemStack carried = menu.getCursorStack();
          if (!carried.isEmpty()) {
-            int emptySlot = this.findEmptyChestSlot(menu);
-            if (emptySlot != -1) {
-               mc.interactionManager.clickSlot(containerId, emptySlot, 0, SlotActionType.PICKUP, mc.player);
+            int targetSlot = this.findChestSlotForItem(menu, carried, carried.getCount());
+            if (targetSlot != -1) {
+               mc.interactionManager.clickSlot(containerId, targetSlot, 0, SlotActionType.PICKUP, mc.player);
             } else {
                this.returningFromSave = false;
                this.phase = AutoMine.State.SAVE_RETURN;
             }
-         } else {
-            int resourceSlot = -1;
+            return;
+         }
 
-            for (int slotIndex = 0; slotIndex < menu.slots.size(); slotIndex++) {
-               Slot slot = menu.slots.get(slotIndex);
-               if (slot.inventory == mc.player.getInventory()) {
-                  ItemStack stack = slot.getStack();
-                  if (this.isSelectedSaveItem(stack.getItem()) && stack.getCount() >= 2) {
-                     resourceSlot = slotIndex;
-                     break;
-                  }
-               }
-            }
-
-            if (resourceSlot == -1) {
-               this.returningFromSave = false;
-               this.phase = AutoMine.State.SAVE_RETURN;
-            } else {
-               int emptySlot = this.findEmptyChestSlot(menu);
-               if (emptySlot == -1) {
+         Map<Item, Integer> singleStubs = this.countSingleStubSlots(menu);
+         // 1. Any item that ALREADY has at least one 1-item stub in inventory: quick-move full extra stacks / extra 1s.
+         for (int slotIndex = 0; slotIndex < menu.slots.size(); slotIndex++) {
+            Slot slot = menu.slots.get(slotIndex);
+            if (slot.inventory != mc.player.getInventory()) continue;
+            ItemStack stack = slot.getStack();
+            if (stack.isEmpty() || !this.isSaveTargetItem(stack.getItem())) continue;
+            int singles = singleStubs.getOrDefault(stack.getItem(), 0);
+            boolean depositWholeSlot = (stack.getCount() >= 2 && singles >= 1) || (stack.getCount() == 1 && singles >= 2);
+            if (depositWholeSlot) {
+               if (!this.hasChestSpaceFor(menu, stack)) {
                   this.returningFromSave = false;
                   this.phase = AutoMine.State.SAVE_RETURN;
-               } else {
-                  mc.interactionManager.clickSlot(containerId, resourceSlot, 0, SlotActionType.PICKUP, mc.player);
-                  mc.interactionManager.clickSlot(containerId, resourceSlot, 1, SlotActionType.PICKUP, mc.player);
-                  mc.interactionManager.clickSlot(containerId, emptySlot, 0, SlotActionType.PICKUP, mc.player);
+                  return;
                }
+               mc.interactionManager.clickSlot(containerId, slotIndex, 0, SlotActionType.QUICK_MOVE, mc.player);
+               return;
             }
          }
+
+         // 2. Otherwise split a >=2 stack so exactly 1 item stays in inventory and the rest goes to the chest.
+         for (int slotIndex = 0; slotIndex < menu.slots.size(); slotIndex++) {
+            Slot slot = menu.slots.get(slotIndex);
+            if (slot.inventory != mc.player.getInventory()) continue;
+            ItemStack stack = slot.getStack();
+            if (stack.isEmpty() || !this.isSaveTargetItem(stack.getItem()) || stack.getCount() < 2) continue;
+            int targetChestSlot = this.findChestSlotForItem(menu, stack, stack.getCount() - 1);
+            if (targetChestSlot == -1) {
+               this.returningFromSave = false;
+               this.phase = AutoMine.State.SAVE_RETURN;
+               return;
+            }
+            mc.interactionManager.clickSlot(containerId, slotIndex, 0, SlotActionType.PICKUP, mc.player);
+            mc.interactionManager.clickSlot(containerId, slotIndex, 1, SlotActionType.PICKUP, mc.player);
+            mc.interactionManager.clickSlot(containerId, targetChestSlot, 0, SlotActionType.PICKUP, mc.player);
+            return;
+         }
+
+         this.returningFromSave = false;
+         this.phase = AutoMine.State.SAVE_RETURN;
       }
    }
 
    private boolean isInsideMineBounds() {
       BlockPos position = mc.player.getBlockPos();
-      return position.getX() >= -68
-         && position.getX() <= -48
-         && position.getY() >= 69
-         && position.getY() <= 78
-         && position.getZ() >= 24
-         && position.getZ() <= 44;
+      return MineBounds.containsFeet(position.getX(), position.getY(), position.getZ());
+   }
+
+   private boolean isInMineWorkArea() {
+      BlockPos pos = mc.player.getBlockPos();
+      return pos.getX() >= MINE_MIN_X - 5 && pos.getX() <= MINE_MAX_X + 5
+         && pos.getZ() >= MINE_MIN_Z - 5 && pos.getZ() <= MINE_MAX_Z + 5
+         && pos.getY() >= MINE_MIN_Y - 2 && pos.getY() <= MineBounds.SURFACE_Y + 3;
    }
 
    private void saveBaritoneSettings() { this.navigator.captureSettings(); }
@@ -1751,8 +2181,7 @@ public class AutoMine extends Module {
 
    private boolean shouldSaveResources() {
       if (!this.saveConfigured()) return false;
-      if (this.countFullResourceStacks() >= this.stacksBeforeSave.getInt()) return true;
-      return this.freeInventorySlots() <= 1 && (this.countResourceItems() > 0 || this.hasJunk());
+      return this.freeInventorySlots() <= 1 && this.hasSaveableItems();
    }
 
    private void expireBlacklistOnReset() {
@@ -1805,47 +2234,65 @@ public class AutoMine extends Module {
             mc.interactionManager.clickSlot(containerId, this.humanBehavior.saveSourceSlot, 1, SlotActionType.PICKUP, mc.player);
             this.humanBehavior.saveSplitStage = 2;
          } else if (this.humanBehavior.saveSplitStage == 2) {
-            int emptySlot = this.findEmptyChestSlot(menu);
+            ItemStack carried = menu.getCursorStack();
+            int targetSlot = carried.isEmpty() ? -1 : this.findChestSlotForItem(menu, carried, carried.getCount());
             this.humanBehavior.saveSplitStage = 0;
-            if (emptySlot == -1) {
+            if (targetSlot == -1) {
                this.returningFromSave = false;
                this.phase = AutoMine.State.SAVE_RETURN;
             } else {
-               mc.interactionManager.clickSlot(containerId, emptySlot, 0, SlotActionType.PICKUP, mc.player);
+               mc.interactionManager.clickSlot(containerId, targetSlot, 0, SlotActionType.PICKUP, mc.player);
             }
          } else {
             ItemStack carried = menu.getCursorStack();
             if (!carried.isEmpty()) {
-               int emptySlot = this.findEmptyChestSlot(menu);
-               if (emptySlot != -1) {
-                  mc.interactionManager.clickSlot(containerId, emptySlot, 0, SlotActionType.PICKUP, mc.player);
+               int targetSlot = this.findChestSlotForItem(menu, carried, carried.getCount());
+               if (targetSlot != -1) {
+                  mc.interactionManager.clickSlot(containerId, targetSlot, 0, SlotActionType.PICKUP, mc.player);
                } else {
                   this.returningFromSave = false;
                   this.phase = AutoMine.State.SAVE_RETURN;
                }
-            } else {
-               int resourceSlot = -1;
+               return;
+            }
 
-               for (int slotIndex = 0; slotIndex < menu.slots.size(); slotIndex++) {
-                  Slot slot = menu.slots.get(slotIndex);
-                  if (slot.inventory == mc.player.getInventory()) {
-                     ItemStack stack = slot.getStack();
-                     if (this.isSelectedSaveItem(stack.getItem()) && stack.getCount() >= 2) {
-                        resourceSlot = slotIndex;
-                        break;
-                     }
+            Map<Item, Integer> singleStubs = this.countSingleStubSlots(menu);
+            for (int slotIndex = 0; slotIndex < menu.slots.size(); slotIndex++) {
+               Slot slot = menu.slots.get(slotIndex);
+               if (slot.inventory != mc.player.getInventory()) continue;
+               ItemStack stack = slot.getStack();
+               if (stack.isEmpty() || !this.isSaveTargetItem(stack.getItem())) continue;
+               int singles = singleStubs.getOrDefault(stack.getItem(), 0);
+               boolean depositWholeSlot = (stack.getCount() >= 2 && singles >= 1) || (stack.getCount() == 1 && singles >= 2);
+               if (depositWholeSlot) {
+                  if (!this.hasChestSpaceFor(menu, stack)) {
+                     this.returningFromSave = false;
+                     this.phase = AutoMine.State.SAVE_RETURN;
+                     return;
                   }
-               }
-
-               if (resourceSlot != -1 && this.findEmptyChestSlot(menu) != -1) {
-                  mc.interactionManager.clickSlot(containerId, resourceSlot, 0, SlotActionType.PICKUP, mc.player);
-                  this.humanBehavior.saveSourceSlot = resourceSlot;
-                  this.humanBehavior.saveSplitStage = 1;
-               } else {
-                  this.returningFromSave = false;
-                  this.phase = AutoMine.State.SAVE_RETURN;
+                  mc.interactionManager.clickSlot(containerId, slotIndex, 0, SlotActionType.QUICK_MOVE, mc.player);
+                  return;
                }
             }
+
+            for (int slotIndex = 0; slotIndex < menu.slots.size(); slotIndex++) {
+               Slot slot = menu.slots.get(slotIndex);
+               if (slot.inventory != mc.player.getInventory()) continue;
+               ItemStack stack = slot.getStack();
+               if (stack.isEmpty() || !this.isSaveTargetItem(stack.getItem()) || stack.getCount() < 2) continue;
+               if (this.findChestSlotForItem(menu, stack, stack.getCount() - 1) == -1) {
+                  this.returningFromSave = false;
+                  this.phase = AutoMine.State.SAVE_RETURN;
+                  return;
+               }
+               mc.interactionManager.clickSlot(containerId, slotIndex, 0, SlotActionType.PICKUP, mc.player);
+               this.humanBehavior.saveSourceSlot = slotIndex;
+               this.humanBehavior.saveSplitStage = 1;
+               return;
+            }
+
+            this.returningFromSave = false;
+            this.phase = AutoMine.State.SAVE_RETURN;
          }
       }
    }
@@ -1867,44 +2314,129 @@ public class AutoMine extends Module {
       this.eating = true;
    }
 
+   private double distanceSqToMineBounds(BlockPos pos) {
+      int cx = Math.max(MINE_MIN_X, Math.min(MINE_MAX_X, pos.getX()));
+      int cy = Math.max(MINE_MIN_Y, Math.min(MINE_MAX_Y, pos.getY()));
+      int cz = Math.max(MINE_MIN_Z, Math.min(MINE_MAX_Z, pos.getZ()));
+      return pos.getSquaredDistance(cx, cy, cz);
+   }
+
+   private boolean isWithinMineRadius(double blocks) {
+      if (mc.player == null || mc.world == null || !mc.world.isChunkLoaded(MINE_CENTER)) return false;
+      return this.distanceSqToMineBounds(mc.player.getBlockPos()) <= blocks * blocks;
+   }
+
+   private void approachMine() {
+      if (this.isWithinMineRadius(15.0)) {
+         this.cancelMiningAndPathing();
+         this.skipWarp = true;
+         this.warpAttempts = 0;
+         this.entrance = null;
+         this.mineWarpStopwatch.reset();
+         this.phase = State.WARP_WAIT;
+         this.startSpeedPotion();
+      } else {
+         this.warpToMine();
+      }
+   }
+
+   private void warpToMine() {
+      this.cancelMiningAndPathing();
+      this.skipWarp = false;
+      this.sendChatOrCommand(WARP_COMMAND);
+      this.mineWarpStopwatch.reset();
+      this.warpAttempts++;
+      this.entrance = null;
+      this.phase = State.WARP_WAIT;
+      this.startSpeedPotion();
+   }
+
    private void updateMineWarp() {
-      BlockPos position = mc.player.getBlockPos();
-      boolean movedAfterWarp = this.positionBeforeMineWarp != null && Math.sqrt(this.positionBeforeMineWarp.getSquaredDistance(position)) > WARP_MOVEMENT_THRESHOLD;
-      if (movedAfterWarp) {
-         if (this.mineWarpStopwatch.hasElapsedAtLeast(WARP_MOVE_SETTLE_MILLIS)) {
-            this.positionBeforeMineWarp = null;
-            this.phase = AutoMine.State.MINING;
+      if (this.updateSpeedPotion()) return;
+      if (this.shouldConfigureBuyer()) {
+         this.startBuyerSetup();
+         return;
+      }
+      if (this.skipWarp) {
+         this.skipWarp = false;
+         if (this.selectedReset.leftMillis() > 0) this.mineHasReset();
+         if ((this.isInsideMineBounds() || this.atMineEntrance()) && this.mineHasReset()) {
+            this.resetConfirmed = true;
+            this.phase = State.MINING;
+            this.movementStopwatch.reset();
+            this.lastMovementPosition = mc.player.getBlockPos();
+            this.startSelectedOreMining();
+            return;
          }
-      } else if (MiningHumanBehavior.TIMING_SPREAD_ENABLED ? this.mineWarpStopwatch.hasElapsedRandomized(WARP_RANDOM_BASE_MILLIS, WARP_RANDOM_RANGE_MILLIS) : this.mineWarpStopwatch.hasElapsed(WARP_INTERVAL_MILLIS, true)) {
-         this.sendChatOrCommand(WARP_COMMAND);
-         this.positionBeforeMineWarp = mc.player.getBlockPos();
+         this.phase = State.DESCEND;
+         this.descentWatch.setElapsed(1000);
+         this.updateDescent();
+         return;
+      }
+      if (!this.mineWarpStopwatch.hasElapsedAtLeast(750)) return;
+      if (this.nearMine() && mc.player.squaredDistanceTo(Vec3d.ofCenter(MINE_CENTER)) < 36 * 36
+            && this.earliestResetAnarchy.equals(MiningServerContext.anarchy())) {
+         this.phase = State.DESCEND;
+         if (this.selectedReset.leftMillis() > 0) this.mineHasReset();
+         this.descentWatch.setElapsed(1000);
+         this.updateDescent();
+      } else if (this.mineWarpStopwatch.hasElapsedAtLeast(WARP_INTERVAL_MILLIS)) {
+         this.stopSpeedPotion();
+         if (this.warpAttempts < 3) this.warpToMine();
+         else this.abandonApproach("Не удалось попасть на /warp mine");
+      }
+   }
+
+   private void abandonApproach(String message) {
+      this.cancelMiningAndPathing();
+      MiningServerContext.message(message, Formatting.YELLOW);
+      this.phase = State.SELECT_MINE;
+   }
+
+   private boolean atMineEntrance() {
+      BlockPos pos = mc.player.getBlockPos();
+      return MineEntrance.atBottom(pos.getX(), pos.getY(), pos.getZ());
+   }
+
+   private void updateDescent() {
+      if (this.updateSpeedPotion()) return;
+      if (this.atMineEntrance() && mc.player.isOnGround()) {
+         this.cancelMiningAndPathing();
+         this.phase = State.WAIT_RESET;
+         this.resetScanWatch.reset();
+         this.updateWaitForReset();
+         return;
+      }
+      if (this.entrance != null) {
+         if (this.navigator.getPathingBehavior().isPathing() && !this.descentWatch.hasElapsedAtLeast(15000)) return;
+         this.cancelMiningAndPathing();
+         this.skippedEntrances |= 1 << this.entrance.ordinal();
+         this.entrance = null;
+      }
+      if (!this.descentWatch.hasElapsed(500, true)) return;
+      this.entrance = this.navigator.descend(this.skippedEntrances);
+      if (this.entrance == null && this.mineWarpStopwatch.hasElapsedAtLeast(WARP_INTERVAL_MILLIS)) {
+         if (this.warpAttempts >= 3) this.abandonApproach("Не найден проход к нижней площадке");
+         else {
+            this.skippedEntrances = 0;
+            this.warpToMine();
+         }
       }
    }
 
    public AutoMine() {
       super("AutoMine", "Auto Mine", ModuleCategory.MISC);
-      this.selectedOres = new MultiSelectSetting(ORES_LABEL, "Ресурсы для добычи").value(DEBRIS_LABEL, DIAMONDS_LABEL, GOLD_LABEL, LAPIS_LABEL, REDSTONE_LABEL, IRON_LABEL);
-      this.firstAnarchy = new TextSetting(FIRST_ANARCHY_LABEL, "Номер анархии").setText(FIRST_ANARCHY_DEFAULT);
-      this.secondAnarchy = new TextSetting(SECOND_ANARCHY_LABEL, "Номер анархии").setText(SECOND_ANARCHY_DEFAULT);
-      this.thirdAnarchy = new TextSetting(THIRD_ANARCHY_LABEL, "Номер анархии").setText(THIRD_ANARCHY_DEFAULT);
-      this.autoEat = new BooleanSetting(AUTO_EAT_LABEL, "Есть при голоде").setValue(true);
-      this.saveResources = new BooleanSetting(SAVE_RESOURCES_LABEL, SAVE_RESOURCES_DESCRIPTION).setValue(false);
-      this.stacksBeforeSave = new ValueSetting(STACKS_BEFORE_SAVE_LABEL, STACKS_BEFORE_SAVE_DESCRIPTION).setValue(DEFAULT_STACKS_BEFORE_SAVE).range(1.0F, MAX_STACKS_BEFORE_SAVE).step(1.0F);
-      this.saveAnarchy = new TextSetting(SAVE_ANARCHY_LABEL, "Номер анархии").setText(SAVE_ANARCHY_DEFAULT);
-      this.phase = AutoMine.State.TOUR_GO;
-      this.stairsWarpStopwatch = new MiningStopwatch();
+      this.selectedOres = new MultiSelectSetting(ORES_LABEL, "Ресурсы для добычи").value(DEBRIS_LABEL, DIAMONDS_LABEL, GOLD_LABEL, LAPIS_LABEL, REDSTONE_LABEL, IRON_LABEL, COAL_LABEL);
+      this.saveAnarchy = new TextSetting(SAVE_ANARCHY_LABEL, "Номер анархии базы для сейва ресурсов и починки кирки").setText(SAVE_ANARCHY_DEFAULT);
+      this.phase = AutoMine.State.SELECT_MINE;
       this.humanBehavior = new MiningHumanBehavior();
       this.scanStopwatch = new MiningStopwatch();
       this.statusLogStopwatch = new MiningStopwatch();
-      this.hubStopwatch = new MiningStopwatch();
       this.mineWarpStopwatch = new MiningStopwatch();
       this.anarchySwitchStopwatch = new MiningStopwatch();
       this.armorStandCountStopwatch = new MiningStopwatch();
-      this.positionBeforeMineWarp = null;
-      this.tourTargetAnarchy = null;
       this.currentAnarchy = "";
       this.resetTimesByAnarchy = new HashMap<>();
-      this.tourIndex = 0;
       this.earliestResetAnarchy = null;
       this.ore = null;
       this.selectedOreAvailable = false;
@@ -1923,7 +2455,6 @@ public class AutoMine extends Module {
       this.returnAnarchy = "";
       this.resourcesBeforeDeposit = 0;
       this.chestOpenAttempts = 0;
-      this.tourIndexBeforeSave = 0;
       this.saveAnarchyStopwatch = new MiningStopwatch();
       this.chestOpenStopwatch = new MiningStopwatch();
       this.depositStopwatch = new MiningStopwatch();
@@ -1943,35 +2474,18 @@ public class AutoMine extends Module {
       this.pickaxeUseStopwatch = new MiningStopwatch();
       this.pickaxeUseDelayMillis = this.randomPickaxeUseDelayMillis();
       this.unusedStopwatch = new MiningStopwatch();
-      this.tourCooldown = false;
-      this.tourCooldownStopwatch = new MiningStopwatch();
-      this.tourEmptyChecks = 0;
       this.anarchySwitchAttempts = 0;
-      this.anarchyList = new TextSetting("Анархии", "Список анарх через запятую, например 215,503,509. Пусто — Анка 1-3").setText("").setMax(256);
       this.digAll = new BooleanSetting("Копать всё", "Вскапывать всю шахту 21x21, а не только выбранные руды").setValue(true);
       this.eliteOnly = new BooleanSetting("Только миф. и лег.", "Лутать только мифические и легендарные шахты").setValue(false);
-      this.maxCooldown = new ValueSetting("КД шахты до", "Сразу идти на шахту, если до открытия меньше стольких секунд").setValue(45.0F).range(5.0F, 300.0F).step(5.0F);
-      this.dropJunk = new BooleanSetting("Выкидывать мусор", "Выкидывать камень и мусор на спавне анки сейва").setValue(true);
-      this.autoRepair = new BooleanSetting("Чинить кирку опытом", "При прочности ниже 20% купить самый дешёвый опыт на /ah и починить кирку").setValue(false);
-      this.diamondStubs = new BooleanSetting("Алмазы по 1 в хотбар", "Раскладывать по 1 алмазу в пустые слоты хотбара, чтобы добытые алмазы шли туда, даже когда инвентарь забит камнем").setValue(true);
-      this.diamondStubs.visible(() -> this.digAll.isValue());
-      this.telegramMines = new BooleanSetting("Шахты из Telegram", "Брать шахты из @spookytimebot (/mines) вместо обхода анархий").setValue(true);
-      this.telegramApiId = new TextSetting("Telegram api_id", "Число с my.telegram.org → API development tools").setText("").setMax(16);
-      this.telegramApiHash = new TextSetting("Telegram api_hash", "Строка с my.telegram.org → API development tools").setText("").setMax(64);
-      this.telegramPhone = new TextSetting("Telegram телефон", "Номер аккаунта в формате +79991234567").setText("").setMax(20);
-      this.telegramApiId.visible(() -> this.telegramMines.isValue());
-      this.telegramApiHash.visible(() -> this.telegramMines.isValue());
-      this.telegramPhone.visible(() -> this.telegramMines.isValue());
-      this.setup(this.telegramMines, this.telegramApiId, this.telegramApiHash, this.telegramPhone,
-            this.selectedOres, this.digAll, this.diamondStubs, this.eliteOnly, this.maxCooldown, this.anarchyList, this.firstAnarchy, this.secondAnarchy, this.thirdAnarchy, this.autoEat,
-            this.saveResources, this.stacksBeforeSave, this.saveAnarchy, this.dropJunk, this.autoRepair);
+      this.maxCooldown = new ValueSetting("КД шахты до", "За сколько секунд до обновления шахты начинать путь к ней").setValue(45.0F).range(5.0F, 300.0F).step(5.0F);
+      this.useSpeedPotion = new BooleanSetting("Использовать скорость", "Пить зелье скорости (стремительности) после /warp mine во время телепортации").setValue(false);
+      this.autoSell = new BooleanSetting("Продавать в /buyer", "Включать авто-скупку выбранных ресурсов через /buyer (клавиша Q)").setValue(false);
+      this.sellOres = new MultiSelectSetting("Продавать", "Какие руды продавать в /buyer и не сейвить на базу")
+            .value(BuyerOre.COAL.label, BuyerOre.LAPIS.label, BuyerOre.REDSTONE.label, BuyerOre.IRON.label, BuyerOre.GOLD.label, BuyerOre.DIAMOND.label);
+      this.sellOres.visible(() -> this.autoSell.isValue());
+      this.setup(this.selectedOres, this.digAll, this.eliteOnly, this.maxCooldown, this.useSpeedPotion,
+            this.autoSell, this.sellOres, this.saveAnarchy);
       this.selectedOres.visible(() -> !this.digAll.isValue());
-      this.firstAnarchy.visible(() -> this.anarchyList.getText() == null || this.anarchyList.getText().isBlank());
-      this.secondAnarchy.visible(() -> this.anarchyList.getText() == null || this.anarchyList.getText().isBlank());
-      this.thirdAnarchy.visible(() -> this.anarchyList.getText() == null || this.anarchyList.getText().isBlank());
-      this.saveAnarchy.visible(() -> this.saveResources.isValue());
-      this.dropJunk.visible(() -> this.saveResources.isValue());
-      this.stacksBeforeSave.visible(() -> this.saveResources.isValue());
    }
 
    private void resumeAfterResourceSave() {
@@ -1980,7 +2494,6 @@ public class AutoMine extends Module {
       this.saveAnarchyArrived = false;
       this.returnAnarchyArrived = false;
       this.saveChest = null;
-      this.tourIndex = this.tourIndexBeforeSave;
       this.scanStopwatch.reset();
       this.phase = AutoMine.State.SCAN_ON_START;
    }
@@ -2047,8 +2560,9 @@ public class AutoMine extends Module {
                BlockPos candidate = position.add(
                   offsetX, offsetY, offsetZ
                );
+               if (!mc.world.isChunkLoaded(candidate)) continue;
                Block block = mc.world.getBlockState(candidate).getBlock();
-               if (block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST) {
+               if ((block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST) && !this.isExperienceChest(candidate)) {
                   double distanceSquared = position.getSquaredDistance(candidate);
                   if (distanceSquared < nearestDistanceSquared) {
                      nearestDistanceSquared = distanceSquared;
@@ -2064,7 +2578,7 @@ public class AutoMine extends Module {
 
    private void updateFindSaveChest() {
       if (this.saveChest == null) {
-         this.saveChest = this.findNearbyChest(3);
+         this.saveChest = this.findNearbyChest(5);
          if (this.saveChest != null) {
             this.chestOpenStopwatch.setElapsed(INITIAL_CHEST_OPEN_ELAPSED_MILLIS);
          }
@@ -2076,9 +2590,12 @@ public class AutoMine extends Module {
             this.phase = AutoMine.State.SAVE_RETURN;
          }
       } else if (mc.player.currentScreenHandler instanceof GenericContainerScreenHandler) {
+         this.cancelMiningAndPathing();
          this.resourcesBeforeDeposit = this.countResourceItems();
          this.depositStopwatch.reset();
          this.phase = AutoMine.State.SAVE_DEPOSIT;
+      } else if (mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(this.saveChest)) > mc.player.getBlockInteractionRange() * mc.player.getBlockInteractionRange()) {
+         this.pathToBlock(this.saveChest);
       } else if (!MiningHumanBehavior.HUMAN_AIM_ENABLED) {
          if (this.chestOpenStopwatch.hasElapsed(CHEST_OPEN_INTERVAL_MILLIS, true)) {
             if (++this.chestOpenAttempts > 3) {
@@ -2121,13 +2638,7 @@ public class AutoMine extends Module {
    public static boolean isOutsideRestrictedMineBounds(int x, int y, int z) {
       AutoMine module = instance();
       return module != null && module.isState() && !ownersRestrictingMineBounds.isEmpty()
-         ? x < -68
-            || x > -48
-            || y < 69
-            || y > 78
-            || z < 24
-            || z > 44
-         : false;
+         && !MineBounds.containsBlock(x, y, z);
    }
 
    private int countResourceItems() {
@@ -2135,7 +2646,7 @@ public class AutoMine extends Module {
 
       for (int slot = 0; slot < 36; slot++) {
          ItemStack stack = mc.player.getInventory().getStack(slot);
-         if (this.isSelectedSaveItem(stack.getItem())) {
+         if (this.isSaveTargetItem(stack.getItem())) {
             count += stack.getCount();
          }
       }
@@ -2143,44 +2654,84 @@ public class AutoMine extends Module {
       return count;
    }
 
-   private int countFullResourceStacks() {
-      int fullStacks = 0;
-
-      for (int slot = 0; slot < 36; slot++) {
-         ItemStack stack = mc.player.getInventory().getStack(slot);
-         if (this.isSelectedSaveItem(stack.getItem()) && stack.getCount() >= stack.getMaxCount()) {
-            fullStacks++;
+   private boolean mineHasReset() {
+      if (this.resetConfirmed) return true;
+      long remaining = this.selectedReset.leftMillis();
+      if (remaining > 0) {
+         if (this.beforeReset.isEmpty()) {
+            // Sample both bottom layers across the mine. Removing ore alone isn't a refill.
+            for (int x = MINE_MIN_X; x <= MINE_MAX_X; x += 4) {
+               for (int z = MINE_MIN_Z; z <= MINE_MAX_Z; z += 4) {
+                  for (int y = MINE_MIN_Y; y <= MINE_MIN_Y + 1; y++) {
+                     BlockPos pos = new BlockPos(x, y, z);
+                     if (mc.world.isChunkLoaded(pos)) this.beforeReset.put(pos, mc.world.getBlockState(pos).getBlock());
+                  }
+               }
+            }
+         }
+         return false;
+      }
+      int replaced = 0;
+      for (var entry : this.beforeReset.entrySet()) {
+         if (!mc.world.isChunkLoaded(entry.getKey())) continue;
+         BlockState state = mc.world.getBlockState(entry.getKey());
+         if (isMinableState(state) && state.getBlock() != entry.getValue() && ++replaced >= 3) return true;
+      }
+      // A late arrival may have missed the block changes. Verify the next timer for this anarchy.
+      var feed = this.bridge.getMines();
+      if (feed.fresh() && feed.updatedAtMs() >= this.selectedReset.resetAt()) {
+         for (Mine mine : feed.mines()) {
+            if (mine.anarchy() == this.selectedReset.anarchy() && mine.resetAt() > this.selectedReset.resetAt() + 5000) return true;
          }
       }
-
-      return fullStacks;
+      Long timer = this.resetTimesByAnarchy.get(this.earliestResetAnarchy);
+      if (timer != null && timer > this.selectedReset.resetAt() + 5000) return true;
+      if (this.beforeReset.isEmpty() && remaining <= -1500) {
+         this.scanSelectedOres();
+         return this.selectedOreAvailable;
+      }
+      if (!this.beforeReset.isEmpty() && remaining <= -6000) {
+         int filled = 0;
+         for (BlockPos pos : this.beforeReset.keySet()) {
+            if (mc.world.isChunkLoaded(pos) && isMinableState(mc.world.getBlockState(pos))) filled++;
+         }
+         if (filled >= Math.max(3, this.beforeReset.size() / 2)) return true;
+      }
+      return false;
    }
 
    private void updateWaitForReset() {
-      this.syncTelegramMines();
-      if (this.earliestResetAnarchy == null) {
-         this.tourIndex = 0;
-         this.phase = AutoMine.State.TOUR_GO;
-      } else {
-         Long resetMillis = this.resetTimesByAnarchy.get(this.earliestResetAnarchy);
-         if (resetMillis == null) {
-            this.tourIndex = 0;
-            this.phase = AutoMine.State.TOUR_GO;
-         } else {
-            long timeUntilResetMillis = resetMillis - System.currentTimeMillis();
-            long entryLeadMillis = MiningHumanBehavior.HUB_LEAD_ENABLED ? this.humanBehavior.getHubLeadDelay(this.earliestResetAnarchy, HUMAN_RESET_ENTRY_LEAD_MILLIS) : RESET_ENTRY_LEAD_MILLIS;
-            if (timeUntilResetMillis <= entryLeadMillis) {
-               this.sendChatOrCommand("/an" + this.earliestResetAnarchy);
-               if (MiningHumanBehavior.HUB_LEAD_ENABLED) {
-                  this.humanBehavior.clearHubTarget();
-                  this.humanBehavior.scheduledOpeningAt = resetMillis;
-               }
-
-               this.anarchySwitchStopwatch.reset();
-               this.phase = AutoMine.State.ENTER_ANARCHY;
-            }
-         }
+      if (!this.atMineEntrance() || !mc.player.isOnGround()) {
+         this.entrance = null;
+         this.phase = State.DESCEND;
+         return;
       }
+      if (!this.earliestResetAnarchy.equals(MiningServerContext.anarchy())) return;
+      if (!this.mineHasReset()) {
+         if (this.selectedReset.leftMillis() < -45000) this.abandonApproach("Не удалось подтвердить обновление шахты");
+         return;
+      }
+      if (!this.resetConfirmed) {
+         this.resetConfirmed = true;
+         this.initialDiamondOres = -1;
+         this.finishingMine = false;
+         this.resetScanWatch.reset();
+         this.beforeReset.clear();
+      }
+      this.getOwnerBlacklists().remove(this.earliestResetAnarchy);
+      this.blockedOreTarget = null;
+      this.scanSelectedOres();
+      if (!this.selectedOreAvailable) {
+         if (this.resetScanWatch.hasElapsedAtLeast(3000)) {
+            this.phase = State.SELECT_MINE;
+         }
+         return;
+      }
+      this.phase = State.MINING;
+      this.setAllowBreakOverride(true);
+      this.movementStopwatch.reset();
+      this.lastMovementPosition = mc.player.getBlockPos();
+      this.startSelectedOreMining();
    }
 
    public static boolean isConfiguredOreItem(Item item) {
@@ -2280,13 +2831,11 @@ public class AutoMine extends Module {
    }
 
    private boolean nearMine() {
-      BlockPos minePosition = new BlockPos(-58, 73, 34);
-      return mc.world.isChunkLoaded(minePosition) && mc.player.squaredDistanceTo(Vec3d.ofCenter(minePosition)) <= 4096;
+      return mc.world.isChunkLoaded(MINE_CENTER) && mc.player.squaredDistanceTo(Vec3d.ofCenter(MINE_CENTER)) <= 4096;
    }
 
    private boolean prepareMineScan() {
-      BlockPos minePosition = new BlockPos(-58, 73, 34);
-      if (mc.world.isChunkLoaded(minePosition) && mc.player.squaredDistanceTo(Vec3d.ofCenter(minePosition)) <= 4096) return true;
+      if (this.nearMine()) return true;
       if (this.mineWarpStopwatch.hasElapsed(WARP_INTERVAL_MILLIS, true)) {
          this.cancelMiningAndPathing();
          this.sendChatOrCommand(WARP_COMMAND);
@@ -2313,24 +2862,18 @@ public class AutoMine extends Module {
 
    private void updateEnterAnarchy() {
       if (this.earliestResetAnarchy == null) {
-         this.tourIndex = 0;
-         this.phase = AutoMine.State.TOUR_GO;
+         this.phase = AutoMine.State.SELECT_MINE;
       } else {
          this.updateCurrentAnarchy();
-         if (this.currentAnarchy.equals(this.earliestResetAnarchy)) {
-            if (this.prepareMineScan()) {
-               this.scanStopwatch.reset();
-               this.hubStopwatch.reset();
-               this.phase = AutoMine.State.SCAN_AFTER_ENTER;
-            }
+         if (this.earliestResetAnarchy.equals(MiningServerContext.anarchy())) {
+            this.approachMine();
          } else {
             if (MiningHumanBehavior.TIMING_SPREAD_ENABLED ? this.anarchySwitchStopwatch.hasElapsedRandomized(ENTRY_SWITCH_RANDOM_BASE_MILLIS, ENTRY_SWITCH_RANDOM_RANGE_MILLIS) : this.anarchySwitchStopwatch.hasElapsed(ENTRY_SWITCH_INTERVAL_MILLIS, true)) {
                if (++this.anarchySwitchAttempts >= 15) {
                   this.anarchySwitchAttempts = 0;
-                  MiningServerContext.trace(ENTRY_TRACE_CHANNEL, "на " + this.earliestResetAnarchy + " не попасть за 15 попыток — возвращаюсь к обходу");
+                  MiningServerContext.trace(ENTRY_TRACE_CHANNEL, "на " + this.earliestResetAnarchy + " не попасть за 15 попыток — выбираю следующую шахту");
                   this.earliestResetAnarchy = null;
-                  this.tourIndex = 0;
-                  this.phase = AutoMine.State.TOUR_GO;
+                  this.phase = AutoMine.State.SELECT_MINE;
                   return;
                }
 
@@ -2363,7 +2906,7 @@ public class AutoMine extends Module {
    }
 
    private void updateSaveReturn() {
-      if (!this.returningFromSave && this.dropJunk.isValue() && this.dropJunkTick()) {
+      if (!this.returningFromSave && this.dropJunkTick()) {
          return;
       }
       if (!this.returningFromSave) {
@@ -2376,13 +2919,15 @@ public class AutoMine extends Module {
          }
 
          int depositedItems = Math.max(0, this.resourcesBeforeDeposit - this.countResourceItems());
-         String returnAnarchy = this.returnAnarchy;
-         if (returnAnarchy == null || returnAnarchy.isEmpty()) {
-            returnAnarchy = this.getTourAnarchyDigits(0);
+         if (this.returnAnarchy == null || this.returnAnarchy.isEmpty()) {
+            this.setAllowBreakOverride(true);
+            this.resetResourceSave();
+            this.phase = AutoMine.State.SELECT_MINE;
+            return;
          }
 
          this.setAllowBreakOverride(true);
-         this.sendChatOrCommand("/an" + returnAnarchy);
+         this.sendChatOrCommand("/an" + this.returnAnarchy);
          this.returningFromSave = true;
          this.returnAnarchyArrived = false;
          this.transitionOrigin = mc.player.getBlockPos();
@@ -2400,8 +2945,7 @@ public class AutoMine extends Module {
                this.stableArrivalPosition = position;
                this.saveReturnStopwatch.reset();
             } else if (MiningHumanBehavior.TIMING_SPREAD_ENABLED ? this.saveReturnStopwatch.hasElapsedRandomized(RETURN_SWITCH_RANDOM_BASE_MILLIS, RETURN_SWITCH_RANDOM_RANGE_MILLIS) : this.saveReturnStopwatch.hasElapsed(RETURN_SWITCH_INTERVAL_MILLIS, true)) {
-               String anarchy = this.returnAnarchy.isEmpty() ? this.getTourAnarchyDigits(0) : this.returnAnarchy;
-               this.sendChatOrCommand("/an" + anarchy);
+               this.sendChatOrCommand("/an" + this.returnAnarchy);
             }
          } else {
             if (this.stableArrivalPosition == null || Math.sqrt(this.stableArrivalPosition.getSquaredDistance(position)) > RETURN_STABLE_DISTANCE_THRESHOLD) {
@@ -2431,7 +2975,6 @@ public class AutoMine extends Module {
          Long countdownMillis = this.readResetCountdownMillis();
          if (countdownMillis != null) {
             this.resetTimesByAnarchy.put(this.currentAnarchy, System.currentTimeMillis() + countdownMillis);
-            this.readMineLevel();
          }
 
          if (this.armorStandCountStopwatch.hasElapsed(ARMOR_STAND_COUNT_INTERVAL_MILLIS, true) && !this.isInHub()) {
@@ -2491,15 +3034,15 @@ public class AutoMine extends Module {
             return;
          }
 
+         this.resetConfirmed = true;
          this.phase = AutoMine.State.MINING;
       } else {
-         this.tourIndex = 0;
-         this.phase = AutoMine.State.TOUR_GO;
+         this.phase = AutoMine.State.SELECT_MINE;
       }
    }
 
    private static Vec3d getArrivalLookPosition() {
-      return new Vec3d(ARRIVAL_LOOK_X, ARRIVAL_LOOK_Y, ARRIVAL_LOOK_Z);
+      return Vec3d.ofCenter(MINE_CENTER);
    }
 
    private void cancelMiningAndPathing() {
@@ -2534,24 +3077,6 @@ public class AutoMine extends Module {
 
 
 
-   private String formatResetSummary() {
-      StringBuilder summary = new StringBuilder();
-      long nowMillis = System.currentTimeMillis();
-
-      for (int tourIndex = 0; tourIndex < this.tourCount(); tourIndex++) {
-         String anarchy = this.getTourAnarchyDigits(tourIndex);
-         if (anarchy != null && !anarchy.isEmpty()) {
-            Long resetMillis = this.resetTimesByAnarchy.get(anarchy);
-            summary.append(anarchy)
-               .append(RESET_SUMMARY_EQUALS)
-               .append(resetMillis == null ? RESET_SUMMARY_UNKNOWN : (resetMillis - nowMillis) / RESET_SUMMARY_SECONDS_DIVISOR + "с")
-               .append(RESET_SUMMARY_SEPARATOR);
-         }
-      }
-
-      return summary.toString();
-   }
-
    private boolean startSaveIfNeeded() {
       if (this.shouldSaveResources()) {
          this.startResourceSave();
@@ -2560,15 +3085,6 @@ public class AutoMine extends Module {
          return false;
       }
    }
-
-   private String getConfiguredAnarchyCommand(int anarchyIndex) {
-      return switch (anarchyIndex) {
-         case 1 -> this.firstAnarchy.getText();
-         case 2 -> this.secondAnarchy.getText();
-         default -> this.thirdAnarchy.getText();
-      };
-   }
-
 
    private boolean hasFoodComponent(Item item) {
       return new ItemStack(item).contains(DataComponentTypes.FOOD);
@@ -2592,23 +3108,21 @@ public class AutoMine extends Module {
                }
             }
 
-            if (mc.world.getBlockState(mc.player.getBlockPos().down()).getBlock() == Blocks.SPRUCE_STAIRS) {
-               if (MiningHumanBehavior.TIMING_SPREAD_ENABLED ? this.stairsWarpStopwatch.hasElapsedRandomized(STAIRS_WARP_RANDOM_BASE_MILLIS, STAIRS_WARP_RANDOM_RANGE_MILLIS) : this.stairsWarpStopwatch.hasElapsed(STAIRS_WARP_INTERVAL_MILLIS, true)) {
-                  this.sendChatOrCommand(STAIRS_WARP_COMMAND);
-               }
-            } else {
-               this.stairsWarpStopwatch.reset();
+            if ((this.phase == State.DESCEND || this.phase == State.BUYER_SETUP || this.phase == State.WAIT_RESET)
+                  && !this.earliestResetAnarchy.equals(MiningServerContext.anarchy())) {
+               this.cancelMiningAndPathing();
+               this.phase = State.ENTER_ANARCHY;
+               this.anarchySwitchStopwatch.reset();
+               return;
             }
-
             if (!this.updateStuckRecovery()) {
-               if (!this.eating) {
+               if (!this.eating && this.phase == State.MINING && !this.shouldPreventBreaking()) {
                   this.breakHeadObstruction();
                }
 
                this.updateCurrentAnarchy();
                this.updateBlockedOreBlacklist();
                this.updateResetTimes();
-               boolean scanElapsed = this.scanStopwatch.hasElapsed(SCAN_INTERVAL_MILLIS, true);
                if (this.savingResources) {
                   this.updateResourceSave();
                } else if (!this.isInHub() && this.isSaveAnarchy() && this.isAnarchyMiningState()) {
@@ -2619,22 +3133,20 @@ public class AutoMine extends Module {
                   }
 
                   this.pathGoal = null;
-                  this.phase = AutoMine.State.GO_HUB;
+                  this.phase = State.SELECT_MINE;
                } else {
-                  if (this.autoEat.isValue()) {
-                     this.updateAutoEat();
-                     if (this.eating || this.humanBehavior.hasPerformedClick()) {
-                        return;
-                     }
+                  this.updateAutoEat();
+                  if (this.eating || this.humanBehavior.hasPerformedClick()) {
+                     return;
                   }
 
                   this.updatePickaxeUse();
-                  if (this.isBoundedMiningState() && !this.isInsideMineBounds() && !this.nearMine()) {
+                  if (this.isBoundedMiningState() && !this.isInMineWorkArea() && !this.nearMine()) {
                      this.cancelMiningAndPathing();
                      this.pathGoal = null;
                      this.phase = AutoMine.State.SCAN_ON_START;
                      this.updateInitialScan();
-                  } else if (this.isBoundedMiningState() && !this.isInsideMineBounds()) {
+                  } else if (this.isBoundedMiningState() && !this.isInMineWorkArea()) {
                      if (this.getPlayerBaritone().getMineProcess().isActive()) {
                         this.getPlayerBaritone().getMineProcess().cancel();
                         this.pathGoal = null;
@@ -2654,11 +3166,8 @@ public class AutoMine extends Module {
                      }
 
                      switch (this.phase) {
-                        case TOUR_GO:
-                           this.updateAnarchyTour();
-                           break;
-                        case TOUR_CHECK:
-                           this.updateTourCheck();
+                        case SELECT_MINE:
+                           this.selectMine();
                            break;
                         case MINING:
                            this.updateMining();
@@ -2666,17 +3175,17 @@ public class AutoMine extends Module {
                         case PICKUP:
                            this.updatePickup();
                            break;
-                        case GO_HUB:
-                           this.updateGoHub();
-                           break;
-                        case HUB_WAIT:
-                           this.updateWaitForReset();
-                           break;
                         case ENTER_ANARCHY:
                            this.updateEnterAnarchy();
                            break;
-                        case SCAN_AFTER_ENTER:
-                           this.updatePostEntryScan();
+                        case DESCEND:
+                           this.updateDescent();
+                           break;
+                        case BUYER_SETUP:
+                           this.updateBuyerSetup();
+                           break;
+                        case WAIT_RESET:
+                           this.updateWaitForReset();
                            break;
                         case WARP_WAIT:
                            this.updateMineWarp();
@@ -2690,15 +3199,21 @@ public class AutoMine extends Module {
                         case SAVE_RETURN:
                            this.updateResourceSave();
                            break;
-                        case REPAIR_BUY:
-                           this.updateRepairBuy();
+                        case REPAIR_GO_BASE:
+                           this.updateRepairGoBase();
+                           break;
+                        case REPAIR_TAKE_XP:
+                           this.updateRepairTakeXp();
                            break;
                         case REPAIR_USE:
                            this.updateRepairUse();
+                           break;
+                        case REPAIR_RETURN:
+                           this.updateRepairReturn();
                      }
 
                      if (this.statusLogStopwatch.hasElapsed(STATUS_TRACE_INTERVAL_MILLIS, true)) {
-                        Long targetResetMillis = this.earliestResetAnarchy == null ? null : this.resetTimesByAnarchy.get(this.earliestResetAnarchy);
+                        Long targetResetMillis = this.selectedReset == null ? null : this.selectedReset.resetAt();
                         MiningServerContext.trace(
                            STATUS_TRACE_CHANNEL,
                            this.phase
@@ -2712,8 +3227,6 @@ public class AutoMine extends Module {
                               + (this.currentAnarchy.isEmpty() ? UNKNOWN_ANARCHY_LABEL : this.currentAnarchy)
                               + ", в кубе "
                               + this.isInsideMineBounds()
-                              + ", обход "
-                              + this.tourIndex
                               + ", цель "
                               + (this.earliestResetAnarchy == null ? NO_TARGET_ANARCHY_LABEL : this.earliestResetAnarchy)
                               + (targetResetMillis == null ? "" : " (через " + (targetResetMillis - System.currentTimeMillis()) / STATUS_SECONDS_DIVISOR + "с)")
@@ -2751,26 +3264,23 @@ public class AutoMine extends Module {
 
    private boolean isAnarchyMiningState() {
       return this.phase == AutoMine.State.SCAN_ON_START
-         || this.phase == AutoMine.State.TOUR_GO
-         || this.phase == AutoMine.State.TOUR_CHECK
          || this.phase == AutoMine.State.MINING
-         || this.phase == AutoMine.State.PICKUP
-         || this.phase == AutoMine.State.SCAN_AFTER_ENTER;
+         || this.phase == AutoMine.State.PICKUP;
    }
 
    private boolean shouldPreventBreaking() {
       return switch (this.phase) {
-         case SAVE_WAIT_ANARCHY, SAVE_FIND_CHEST, SAVE_DEPOSIT -> true;
-         case SAVE_RETURN -> false;
+         case SELECT_MINE, ENTER_ANARCHY, WARP_WAIT, DESCEND, BUYER_SETUP, WAIT_RESET,
+              SAVE_WAIT_ANARCHY, SAVE_FIND_CHEST, SAVE_DEPOSIT,
+              REPAIR_GO_BASE, REPAIR_TAKE_XP, REPAIR_USE -> true;
+         case SAVE_RETURN, REPAIR_RETURN -> false;
          default -> this.isSaveAnarchy();
       };
    }
 
    private void updateIdleLooking() {
-      boolean transitionState = this.phase == AutoMine.State.TOUR_CHECK
-         || this.phase == AutoMine.State.SCAN_AFTER_ENTER
-         || this.phase == AutoMine.State.HUB_WAIT
-         || this.phase == AutoMine.State.GO_HUB
+      boolean transitionState = this.phase == AutoMine.State.SELECT_MINE
+         || this.phase == State.WAIT_RESET
          || this.phase == AutoMine.State.ENTER_ANARCHY
          || this.phase == AutoMine.State.WARP_WAIT;
       if (transitionState && this.canPerformIdleBehavior()) {
@@ -2806,7 +3316,8 @@ public class AutoMine extends Module {
          new Block[]{Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE},
          new Item[]{Items.REDSTONE, Items.REDSTONE_ORE, Items.DEEPSLATE_REDSTONE_ORE}
       ),
-      IRON("Железо", new Block[]{Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE}, new Item[]{Items.RAW_IRON, Items.IRON_ORE, Items.DEEPSLATE_IRON_ORE});
+      IRON("Железо", new Block[]{Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE}, new Item[]{Items.RAW_IRON, Items.IRON_ORE, Items.DEEPSLATE_IRON_ORE}),
+      COAL("Уголь", new Block[]{Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE}, new Item[]{Items.COAL, Items.COAL_ORE, Items.DEEPSLATE_COAL_ORE});
 
       final String settingLabel;
       final Block[] blocks;
@@ -2819,22 +3330,49 @@ public class AutoMine extends Module {
       }
    }
 
+   enum BuyerOre {
+      COAL("Уголь", Items.COAL, Items.COAL, Items.COAL_ORE, Items.DEEPSLATE_COAL_ORE),
+      LAPIS("Лазурит", Items.LAPIS_LAZULI, Items.LAPIS_LAZULI, Items.LAPIS_ORE, Items.DEEPSLATE_LAPIS_ORE),
+      REDSTONE("Редстоуновая пыль", Items.REDSTONE, Items.REDSTONE, Items.REDSTONE_ORE, Items.DEEPSLATE_REDSTONE_ORE),
+      IRON("Железный слиток", Items.IRON_INGOT, Items.IRON_INGOT, Items.RAW_IRON, Items.IRON_ORE, Items.DEEPSLATE_IRON_ORE),
+      GOLD("Золотой слиток", Items.GOLD_INGOT, Items.GOLD_INGOT, Items.RAW_GOLD, Items.GOLD_NUGGET, Items.GOLD_ORE, Items.DEEPSLATE_GOLD_ORE, Items.NETHER_GOLD_ORE),
+      DIAMOND("Алмаз", Items.DIAMOND, Items.DIAMOND, Items.DIAMOND_ORE, Items.DEEPSLATE_DIAMOND_ORE);
+
+      final String label;
+      final Item buyerIcon;
+      final Item[] items;
+
+      BuyerOre(String label, Item buyerIcon, Item... items) {
+         this.label = label;
+         this.buyerIcon = buyerIcon;
+         this.items = items;
+      }
+
+      boolean matches(Item item) {
+         for (Item candidate : this.items) {
+            if (candidate == item) return true;
+         }
+         return false;
+      }
+   }
+
    enum State {
-      TOUR_GO,
-      TOUR_CHECK,
+      SELECT_MINE,
       MINING,
       PICKUP,
-      GO_HUB,
-      HUB_WAIT,
       ENTER_ANARCHY,
-      SCAN_AFTER_ENTER,
+      DESCEND,
+      BUYER_SETUP,
+      WAIT_RESET,
       WARP_WAIT,
       SCAN_ON_START,
       SAVE_WAIT_ANARCHY,
       SAVE_FIND_CHEST,
       SAVE_DEPOSIT,
       SAVE_RETURN,
-      REPAIR_BUY,
-      REPAIR_USE;
+      REPAIR_GO_BASE,
+      REPAIR_TAKE_XP,
+      REPAIR_USE,
+      REPAIR_RETURN;
    }
 }

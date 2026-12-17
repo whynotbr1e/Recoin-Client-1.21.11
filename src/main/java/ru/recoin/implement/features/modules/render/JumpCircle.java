@@ -223,6 +223,8 @@ public class JumpCircle extends Module {
             float vanish = 1.0F - 0.5F * MathHelper.clamp((progress - 0.65F) / 0.35F, 0.0F, 1.0F);
             float tubeWidth = scale * (0.05F + 0.11F * appear) * (1.0F - 0.45F * eased) * vanish;
             float tubeHeight = tubeWidth * MathHelper.lerp(eased, 0.9F, 0.5F);
+            if (!ru.recoin.common.util.render.Render3DUtil.visibleEffect(
+                    circle.pos.x, circle.pos.y, circle.pos.z, radius + tubeWidth + MAX_DROP + 1.0)) continue;
             sampleGround(circle, radius);
             rings.add(new JumpGlassPipeline.Ring(
                     (float) (circle.pos.x - cameraPos.x),

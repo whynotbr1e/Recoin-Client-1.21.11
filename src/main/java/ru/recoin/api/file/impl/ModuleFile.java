@@ -14,6 +14,7 @@ import ru.recoin.api.file.ClientFile;
 import ru.recoin.api.file.exception.FileLoadException;
 import ru.recoin.api.file.exception.FileSaveException;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.frame.SpookyTestSmoothMode;
+import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.HoweMineSmoothMode;
 import ru.recoin.implement.features.modules.render.Hud;
 
 import java.io.File;
@@ -442,7 +443,10 @@ public class ModuleFile extends ClientFile {
                 selected = "Normal";
             } else if ("Rotation Type".equals(setting.getName())) {
                 selected = switch (selected) {
-                    case "neuro" -> "Shard";
+                    case "Shard 1" -> "HolyFake";
+                    case "Shard 2" -> "Shard";
+                    case "AI", "FunTime (AI)" -> "Neuro";
+                    case "ShardSecret" -> HoweMineSmoothMode.MODE;
                     case "test", "Test", "Shard Test", "Mimical", "Human" -> selectSetting.getList().getFirst();
                     case "Spooky Test", "HolyTime/BigCraft", "spookytime all" -> SpookyTestSmoothMode.NAME;
                     default -> selected;

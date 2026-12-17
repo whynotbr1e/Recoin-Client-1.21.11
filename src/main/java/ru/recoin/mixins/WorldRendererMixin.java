@@ -42,6 +42,7 @@ import ru.recoin.common.util.render.pipeline.ShaderEspGlowPipeline;
 import ru.recoin.common.util.render.pipeline.ShaderEspOutlinePipeline;
 import ru.recoin.implement.features.modules.render.PlayerGlass;
 import ru.recoin.implement.features.modules.render.EntityESP;
+import ru.recoin.implement.features.modules.render.OutlineTarget;
 import ru.recoin.implement.features.modules.render.BlockOverlay;
 import ru.recoin.implement.features.modules.render.ShaderESP;
 import ru.recoin.implement.features.modules.render.ScanWorld;
@@ -71,7 +72,8 @@ public abstract class WorldRendererMixin {
     }
 
     @Inject(method = "fillEntityRenderStates", at = @At("HEAD"))
-    private void recoin$beginServerTags(CallbackInfo ci) {
+    private void recoin$beginEntityPass(CallbackInfo ci) {
+        OutlineTarget.beginPass();
         EntityESP esp = EntityESP.getInstance();
         if (esp != null) esp.beginServerTagPass();
     }
@@ -81,19 +83,27 @@ public abstract class WorldRendererMixin {
                                                 WorldRenderState renderState, CallbackInfo ci) {
         EntityESP esp = EntityESP.getInstance();
         if (esp != null) esp.endServerTagPass();
+        OutlineTarget.endPass();
         if (!ru.recoin.common.util.bot.BotViewRenderer.isRendering()) Render3DUtil.setWorldFrustum(frustum);
-        PlayerGlass glass = PlayerGlass.getInstance();
-        ShaderESP glow = ShaderESP.getInstance();
-        boolean glassEnabled = glass != null && glass.isState();
-        boolean glowEnabled = glow != null && glow.isState();
-        if (!glassEnabled && !glowEnabled) return;
-        for (var entity : renderState.entityRenderStates) {
-            int outline = entity.outlineColor;
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "fillEntityRenderStates",
+            at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"), index = 0)
+    private Object recoin$noteVisibleOutline(Object value) {
+        if (value instanceof net.minecraft.client.render.entity.state.EntityRenderState state) {
+            int outline = state.outlineColor;
             if (outline == PlayerGlassPipeline.MARKER_COLOR) recoin$hasGlassModels = true;
-            if (outline == ShaderEspOutlinePipeline.TEXTURE_MARKER || outline == ShaderEspOutlinePipeline.FRIEND_MARKER) {
+            if (outline == ShaderEspOutlinePipeline.TEXTURE_MARKER || outline == ShaderEspOutlinePipeline.FRIEND_MARKER)
                 recoin$hasGlowModels = true;
-            }
-            if ((!glassEnabled || recoin$hasGlassModels) && (!glowEnabled || recoin$hasGlowModels)) break;
+        }
+        return value;
+    }
+
+    @Inject(method = {"reload()V", "setWorld"}, at = @At("HEAD"))
+    private void recoin$syncTerrainFilters(CallbackInfo ci) {
+        NoRender module = NoRender.getInstance();
+        if (module != null && (Object) this == net.minecraft.client.MinecraftClient.getInstance().worldRenderer) {
+            module.onTerrainReset();
         }
     }
 
@@ -142,16 +152,20 @@ public abstract class WorldRendererMixin {
     private void recoin$drawPlayerGlass(CallbackInfo ci) {
         PlayerGlass glass = PlayerGlass.getInstance();
         if (entityOutlineFramebuffer == null) return;
+        com.mojang.blaze3d.textures.GpuTextureView sharedMask = null;
         if (recoin$hasGlassModels && glass != null && glass.isState()) {
             Framebuffer target = MinecraftClient.getInstance().getFramebuffer();
             Framebuffer outline = entityOutlineFramebuffer;
             Main main = Main.getInstance();
+            PlayerGlassPipeline pipeline = PlayerGlassPipeline.getInstance();
+            long previousMask = pipeline.maskVersion();
             if (main == null) glass.draw(target, outline);
             else main.renderWorldOverlay(() -> glass.draw(target, outline));
+            sharedMask = pipeline.maskSince(previousMask);
         }
         ShaderESP shader = ShaderESP.getInstance();
         if (recoin$hasGlowModels && shader != null && shader.isState()) {
-            recoin$shaderEspGlow.captureModels(entityOutlineFramebuffer, shader.isCustomColor(), shader.getGlowColor(), shader.getGlowDivisor());
+            recoin$shaderEspGlow.captureModels(entityOutlineFramebuffer, sharedMask, shader.isCustomColor(), shader.getGlowColor(), shader.getGlowDivisor());
         }
     }
 

@@ -10,39 +10,21 @@ public final class ModuleSettingLocalizer {
 
     static {
         // FunPay
-        LABELS.addEnOnly("Адрес SpookyTime", "SpookyTime server address");
-        LABELS.addRuOnly("Адрес SpookyTime", "Адрес сервера SpookyTime");
-        LABELS.addEnOnly("Ник продавца", "Seller’s Minecraft username");
-        LABELS.addRuOnly("Ник продавца", "Ник продавца в Minecraft");
         LABELS.addEnOnly("Анархия выдачи", "Anarchy number");
         LABELS.addRuOnly("Анархия выдачи", "Номер анархии");
-        LABELS.addEnOnly("Название лота", "Lot description filter");
-        LABELS.addRuOnly("Название лота", "Фрагмент описания лота");
-        LABELS.addEnOnly("Монет за единицу", "Coins per unit");
+        LABELS.addEnOnly("Триггер цены (₽)", "Price trigger (₽)");
+        LABELS.addEnOnly("Минимум штук", "Minimum units");
         LABELS.addEnOnly("Способ выдачи", "Delivery method");
-        LABELS.addEnOnly("ID заказа", "FunPay order ID");
-        LABELS.addRuOnly("ID заказа", "ID заказа FunPay");
-        LABELS.addEnOnly("Отметить выданным", "Mark as delivered");
-        LABELS.addRuOnly("Отметить выданным", "Подтвердить выдачу");
-        LABELS.addEnOnly("Прекратить выдачу", "Stop delivery");
-        LABELS.addRuOnly("Прекратить выдачу", "Остановить выдачу");
-        OPTIONS.addEnOnly("Выдано", "Delivered");
-        OPTIONS.addEnOnly("Остановить", "Stop");
         OPTIONS.addEnOnly("Ключ сохранён", "Key saved");
         OPTIONS.addEnOnly("Вставьте ключ (Ctrl+V)", "Paste key (Ctrl+V)");
         OPTIONS.addEnOnly("Неверный формат. Ключ не изменён", "Invalid format. Key unchanged");
         OPTIONS.addEnOnly("Не удалось сохранить ключ", "Could not save key");
         OPTIONS.addEnOnly("Не удалось удалить ключ", "Could not delete key");
-        DESCRIPTIONS.addEnOnly("Скопируйте адрес из списка серверов вместе с портом, если он указан.", "Copy the server address from your server list, including the port if shown.");
-        DESCRIPTIONS.addEnOnly("Укажите ник персонажа, который выдаёт монеты.", "Enter the Minecraft username of the account sending the coins.");
         DESCRIPTIONS.addEnOnly("Введите только номер анархии, на которой выдаёте монеты.", "Enter the number of the Anarchy server where you deliver coins.");
-        DESCRIPTIONS.addEnOnly("Скопируйте уникальную часть описания заказа с FunPay. Регистр важен.", "Copy a unique part of the FunPay order description. Matching is case-sensitive.");
-        DESCRIPTIONS.addEnOnly("Укажите, сколько монет получает покупатель за одну единицу лота.", "Enter how many coins the buyer receives per unit purchased.");
+        DESCRIPTIONS.addEnOnly("Цена за 1 шт. вашего лота на FunPay в рублях (например: 5 или 4.5). Бот реагирует только на заказы с этой ценой.", "Price per 1 unit of your FunPay lot in RUB (e.g. 5 or 4.5). Only orders matching this price are processed.");
+        DESCRIPTIONS.addEnOnly("Минимальное количество единиц (шт.) в заказе. Если купят меньше — деньги вернутся на FunPay, а товар не выдаётся.", "Minimum order quantity in units. Orders below this amount are refunded on FunPay without delivery.");
         DESCRIPTIONS.addEnOnly("/pay — перевод монет, /ah — покупка лотов покупателя на аукционе.", "Use /pay to transfer coins or /ah to buy the buyer’s auction listings.");
-        DESCRIPTIONS.addEnOnly("Для ручной обработки введите ID заказа без знака #.", "To handle an order manually, enter its ID without the # sign.");
         DESCRIPTIONS.addEnOnly("Проверьте подключение к FunPay и готовность к выдаче.", "Check the FunPay connection and delivery status.");
-        DESCRIPTIONS.addEnOnly("Подтвердите, что покупатель уже получил все монеты по этому заказу.", "Confirm that the buyer has received all the coins for this order.");
-        DESCRIPTIONS.addEnOnly("Остановите дальнейшие выплаты по этому заказу. Деньги на FunPay не возвращаются автоматически.", "Stop further payouts for this order. This does not issue a refund on FunPay.");
         DESCRIPTIONS.addEnOnly("Ctrl+V — вставить ключ, Delete — удалить. Для применения перезапустите модуль.", "Press Ctrl+V to paste the key or Delete to remove it. Restart the module to apply changes.");
 
         LABELS.addRuOnly("Режим BackTrack", "Режим работы");
@@ -1017,15 +999,29 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Mace Enchants", "Чары булавы");
         LABELS.add("Attack Rate", "Частота ударов");
         LABELS.add("Watches", "Часы");
+        LABELS.add("Ores to Mine", "Что копать");
+        LABELS.add("Save Anarchy", "Анка сейва");
         LABELS.add("Mend Pickaxe with XP", "Чинить кирку опытом");
-        LABELS.add("Telegram Mines", "Шахты из Telegram");
+        LABELS.add("Sell in /buyer", "Продавать в /buyer");
+        LABELS.add("Sell Resources", "Продавать");
+        LABELS.add("Use Speed Potion", "Использовать скорость");
+        OPTIONS.addEnOnly("Обломки", "Ancient Debris");
+        OPTIONS.addEnOnly("Алмазы", "Diamonds");
+        OPTIONS.addEnOnly("Золото", "Gold");
+        OPTIONS.addEnOnly("Редстоун", "Redstone");
+        OPTIONS.addEnOnly("Железо", "Iron");
+        OPTIONS.addEnOnly("Уголь", "Coal");
+        OPTIONS.addEnOnly("Лазурит", "Lapis Lazuli");
+        OPTIONS.addEnOnly("Редстоуновая пыль", "Redstone Dust");
+        OPTIONS.addEnOnly("Железный слиток", "Iron Ingot");
+        OPTIONS.addEnOnly("Золотой слиток", "Gold Ingot");
+        OPTIONS.addEnOnly("Алмаз", "Diamond");
         LABELS.add("Wide Bridge", "Широкий мост");
         LABELS.add("Elytra Overtake", "Элитра перегон");
         LABELS.add("Glow Brightness", "Яркость свечения");
         LABELS.add("Aurora Brightness", "Яркость сияния");
         LABELS.add("SpookyTime: Min Ceiling", "SpookyTime: мин. потолок");
         LABELS.add("SpookyTime: Check Ceiling", "SpookyTime: учитывать потолок");
-        LABELS.add("Telegram Phone", "Telegram телефон");
         LABELS.add("AutoLeave Players", "AutoLeave от игроков");
 
         // Bidirectional option values
@@ -1102,8 +1098,6 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Pet", "Питомец");
         LABELS.add("Show Pet to Other Clients", "Показывать питомца другим клиентам");
         LABELS.add("Robot Type", "Тип робота");
-        LABELS.add("Telegram api_id", "Telegram api_id");
-        LABELS.add("Telegram api_hash", "Telegram api_hash");
         LABELS.add("0-5 X", "0-5 По X");
         LABELS.add("0-5 Y", "0-5 По Y");
         LABELS.add("5-10 X", "5-10 По X");

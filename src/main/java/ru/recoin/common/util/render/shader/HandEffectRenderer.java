@@ -34,8 +34,6 @@ public class HandEffectRenderer {
     private GpuTextureView depthBeforeTextureView;
     private GpuTexture maskTexture;
     private GpuTextureView maskTextureView;
-    private GpuTexture glowSourceTexture;
-    private GpuTextureView glowSourceTextureView;
 
     private int lastWidth;
     private int lastHeight;
@@ -111,7 +109,7 @@ public class HandEffectRenderer {
         if (maskSmoothing != null) maskSmoothing.close();
 
         maskDiff = new MaskDiffPipeline();
-        auraBlur = new KawaseBlurPipeline();
+        auraBlur = new KawaseBlurPipeline(true);
         handEffect = new HandEffectPipeline();
         maskSmoothing = new HandMaskSmoothingPipeline();
         lastWidth = 0;
@@ -130,13 +128,6 @@ public class HandEffectRenderer {
                 TextureFormat.RGBA8, width, height, 1, 1
         );
         sceneBeforeTextureView = RenderSystem.getDevice().createTextureView(sceneBeforeTexture);
-
-        sceneAfterTexture = RenderSystem.getDevice().createTexture(
-                () -> "recoin:hand_effect_scene_after",
-                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT,
-                TextureFormat.RGBA8, width, height, 1, 1
-        );
-        sceneAfterTextureView = RenderSystem.getDevice().createTextureView(sceneAfterTexture);
 
         depthBeforeTexture = RenderSystem.getDevice().createTexture(
                 () -> "recoin:hand_effect_depth_before",
@@ -170,9 +161,7 @@ public class HandEffectRenderer {
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(fb.getColorAttachment(), sceneBeforeTexture, 0, 0, 0, 0, 0, width, height);
-        if (fb.getDepthAttachment() != null) {
-            encoder.copyTextureToTexture(fb.getDepthAttachment(), depthBeforeTexture, 0, 0, 0, 0, 0, width, height);
-        }
+        encoder.copyTextureToTexture(fb.getDepthAttachment(), depthBeforeTexture, 0, 0, 0, 0, 0, width, height);
         capturing = true;
     }
 
@@ -186,21 +175,21 @@ public class HandEffectRenderer {
             return;
         }
 
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(fb.getColorAttachment(), sceneAfterTexture, 0, 0, 0, 0, 0, lastWidth, lastHeight);
-        maskDiff.createMask(maskTextureView, sceneBeforeTextureView, sceneAfterTextureView,
-                depthBeforeTextureView, fb.getDepthAttachmentView(), lastWidth, lastHeight);
-        if (mode == 26) {
-            if (glowSourceTexture == null) {
-                glowSourceTexture = RenderSystem.getDevice().createTexture(
-                        () -> "recoin:hand_effect_glow_source",
-                        GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT,
+        // Fire composites from the mask alone, so it can sample the live scene while building it.
+        GpuTextureView after = fb.getColorAttachmentView();
+        if (mode != FIRE_MODE) {
+            if (sceneAfterTexture == null) {
+                sceneAfterTexture = RenderSystem.getDevice().createTexture(
+                        () -> "recoin:hand_effect_scene_after", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
                         TextureFormat.RGBA8, lastWidth, lastHeight, 1, 1);
-                glowSourceTextureView = RenderSystem.getDevice().createTextureView(glowSourceTexture);
+                sceneAfterTextureView = RenderSystem.getDevice().createTextureView(sceneAfterTexture);
             }
-            maskDiff.createMask(glowSourceTextureView, sceneBeforeTextureView, sceneAfterTextureView,
-                    depthBeforeTextureView, fb.getDepthAttachmentView(), lastWidth, lastHeight, true);
+            RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+                    fb.getColorAttachment(), sceneAfterTexture, 0, 0, 0, 0, 0, lastWidth, lastHeight);
+            after = sceneAfterTextureView;
         }
+        maskDiff.createMask(maskTextureView, sceneBeforeTextureView, after,
+                depthBeforeTextureView, fb.getDepthAttachmentView(), mode == 26);
     }
 
     public void renderEffect() {
@@ -233,9 +222,11 @@ public class HandEffectRenderer {
         int blurIterations = Math.max(2, Math.min(4, Math.round(glowDispersion * 0.45F)));
         float blurOffset = Math.max(1.0F, glowRadius * 90.0F);
         boolean itemGlowMode = mode == 26;
-        GpuTextureView glowView = auraBlur.blur(itemGlowMode ? glowSourceTexture : maskTexture,
-                itemGlowMode ? glowSourceTextureView : maskTextureView,
-                lastWidth, lastHeight, blurIterations, blurOffset);
+        // Only aura and item glow sample GlowSampler here. Fill shaders use the sharp mask.
+        GpuTextureView glowView = itemGlowMode
+                ? auraBlur.blurItemGlow(maskTexture, maskTextureView, lastWidth, lastHeight, blurIterations, blurOffset)
+                : mode == 16 ? auraBlur.blur(maskTexture, maskTextureView, lastWidth, lastHeight, blurIterations, blurOffset)
+                : maskTextureView;
         if (glowView == null) {
             capturing = false;
             return;
@@ -309,14 +300,6 @@ public class HandEffectRenderer {
     }
 
     private void cleanupTextures() {
-        if (glowSourceTextureView != null) {
-            glowSourceTextureView.close();
-            glowSourceTextureView = null;
-        }
-        if (glowSourceTexture != null) {
-            glowSourceTexture.close();
-            glowSourceTexture = null;
-        }
         if (sceneBeforeTextureView != null) {
             sceneBeforeTextureView.close();
             sceneBeforeTextureView = null;

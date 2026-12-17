@@ -21,7 +21,7 @@ import ru.recoin.common.QuickImports;
 import ru.recoin.implement.events.player.BoundingBoxControlEvent;
 import ru.recoin.implement.events.player.PlayerVelocityStrafeEvent;
 import ru.recoin.implement.features.modules.render.NoRender;
-import ru.recoin.implement.features.modules.render.ShaderESP;
+import ru.recoin.implement.features.modules.render.OutlineTarget;
 import ru.recoin.implement.features.modules.render.Trails;
 import ru.recoin.implement.features.modules.movement.NoWeb;
 import net.minecraft.block.Blocks;
@@ -97,13 +97,7 @@ public abstract class EntityMixin implements QuickImports, IEntityTrails {
 
     @ModifyReturnValue(method = "isGlowing", at = @At("RETURN"))
     private boolean recoin$disablePlayerGlow(boolean original) {
-        ShaderESP shaderESP = ShaderESP.getInstance();
-        ru.recoin.implement.features.modules.render.PlayerGlass playerGlass =
-                ru.recoin.implement.features.modules.render.PlayerGlass.getInstance();
-        if (shaderESP != null && shaderESP.shouldHighlight((Entity) (Object) this)
-                || playerGlass != null && playerGlass.shouldGlass((Entity) (Object) this)) {
-            return true;
-        }
+        if (OutlineTarget.of((Entity) (Object) this) != OutlineTarget.NONE) return true;
         NoRender noRender = NoRender.getInstance();
 
         if (noRender.isState()

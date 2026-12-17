@@ -40,6 +40,7 @@ public final class FogBlurPipeline implements AutoCloseable {
     private GpuTextureView copyView;
     private int width, height;
     private boolean invalidPipelineLogged;
+    private float lastStrength = Float.NaN;
 
     private static RenderPipeline pipeline(String name, String uniform, String... samplers) {
         var builder = RenderPipeline.builder().withLocation(Identifier.of("recoin", "pipeline/" + name))
@@ -87,12 +88,15 @@ public final class FogBlurPipeline implements AutoCloseable {
         }
         int bw = blurTextures[0].getWidth(0), bh = blurTextures[0].getHeight(0);
         for (int axis = 0; axis < 2; axis++) {
-            float sigma = Math.max(0.5F, strength * (axis == 0 ? bw / (float) w : bh / (float) h));
-            data.clear().putFloat(axis == 0 ? 1.0F / bw : 0.0F).putFloat(axis == 1 ? 1.0F / bh : 0.0F)
-                    .putFloat(sigma).putFloat(Math.min(18, (float) Math.ceil(sigma * 3.0F))).flip();
-            encoder.writeToBuffer(blurUniforms[axis].slice(), data);
+            if (lastStrength != strength) {
+                float sigma = Math.max(0.5F, strength * (axis == 0 ? bw / (float) w : bh / (float) h));
+                data.clear().putFloat(axis == 0 ? 1.0F / bw : 0.0F).putFloat(axis == 1 ? 1.0F / bh : 0.0F)
+                        .putFloat(sigma).putFloat(Math.min(18, (float) Math.ceil(sigma * 3.0F))).flip();
+                encoder.writeToBuffer(blurUniforms[axis].slice(), data);
+            }
             gaussianPass(encoder, axis);
         }
+        lastStrength = strength;
         try (var pass = encoder.createRenderPass(() -> "recoin:fog_composite",
                 framebuffer.getColorAttachmentView(), OptionalInt.empty())) {
             pass.setPipeline(COMPOSITE);
@@ -159,6 +163,7 @@ public final class FogBlurPipeline implements AutoCloseable {
     }
 
     private void closeTextures() {
+        lastStrength = Float.NaN;
         for (int index = 0; index < blurTextures.length; index++) {
             if (blurViews[index] != null) blurViews[index].close();
             if (blurTextures[index] != null) blurTextures[index].close();

@@ -119,7 +119,9 @@ public class TVScreens extends Module {
         Vec3d eye = mc.player.getEyePos();
         double load = loadDistance.getValue();
         for (TVScreen screen : TVRepository.current()) {
-            if (screen.center().distanceTo(eye) > load) continue;
+            Vec3d center = screen.center();
+            if (center.distanceTo(eye) > load || !ru.recoin.common.util.render.Render3DUtil.visibleEffect(
+                    center.x, center.y, center.z, 1.5 + 0.5 * (screen.getWidth() + screen.getHeight()))) continue;
             TVRenderer.render(e.getStack(), screen, glass, distortion.getValue(), frameWidth.getValue(), ColorUtil.getClientColor());
         }
     }

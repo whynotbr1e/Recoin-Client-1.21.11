@@ -20,7 +20,7 @@ final class DeliveryQueue {
     private final JsonObject journal;
     private final JsonObject orders;
     private final JsonArray outbox;
-    private final DeliverySettings settings;
+    private DeliverySettings settings;
     private final Transport client;
 
     DeliveryQueue(Path file, DeliverySettings settings, Transport client, long seller) throws IOException {
@@ -41,6 +41,11 @@ final class DeliveryQueue {
     }
 
     DeliveryRequest poll(Path payments, boolean gameReady) throws IOException, InterruptedException {
+        return poll(payments, gameReady, settings);
+    }
+
+    DeliveryRequest poll(Path payments, boolean gameReady, DeliverySettings currentSettings) throws IOException, InterruptedException {
+        if (currentSettings != null) settings = currentSettings;
         long now = System.currentTimeMillis();
         List<FunPayClient.Sale> paid = client.paidSales();
         if (!journal.get("initialized").getAsBoolean()) {
@@ -58,7 +63,7 @@ final class DeliveryQueue {
         for (var sale : sales.values()) {
             if (orders.has(sale.id())) {
                 updateSale(orders.getAsJsonObject(sale.id()), sale);
-            } else if (sale.paid() && sale.description().contains(settings.lotName())) {
+            } else if (sale.paid() && matchesPriceTrigger(sale)) {
                 register(sale, now);
             }
         }
@@ -72,8 +77,7 @@ final class DeliveryQueue {
 
         JsonObject active = orders().stream()
                 .filter(o -> Set.of("NICK", "CONFIRM", "READY", "SUBMITTED").contains(state(o))).findFirst().orElse(null);
-        boolean reviewPending = orders().stream().anyMatch(o -> "REVIEW".equals(state(o)));
-        if (active == null && !reviewPending && gameReady) {
+        if (active == null && gameReady) {
             active = orders().stream().filter(o -> "QUEUED".equals(state(o)))
                     .min(Comparator.comparingLong(o -> number(o, "queuedAt"))).orElse(null);
             if (active != null) askNickname(active, now);
@@ -83,39 +87,49 @@ final class DeliveryQueue {
         save();
         sendOutbox();
 
-        if (active == null || reviewPending || !gameReady
-                || !Set.of("READY", "SUBMITTED").contains(state(active))) return null;
-        if (!settings.method().name().equals(text(active, "method"))
-                || !settings.host().equalsIgnoreCase(text(active, "host"))
-                || !settings.account().equalsIgnoreCase(text(active, "account"))
-                || settings.anarchy() != number(active, "anarchy")) {
-            review(active);
-            save();
-            return null;
-        }
+        if (active == null || !gameReady || !Set.of("READY", "SUBMITTED").contains(state(active))) return null;
+        active.addProperty("method", settings.method().name());
+        active.addProperty("account", settings.account());
+        active.addProperty("anarchy", settings.anarchy());
         active.addProperty("state", "SUBMITTED");
         save();
         return new DeliveryRequest(text(active, "id"), text(active, "nickname"), number(active, "amount"),
                 settings, System.currentTimeMillis() + 15_000L);
     }
 
-    private void register(FunPayClient.Sale sale, long now) {
+    private boolean matchesPriceTrigger(FunPayClient.Sale sale) {
+        if (!Set.of("₽", "руб.", "RUB").contains(sale.currency()) || sale.units() <= 0) return false;
+        try {
+            long expectedTotal = Math.multiplyExact(settings.priceTriggerMinor(), sale.units());
+            return sale.priceMinor() == expectedTotal;
+        } catch (ArithmeticException overflow) {
+            return false;
+        }
+    }
+
+    private void register(FunPayClient.Sale sale, long now) throws IOException, InterruptedException {
         long amount;
         try {
             amount = Math.multiplyExact(sale.units(), settings.unitAmount());
         } catch (ArithmeticException overflow) {
             amount = 0;
         }
-        boolean eligible = amount >= settings.minimum() && Set.of("₽", "руб.", "RUB").contains(sale.currency());
-        String next = eligible ? "QUEUED" : amount > 0 && amount < settings.minimum() ? "CANCELLED" : "REVIEW";
+        if (sale.units() < settings.minimumUnits()) {
+            client.refund(sale.id());
+            JsonObject order = newOrder(sale, "CANCELLED", amount, now);
+            order.addProperty("refunded", true);
+            orders.add(sale.id(), order);
+            save();
+            message(order, "Минимальный заказ — " + settings.minimumUnits()
+                    + " шт. Оплата по заказу #" + sale.id() + " возвращена на FunPay, товар не выдан.");
+            return;
+        }
+        boolean eligible = amount > 0 && Set.of("₽", "руб.", "RUB").contains(sale.currency());
+        String next = eligible ? "QUEUED" : "CANCELLED";
         JsonObject order = newOrder(sale, next, amount, now);
         orders.add(sale.id(), order);
         if (eligible) {
             message(order, "Спасибо за покупку! ✨\n\n✅ Заказ принят: " + coins(amount) + " монет.");
-        } else if ("CANCELLED".equals(next)) {
-            message(order, "Заказ меньше минимальной суммы. Его обработает продавец.");
-        } else {
-            message(order, "Заказ ожидает проверки продавцом.");
         }
     }
 
@@ -135,16 +149,13 @@ final class DeliveryQueue {
         String phase = state(order);
         if (Set.of("IGNORED", "CANCELLED", "DONE", "REVIEW").contains(phase)) return;
         if (number(order, "buyer") != sale.buyer() || number(order, "units") != sale.units()
-                || number(order, "price") != sale.priceMinor() || !sale.description().contains(settings.lotName())) {
-            review(order);
-        } else if (!sale.paid()) {
-            if ("SUBMITTED".equals(phase)) review(order);
-            else order.addProperty("state", "CANCELLED");
+                || number(order, "price") != sale.priceMinor() || !matchesPriceTrigger(sale) || !sale.paid()) {
+            order.addProperty("state", "CANCELLED");
         }
     }
 
     private void reconcile(JsonObject order, JsonObject payment) {
-        if (!Set.of("SUBMITTED", "REVIEW").contains(state(order))) return;
+        if (!"SUBMITTED".equals(state(order))) return;
         switch (state(payment)) {
             case "DONE" -> {
                 order.addProperty("state", "DONE");
@@ -154,7 +165,6 @@ final class DeliveryQueue {
                 message(order, "Готово! ✨\n\n✅ " + notice + "\n\nПроверьте получение и подтвердите заказ на FunPay.");
             }
             case "CANCELLED" -> order.addProperty("state", "CANCELLED");
-            case "REVIEW" -> review(order);
             default -> { }
         }
     }
@@ -190,7 +200,6 @@ final class DeliveryQueue {
             if ("да".equalsIgnoreCase(reply) || "da".equalsIgnoreCase(reply) || "+".equals(reply)) {
                 order.addProperty("state", "READY");
                 order.addProperty("method", settings.method().name());
-                order.addProperty("host", settings.host());
                 order.addProperty("account", settings.account());
                 order.addProperty("anarchy", settings.anarchy());
                 message(order, settings.method() == DeliverySettings.Method.AUCTION
@@ -217,13 +226,6 @@ final class DeliveryQueue {
 
     private List<JsonObject> orders() {
         return orders.entrySet().stream().map(entry -> entry.getValue().getAsJsonObject()).toList();
-    }
-
-    private void review(JsonObject order) {
-        if (!"REVIEW".equals(state(order))) {
-            order.addProperty("state", "REVIEW");
-            message(order, "Заказ ожидает проверки продавцом. Повторной автоматической выплаты не будет.");
-        }
     }
 
     private void message(JsonObject order, String body) {
@@ -260,5 +262,6 @@ final class DeliveryQueue {
         FunPayClient.Sale trackedSale(String id) throws IOException, InterruptedException;
         List<FunPayClient.Message> history(long buyer) throws IOException, InterruptedException;
         void send(long buyer, String message) throws IOException, InterruptedException;
+        void refund(String id) throws IOException, InterruptedException;
     }
 }

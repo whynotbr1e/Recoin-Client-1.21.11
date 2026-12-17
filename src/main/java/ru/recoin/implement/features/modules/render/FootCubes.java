@@ -42,6 +42,7 @@ public final class FootCubes extends Module {
     private final ColorSetting color = new ColorSetting("Цвет", "Основной цвет кубиков").value(0xFFF5F0D8);
     private final ColorSetting secondColor = new ColorSetting("Второй цвет", "Второй цвет кубиков").value(0xFFB9CFFF);
 
+    private final ArrayList<Cube> visibleCubes = new ArrayList<>();
     private final ArrayList<Cube> cubes = new ArrayList<>();
     private final BlockPos.Mutable block = new BlockPos.Mutable();
     private final Quaternionf orientation = new Quaternionf();
@@ -108,12 +109,17 @@ public final class FootCubes extends Module {
             if (!mc.player.isSpectator()) spawn(mc.player.getEntityPos(), delta);
             update(delta);
         }
-        if (cubes.isEmpty()) return;
+        visibleCubes.clear();
+        for (Cube cube : cubes) {
+            if (ru.recoin.common.util.render.Render3DUtil.visibleEffect(
+                    cube.x, cube.y, cube.z, cube.halfSize() * 7.0 + 0.1)) visibleCubes.add(cube);
+        }
+        if (visibleCubes.isEmpty()) return;
         int primary = color.getColor();
         int secondary = secondColor.getColor();
         if (glow.isValue() && Fx3D.begin(event.getStack(), HALO, true, true)) {
             try {
-                for (Cube cube : cubes) {
+                for (Cube cube : visibleCubes) {
                     float half = cube.halfSize();
                     float alpha = cube.opacity();
                     int tint = Fx3D.mix(primary, secondary, cube.tint);
@@ -130,13 +136,13 @@ public final class FootCubes extends Module {
         }
         if (!Fx3D.begin(event.getStack(), GEM, false, true)) return;
         try {
-            for (Cube cube : cubes) drawCube(cube, primary, secondary, false);
+            for (Cube cube : visibleCubes) drawCube(cube, primary, secondary, false);
         } finally {
             Fx3D.end();
         }
         if (!Fx3D.begin(event.getStack(), RIM, false, true)) return;
         try {
-            for (Cube cube : cubes) drawCube(cube, primary, secondary, true);
+            for (Cube cube : visibleCubes) drawCube(cube, primary, secondary, true);
         } finally {
             Fx3D.end();
         }

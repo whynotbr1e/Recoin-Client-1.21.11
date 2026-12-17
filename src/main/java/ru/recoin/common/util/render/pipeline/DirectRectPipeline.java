@@ -38,8 +38,8 @@ public class DirectRectPipeline {
     private static final Vector3f MODEL_OFFSET = new Vector3f();
     private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
 
-    private static final RenderPipeline PIPELINE = pipeline(false);
-    private static final RenderPipeline BATCH_PIPELINE = pipeline(true);
+    static final RenderPipeline PIPELINE = pipeline(false);
+    static final RenderPipeline BATCH_PIPELINE = pipeline(true);
 
     private static RenderPipeline pipeline(boolean batched) {
         var builder = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
@@ -63,6 +63,7 @@ public class DirectRectPipeline {
     private boolean scissorActive;
     private boolean batching;
     private int batchCount;
+    private final StableUniformCache singleRects = new StableUniformCache(48, BATCH_SIZE * RECT_BYTES);
     private ByteBuffer batchData;
     private DynamicUniformStorage<BatchUpload> batchUniforms;
     private final boolean[] batchScissorActive = new boolean[BATCH_SIZE];
@@ -80,6 +81,7 @@ public class DirectRectPipeline {
     }
 
     public void beginFrame() {
+        singleRects.beginFrame();
         RectBatchGate.clear();
         batching = false;
         batchCount = 0;
@@ -87,6 +89,7 @@ public class DirectRectPipeline {
     }
 
     public void close() {
+        singleRects.close();
         RectBatchGate.clear();
         batching = false;
         batchCount = 0;
@@ -185,7 +188,9 @@ public class DirectRectPipeline {
         if (batchUniforms == null) {
             batchUniforms = new DynamicUniformStorage<>("recoin:direct_rect_batch", BATCH_SIZE * RECT_BYTES, 4);
         }
-        GpuBufferSlice rectData = batchUniforms.write(new BatchUpload(batchData.slice(0, count * RECT_BYTES)));
+        ByteBuffer bytes = batchData.slice(0, count * RECT_BYTES);
+        GpuBufferSlice rectData = count == 1 ? singleRects.lookup(bytes) : null;
+        if (rectData == null) rectData = batchUniforms.write(new BatchUpload(bytes));
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                 .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();

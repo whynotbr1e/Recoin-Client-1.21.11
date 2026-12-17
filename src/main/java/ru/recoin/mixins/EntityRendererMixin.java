@@ -15,7 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.recoin.implement.features.modules.combat.BackTrack;
 import ru.recoin.implement.features.modules.render.EntityESP;
-import ru.recoin.implement.features.modules.render.PlayerGlass;
+import ru.recoin.implement.features.modules.render.OutlineTarget;
+import ru.recoin.common.util.render.pipeline.PlayerGlassPipeline;
 import ru.recoin.implement.features.modules.render.ShaderESP;
 
 @Mixin(EntityRenderer.class)
@@ -25,9 +26,7 @@ public abstract class EntityRendererMixin {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true, require = 0)
     private void recoin$neverCullShaderEsp(Entity entity, Frustum frustum, double x, double y, double z,
                                             CallbackInfoReturnable<Boolean> cir) {
-        ShaderESP shader = ShaderESP.getInstance();
-        PlayerGlass glass = PlayerGlass.getInstance();
-        if ((shader != null && shader.shouldHighlight(entity) || glass != null && glass.shouldGlass(entity))
+        if (OutlineTarget.of(entity) != OutlineTarget.NONE
                 && frustum.isVisible(getBoundingBox(entity).expand(0.5D))) {
             cir.setReturnValue(true);
         }
@@ -66,14 +65,10 @@ public abstract class EntityRendererMixin {
                 state.nameLabelPos = null;
             }
         }
-        ShaderESP shader = ShaderESP.getInstance();
-        if (shader != null && shader.shouldHighlight(entity)) {
-            state.outlineColor = shader.getOutlineColor(entity);
-        }
-        PlayerGlass glass = PlayerGlass.getInstance();
-        if (glass != null && glass.shouldGlass(entity)) {
-            state.outlineColor = glass.getMarkerColor();
-        }
+        // Living and item renderers inherit this state.
+        OutlineTarget target = OutlineTarget.of(entity);
+        if (target == OutlineTarget.GLASS) state.outlineColor = PlayerGlassPipeline.MARKER_COLOR;
+        else if (target == OutlineTarget.SHADER) state.outlineColor = ShaderESP.getInstance().getOutlineColor(entity);
         if (entity instanceof net.minecraft.entity.projectile.PersistentProjectileEntity) {
             ru.recoin.implement.features.modules.render.EntityESP esp = ru.recoin.implement.features.modules.render.EntityESP.getInstance();
             if (esp != null && esp.isState() && esp.entityType.isSelected("Item")) {

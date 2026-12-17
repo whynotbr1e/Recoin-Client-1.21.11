@@ -139,7 +139,7 @@ public final class LineGlyphs extends Module {
         for (int index = 1; index < glyph.points.length && travelled < visibleLength; index++) {
             Vec3d start = glyph.points[index - 1];
             Vec3d end = glyph.points[index];
-            float size = (float) start.distanceTo(end);
+            float size = glyph.lengths[index];
             float shown = Math.min(size, visibleLength - travelled);
             float from = fade * (0.22F + 0.78F * travelled / visibleLength);
             float to = fade * (0.22F + 0.78F * (travelled + shown) / visibleLength);
@@ -153,10 +153,13 @@ public final class LineGlyphs extends Module {
     private static final class Glyph {
         private final Vec3d[] points;
         private final float pathLength;
+        private final float[] lengths;
         private float age;
 
         private Glyph(Vec3d[] points, float pathLength) {
             this.points = points;
+            lengths = new float[points.length];
+            for (int i = 1; i < points.length; i++) lengths[i] = (float) points[i - 1].distanceTo(points[i]);
             this.pathLength = pathLength;
         }
     }

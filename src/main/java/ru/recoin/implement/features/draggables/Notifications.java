@@ -467,10 +467,13 @@ public class Notifications extends AbstractDraggable {
         }
     }
 
+    private final List<ClassicNotice> classicRows = new ArrayList<>();
+
     private void drawClassic(DrawContext context, MatrixStack matrix) {
         FontRenderer font = HudKit.font(8);
         FontRenderer bold = Fonts.getSize(8, Fonts.Type.INTER_BOLD);
-        List<ClassicNotice> notices = new ArrayList<>(list.size());
+        List<ClassicNotice> notices = classicRows;
+        notices.clear();
         float width = 32.0F;
         float height = 0.0F;
         float scale = getRenderedScale();
@@ -504,6 +507,7 @@ public class Notifications extends AbstractDraggable {
             });
             top += (notice.height() + CLASSIC_GAP + (notice.preview() ? 3.0F : 0.0F)) * notice.progress();
         }
+        notices.clear();
     }
 
     private void drawClassicIcon(DrawContext context, MatrixStack matrix, ClassicNotice notice, float x, float y) {
@@ -578,6 +582,10 @@ public class Notifications extends AbstractDraggable {
         List<MutableText> lines = new ArrayList<>();
         lines.add(Text.empty());
         title.visit((style, string) -> {
+            if (string.indexOf('\n') < 0) {
+                lines.getLast().append(Text.literal(string).setStyle(style));
+                return Optional.empty();
+            }
             String[] parts = string.split("\n", -1);
             for (int i = 0; i < parts.length; i++) {
                 if (i > 0) lines.add(Text.empty());
@@ -589,7 +597,9 @@ public class Notifications extends AbstractDraggable {
     }
 
     private float cardHeight(Notification notification) {
-        long breaks = notification.text.getString().chars().filter(c -> c == '\n').count();
+        String text = notification.text.getString();
+        int breaks = 0;
+        for (int i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) breaks++;
         return CARD_HEIGHT + breaks * LINE_HEIGHT;
     }
 

@@ -26,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class Class_5bf681bc {
+   private boolean keepFeather = true;
    public static Logger 字慺 = LoggerFactory.getLogger("recoin/auto-warden");
    public Class_b744de92 字慻 = new Class_b744de92();
    public Map<String, LootableContainerBlockEntity> 字慼 = new HashMap<>();
@@ -260,7 +261,9 @@ public final class Class_5bf681bc {
          }
 
          boolean var7 = var5 && var4;
-         if (this.字憃 == Class_4d1fce97.supplies && !方峿(var1) && !this.方峾(var1, var7) && 方峽(var1, var1.player.playerScreenHandler, 9, 45) < 0) {
+         keepFeather = !var7 && !this.字憂.方峒(Items.FEATHER);
+         if (this.字憃 == Class_4d1fce97.supplies && !方峿(var1) && !this.方峾(var1, var7) && 方峽(var1, var1.player.playerScreenHandler, 9, 45) < 0
+               && (!keepFeather || feathers(var1.player.playerScreenHandler, 9) <= 1)) {
             this.字慻.方徽(var1);
             this.方峮(Class_4d1fce97.equip);
          } else {
@@ -429,10 +432,49 @@ public final class Class_5bf681bc {
       return false;
    }
 
+   private static int feathers(ScreenHandler handler, int start) {
+      int total = 0;
+      for (int i = start; i < handler.slots.size() && i < start + 36; i++) {
+         ItemStack item = handler.getSlot(i).getStack();
+         if (方峺(item)) total += item.getCount();
+      }
+      return total;
+   }
+
+   private boolean returnExtraFeathers(MinecraftClient mc, ScreenHandler handler, int slots) {
+      if (!keepFeather || !this.字慻.方心()) return false;
+      if (!handler.getCursorStack().isEmpty()) return true;
+      int count = feathers(handler, slots);
+      if (count <= 1) return false;
+      int from = 方峼(handler, slots, handler.slots.size(), Class_5bf681bc::方峺);
+      if (from < 0) return false;
+      ItemStack stack = handler.getSlot(from).getStack();
+      this.字憊 = "Складываю лишние модификаторы полёта в снабжение";
+      if (stack.getCount() < count && 方峻(handler, slots, stack)) {
+         this.字慻.方忂(mc, from);
+         return true;
+      }
+      if (stack.getCount() == count) {
+         for (int i = 0; i < slots; i++) {
+            var slot = handler.getSlot(i);
+            ItemStack dest = slot.getStack();
+            if (!dest.isEmpty() && (!ItemStack.areItemsAndComponentsEqual(stack, dest)
+                  || dest.getCount() + count - 1 > slot.getMaxItemCount(stack))) continue;
+            mc.interactionManager.clickSlot(handler.syncId, from, 0, SlotActionType.PICKUP, mc.player);
+            mc.interactionManager.clickSlot(handler.syncId, from, 1, SlotActionType.PICKUP, mc.player);
+            mc.interactionManager.clickSlot(handler.syncId, i, 0, SlotActionType.PICKUP, mc.player);
+            return true;
+         }
+      }
+      this.字憀.accept("Сундук снабжения заполнен; лишние модификаторы оставлены в инвентаре");
+      return true;
+   }
+
    public boolean 方崀(MinecraftClient var1) {
 
       ScreenHandler var2 = var1.player.currentScreenHandler;
       int var3 = this.字慻.方徾();
+      if (returnExtraFeathers(var1, var2, var3)) return true;
       int var4 = 方峽(var1, var2, var3, var2.slots.size());
       if (var4 >= 0) {
          this.字憊 = "Складываю элитры и модификаторы в снабжение";
@@ -547,10 +589,10 @@ public final class Class_5bf681bc {
 
    }
 
-   public static int 方峽(MinecraftClient var0, ScreenHandler var1, int var2, int var3) {
+   public int 方峽(MinecraftClient var0, ScreenHandler var1, int var2, int var3) {
 
       boolean var4 = 方峷(var0);
-      boolean var5 = true;
+      boolean var5 = keepFeather;
 
       for (int var6 = var2; var6 < var3; var6++) {
          ItemStack var7 = var1.getSlot(var6).getStack();

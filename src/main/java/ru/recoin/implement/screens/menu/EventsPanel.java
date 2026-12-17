@@ -8,6 +8,7 @@ import ru.recoin.api.repository.way.WayRepository;
 import ru.recoin.api.system.font.FontRenderer;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.math.MathUtil;
+import ru.recoin.common.util.render.Render2DUtil;
 import ru.recoin.core.Main;
 
 import java.time.Instant;
@@ -30,7 +31,19 @@ public final class EventsPanel {
     private final Map<String, Float> hover = new LinkedHashMap<>();
     private final List<EventAction> actions = new ArrayList<>();
 
+    private boolean mines;
+    private static final String EVENTS = "events";
+    private static final String MINES = "mines";
+    private static final String MYTHIC = "мифическая";
+    private static final String LEGENDARY = "легендарная";
     private String activeTab = TAB_ALL;
+    private static final float JOIN_W = 62;
+    private static final float WAY_W = 54;
+    private static final float ACTION_W = JOIN_W + WAY_W + 6;
+    private static final float TIMER_W = 62;
+    private static final float SERVER_W = 50;
+    private String previousQuery = "";
+    private float stride;
     private float scroll;
     private float smoothScroll;
     private long lastFrame;
@@ -50,6 +63,7 @@ public final class EventsPanel {
 
     public void render(DrawContext context, MatrixStack matrix, float x, float y, float width, float height,
                        int mouseX, int mouseY, String query) {
+        query = query == null ? "" : query;
         boolean ru = MenuDescriptionLocalizer.isRussian();
         service.ensureStarted();
         panel = new Rect(x, y, width, height);
@@ -61,43 +75,48 @@ public final class EventsPanel {
         tabBounds.clear();
         actions.clear();
 
-        List<TelegramEventsService.ServerEvent> allEvents = service.getEvents();
+        var feed = service.getMines();
+        List<TelegramEventsService.ServerEvent> allEvents = mines ? mineRows(feed, ru) : service.getEvents();
         int activeCount = 0;
         for (TelegramEventsService.ServerEvent event : allEvents) {
             if (event.active()) activeCount++;
         }
 
-        // Top filter tabs + Refresh button
-        float tabX = x;
-        for (String tab : List.of(TAB_ALL, TAB_ACTIVE, TAB_WAITING)) {
-            String label = tabLabel(tab, ru, allEvents.size(), activeCount);
-            float tabW = Math.max(82.0F, MenuStyle.medium(10.5F).getStringWidth(label) + 22.0F);
-            Rect bounds = new Rect(tabX, y, tabW, 23.0F);
-            tabBounds.put(tab, bounds);
-            MenuKit.button(matrix, bounds.x, bounds.y, bounds.width, bounds.height, label,
-                    activeTab.equals(tab) ? MenuKit.Kind.PRIMARY : MenuKit.Kind.SECONDARY,
-                    true, progress("Tab:" + tab, bounds.hover(mouseX, mouseY)));
-            tabX += tabW + 6.0F;
+        if (!previousQuery.equals(query)) {
+            previousQuery = query;
+            scroll = smoothScroll = 0;
+        }
+        float switchW = 180;
+        MenuStyle.fill(matrix, x, y, switchW, 28, 8, MenuStyle.card());
+        float half = (switchW - 8) / 2;
+        tab(matrix, EVENTS, ru ? "Ивенты" : "Events", !mines, x + 3, y, half, mouseX, mouseY);
+        tab(matrix, MINES, ru ? "Шахты" : "Mines", mines, x + 5 + half, y, half, mouseX, mouseY);
+        List<String> tabs = mines ? List.of(TAB_ALL, MYTHIC, LEGENDARY) : List.of(TAB_ALL, TAB_ACTIVE, TAB_WAITING);
+        float filterX = x + switchW + 8;
+        float filterW = width - switchW - 8;
+        MenuStyle.fill(matrix, filterX, y, filterW, 28, 8, MenuStyle.card());
+        float tabW = (filterW - 10) / tabs.size();
+        for (int i = 0; i < tabs.size(); i++) {
+            String id = tabs.get(i);
+            String label = tabLabel(id, ru, allEvents.size(), activeCount);
+            tab(matrix, id, label, activeTab.equals(id), filterX + 3 + i * (tabW + 2), y, tabW, mouseX, mouseY);
         }
 
-        // Table caption + separator
-        float captionY = y + 34.0F;
-        MenuKit.caption(matrix, ru ? "Ивент / Анархия" : "Event / Anarchy", x + 6.0F, captionY);
-        MenuKit.captionRight(matrix, ru ? "Таймер / Действия" : "Timer / Actions", x + width - 6.0F, captionY);
-        MenuStyle.separator(matrix, x, captionY + 12.0F, width, false);
-
-        float listTop = captionY + 16.0F;
-        float footY = y + height - 8.0F;
-        list = new Rect(x, listTop, width, Math.max(40.0F, footY - 14.0F - listTop));
+        float footY = y + height - 10;
+        MenuStyle.fill(matrix, x, y + 35, width, height - 60, 8, MenuStyle.card());
+        list = new Rect(x + 5, y + 63, width - 12, height - 93);
+        float right = list.x + list.width - 6;
+        float captionY = y + 44;
+        MenuKit.caption(matrix, ru ? "Анка" : "Server", list.x + 7, captionY);
+        MenuKit.caption(matrix, mines ? (ru ? "Следующая шахта" : "Next mine") : (ru ? "Ивент" : "Event"), list.x + SERVER_W + 12, captionY);
+        MenuKit.captionRight(matrix, ru ? "Таймер" : "Timer", right - ACTION_W - 12, captionY);
+        MenuKit.captionRight(matrix, ru ? "Действия" : "Actions", right, captionY);
+        MenuStyle.separator(matrix, list.x + 6, y + 57, list.width - 12, false);
 
         List<TelegramEventsService.ServerEvent> shown = filterEvents(allEvents, query);
-
-        float contentHeight = 0.0F;
-        for (TelegramEventsService.ServerEvent event : shown) {
-            contentHeight += (event.active() ? 52.0F : 30.0F) + 5.0F;
-        }
-        if (contentHeight > 0.0F) contentHeight -= 5.0F;
-
+        int visibleRows = Math.max(1, Math.round(list.height / 50.0F));
+        stride = (list.height + MenuKit.ROW_GAP) / visibleRows;
+        float contentHeight = Math.max(0, shown.size() * stride - MenuKit.ROW_GAP);
         float maxScroll = Math.max(0.0F, contentHeight - list.height);
         scroll = Math.max(-maxScroll, Math.min(0.0F, scroll));
         smoothScroll = (float) MathUtil.interpolateSmooth(2, smoothScroll, scroll);
@@ -110,41 +129,45 @@ public final class EventsPanel {
                 renderEmptyState(matrix, ru, query, allEvents.isEmpty());
             } else {
                 float cursorY = list.y + smoothScroll;
-                float cardW = list.width - (maxScroll > 0 ? 7.0F : 0.0F);
+                float cardH = stride - MenuKit.ROW_GAP;
                 for (TelegramEventsService.ServerEvent event : shown) {
-                    float cardH = event.active() ? 52.0F : 30.0F;
                     if (cursorY + cardH >= list.y - 4.0F && cursorY <= list.y + list.height + 4.0F) {
-                        renderEventCard(matrix, event, list.x, cursorY, cardW, cardH, mouseX, mouseY, ru, query);
+                        renderEventCard(matrix, event, list.x, cursorY, list.width, cardH, mouseX, mouseY, ru, query);
                     }
-                    cursorY += cardH + 5.0F;
+                    cursorY += stride;
                 }
             }
         } finally {
             scissor.pop();
         }
-        MenuKit.scrollbar(matrix, list.x + list.width - 2.0F, list.y, list.height, contentHeight, smoothScroll);
+        MenuKit.scrollbar(matrix, list.x + list.width + 2, list.y, list.height, contentHeight, smoothScroll);
 
         // Footer bar
-        MenuStyle.separator(matrix, x, footY - 10.0F, width, false);
-        int dotColor = service.isConnected() ? MenuKit.GREEN : MenuKit.RED;
-        MenuStyle.fill(matrix, x + 4.0F, footY - 2.5F, 5.0F, 5.0F, 2.5F, dotColor);
-        String leftStatus = service.isConnected()
-                ? (service.getBotName() + "  •  " + activeCount + " " + (ru ? "акт." : "active") + " / " + allEvents.size())
-                : (ru ? "Мост не подключён (запустите start.bat)" : "Bridge offline (start start.bat)");
+        long updated = mines ? feed.updatedAtMs() : service.getUpdatedAtMs();
+        String error = mines && service.isConnected() ? feed.error() : service.getLastError();
+        boolean online = service.isConnected() && error.isBlank() && (!mines || feed.fresh());
+        int dotColor = online ? MenuKit.GREEN : MenuKit.AMBER;
+        MenuStyle.fill(matrix, x + 4, footY - 2.5F, 5, 5, 2.5F, dotColor);
+        String leftStatus = service.getBotName() + "  •  " + (mines
+                ? (ru ? "Шахты " : "Mines ") + shown.size() + " / " + allEvents.size()
+                : activeCount + " " + (ru ? "акт." : "active") + " / " + allEvents.size());
+        if (!service.isConnected()) leftStatus = ru ? "Запустите start.bat" : "Start start.bat";
+        else if (mines && !feed.fresh()) leftStatus = updated == 0
+                ? (ru ? "Ожидание шахт" : "Waiting for mines") : (ru ? "Данные устарели" : "Stale data");
         MenuKit.leftCentered(matrix, MenuStyle.font(9.0F),
-                MenuStyle.fit(leftStatus, width * 0.62F, 9.0F),
-                x + 14.0F, footY, service.isConnected() ? MenuStyle.MUTED : MenuKit.RED);
+                MenuStyle.fit(leftStatus, (width - 26) * 0.60F, 9.0F),
+                x + 14.0F, footY, online ? MenuStyle.MUTED : MenuKit.AMBER);
 
         String rightStatus;
         int rightColor;
         if (!toast.isEmpty() && System.currentTimeMillis() < toastUntil) {
             rightStatus = toast;
             rightColor = toastColor;
-        } else if (!service.isConnected() && !service.getLastError().isEmpty()) {
-            rightStatus = service.getLastError();
+        } else if (!error.isBlank()) {
+            rightStatus = error;
             rightColor = MenuKit.RED;
-        } else if (service.getUpdatedAtMs() > 0L) {
-            rightStatus = (ru ? "Обновлено: " : "Updated: ") + MenuKit.when(Instant.ofEpochMilli(service.getUpdatedAtMs()));
+        } else if (updated > 0L) {
+            rightStatus = (ru ? "Обновлено: " : "Updated: ") + MenuKit.when(Instant.ofEpochMilli(updated));
             rightColor = MenuStyle.MUTED;
         } else {
             rightStatus = "";
@@ -152,9 +175,38 @@ public final class EventsPanel {
         }
         if (!rightStatus.isEmpty()) {
             MenuKit.rightCentered(matrix, MenuStyle.font(9.0F),
-                    MenuStyle.fit(rightStatus, width * 0.36F, 9.0F),
+                    MenuStyle.fit(rightStatus, (width - 26) * 0.40F, 9.0F),
                     x + width - 4.0F, footY, rightColor);
         }
+    }
+
+    private void tab(MatrixStack matrix, String id, String label, boolean selected, float x, float y,
+                     float width, int mouseX, int mouseY) {
+        Rect bounds = new Rect(x, y + 3, width, MenuKit.CONTROL_H);
+        tabBounds.put(id, bounds);
+        float hover = progress("Tab:" + id, bounds.hover(mouseX, mouseY));
+        float pick = progress("Selected:" + id, selected);
+        MenuStyle.fill(matrix, x, bounds.y, width, bounds.height, 6, ColorUtil.multAlpha(0xFFFFFFFF, hover * 0.045F));
+        MenuStyle.fill(matrix, x, bounds.y, width, bounds.height, 6, ColorUtil.multAlpha(MenuStyle.accent(), pick * 0.17F));
+        MenuKit.centered(matrix, MenuStyle.medium(10.5F), MenuStyle.fitMedium(label, width - 6, 10.5F),
+                x + width / 2, y + 14, ColorUtil.overCol(MenuStyle.MUTED, MenuStyle.TEXT, Math.max(pick, hover * 0.75F)));
+    }
+
+    private List<TelegramEventsService.ServerEvent> mineRows(TelegramEventsService.MineSnapshot feed, boolean ru) {
+        List<TelegramEventsService.ServerEvent> rows = new ArrayList<>();
+        if (!feed.fresh()) return rows;
+        for (var mine : feed.mines()) {
+            String level = mine.level() == null ? "" : mine.level();
+            String title = switch (level) {
+                case MYTHIC -> ru ? "Мифическая" : "Mythic";
+                case LEGENDARY -> ru ? "Легендарная" : "Legendary";
+                case "обычная" -> ru ? "Обычная" : "Common";
+                default -> level.isBlank() ? (ru ? "Неизвестно" : "Unknown") : level;
+            };
+            rows.add(new TelegramEventsService.ServerEvent(mine.anarchy(), -1, true, title, level,
+                    ru ? "До обновления" : "Until reset", "/warp mine", true, mine.resetAt()));
+        }
+        return rows;
     }
 
     private void renderEventCard(MatrixStack matrix, TelegramEventsService.ServerEvent event,
@@ -166,93 +218,72 @@ public final class EventsPanel {
         boolean hovered = inList && card.hover(mouseX, mouseY);
         float rowHover = progress("Row:" + key, hovered);
 
-        int bg = ColorUtil.overCol(MenuStyle.card(), MenuStyle.cardHover(), rowHover);
-        MenuStyle.fill(matrix, cx, cy, cw, ch, 8.0F, bg);
-        MenuStyle.outline(matrix, cx, cy, cw, ch, 8.0F, 0.65F,
-                hovered ? ColorUtil.multAlpha(MenuStyle.accent(), 0.35F) : MenuStyle.border());
+        MenuStyle.fill(matrix, cx, cy, cw, ch, 6,
+                ColorUtil.overCol(MenuStyle.card(), MenuStyle.cardHover(), rowHover));
+        float mid = cy + ch / 2;
+        float right = cx + cw - 6;
+        float timerRight = right - ACTION_W - 12;
+        float titleX = cx + SERVER_W + 12;
+        float textWidth = timerRight - TIMER_W - titleX;
+        int accent = MenuStyle.accent();
+        int serverColor = event.active() ? accent : MenuStyle.MUTED;
+        MenuStyle.fill(matrix, cx + 6, mid - 9, SERVER_W, 18, 5, ColorUtil.multAlpha(serverColor, 0.12F));
+        MenuKit.centered(matrix, MenuStyle.medium(9.5F), (ru ? "АН " : "AN ") + event.anarchy(),
+                cx + 6 + SERVER_W / 2, mid, event.active() ? MenuStyle.TEXT : MenuStyle.MUTED);
 
-        int accentColor = event.active() ? lootColor(event.lootLevel()) : MenuStyle.MUTED;
         if (event.active()) {
-            MenuStyle.fill(matrix, cx + 1.5F, cy + 8.0F, 2.2F, ch - 16.0F, 1.1F, accentColor);
+            String loot = event.lootLevel();
+            float lootW = MenuStyle.medium(8).getStringWidth(loot) + 16;
+            boolean showLoot = !mines && !loot.isBlank() && textWidth - lootW >= 60;
+            FontRenderer font = MenuStyle.medium(11);
+            String title = MenuStyle.fitMedium(event.name(), textWidth - (showLoot ? lootW : 0), 11);
+            float titleY = mid - 8;
+            FontRenderer.TextBounds cap = font.getStringBounds("Н");
+            MenuSearch.draw(matrix, font, title, titleX - font.getStringBounds(title).x(),
+                    titleY - cap.y() - cap.height() / 2 - Render2DUtil.getTextYOffset(), mines ? lootColor(loot) : MenuStyle.TEXT, query);
+            if (showLoot) {
+                MenuKit.tag(matrix, loot, titleX + font.getStringWidth(title) + 6, titleY, lootColor(loot));
+            }
+            String meta = event.status();
+            if (!event.location().isBlank()) {
+                if (!meta.isBlank()) meta += "  •  ";
+                meta += event.location();
+            }
+            MenuKit.leftCentered(matrix, MenuStyle.font(9.5F), MenuStyle.fit(meta, textWidth, 9.5F),
+                    titleX, mid + 8, MenuStyle.MUTED);
+        } else {
+            String waiting = ru ? "До следующего ивента" : "Until next event";
+            MenuKit.leftCentered(matrix, MenuStyle.font(10), MenuStyle.fit(waiting, textWidth, 10),
+                    titleX, mid, MenuStyle.MUTED);
         }
 
-        // Always-visible action buttons on the right
-        float btnH = 19.0F;
-        float btnY = cy + (ch - btnH) * 0.5F;
-        float joinW = 58.0F;
-        Rect joinBtn = new Rect(cx + cw - joinW - 8.0F, btnY, joinW, btnH);
-        MenuKit.button(matrix, joinBtn.x, joinBtn.y, joinBtn.width, joinBtn.height,
-                "/an " + event.anarchy(), MenuKit.Kind.PRIMARY, true,
-                progress("Join:" + key, inList && joinBtn.hover(mouseX, mouseY)));
+        long seconds = event.remainingSeconds();
+        int timerColor = event.active() ? (seconds <= 60 ? MenuKit.AMBER : MenuKit.GREEN) : MenuStyle.MUTED;
+        String timer = (seconds >= 3600 ? seconds / 3600 + ":" : "")
+                + twoDigits(seconds / 60 % 60) + ":" + twoDigits(seconds % 60);
+        if (mines && seconds == 0) timer = ru ? "Обновл." : "Reset";
+        MenuKit.rightCentered(matrix, MenuStyle.medium(10.5F), timer, timerRight, mid, timerColor);
+
+        float buttonY = mid - MenuKit.CONTROL_H / 2;
+        Rect join = new Rect(right - JOIN_W, buttonY, JOIN_W, MenuKit.CONTROL_H);
+        float joinHover = progress("Join:" + key, inList && join.hover(mouseX, mouseY));
+        MenuStyle.fill(matrix, join.x, join.y, join.width, join.height, 6,
+                ColorUtil.multAlpha(accent, 0.18F + joinHover * 0.48F));
+        MenuKit.centered(matrix, MenuStyle.medium(10.5F), "/an" + event.anarchy(),
+                join.x + JOIN_W / 2, mid, MenuStyle.TEXT);
 
         BlockPos coords = parseCoords(event);
-        Rect wayBtn = null;
-        float rightContentEdge = joinBtn.x - 8.0F;
+        Rect way = null;
         if (coords != null) {
-            String wayLabel = ru ? "Метка" : "Way";
-            float wayW = Math.max(52.0F, MenuStyle.medium(10.5F).getStringWidth(wayLabel) + 16.0F);
-            wayBtn = new Rect(joinBtn.x - wayW - 5.0F, btnY, wayW, btnH);
-            MenuKit.button(matrix, wayBtn.x, wayBtn.y, wayBtn.width, wayBtn.height,
-                    wayLabel, MenuKit.Kind.SECONDARY, true,
-                    progress("Way:" + key, inList && wayBtn.hover(mouseX, mouseY)));
-            rightContentEdge = wayBtn.x - 8.0F;
+            way = new Rect(right - ACTION_W, buttonY, WAY_W, MenuKit.CONTROL_H);
+            MenuKit.button(matrix, way.x, way.y, way.width, way.height, ru ? "Метка" : "Way",
+                    MenuKit.Kind.SECONDARY, true, progress("Way:" + key, inList && way.hover(mouseX, mouseY)));
         }
-        actions.add(new EventAction(event, coords, joinBtn, wayBtn, card));
+        actions.add(new EventAction(event, coords, join, way, card));
+    }
 
-        String timerText = event.formattedRemaining(ru);
-        int timerColor = event.active()
-                ? (event.remainingSeconds() <= 60 ? MenuKit.AMBER : MenuKit.GREEN)
-                : (event.remainingSeconds() <= 30 ? MenuKit.GREEN : MenuStyle.MUTED);
-
-        if (event.active()) {
-            float topY = cy + 16.0F;
-            float botY = cy + 36.0F;
-            float leftX = cx + 10.0F;
-
-            String anTag = (ru ? "АН " : "AN ") + event.anarchy();
-            float anW = MenuKit.tag(matrix, anTag, leftX, topY, MenuStyle.accent());
-            float titleX = leftX + anW + 7.0F;
-
-            FontRenderer timerFont = MenuStyle.medium(10.5F);
-            float timerW = timerFont.getStringWidth(timerText);
-            MenuKit.rightCentered(matrix, timerFont, timerText, rightContentEdge, topY, timerColor);
-
-            float lootW = 0.0F;
-            if (!event.lootLevel().isEmpty()) {
-                lootW = MenuStyle.medium(8.0F).getStringWidth(event.lootLevel()) + 16.0F;
-            }
-            float maxTitleW = Math.max(40.0F, rightContentEdge - timerW - 10.0F - titleX - lootW);
-            FontRenderer titleFont = MenuStyle.medium(11.0F);
-            String title = MenuStyle.fitMedium(event.name(), maxTitleW, 11.0F);
-            MenuSearch.draw(matrix, titleFont, title, titleX, topY - 5.5F, MenuStyle.TEXT, query);
-
-            if (!event.lootLevel().isEmpty()) {
-                MenuKit.tag(matrix, event.lootLevel(), titleX + titleFont.getStringWidth(title) + 6.0F, topY, accentColor);
-            }
-
-            StringBuilder meta = new StringBuilder();
-            if (!event.status().isEmpty()) {
-                meta.append(event.status());
-            }
-            if (!event.location().isEmpty()) {
-                if (!meta.isEmpty()) meta.append("  •  ");
-                meta.append(event.isWarp() ? event.location() : ((ru ? "Корды: " : "Coords: ") + event.location()));
-            }
-            String metaText = MenuStyle.fit(meta.toString(), Math.max(50.0F, rightContentEdge - leftX - 4.0F), 9.5F);
-            MenuKit.leftCentered(matrix, MenuStyle.font(9.5F), metaText, leftX, botY, MenuStyle.MUTED);
-        } else {
-            float midY = cy + ch * 0.5F;
-            float leftX = cx + 10.0F;
-            String anTag = (ru ? "АН " : "AN ") + event.anarchy();
-            float anW = MenuKit.tag(matrix, anTag, leftX, midY, ColorUtil.multAlpha(MenuStyle.TEXT, 0.72F));
-            float textX = leftX + anW + 8.0F;
-            FontRenderer timerFont = MenuStyle.medium(10.0F);
-            MenuKit.rightCentered(matrix, timerFont, timerText, rightContentEdge, midY, timerColor);
-            float maxDescW = Math.max(40.0F, rightContentEdge - timerFont.getStringWidth(timerText) - 10.0F - textX);
-            String waitingLabel = ru ? "До следующего ивента" : "Until next event";
-            MenuKit.leftCentered(matrix, MenuStyle.font(10.0F), MenuStyle.fit(waitingLabel, maxDescW, 10.0F),
-                    textX, midY, MenuStyle.MUTED);
-        }
+    private static String twoDigits(long value) {
+        return value < 10 ? "0" + value : Long.toString(value);
     }
 
     private void renderEmptyState(MatrixStack matrix, boolean ru, String query, boolean noData) {
@@ -264,10 +295,16 @@ public final class EventsPanel {
             headline = ru ? "Нет связи с Telegram-мостом" : "Telegram bridge not connected";
             subtitle = ru ? "Запустите tools/spooky_events_bridge/start.bat"
                     : "Start tools/spooky_events_bridge/start.bat";
+        } else if (mines && noData) {
+            headline = ru ? "Ожидание данных шахт" : "Waiting for mine timers";
+            subtitle = ru ? "Проверьте, что запущен обновлённый start.bat" : "Check that the updated bridge is running";
         } else if (!query.isBlank()) {
             headline = ru ? "Ничего не найдено" : "Nothing found";
             subtitle = ru ? "Попробуйте другой номер анархии или название ивента"
                     : "Try another anarchy number or event name";
+        } else if (mines) {
+            headline = ru ? "Нет шахт этого уровня" : "No mines of this tier";
+            subtitle = ru ? "Выберите «Все»" : "Select All";
         } else if (TAB_ACTIVE.equals(activeTab)) {
             headline = ru ? "Сейчас нет активных ивентов" : "No active events right now";
             subtitle = ru ? "Переключитесь на «Все» или «Ожидание», чтобы увидеть таймеры"
@@ -288,8 +325,16 @@ public final class EventsPanel {
 
         for (var entry : tabBounds.entrySet()) {
             if (entry.getValue().hover(mouseX, mouseY)) {
-                activeTab = entry.getKey();
-                scroll = 0.0F;
+                String id = entry.getKey();
+                if (EVENTS.equals(id) || MINES.equals(id)) {
+                    mines = MINES.equals(id);
+                    activeTab = TAB_ALL;
+                    toast = "";
+                } else {
+                    activeTab = id;
+                }
+                actions.clear();
+                scroll = smoothScroll = 0.0F;
                 return true;
             }
         }
@@ -321,7 +366,7 @@ public final class EventsPanel {
 
     public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
         if (list == null || !list.hover(mouseX, mouseY)) return false;
-        scroll += (float) amount * 28.0F;
+        scroll += (float) amount * stride;
         return true;
     }
 
@@ -380,6 +425,7 @@ public final class EventsPanel {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         List<TelegramEventsService.ServerEvent> out = new ArrayList<>();
         for (TelegramEventsService.ServerEvent event : all) {
+            if (mines && !TAB_ALL.equals(activeTab) && !activeTab.equals(event.lootLevel())) continue;
             if (TAB_ACTIVE.equals(activeTab) && !event.active()) continue;
             if (TAB_WAITING.equals(activeTab) && event.active()) continue;
             if (!q.isEmpty()) {
@@ -395,6 +441,8 @@ public final class EventsPanel {
 
     private static String tabLabel(String tab, boolean ru, int total, int active) {
         return switch (tab) {
+            case MYTHIC -> ru ? "Мифические" : "Mythic";
+            case LEGENDARY -> ru ? "Легендарные" : "Legendary";
             case TAB_ACTIVE -> (ru ? "Активные" : "Active") + " (" + active + ")";
             case TAB_WAITING -> (ru ? "Ожидание" : "Upcoming") + " (" + Math.max(0, total - active) + ")";
             default -> (ru ? "Все" : "All") + " (" + total + ")";
@@ -403,6 +451,7 @@ public final class EventsPanel {
 
     private static int lootColor(String lootLevel) {
         String lower = lootLevel == null ? "" : lootLevel.toLowerCase(Locale.ROOT);
+        if (lower.contains("миф")) return 0xFFC09BFF;
         if (lower.contains("элит")) return 0xFFFF5C6C;
         if (lower.contains("легенд")) return 0xFFFF6B9D;
         if (lower.contains("богат")) return 0xFFFFA94D;

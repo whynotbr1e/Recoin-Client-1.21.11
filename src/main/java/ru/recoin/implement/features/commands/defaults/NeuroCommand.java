@@ -43,15 +43,15 @@ public final class NeuroCommand extends Command {
     private final List<Turn> history = new ArrayList<>();
 
     public NeuroCommand() {
-        super("neuro");
+        super("neurochat");
     }
 
     @Override
     public void execute(String label, IArgConsumer args) throws CommandException {
         String message = args.rawRest().trim();
         if (message.isEmpty()) {
-            logDirect("Использование: .neuro <сообщение>", Formatting.GRAY);
-            logDirect("Очистить контекст: .neuro clear", Formatting.GRAY);
+            logDirect("Использование: .neurochat <сообщение>", Formatting.GRAY);
+            logDirect("Очистить контекст: .neurochat clear", Formatting.GRAY);
             return;
         }
 
@@ -315,8 +315,8 @@ public final class NeuroCommand extends Command {
     public List<String> getLongDesc() {
         return List.of(
                 "Использование:",
-                "> neuro <сообщение> — спросить нейросеть",
-                "> neuro clear — очистить контекст диалога"
+                "> neurochat <сообщение> — спросить нейросеть",
+                "> neurochat clear — очистить контекст диалога"
         );
     }
 

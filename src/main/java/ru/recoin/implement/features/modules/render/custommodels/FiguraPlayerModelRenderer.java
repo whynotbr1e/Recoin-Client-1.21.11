@@ -38,7 +38,9 @@ final class FiguraPlayerModelRenderer {
         Asset asset = asset(name);
         if (asset == null) return false;
         Frame frame = pose(asset.model, vanilla, state);
-        if (asset.frames.size() >= 128) asset.frames.clear();
+        if (asset.frames.size() >= 128 && !asset.frames.containsKey(state.id)) {
+            asset.frames.remove(asset.frames.keySet().iterator().next());
+        }
         asset.frames.put(state.id, frame);
         RenderLayer[] layers = asset.layers();
         matrices.push();
@@ -111,15 +113,16 @@ final class FiguraPlayerModelRenderer {
         Matrix3f[] normals = new Matrix3f[count];
         boolean[] visible = new boolean[count];
         float[] times = animationTimes(model, state);
+        Vector3f rotation = new Vector3f(), position = new Vector3f(), scale = new Vector3f();
         boolean aria = model.id.equals("aria");
         boolean peterOverride = model.id.equals("peter-griffin") && times.length > 2 && times[2] >= 0;
         for (int index = 0; index < count; index++) {
             FiguraModel.Node node = model.nodes.get(index);
             Matrix4f matrix = node.parent() < 0 ? new Matrix4f() : new Matrix4f(transforms[node.parent()]);
             visible[index] = node.visible() && (node.parent() < 0 || visible[node.parent()]);
-            Vector3f rotation = new Vector3f(node.rotation());
-            Vector3f position = new Vector3f();
-            Vector3f scale = new Vector3f(1);
+            rotation.set(node.rotation());
+            position.zero();
+            scale.set(1);
             ModelPart part = vanillaPart(vanilla, node.part());
             if (part != null && !peterOverride) {
                 float strength = aria && node.part().endsWith("Arm") ? 0.7F : aria && node.part().endsWith("Leg") ? 0.8F : 1;

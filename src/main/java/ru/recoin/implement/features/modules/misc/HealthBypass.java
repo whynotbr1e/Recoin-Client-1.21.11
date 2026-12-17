@@ -103,17 +103,32 @@ public class HealthBypass extends Module {
         return Float.isFinite(health) && health >= 0.0F && health != (float) Integer.MAX_VALUE ? health : -1.0F;
     }
 
+    // The parsed number depends only on the current text. Fallback health is always read live.
+    private record ParsedHealth(String text, float value) {}
+    private final transient ParsedHealth[] parsedHealth = new ParsedHealth[1024];
+
+    private float textHealth(LivingEntity entity, Text text) {
+        if (text == null) return -1.0F;
+        String raw = text.getString();
+        int slot = entity.getId() & (parsedHealth.length - 1);
+        ParsedHealth cached = parsedHealth[slot];
+        if (cached != null && raw.equals(cached.text())) return cached.value();
+        float value = parseHealthFromText(ColorUtil.removeFormatting(raw));
+        if (raw.length() <= 512) parsedHealth[slot] = new ParsedHealth(raw, value);
+        return value;
+    }
+
     private float getTabListHealth(LivingEntity entity) {
         if (!(entity instanceof PlayerEntity player) || mc.getNetworkHandler() == null) return -1.0F;
 
         PlayerListEntry entry = mc.getNetworkHandler().getPlayerListEntry(player.getUuid());
         Text display = entry != null ? entry.getDisplayName() : null;
-        return display == null ? -1.0F : parseHealthFromText(ColorUtil.removeFormatting(display.getString()));
+        return textHealth(entity, display);
     }
 
     private float getNameTagHealth(LivingEntity entity) {
         Text name = entity.hasCustomName() ? entity.getCustomName() : entity.getDisplayName();
-        return name == null ? -1.0F : parseHealthFromText(ColorUtil.removeFormatting(name.getString()));
+        return textHealth(entity, name);
     }
 
     private static float parseHealthFromText(String text) {

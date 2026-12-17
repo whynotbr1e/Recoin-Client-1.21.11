@@ -6,6 +6,12 @@ public record Class_78640d19(int anarchy, int supply_anarchy, String storage_cla
       this(anarchy, anarchy, storage_clan_home, warden_home, supply_container, loot_container);
    }
 
+   public int storage_anarchy() { return supply_anarchy; }
+
+   public Class_78640d19 withTarget(int target) {
+      return target == anarchy ? this : new Class_78640d19(target, supply_anarchy, storage_clan_home, warden_home, supply_container, loot_container);
+   }
+
    public int anarchy() {
       return this.anarchy;
    }

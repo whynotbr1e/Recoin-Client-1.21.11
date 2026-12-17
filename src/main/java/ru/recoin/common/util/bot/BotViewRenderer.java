@@ -26,6 +26,7 @@ public final class BotViewRenderer {
     private static boolean rendering;
     private static boolean invalidated;
     private static WorldRenderer mainRenderer;
+    private static final List<BotSession> visible = new ArrayList<>();
     private static int cursor;
 
     private BotViewRenderer() {
@@ -81,7 +82,12 @@ public final class BotViewRenderer {
             close();
             return;
         }
-        List<BotSession> visible = sessions().stream().limit((int) hud.botViewCount.getValue()).toList();
+        visible.clear();
+        int limit = (int) hud.botViewCount.getValue();
+        for (BotSession session : BotSessions.sessions()) {
+            if (visible.size() >= limit) break;
+            if (!session.isActive()) visible.add(session);
+        }
         for (BotSession session : new ArrayList<>(VIEWS.keySet())) {
             View view = VIEWS.get(session);
             if (!visible.contains(session) || session.getState() != BotSession.State.PLAYING
@@ -170,6 +176,8 @@ public final class BotViewRenderer {
     }
 
     public static void close() {
+        visible.clear();
+        if (VIEWS.isEmpty()) { cursor = 0; return; }
         for (BotSession session : new ArrayList<>(VIEWS.keySet())) release(session);
         cursor = 0;
     }

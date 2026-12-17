@@ -34,7 +34,7 @@ public final class DropShadowPipeline {
     private static final BlendFunction PREMULTIPLIED = new BlendFunction(
             SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA,
             SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA);
-    private static final RenderPipeline PIPELINE = RenderPipelines.register(
+    static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(ID)
                     .withVertexShader(SHADER)
@@ -105,7 +105,7 @@ public final class DropShadowPipeline {
         data.flip();
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        GpuBufferSlice effectUniform1 = EffectUniforms.write(data);
+        GpuBufferSlice effectUniform1 = EffectUniforms.writePanel(data);
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                 .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
         try (RenderPass pass = encoder.createRenderPass(() -> "recoin:drop_shadow_pass",

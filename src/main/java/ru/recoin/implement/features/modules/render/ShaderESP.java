@@ -56,20 +56,37 @@ public final class ShaderESP extends Module {
         return Instance.get(ShaderESP.class);
     }
 
+    private static final int SELF = 1, PLAYERS = 2, NAKED = 4, ITEMS = 8, ANIMALS = 16, MOBS = 32;
+
+    int targetMask() {
+        if (!isState() || !(glow.isValue() || outline.isValue() || fill.isValue())) return 0;
+        return (targets.isSelected("Self") ? SELF : 0)
+                | (targets.isSelected("Players") ? PLAYERS : 0)
+                | (targets.isSelected("Naked Players") ? NAKED : 0)
+                | (targets.isSelected("Items") ? ITEMS : 0)
+                | (targets.isSelected("Animals") ? ANIMALS : 0)
+                | (targets.isSelected("Mobs") ? MOBS : 0);
+    }
+
     public boolean shouldHighlight(Entity entity) {
-        if (!isState() || entity == null || !entity.isAlive()
-                || !(glow.isValue() || outline.isValue() || fill.isValue())) return false;
-        if (entity == mc.player) return targets.isSelected("Self");
+        if (!isState() || entity == null || !(glow.isValue() || outline.isValue() || fill.isValue())) return false;
+        if (entity instanceof PlayerEntity) return shouldHighlight(entity, targetMask());
+        boolean selected = entity instanceof ItemEntity ? targets.isSelected("Items")
+                : entity instanceof AnimalEntity ? targets.isSelected("Animals")
+                : entity instanceof MobEntity && targets.isSelected("Mobs");
+        return selected && entity.isAlive();
+    }
+
+    boolean shouldHighlight(Entity entity, int mask) {
         if (entity instanceof PlayerEntity player) {
-            if (player.isSpectator()) return false;
-            if (targets.isSelected("Players")) return true;
-            if (!targets.isSelected("Naked Players")) return false;
-            return isNaked(player);
+            if (player == mc.player) return (mask & SELF) != 0 && player.isAlive();
+            return (mask & (PLAYERS | NAKED)) != 0 && player.isAlive() && !player.isSpectator()
+                    && ((mask & PLAYERS) != 0 || isNaked(player));
         }
-        if (entity instanceof ItemEntity) return targets.isSelected("Items");
-        if (entity instanceof AnimalEntity) return targets.isSelected("Animals");
-        if (entity instanceof MobEntity) return targets.isSelected("Mobs");
-        return false;
+        if ((mask & (ITEMS | ANIMALS | MOBS)) == 0) return false;
+        if (entity instanceof ItemEntity) return (mask & ITEMS) != 0 && entity.isAlive();
+        if (entity instanceof AnimalEntity) return (mask & ANIMALS) != 0 && entity.isAlive();
+        return (mask & MOBS) != 0 && entity instanceof MobEntity && entity.isAlive();
     }
 
     private boolean isNaked(PlayerEntity player) {

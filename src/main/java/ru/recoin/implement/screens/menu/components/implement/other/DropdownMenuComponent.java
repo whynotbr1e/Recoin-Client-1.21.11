@@ -164,6 +164,9 @@ public class DropdownMenuComponent extends AbstractComponent {
     private String cosmeticTab = "";
     private String cosmeticSearch = "";
     private CosmeticEntry cosmeticPreview;
+    private final List<GroupSetting> visibleCosmeticGroups = new ArrayList<>();
+    private final List<CosmeticEntry> cosmeticRows = new ArrayList<>(), featuredRows = new ArrayList<>();
+    private final Map<SelectSetting, List<CosmeticEntry>> cosmeticCatalog = new java.util.IdentityHashMap<>();
     private boolean cosmeticFilterOpen;
     private Bounds cosmeticFilterBounds;
     private Bounds cosmeticMasterBounds;
@@ -930,11 +933,15 @@ public class DropdownMenuComponent extends AbstractComponent {
         Module module = cosmeticsModule();
         if (module == null) return;
         cosmeticsPageBounds = new Bounds(px, py, pw, ph);
-        List<GroupSetting> groups = module.settings().stream()
-                .filter(setting -> setting instanceof GroupSetting && setting.isVisible())
-                .map(GroupSetting.class::cast).toList();
-        List<CosmeticEntry> entries = new ArrayList<>();
-        List<CosmeticEntry> featured = new ArrayList<>();
+        List<GroupSetting> groups = visibleCosmeticGroups;
+        groups.clear();
+        for (Setting setting : module.settings()) {
+            if (setting instanceof GroupSetting group && group.isVisible()) groups.add(group);
+        }
+        List<CosmeticEntry> entries = cosmeticRows;
+        List<CosmeticEntry> featured = featuredRows;
+        entries.clear();
+        featured.clear();
         String query = search.getText().trim();
         if (!query.equals(cosmeticSearch)) {
             cosmeticSearch = query;
@@ -945,8 +952,14 @@ public class DropdownMenuComponent extends AbstractComponent {
             for (Setting child : group.getSubSettings()) {
                 if (!(child instanceof SelectSetting select) || !select.isVisible()) continue;
                 List<String> values = select.getList();
+                List<CosmeticEntry> catalog = cosmeticCatalog.computeIfAbsent(select, ignored -> new ArrayList<>());
                 for (int index = 0; index < values.size(); index++) {
-                    CosmeticEntry entry = new CosmeticEntry(group, select, values.get(index), index);
+                    CosmeticEntry entry = index < catalog.size() ? catalog.get(index) : null;
+                    if (entry == null || entry.group != group || !entry.value.equals(values.get(index))) {
+                        entry = new CosmeticEntry(group, select, values.get(index), index);
+                        if (index == catalog.size()) catalog.add(entry);
+                        else catalog.set(index, entry);
+                    }
                     if (!query.isEmpty() && !MenuSearch.matches(entry.value + " " + cosmeticName(entry)
                             + " " + cosmeticType(entry), query)) continue;
                     if (FEATURED_COSMETICS.contains(entry.value)) featured.add(entry);
@@ -3228,7 +3241,6 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     public static String optionName(String settingName, String value) {
-        if ("Rotation Type".equals(settingName) && "AI".equals(value)) return "FunTime (AI)";
         if (MenuDescriptionLocalizer.isRussian()) {
             if ("Rotation Type".equals(settingName)) {
                 if ("Snap".equals(value)) return "Снап";

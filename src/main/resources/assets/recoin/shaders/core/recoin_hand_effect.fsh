@@ -116,9 +116,8 @@ float handAuraSampleGlow(vec2 uv) {
             clamp(uv, texelSize * 0.5, vec2(1.0) - texelSize * 0.5)).r;
 }
 
-float handAuraSoftEdge(vec2 uv) {
+float handAuraSoftEdge(vec2 uv, float center) {
     vec2 radius = texelSize * 2.1;
-    float center = handAuraSampleGlow(uv);
     float around = handAuraSampleGlow(uv + vec2(radius.x, 0.0))
                  + handAuraSampleGlow(uv - vec2(radius.x, 0.0))
                  + handAuraSampleGlow(uv + vec2(0.0, radius.y))
@@ -272,7 +271,7 @@ void main() {
     }
 #endif
     if (mode == 26) {
-        float handCover = smoothstep(0.025, 0.38, sampleMask(texCoord));
+        float handCover = smoothstep(0.025, 0.38, texture(MaskSampler, clamp(texCoord, texelSize * 0.5, vec2(1.0) - texelSize * 0.5)).a);
         vec3 bloom = texture(GlowSampler, texCoord).rgb;
         float strength = clamp(params.x, 0.0, 3.0) * color1.a * 2.2;
         vec3 emitted = bloom * strength * (1.0 - handCover);
@@ -294,11 +293,19 @@ void main() {
 
     if (mode == 16) {
         float rawMask = sampleMask(texCoord);
+        // Full coverage removes every background and aura term from the final mix.
+        float handCover = smoothstep(0.025, 0.38, rawMask);
+        if (handCover == 1.0) {
+            vec3 fill = params.w > 0.5 ? mix(scene.rgb, color1.rgb, color1.a) : scene.rgb;
+            fragColor = vec4(clamp(fill, 0.0, 1.0), 1.0);
+            return;
+        }
         if (rawMask < 0.004 && !handAuraHasCoverage(texCoord)) {
             fragColor = scene;
             return;
         }
-        float blurMask = handAuraSampleGlow(texCoord) * 0.72;
+        float centerGlow = handAuraSampleGlow(texCoord);
+        float blurMask = centerGlow * 0.72;
         float trailMask = handAuraUpwardTrail(texCoord, 1.0) * 0.86;
         float liftedMask = max(blurMask, trailMask * 1.12);
         if (liftedMask < 0.004 && rawMask < 0.004) {
@@ -306,7 +313,6 @@ void main() {
             return;
         }
         vec4 sceneBefore = texture(SceneBeforeSampler, texCoord);
-        float handCover = smoothstep(0.025, 0.38, rawMask);
         float fillHands = params.w > 0.5 ? 1.0 : 0.0;
         vec2 driftUv = clamp(texCoord, texelSize * 0.5, vec2(1.0) - texelSize * 0.5);
         float softFieldNoise = handAuraNoise21(vec2(
@@ -314,7 +320,7 @@ void main() {
                 driftUv.y * 5.8 - time * 0.04));
         vec4 activeColor = color1;
 
-        float edge = handAuraSoftEdge(texCoord);
+        float edge = handAuraSoftEdge(texCoord, centerGlow);
         float outerField = clamp(
                 blurMask * 0.86 + trailMask * 0.52 + softFieldNoise * 0.024,
                 0.0, 1.0);

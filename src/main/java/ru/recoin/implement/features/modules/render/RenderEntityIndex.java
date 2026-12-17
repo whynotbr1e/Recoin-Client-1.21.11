@@ -20,6 +20,16 @@ public final class RenderEntityIndex {
     public static final RenderEntityIndex WORLD = new RenderEntityIndex(true);
 
     private final boolean worldPass;
+    private boolean itemsReady;
+
+    List<ItemEntity> itemsFor(ClientWorld world) {
+        collect(world, true);
+        if (!itemsReady) {
+            for (Entity target : targets) if (target instanceof ItemEntity item) items.add(item);
+            itemsReady = true;
+        }
+        return items;
+    }
     private ClientWorld source;
     private boolean dispatching;
     final List<Entity> targets = new ArrayList<>();
@@ -46,13 +56,17 @@ public final class RenderEntityIndex {
     }
 
     RenderEntityIndex forWorld(ClientWorld world) {
+        return collect(world, false);
+    }
+
+    private RenderEntityIndex collect(ClientWorld world, boolean gatherItems) {
         if (source == world) return this;
         clear();
         for (Entity entity : world.getEntities()) {
             if (entity instanceof ItemEntity item) {
                 targets.add(item);
                 if (worldPass) trajectories.add(item);
-                else items.add(item);
+                if (gatherItems) items.add(item);
             } else if (entity instanceof LivingEntity) {
                 targets.add(entity);
             } else if (worldPass) {
@@ -63,6 +77,7 @@ public final class RenderEntityIndex {
                 targets.add(entity);
             }
         }
+        itemsReady = gatherItems;
         source = world;
         return this;
     }
@@ -72,5 +87,6 @@ public final class RenderEntityIndex {
         targets.clear();
         trajectories.clear();
         items.clear();
+        itemsReady = false;
     }
 }

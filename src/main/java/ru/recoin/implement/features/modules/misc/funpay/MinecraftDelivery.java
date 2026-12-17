@@ -4,6 +4,11 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
+import net.minecraft.scoreboard.Scoreboard;
+import net.minecraft.scoreboard.ScoreboardDisplaySlot;
+import net.minecraft.scoreboard.ScoreboardEntry;
+import net.minecraft.scoreboard.ScoreboardObjective;
+import net.minecraft.scoreboard.Team;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.SlotActionType;
 import ru.recoin.common.util.other.Instance;
@@ -18,6 +23,7 @@ import java.util.regex.Pattern;
 public final class MinecraftDelivery implements GameDelivery.Game {
     private static final Pattern SELLER = Pattern.compile("^[^\\p{L}\\p{N}]*Продавец:\\s*([A-Za-z0-9_]{3,16})\\s*$", 66);
     private static final Pattern PRICE = Pattern.compile("^[^\\p{L}\\p{N}]*Цен[аa]:\\s*\\$?([0-9][0-9 ,\\u00a0\\u202f]*)\\s*$", 66);
+    private static final Pattern SCOREBOARD_BALANCE = Pattern.compile("Монет:\\s*\\$?([0-9][0-9 ,\\u00a0\\u202f]*)(?!\\s*[.,\\p{L}])", 66);
     private final MinecraftClient mc;
     private ScreenHandler beforeSearch;
     private ScreenHandler listingScreen;
@@ -30,8 +36,7 @@ public final class MinecraftDelivery implements GameDelivery.Game {
     @Override
     public boolean matches(DeliverySettings settings) {
         return mc.player != null && mc.world != null && mc.getNetworkHandler() != null
-                && mc.getCurrentServerEntry() != null && !mc.isInSingleplayer() && ServerUtil.isSpookyTime()
-                && mc.getCurrentServerEntry().address.equalsIgnoreCase(settings.host())
+                && !mc.isInSingleplayer() && ServerUtil.isSpookyTime()
                 && mc.player.getGameProfile().name().equalsIgnoreCase(settings.account())
                 && ServerUtil.getAnarchy() == settings.anarchy();
     }
@@ -97,8 +102,39 @@ public final class MinecraftDelivery implements GameDelivery.Game {
         if (current == null || !current.seller().equalsIgnoreCase(listing.seller()) || current.price() != listing.price()
                 || stack.getCount() != listingStack.getCount() || !ItemStack.areItemsAndComponentsEqual(stack, listingStack)) return false;
         mc.interactionManager.clickSlot(handler.syncId, listing.slot(), 0, SlotActionType.QUICK_MOVE, mc.player);
-        listingStack = ItemStack.EMPTY;
+        closeAuction();
         return true;
+    }
+
+    @Override
+    public long scoreboardBalance() {
+        if (mc.world == null) return -1L;
+        Scoreboard scoreboard = mc.world.getScoreboard();
+        if (scoreboard == null) return -1L;
+        ScoreboardObjective objective = scoreboard.getObjectiveForSlot(ScoreboardDisplaySlot.SIDEBAR);
+        if (objective == null) return -1L;
+        for (ScoreboardEntry entry : scoreboard.getScoreboardEntries(objective)) {
+            String text = Team.decorateName(scoreboard.getScoreHolderTeam(entry.owner()), entry.name())
+                    .getString().replaceAll("§.", "").strip();
+            var matcher = SCOREBOARD_BALANCE.matcher(text);
+            if (matcher.find()) {
+                return GameDelivery.parseCoins(matcher.group(1).replaceAll("[ \\u00a0\\u202f]", ""));
+            }
+        }
+        return -1L;
+    }
+
+    @Override
+    public void closeAuction() {
+        beforeSearch = null;
+        listingScreen = null;
+        listingStack = ItemStack.EMPTY;
+        if (mc.player != null && mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
+            mc.player.closeHandledScreen();
+        }
+        if (mc.currentScreen instanceof GenericContainerScreen) {
+            mc.setScreen(null);
+        }
     }
 
     private static ListingPrice parseListing(ItemStack stack) {

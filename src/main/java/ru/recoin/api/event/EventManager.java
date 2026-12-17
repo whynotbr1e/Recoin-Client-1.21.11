@@ -1,6 +1,7 @@
 package ru.recoin.api.event;
 
 import net.minecraft.text.Text;
+import ru.recoin.implement.events.player.BoundingBoxControlEvent;
 import net.minecraft.util.Formatting;
 import ru.recoin.api.event.events.Event;
 import ru.recoin.api.event.events.EventStoppable;
@@ -23,7 +24,8 @@ import java.util.Map;
 
 public final class EventManager {
     private static final Map<Class<? extends Event>, List<MethodData>> REGISTRY_MAP = new HashMap<>();
-    private static volatile Map<Class<? extends Event>, MethodData[]> CACHE_MAP = new HashMap<>();
+    private record Subscribers(Map<Class<? extends Event>, MethodData[]> byClass, MethodData[] boundingBox) {}
+    private static volatile Subscribers subscribers = new Subscribers(new HashMap<>(), null);
     private static final MinecraftLogger MINECRAFT_LOGGER = new MinecraftLogger();
     private static final ClassValue<Map<Method, MethodHandle>> INVOKER_FACTORIES = new ClassValue<>() {
         @Override
@@ -41,7 +43,9 @@ public final class EventManager {
     public EventManager() {}
 
     public static boolean hasSubscribers(Class<? extends Event> eventClass) {
-        return CACHE_MAP.containsKey(eventClass);
+        Subscribers current = subscribers;
+        return eventClass == BoundingBoxControlEvent.class
+                ? current.boundingBox != null : current.byClass.containsKey(eventClass);
     }
 
     private static synchronized void updateCache() {
@@ -52,7 +56,7 @@ public final class EventManager {
                 newCache.put(entry.getKey(), list.toArray(new MethodData[0]));
             }
         }
-        CACHE_MAP = newCache;
+        subscribers = new Subscribers(newCache, newCache.get(BoundingBoxControlEvent.class));
     }
 
     private static List<Method> findHandlerCandidates(Class<?> type) {
@@ -172,7 +176,9 @@ public final class EventManager {
 
     public static Event callEvent(final Event event) {
         if (ru.recoin.common.util.bot.BotSessions.dispatch(event)) return event;
-        MethodData[] listeners = CACHE_MAP.get(event.getClass());
+        Subscribers current = subscribers;
+        MethodData[] listeners = event.getClass() == BoundingBoxControlEvent.class
+                ? current.boundingBox : current.byClass.get(event.getClass());
 
         if (listeners != null) {
             boolean stoppable = event instanceof EventStoppable;

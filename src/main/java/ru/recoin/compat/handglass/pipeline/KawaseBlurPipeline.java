@@ -29,7 +29,15 @@ import java.util.OptionalInt;
 
 public class KawaseBlurPipeline {
 
+    // Only opaque masks can safely overwrite previously sampled levels under translucent blending.
+    private final boolean opaqueMask;
+
+    public KawaseBlurPipeline() { this(false); }
+
+    public KawaseBlurPipeline(boolean opaqueMask) { this.opaqueMask = opaqueMask; }
+
     private static final RenderPipeline DOWN_PIPELINE = createPipeline("kawase_down", "kawase_down");
+    private static final RenderPipeline ITEM_DOWN_PIPELINE = createPipeline("kawase_down", "kawase_down", true);
     private static final RenderPipeline UP_PIPELINE = createPipeline("kawase_up", "kawase_up");
     private static final RenderPipeline OUTLINE_DOWN_PIPELINE = createPipeline("kawase_down", "glass_outline_down");
     private static final RenderPipeline OUTLINE_UP_PIPELINE = createPipeline("kawase_up", "glass_outline_up");
@@ -38,8 +46,14 @@ public class KawaseBlurPipeline {
     private static final RenderPipeline HUD_UP_PIPELINE = createPipeline("kawase_up", "light_kawase_up");
 
     private static RenderPipeline createPipeline(String vertexShader, String fragmentShader) {
-        return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
-                .withLocation(Identifier.of("recoin", "pipeline/" + fragmentShader))
+        return createPipeline(vertexShader, fragmentShader, false);
+    }
+
+    private static RenderPipeline createPipeline(String vertexShader, String fragmentShader, boolean itemGlow) {
+        var builder = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET);
+        if (itemGlow) builder.withShaderDefine("ITEM_GLOW");
+        return RenderPipelines.register(builder
+                .withLocation(Identifier.of("recoin", "pipeline/" + fragmentShader + (itemGlow ? "_item" : "")))
                 .withVertexShader(Identifier.of("recoin", "core/" + vertexShader))
                 .withFragmentShader(Identifier.of("recoin", "core/" + fragmentShader))
                 .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
@@ -111,7 +125,7 @@ public class KawaseBlurPipeline {
                 downTextures[i] = createTarget("kawase_down_" + i, levelWidth, levelHeight);
                 downTextureViews[i] = RenderSystem.getDevice().createTextureView(downTextures[i]);
             }
-            if (!halfResolution && upTextures[i] == null) {
+            if (!halfResolution && (!opaqueMask || i == iterations - 1) && upTextures[i] == null) {
                 upTextures[i] = createTarget("kawase_up_" + i, levelWidth, levelHeight);
                 upTextureViews[i] = RenderSystem.getDevice().createTextureView(upTextures[i]);
             }
@@ -161,6 +175,10 @@ public class KawaseBlurPipeline {
 
     public GpuTextureView blur(GpuTexture sourceTexture, GpuTextureView sourceView, int width, int height, int iterations, float offset) {
         return blur(sourceTexture, sourceView, width, height, iterations, offset, DOWN_PIPELINE, UP_PIPELINE, false);
+    }
+
+    public GpuTextureView blurItemGlow(GpuTexture source, GpuTextureView view, int width, int height, int iterations, float offset) {
+        return blur(source, view, width, height, iterations, offset, ITEM_DOWN_PIPELINE, UP_PIPELINE, false);
     }
 
     public GpuTextureView blurOutline(GpuTexture sourceTexture, GpuTextureView sourceView,
@@ -227,7 +245,7 @@ public class KawaseBlurPipeline {
         for (int i = firstUpsample; i >= 0; i--) {
             GpuBuffer uniformBuffer = uniformForPass(encoder, MAX_ITERATIONS + i, currentWidth, currentHeight, offset);
 
-            GpuTextureView target = halfResolution ? downTextureViews[i] : upTextureViews[i];
+            GpuTextureView target = (halfResolution || (opaqueMask && i < firstUpsample)) ? downTextureViews[i] : upTextureViews[i];
             int finalI = i;
             try (RenderPass renderPass = encoder.createRenderPass(
                     () -> "minecraft:kawase_up_pass_" + finalI,

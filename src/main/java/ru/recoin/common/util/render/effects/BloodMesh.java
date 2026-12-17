@@ -66,6 +66,10 @@ final class BloodMesh implements AutoCloseable {
     private long indexAddress = MemoryUtil.memAddress(indexBuffer);
     private int vertices;
     private int indices;
+    // Each stain emits the same triangles. Drips may shift both offsets independently.
+    private final long[] stainOffsets = new long[BloodSimulation.MAX_STAINS];
+    private int previousStains;
+    private int drawnStains;
     private double cameraX;
     private double cameraY;
     private double cameraZ;
@@ -75,6 +79,8 @@ final class BloodMesh implements AutoCloseable {
         cameraY = camera.y;
         cameraZ = camera.z;
         vertices = 0;
+        previousStains = Math.min(drawnStains, stainOffsets.length);
+        drawnStains = 0;
         indices = 0;
         frustum.set(viewProjection);
         float partial = MathHelper.clamp(partialTicks, 0.0F, 1.0F);
@@ -251,11 +257,9 @@ final class BloodMesh implements AutoCloseable {
             stain.ringValid = grow >= 1.0F;
         }
         double tilt = Math.min(0.10, 0.0014 / stain.radius) * wet;
-        for (int i = 0; i < BloodSimulation.STAIN_SEGMENTS; i++) {
-            if (tilt == 0.0) {
-                ringNormal[i] = flatNormal;
-                continue;
-            }
+        if (tilt == 0.0) {
+            Arrays.fill(ringNormal, flatNormal);
+        } else for (int i = 0; i < BloodSimulation.STAIN_SEGMENTS; i++) {
             double nx = normal.x + (stain.u.x * COS[i] + stain.v.x * SIN[i]) * tilt;
             double ny = normal.y + (stain.u.y * COS[i] + stain.v.y * SIN[i]) * tilt;
             double nz = normal.z + (stain.u.z * COS[i] + stain.v.z * SIN[i]) * tilt;
@@ -269,22 +273,29 @@ final class BloodMesh implements AutoCloseable {
         double[] inner = stain.innerRing, outer = stain.outerRing;
         reserve(STAIN_VERTICES + DRIP_VERTICES, STAIN_INDICES + DRIP_VERTICES);
         int base = vertices;
-        int innerBase = base + 1;
-        int outerBase = innerBase + BloodSimulation.STAIN_SEGMENTS;
         put(centerX, centerY, centerZ, wet, light, core, flatNormal);
         for (int i = 0; i < BloodSimulation.STAIN_SEGMENTS; i++) ring(inner, i, edge, wet, light);
         for (int i = 0; i < BloodSimulation.STAIN_SEGMENTS; i++) ring(outer, i, transparent, wet, light);
-        for (int i = 0; i < BloodSimulation.STAIN_SEGMENTS; i++) {
-            int next = (i + 1) % BloodSimulation.STAIN_SEGMENTS;
-            index(base);
-            index(innerBase + i);
-            index(innerBase + next);
-            index(innerBase + i);
-            index(outerBase + i);
-            index(outerBase + next);
-            index(innerBase + i);
-            index(outerBase + next);
-            index(innerBase + next);
+        int slot = drawnStains++;
+        long offsets = ((long) base << 32) | (indices & 0xffffffffL);
+        if (slot < previousStains && stainOffsets[slot] == offsets) {
+            indices += STAIN_INDICES;
+        } else {
+            if (slot < stainOffsets.length) stainOffsets[slot] = offsets;
+            int innerBase = base + 1;
+            int outerBase = innerBase + BloodSimulation.STAIN_SEGMENTS;
+            for (int i = 0; i < BloodSimulation.STAIN_SEGMENTS; i++) {
+                int next = (i + 1) % BloodSimulation.STAIN_SEGMENTS;
+                index(base);
+                index(innerBase + i);
+                index(innerBase + next);
+                index(innerBase + i);
+                index(outerBase + i);
+                index(outerBase + next);
+                index(innerBase + i);
+                index(outerBase + next);
+                index(innerBase + next);
+            }
         }
         if (drips && stain.dripLength > 0.008) {
             int dripBase = vertices;

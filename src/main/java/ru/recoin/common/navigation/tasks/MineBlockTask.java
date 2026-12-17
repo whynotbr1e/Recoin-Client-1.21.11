@@ -64,25 +64,7 @@ public class MineBlockTask implements NavTask {
             double distSq = eyePos.squaredDistanceTo(blockCenter);
             if (distSq <= this.reach * this.reach) {
                NavigationManager.getInstance().getMovementController().reset();
-               NavRotationController rotation = NavigationManager.getInstance().getRotationController();
-               rotation.lookAt(blockCenter);
-               rotation.update(30.0F);
-               BlockHitResult hit = this.raycastToBlock(this.targetBlock);
-               if (hit != null && hit.getType() == Type.BLOCK && hit.getBlockPos().equals(this.targetBlock)) {
-                  this.equipBestTool(state);
-                  this.miningTicks++;
-                  this.mc.crosshairTarget = new BlockHitResult(hit.getPos(), hit.getSide(), this.targetBlock, false);
-                  if (this.mc.options != null) {
-                     this.mc.options.attackKey.setPressed(true);
-                  }
-
-                  if (this.mc.interactionManager != null) {
-                     this.mc.interactionManager.updateBlockBreakingProgress(this.targetBlock, hit.getSide());
-                     this.mc.player.swingHand(Hand.MAIN_HAND);
-                  }
-               } else if (this.mc.options != null) {
-                  this.mc.options.attackKey.setPressed(false);
-               }
+               this.tickBreaking(this.targetBlock, state, blockCenter);
             } else {
                this.stopMining();
                if (this.recalculateCooldown > 0) {
@@ -99,7 +81,29 @@ public class MineBlockTask implements NavTask {
       }
    }
 
-   private void stopMining() {
+   protected final void tickBreaking(BlockPos block, BlockState state, Vec3d blockCenter) {
+      NavRotationController rotation = NavigationManager.getInstance().getRotationController();
+      rotation.lookAt(blockCenter);
+      rotation.update(30.0F);
+      BlockHitResult hit = this.raycastToBlock(block);
+      if (hit != null && hit.getType() == Type.BLOCK && hit.getBlockPos().equals(block)) {
+         this.equipBestTool(state);
+         this.miningTicks++;
+         this.mc.crosshairTarget = new BlockHitResult(hit.getPos(), hit.getSide(), block, false);
+         if (this.mc.options != null) {
+            this.mc.options.attackKey.setPressed(true);
+         }
+
+         if (this.mc.interactionManager != null) {
+            this.mc.interactionManager.updateBlockBreakingProgress(block, hit.getSide());
+            this.mc.player.swingHand(Hand.MAIN_HAND);
+         }
+      } else if (this.mc.options != null) {
+         this.mc.options.attackKey.setPressed(false);
+      }
+   }
+
+   protected final void stopMining() {
       if (this.mc.options != null) {
          this.mc.options.attackKey.setPressed(false);
       }
@@ -112,7 +116,9 @@ public class MineBlockTask implements NavTask {
    private BlockHitResult raycastToBlock(BlockPos pos) {
       if (this.mc.player != null && this.mc.world != null && pos != null) {
          Vec3d eyePos = this.mc.player.getEyePos();
-         Vec3d rotVec = this.mc.player.getRotationVec(1.0F);
+         Vec3d rotVec = ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController.INSTANCE.hasActiveRotation()
+            ? ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController.INSTANCE.getRotation().toVector()
+            : this.mc.player.getRotationVec(1.0F);
          Vec3d end = eyePos.add(rotVec.x * this.reach, rotVec.y * this.reach, rotVec.z * this.reach);
          return this.mc.world.raycast(new RaycastContext(eyePos, end, ShapeType.OUTLINE, FluidHandling.NONE, this.mc.player));
       } else {
@@ -120,7 +126,7 @@ public class MineBlockTask implements NavTask {
       }
    }
 
-   private void equipBestTool(BlockState state) {
+   protected void equipBestTool(BlockState state) {
       if (this.mc.player != null) {
          int bestSlot = -1;
          float bestSpeed = 1.0F;

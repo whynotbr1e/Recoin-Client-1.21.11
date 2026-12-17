@@ -161,12 +161,7 @@ public class NavigationManager {
    private void updateFreeLookState(boolean shouldBeActiveIfAllowed) {
       if (!processingSession) {
          boolean shouldBeActive = shouldBeActiveIfAllowed
-            && (
-               Baritone.INSTANCE == null
-                  || Baritone.INSTANCE.freeLook.isValue()
-                  || this.currentTask instanceof CreeperFarmTask
-                  || this.currentTask instanceof CreeperHuntTask
-            );
+            && (this.currentTask instanceof CreeperFarmTask || this.currentTask instanceof CreeperHuntTask);
          if (shouldBeActive && !this.baritoneFreeLookActive) {
             this.baritoneFreeLookActive = true;
             FreeLookStorage.setActive("baritone", true);

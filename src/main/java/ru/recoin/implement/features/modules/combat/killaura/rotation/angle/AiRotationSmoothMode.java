@@ -10,7 +10,7 @@ import ru.recoin.implement.features.modules.combat.killaura.rotation.ai.NeuroRot
 
 public final class AiRotationSmoothMode extends AngleSmoothMode {
     public AiRotationSmoothMode() {
-        super("AI");
+        super("Neuro");
     }
 
     @Override

@@ -180,19 +180,28 @@ public class HandsShader extends Module {
     public void deactivate() {
         GlassHandsRenderer.getInstance().setEnabled(false);
         HandEffectRenderer.getInstance().setEnabled(false);
+        GlassHandsRenderer.getInstance().invalidate();
+        HandEffectRenderer.getInstance().invalidate();
     }
 
     private void resetRemovedShader() {
         if (!shader.getList().contains(shader.getSelected())) shader.setSelected("Стекло");
     }
 
+    @lombok.experimental.NonFinal
+    private transient int inactiveGlassFrames;
+
     public void renderGlassHandsPre() {
+        if (isGlass()) inactiveGlassFrames = 0;
+        else if (inactiveGlassFrames < 120 && ++inactiveGlassFrames == 120) {
+            GlassHandsRenderer.getInstance().setEnabled(false);
+            GlassHandsRenderer.getInstance().invalidate();
+        }
         resetRemovedShader();
         if (isGlass()) {
             HandEffectRenderer.getInstance().setEnabled(false);
             GlassHandsRenderer renderer = GlassHandsRenderer.getInstance();
             renderer.setEnabled(true);
-            updateGlassRenderer(renderer);
             renderer.captureSceneBeforeHands();
         } else if (isFire()) {
             HandEffectRenderer renderer = HandEffectRenderer.getInstance();
@@ -224,7 +233,6 @@ public class HandsShader extends Module {
         if (isGlass()) {
             GlassHandsRenderer renderer = GlassHandsRenderer.getInstance();
             updateGlassRenderer(renderer);
-            renderer.captureSceneAfterHands();
             renderer.renderGlassEffect();
         } else if (isHandGlow() || isFire()) {
             HandEffectRenderer renderer = HandEffectRenderer.getInstance();

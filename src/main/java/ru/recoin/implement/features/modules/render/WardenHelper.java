@@ -38,7 +38,7 @@ import java.util.Map;
 
 public final class WardenHelper extends Module implements QuickImports {
     private static final ItemStack CHEST_ICON = new ItemStack(Items.CHEST);
-    private final Map<String, Long> durations = new HashMap<>();
+    private final LinkedHashMap<String, Long> durations = new LinkedHashMap<>(64, 0.75f, true);
     private final Map<BlockPos, Box> chests = new LinkedHashMap<>();
     private ClientWorld scannedWorld;
 
@@ -67,8 +67,11 @@ public final class WardenHelper extends Module implements QuickImports {
             }
         }
         long now = System.currentTimeMillis();
+        if (chests.isEmpty()) return;
         int anarchy = ServerUtil.getAnarchy();
         for (Entity entity : mc.world.getEntities()) {
+            if (entity.getBlockX() < WardenArea.MIN_X - 2 || entity.getBlockX() > WardenArea.MAX_X + 2
+                    || entity.getBlockZ() < WardenArea.MIN_Z - 2 || entity.getBlockZ() > WardenArea.MAX_Z + 2) continue;
             String text;
             if (entity instanceof TextDisplayEntity display) text = display.getText().getString();
             else if (entity instanceof ArmorStandEntity stand && stand.hasCustomName()) text = stand.getName().getString();
@@ -172,7 +175,7 @@ public final class WardenHelper extends Module implements QuickImports {
     private long cachedDuration(String text) {
         Long cached = durations.get(text);
         if (cached != null) return cached;
-        if (durations.size() > 512) durations.clear();
+        if (durations.size() >= 512) durations.pollFirstEntry();
         long duration = parseDuration(text);
         durations.put(text, duration);
         return duration;

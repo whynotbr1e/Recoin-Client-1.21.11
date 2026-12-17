@@ -48,11 +48,11 @@ public class StyledBlurPipeline {
     private static final Vector3f MODEL_OFFSET = new Vector3f();
     private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
 
-    private static final RenderPipeline PIPELINE = createBlurPipeline(PIPELINE_ID, SHADER, true);
+    static final RenderPipeline PIPELINE = createBlurPipeline(PIPELINE_ID, SHADER, true);
     // Both Gaussian passes always output alpha 1. Only the final composite needs blending.
-    private static final RenderPipeline GAUSSIAN_PIPELINE = createBlurPipeline(
+    static final RenderPipeline GAUSSIAN_PIPELINE = createBlurPipeline(
             Identifier.of("recoin", "pipeline/styled_blur_gaussian"), SHADER, false);
-    private static final RenderPipeline HUD_PIPELINE = createBlurPipeline(
+    static final RenderPipeline HUD_PIPELINE = createBlurPipeline(
             Identifier.of("recoin", "pipeline/blurred_round_rectangle"),
             Identifier.of("recoin", "core/blurred_round_rectangle"), true);
 
@@ -182,7 +182,7 @@ public class StyledBlurPipeline {
         prepareUniformData(x, y, width, height, preparedScreenWidth, preparedScreenHeight,
                 preparedFbWidth, preparedFbHeight, preparedGuiScale, radius, radii, color, 0.0F, 0.0F,
                 tintStrength, opacity);
-        GpuBufferSlice effectUniform1 = EffectUniforms.write(dataBuffer);
+        GpuBufferSlice effectUniform1 = EffectUniforms.writePanel(dataBuffer);
 
         try (RenderPass renderPass = encoder.createRenderPass(
                 () -> "recoin:styled_blur_mask_pass",
@@ -247,7 +247,7 @@ public class StyledBlurPipeline {
                                         int tint, float tintStrength, float opacity) {
         prepareUniformData(x, y, width, height, preparedScreenWidth, preparedScreenHeight, preparedFbWidth,
                 preparedFbHeight, preparedGuiScale, 0.0F, radii, tint, 0.0F, 0.0F, tintStrength, opacity);
-        return EffectUniforms.write(dataBuffer);
+        return EffectUniforms.writePanel(dataBuffer);
     }
 
     public void drawLiquidGlass(float x, float y, float width, float height, float blurRadius, float[] radii,
@@ -467,7 +467,9 @@ public class StyledBlurPipeline {
         int firstColumn = blurRects[offset], firstRow = blurRects[offset + 1];
         int endColumn = blurRects[offset + 2], endRow = blurRects[offset + 3];
         double ratio = screenHeight * (double) guiScale / fbHeight;
-        double reach = Math.max(12.0 / lastBlurHeight, 12.0 * radius / 8.4 / fbHeight);
+        // The vertical shader offsets 12 taps by radius / 8.4 in framebuffer
+        // pixels. The row bounds below already include the linear-filter guard.
+        double reach = 12.0 * Math.max(0.0, radius) / 8.4 / fbHeight;
         double lower = Math.max(0.001, Math.min(0.999, 1.0 - ratio + ratio * (firstRow + 0.5) / lastBlurHeight - reach));
         double upper = Math.max(0.001, Math.min(0.999, 1.0 - ratio + ratio * (endRow - 0.5) / lastBlurHeight + reach));
         int tempFirstRow = Math.max(0, (int) Math.floor(lower * lastBlurHeight - 0.5) - 1);

@@ -39,8 +39,8 @@ import java.util.List;
 
 @UtilityClass
 public class Render3DUtil implements QuickImports {
-    private final Map<VoxelShape, Pair<List<Box>, List<Line>>> SHAPE_OUTLINES = new HashMap<>();
-    private final Map<VoxelShape, List<Box>> SHAPE_BOXES = new HashMap<>();
+    private final Map<VoxelShape, Pair<List<Box>, List<Line>>> SHAPE_OUTLINES = new LinkedHashMap<>(64, 0.75F, true);
+    private final Map<VoxelShape, List<Box>> SHAPE_BOXES = new LinkedHashMap<>(64, 0.75F, true);
     private final Map<Identifier, Boolean> ADDITIVE_TEXTURES = new HashMap<>();
     private final Object2IntOpenHashMap<Identifier> ALPHA_BATCHES = new Object2IntOpenHashMap<>();
     private final Object2IntOpenHashMap<Identifier> ADDITIVE_BATCHES = new Object2IntOpenHashMap<>();
@@ -92,6 +92,12 @@ public class Render3DUtil implements QuickImports {
 
     public void setWorldFrustum(Frustum frustum) {
         worldFrustum = frustum;
+    }
+
+    public boolean visibleEffect(double x, double y, double z, double extent) {
+        return worldFrustum == null || ru.recoin.common.util.bot.BotViewRenderer.isRendering()
+                || worldFrustum.isVisible(new Box(x - extent, y - extent, z - extent,
+                        x + extent, y + extent, z + extent));
     }
 
     public Frustum getWorldFrustum() {
@@ -397,7 +403,8 @@ public class Render3DUtil implements QuickImports {
 
     public void drawShape(BlockPos blockPos, VoxelShape voxelShape, int color, float width, boolean fill, boolean depth) {
         if (SHAPE_BOXES.size() > 1024) {
-            SHAPE_BOXES.clear();
+            var keys = SHAPE_BOXES.keySet().iterator();
+            for (int i = 0; i < 128 && keys.hasNext(); i++) { keys.next(); keys.remove(); }
         }
         List<Box> boxes = SHAPE_BOXES.computeIfAbsent(voxelShape, VoxelShape::getBoundingBoxes);
         int size = boxes.size();
@@ -413,7 +420,8 @@ public class Render3DUtil implements QuickImports {
         Vec3d vec3d = Vec3d.of(blockPos);
         if (ProjectionUtil.canSee(new Box(blockPos))) {
             if (SHAPE_OUTLINES.size() > 1024) {
-                SHAPE_OUTLINES.clear();
+                var keys = SHAPE_OUTLINES.keySet().iterator();
+                for (int i = 0; i < 128 && keys.hasNext(); i++) { keys.next(); keys.remove(); }
             }
             Pair<List<Box>, List<Line>> pair = SHAPE_OUTLINES.computeIfAbsent(voxelShape, shape -> {
                 List<Line> lines = new ArrayList<>();

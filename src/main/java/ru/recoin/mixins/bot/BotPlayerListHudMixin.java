@@ -12,7 +12,11 @@ import ru.recoin.common.util.bot.BotSessions;
 public class BotPlayerListHudMixin {
     @Inject(method = "setHeader", at = @At("HEAD"), cancellable = true)
     private void recoin$botHeader(Text header, CallbackInfo ci) {
-        if (BotSessions.isBackground()) ci.cancel();
+        var session = BotSessions.contextSession();
+        if (session != null) {
+            session.wardenHeader = header;
+            ci.cancel();
+        }
     }
 
     @Inject(method = "setFooter", at = @At("HEAD"), cancellable = true)

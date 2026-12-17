@@ -32,7 +32,13 @@ public final class Class_af401e0f {
       new Class_2aa199ad(new Vec3d(-1958.5, -46.5, -1979.5), new Vec3d(-1958.5, -48.0, -1984.5), new Vec3d(-1962.5, -30.0, -1976.5)),
       new Class_2aa199ad(new Vec3d(-1957.5, -47.5, -1945.5), new Vec3d(-1959.5, -48.0, -1943.5), new Vec3d(-1972.5, -37.0, -1948.5)),
       new Class_2aa199ad(new Vec3d(-1944.5, -46.5, -2031.5), new Vec3d(-1939.5, -49.0, -2031.5), new Vec3d(-1941.5, -28.0, -2031.5)),
-      new Class_2aa199ad(new Vec3d(-1942.5, -53.5, -1945.5), new Vec3d(-1937.69, -56.0, -1947.31), new Vec3d(-1937.69, -44.0, -1945.5))
+      new Class_2aa199ad(new Vec3d(-1942.5, -53.5, -1945.5), new Vec3d(-1937.69, -56.0, -1947.31), new Vec3d(-1937.69, -44.0, -1945.5)),
+      new Class_2aa199ad(new Vec3d(-1985.5, -54.5, -1976.5), new Vec3d(-1985.5, -55.0, -1976.5), new Vec3d(-1985.5, -28.0, -1976.5)),
+      new Class_2aa199ad(new Vec3d(-2042.5, -53.5, -2012.5), new Vec3d(-2042.5, -54.0, -2012.5), new Vec3d(-2039.5, -39.0, -2014.5)),
+      new Class_2aa199ad(new Vec3d(-2042.5, -55.5, -2019.5), new Vec3d(-2042.5, -56.0, -2019.5), new Vec3d(-2039.5, -39.0, -2014.5)),
+      new Class_2aa199ad(new Vec3d(-2039.5, -53.5, -2006.5), new Vec3d(-2039.5, -54.0, -2006.5), new Vec3d(-2039.5, -39.0, -2014.5)),
+      new Class_2aa199ad(new Vec3d(-2039.5, -53.5, -1991.5), new Vec3d(-2039.5, -54.0, -1991.5), new Vec3d(-2038.5, -42.0, -1987.5)),
+      new Class_2aa199ad(new Vec3d(-2042.5, -53.5, -1985.5), new Vec3d(-2042.5, -54.0, -1985.5), new Vec3d(-2038.5, -42.0, -1987.5))
    );
 
    public static Class_2aa199ad 方峥(Vec3d var0) {

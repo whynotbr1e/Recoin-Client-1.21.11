@@ -100,7 +100,7 @@ public final class NeuroRotation {
         String selected = sanitize(requested);
         try {
             NeuroModel loaded = NeuroModel.load(rootDirectory().resolve(selected + ".json"));
-            if (loaded == null) return "GRU-модель " + selected + " не найдена. Старые .ai-модели несовместимы; обучи новую через .ai train и .ai learn";
+            if (loaded == null) return "GRU-модель " + selected + " не найдена. Старые .ai-модели несовместимы; обучи новую через .neuro train и .neuro learn";
             profile = selected;
             model = loaded;
             running = true;
@@ -257,7 +257,7 @@ public final class NeuroRotation {
         if (!Files.isRegularFile(dataDirectory().resolve(selected + ".csv"))) return "Нет записи " + selected + ".csv";
         profile = selected;
         learning = true;
-        status = "Обучение " + selected + " запущено; подробности: .ai log";
+        status = "Обучение " + selected + " запущено; подробности: .neuro log";
         Thread thread = new Thread(() -> train(selected), "recoin-neuro-train");
         thread.setDaemon(true);
         thread.start();
@@ -285,8 +285,8 @@ public final class NeuroRotation {
             builder.environment().put("PYTHONIOENCODING", "utf-8");
             int exit = builder.start().waitFor();
             synchronized (NeuroRotation.class) {
-                status = exit == 0 ? "Обучение завершено: " + selected + ". Запусти .ai run " + selected
-                        : "Обучение не удалось (код " + exit + "). Проверь .ai log и Python с numpy/torch";
+                status = exit == 0 ? "Обучение завершено: " + selected + ". Запусти .neuro run " + selected
+                        : "Обучение не удалось (код " + exit + "). Проверь .neuro log и Python с numpy/torch";
             }
         } catch (Exception error) {
             synchronized (NeuroRotation.class) { status = "Ошибка обучения: " + error.getMessage(); }

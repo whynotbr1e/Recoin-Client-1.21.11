@@ -169,16 +169,44 @@ def parse_events_message(text: str, now_ms: Optional[int] = None) -> List[Server
     return events
 
 
+MINE_HEADER = re.compile(r"Анархия\s*(\d{1,5})\s*:?", re.I)
+MINE_LEVEL = re.compile(r"Следующая\s*:?\s*([а-яё]+)", re.I)
+MINE_TIME = re.compile(r"Обновится\s+через\s*:?\s*(?:(\d{1,2}):)?(\d{1,2}):([0-5]\d)", re.I)
+
+
+def parse_mines_message(text: str, now_ms: int) -> list[dict]:
+    parts = MINE_HEADER.split(text)
+    mines = {}
+    for number, body in zip(parts[1::2], parts[2::2]):
+        timer = MINE_TIME.search(body)
+        if not timer:
+            continue
+        hours, minutes, seconds = map(int, timer.groups("0"))
+        level = MINE_LEVEL.search(body)
+        name = level.group(1).lower() if level else None
+        for prefix, normalized in (("легенд", "легендарная"), ("миф", "мифическая"), ("обыч", "обычная")):
+            if name and name.startswith(prefix):
+                name = normalized
+                break
+        reset = now_ms + (hours * 3600 + minutes * 60 + seconds) * 1000
+        mines[int(number)] = {"anarchy": int(number), "level": name, "resetAt": reset}
+    return sorted(mines.values(), key=lambda mine: (mine["resetAt"], mine["anarchy"]))
+
+
 class EventsBridge:
     def __init__(self, client: TelegramClient):
         self.client = client
+        self.mines = []
+        self.mines_updated_at_ms = 0
+        self.mines_error = None
         self.events: List[ServerEvent] = []
         self.updated_at_ms: int = 0
         self.last_error: Optional[str] = None
         self._poll_lock = asyncio.Lock()
         self._last_poll_monotonic: float = 0.0
 
-    async def poll_once(self, force: bool = False) -> None:
+    async def poll_once(self, force: bool = False, mines: bool = False) -> None:
+        command = "/mines" if mines else "/events"
         now_mono = time.monotonic()
         if force and (now_mono - self._last_poll_monotonic) < MIN_MANUAL_REFRESH_SECONDS:
             return
@@ -189,8 +217,9 @@ class EventsBridge:
                 return
             try:
                 async with self.client.conversation(TG_BOT_USERNAME, timeout=15) as conv:
-                    await conv.send_message("/events")
+                    await conv.send_message(command)
                     reply = await conv.get_response()
+                    now_ms = int(time.time() * 1000)
                     chunks = [reply.raw_text or ""]
                     while True:
                         try:
@@ -200,34 +229,47 @@ class EventsBridge:
                         except asyncio.TimeoutError:
                             break
                     raw_text = "\n".join(chunks)
-                now_ms = int(time.time() * 1000)
-                parsed = parse_events_message(raw_text, now_ms=now_ms)
-                self.events = parsed
-                self.updated_at_ms = now_ms
-                self.last_error = None
-                self._last_poll_monotonic = time.monotonic()
-                active_count = sum(1 for e in parsed if e.active)
-                log.info(
-                    "Updated %d events (%d active) from @%s",
-                    len(parsed),
-                    active_count,
-                    TG_BOT_USERNAME,
-                )
-            except FloodWaitError as exc:
-                self.last_error = f"Telegram FloodWait: {exc.seconds}s"
-                log.warning("FloodWaitError: sleeping %ss", exc.seconds)
-                await asyncio.sleep(exc.seconds + 2)
+                if mines:
+                    parsed = parse_mines_message(raw_text, now_ms)
+                    if not parsed:
+                        raise ValueError("No mine timers in /mines response")
+                    self.mines = parsed
+                    self.mines_updated_at_ms = now_ms
+                    self.mines_error = None
+                else:
+                    parsed = parse_events_message(raw_text, now_ms)
+                    if not parsed:
+                        raise ValueError("No events in /events response")
+                    self.events = parsed
+                    self.updated_at_ms = now_ms
+                    self.last_error = None
+                log.info("Updated %d entries from %s", len(parsed), command)
             except Exception as exc:
-                self.last_error = str(exc)
-                log.exception("Failed to poll @%s", TG_BOT_USERNAME)
+                error = str(exc) or type(exc).__name__
+                if mines:
+                    self.mines_error = error
+                else:
+                    self.last_error = error
+                log.warning("%s failed: %s", command, error)
+                if isinstance(exc, FloodWaitError):
+                    await asyncio.sleep(exc.seconds + 2)
+            finally:
+                self._last_poll_monotonic = time.monotonic()
 
     async def poll_loop(self) -> None:
+        mines = False
         while True:
-            await self.poll_once(force=False)
-            await asyncio.sleep(POLL_INTERVAL_SECONDS)
+            await self.poll_once(mines=mines)
+            mines = not mines
+            await asyncio.sleep(POLL_INTERVAL_SECONDS / 2)
+
+    def mines_payload(self) -> dict:
+        return {"mines": self.mines, "minesUpdatedAtMs": self.mines_updated_at_ms,
+                "minesError": self.mines_error}
 
     def payload(self) -> dict:
         return {
+            **self.mines_payload(),
             "ok": self.last_error is None or len(self.events) > 0,
             "bot": f"@{TG_BOT_USERNAME}",
             "updatedAtMs": self.updated_at_ms,
@@ -248,6 +290,8 @@ async def handle_events(request: web.Request) -> web.Response:
     if not check_auth(request):
         return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
     bridge: EventsBridge = request.app["bridge"]
+    if request.path == "/mines":
+        return web.json_response(bridge.mines_payload())
     return web.json_response(bridge.payload())
 
 
@@ -280,6 +324,7 @@ async def main() -> None:
     app = web.Application()
     app["bridge"] = bridge
     app.router.add_get("/events", handle_events)
+    app.router.add_get("/mines", handle_events)
     app.router.add_post("/refresh", handle_refresh)
     app.router.add_get("/health", handle_health)
 

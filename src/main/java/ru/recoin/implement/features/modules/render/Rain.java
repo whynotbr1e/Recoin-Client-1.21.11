@@ -109,6 +109,7 @@ public class Rain extends Module {
     private static final float[] RIPPLE_SIN = new float[RIPPLE_SEGMENTS + 1];
     private static final int MAX_DROPS = 4200;
     private static final int MAX_MIST = 90;
+    private final List<Drop> visibleDrops = new ArrayList<>();
     private final List<Drop> drops = new ArrayList<>();
     private final List<Splash> splashList = new ArrayList<>();
     private final List<Droplet> dropletList = new ArrayList<>();
@@ -157,6 +158,7 @@ public class Rain extends Module {
 
     private void clearAll() {
         synchronized (drops) {
+            visibleDrops.clear();
             drops.clear();
         }
         splashList.clear();
@@ -568,6 +570,7 @@ public class Rain extends Module {
     }
 
     private void prepareStreaks(MatrixStack ms, Camera camera, Vec3d cam, float alphaMul) {
+        visibleDrops.clear();
         if (drops.isEmpty()) return;
 
         float sizeMul = dropSize.getValue();
@@ -606,6 +609,9 @@ public class Rain extends Module {
             float alpha = alphaMul * d.brightness * distanceFade * nearFade;
             if (alpha * 0.42f <= 0.006f) continue;
 
+            if (!ru.recoin.common.util.render.Render3DUtil.visibleEffect(
+                    d.x, d.y, d.z, length + width + 0.1)) continue;
+            visibleDrops.add(d);
             double horizontal = d.vx * rightX + d.vz * rightZ;
             float tilt = (float) Math.toDegrees(Math.atan2(horizontal, Math.abs(d.vy) + 0.0001));
             tilt = MathHelper.clamp(tilt, -55.0f, 55.0f);
@@ -621,8 +627,8 @@ public class Rain extends Module {
     }
 
     private void drawStreaks(BufferBuilder buffer, float[] rgb, boolean highlight) {
-        for (int i = 0, size = drops.size(); i < size; i++) {
-            Drop d = drops.get(i);
+        for (int i = 0, size = visibleDrops.size(); i < size; i++) {
+            Drop d = visibleDrops.get(i);
             float alpha = d.renderAlpha * (highlight ? 0.30f : 0.42f);
             if (alpha <= 0.006f) continue;
             alpha = Math.min(alpha, 0.95f);

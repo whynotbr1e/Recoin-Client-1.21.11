@@ -9,10 +9,6 @@ uniform sampler2D AfterSampler;
 uniform sampler2D DepthBeforeSampler;
 uniform sampler2D DepthAfterSampler;
 
-layout(std140) uniform MaskData {
-    vec4 params;
-};
-
 void main() {
     float depthBefore = texture(DepthBeforeSampler, texCoord).r;
     float depthAfter = texture(DepthAfterSampler, texCoord).r;
@@ -28,7 +24,7 @@ void main() {
     float handDepth = step(depthAfter, 0.99999);
     float result = mix(max(depthMask, colorMask), max(depthMask, colorMask * handDepth), depthCleared);
 #ifdef COLORED_MASK
-    fragColor = vec4(after.rgb * result, 1.0);
+    fragColor = vec4(after.rgb * result, result);
 #else
     fragColor = vec4(result, result, result, 1.0);
 #endif

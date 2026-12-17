@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 @Getter
 @FieldDefaults(level = AccessLevel.PACKAGE)
 public final class BotSession {
+    public net.minecraft.text.Text wardenHeader;
     public enum State { CONNECTING, LOGIN, PLAYING, DISCONNECTED }
 
     final String name;

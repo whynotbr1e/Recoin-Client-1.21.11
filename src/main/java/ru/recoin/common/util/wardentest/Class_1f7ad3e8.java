@@ -74,7 +74,8 @@ public final class Class_1f7ad3e8 {
    }
 
    public static int 方帤() {
-      Text var0 = ((WardenTestPlayerListHudAccessor)MinecraftClient.getInstance().inGameHud.getPlayerListHud()).warden$header();
+      var session = ru.recoin.common.util.bot.BotSessions.contextSession();
+      Text var0 = session != null ? session.wardenHeader : ((WardenTestPlayerListHudAccessor)MinecraftClient.getInstance().inGameHud.getPlayerListHud()).warden$header();
       if (var0 != null) {
          int anarchy = 方帥(var0.getString());
          if (anarchy >= 0) return anarchy;

@@ -1,6 +1,8 @@
 package ru.recoin.implement.features.modules.misc;
 
 import java.util.Locale;
+import ru.recoin.common.util.bot.BotSessions;
+import ru.recoin.common.util.wardentest.Class_1d497ace;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
@@ -50,7 +52,9 @@ public final class WardenFly extends Module {
    private static WardenFly instance;
    private static boolean clientHooksRegistered;
 
-   private final TextSetting anarchySetting = new TextSetting("Анархия фарма", "Номер анархии на FunTime").setText("215").setMin(1).setMax(5);
+   private final TextSetting anarchySetting = new TextSetting("Анархия фарма", "Номера через пробел, запятую или точку с запятой. Первый — склад и снабжение").setText("215").setMin(1).setMax(400);
+   private final BooleanSetting showHud = new BooleanSetting("Информация на экране", "Показывать статистику WardenFly").setValue(true);
+   private final BooleanSetting showChests = new BooleanSetting("Сундуки с табличками", "Подсветка подписанных сундуков").setValue(true);
    private final TextSetting storageClanHomeSetting = new TextSetting("Клановый склад", "Название точки склада для /clan home").setText("storage").setMin(1).setMax(32);
    private final TextSetting returnHomeSetting = new TextSetting("Дом Вардена", "Название точки возврата для /home").setText("home").setMin(1).setMax(32);
    private final TextSetting equipmentContainerSetting = new TextSetting("Табличка припасов", "Текст на сундуке с экипировкой").setText("priv").setMin(1).setMax(32);
@@ -75,16 +79,22 @@ public final class WardenFly extends Module {
    public volatile int currentTargetAnarchy = -1;
    public String lastStatusPattern = "";
 
-   public WardenFly() {
+   public final Class_1d497ace packets = new Class_1d497ace();
+   private final boolean background;
+
+   public WardenFly() { this(false); }
+
+   public WardenFly(boolean background) {
       super("WardenFly", "WardenFly", ModuleCategory.MISC);
-      instance = this;
+      this.background = background;
+      if (!background) instance = this;
       setup(
          anarchySetting,
          storageClanHomeSetting,
          returnHomeSetting,
          equipmentContainerSetting,
          lootContainerSetting,
-         flightSpeedSetting
+         flightSpeedSetting, showHud, showChests
       );
       registerClientHooks();
    }
@@ -94,7 +104,7 @@ public final class WardenFly extends Module {
          clientHooksRegistered = true;
          Class_3a810343.方徸();
          ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (!overlay && message != null) {
+            if (!BotSessions.isBackground() && !overlay && message != null) {
                onChat(message.getString());
             }
          });
@@ -102,7 +112,7 @@ public final class WardenFly extends Module {
    }
 
    public static WardenFly getInstance() {
-      return instance;
+      return BotSessions.isBackground() ? BotSessions.backgroundWarden() : instance;
    }
 
    public static boolean shouldKeepRunningInBackground(MinecraftClient client) {
@@ -114,6 +124,8 @@ public final class WardenFly extends Module {
    public void activate() {
       MinecraftClient client = MinecraftClient.getInstance();
       this.sessionId++;
+      this.controller.route.reset();
+      this.cachedSettings = null;
       this.lastWorld = null;
       this.lastConnection = client.getNetworkHandler();
       this.currentTargetAnarchy = -1;
@@ -128,7 +140,7 @@ public final class WardenFly extends Module {
       this.sessionId++;
       this.chestStore.endSession(this.controller.字惙);
       this.controller.字惙.字憒.clear();
-      Class_356c1bf9.方屏();
+      if (!background) Class_356c1bf9.方屏();
       this.lastTimerSec = Integer.MIN_VALUE;
       this.timerText = "—";
       this.controller.方屬();
@@ -176,7 +188,7 @@ public final class WardenFly extends Module {
                      );
                   }
 
-                  this.chestEsp.方屠(mc);
+                  if (!background && showChests.isValue()) this.chestEsp.方屠(mc);
                }
             } else {
                this.controller.chestRotation.release();
@@ -221,7 +233,7 @@ public final class WardenFly extends Module {
          }
          return false;
       } else {
-         return !KTLeave.isActive()
+         return (background || !KTLeave.isActive())
             && !this.controller.字惝.方岽() && !this.controller.字惠.方峬();
       }
    }
@@ -271,16 +283,16 @@ public final class WardenFly extends Module {
          this.controller.方岧(mc);
       }
       if (this.isState() && mc.world != null && Class_1f7ad3e8.方帣()) {
-         this.chestEsp.方屟();
+         if (showChests.isValue()) this.chestEsp.方屟();
       }
    }
 
    public boolean isShowHud() {
-      return true;
+      return showHud.isValue();
    }
 
    public boolean isReadyForHud() {
-      return this.isState() && Class_1f7ad3e8.方帣();
+      return isShowHud() && this.isState() && Class_1f7ad3e8.方帣();
    }
 
    public String getStatusText() {
@@ -324,7 +336,7 @@ public final class WardenFly extends Module {
    }
 
    public static void onChat(String msg) {
-      WardenFly mod = instance;
+      WardenFly mod = getInstance();
       if (mod != null && mod.isState() && Class_1f7ad3e8.方帣()) {
          mod.controller.字惙.方崗(msg, Class_1f7ad3e8.方帢());
          mod.controller.字惚.方峖(msg);
@@ -353,14 +365,12 @@ public final class WardenFly extends Module {
          && wardenHome.equals(this.cachedSettings.warden_home())
          && lootSign.equals(this.cachedSettings.loot_container())
          && supplySign.equals(this.cachedSettings.supply_container())) {
-         return this.cachedSettings;
+         return this.cachedSettings.withTarget(controller.route.target());
       }
 
       try {
-         int anarchyNum = Integer.parseInt(anarchyStr);
-         if (!Class_1f7ad3e8.supportsAnarchy(client, anarchyNum)) {
-            return stopNull("Этой анархии нет в списке WardenFly", "This anarchy is not in the WardenFly list");
-         }
+         int anarchyNum = controller.route.configure(anarchyStr, Class_1f7ad3e8.方帢());
+         controller.字惛.farmServers = controller.route.servers();
          if (invalidPoint(storageHome)) {
             return stopNull("Укажи имя клан хома без /clan home и пробелов", "Enter the clan home name without /clan home or spaces");
          }
@@ -372,9 +382,11 @@ public final class WardenFly extends Module {
          }
          this.cachedSettings = new Class_78640d19(anarchyNum, storageHome, wardenHome, supplySign, lootSign);
          this.cachedAnarchyText = anarchyStr;
-         return this.cachedSettings;
+         return this.cachedSettings.withTarget(controller.route.target());
       } catch (NumberFormatException e) {
          return stopNull("Укажи номер анархии", "Enter the anarchy number");
+      } catch (IllegalArgumentException ex) {
+         return stopNull("Нет такой анархии: " + ex.getMessage(), "Unknown anarchy: " + ex.getMessage());
       }
    }
 
@@ -435,6 +447,7 @@ public final class WardenFly extends Module {
       if (mc.player != null) {
          mc.player.sendMessage(Text.literal(getName() + ": " + reason), true);
       }
-      this.setState(false);
+      if (background) BotSessions.setModule(BotSessions.contextSession(), getName(), false);
+      else this.setState(false);
    }
 }

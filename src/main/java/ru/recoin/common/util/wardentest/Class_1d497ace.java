@@ -25,7 +25,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.Vec3d;
 
 public final class Class_1d497ace {
-   public static Class_1d497ace 字撎 = new Class_1d497ace();
+   public static Class_1d497ace current() {
+      return ru.recoin.implement.features.modules.misc.WardenFly.getInstance().packets;
+   }
    public Class_b29ca868 字撏 = new Class_b29ca868();
    public Class_214346eb 字撐 = new Class_214346eb();
    public List<ItemStack> 字撑 = new ArrayList<>(Collections.nCopies(46, ItemStack.EMPTY));

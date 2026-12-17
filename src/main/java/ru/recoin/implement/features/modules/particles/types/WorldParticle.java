@@ -3,6 +3,8 @@ package ru.recoin.implement.features.modules.particles.types;
 import lombok.Getter;
 import ru.recoin.api.feature.module.IParticleModule;
 import ru.recoin.common.util.math.MathUtil;
+import ru.recoin.common.util.render.Render3DUtil;
+import net.minecraft.util.math.Box;
 import ru.recoin.common.util.particle.AbstractParticle;
 import ru.recoin.implement.features.modules.particles.render.ParticleRenderer;
 import net.minecraft.client.util.math.MatrixStack;
@@ -42,6 +44,13 @@ public class WorldParticle extends AbstractParticle {
         final double posX = MathUtil.interpolate(px, x);
         final double posY = MathUtil.interpolate(py, y);
         final double posZ = MathUtil.interpolate(pz, z);
+        var frustum = Render3DUtil.getWorldFrustum();
+        if (frustum != null && !particleMode.equals("Text")) {
+            // Largest bloom is 4.2 * size wide. Include rotation and the offset pivot of sprites.
+            double extent = 4.0 * size * renderScale + 0.05;
+            if (!frustum.isVisible(new Box(posX - extent, posY - extent, posZ - extent,
+                    posX + extent, posY + extent, posZ + extent))) return;
+        }
         Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
 
         final float interpolatedAngle = MathUtil.interpolate(prevRotationAngle, rotationAngle);

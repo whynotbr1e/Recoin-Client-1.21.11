@@ -9,6 +9,7 @@ import java.util.Map.Entry;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.client.MinecraftClient;
+import ru.recoin.common.util.bot.BotSessions;
 import net.minecraft.client.gui.screen.DeathScreen;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.util.math.BlockPos;
@@ -27,6 +28,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 
 public final class Class_f53982dd {
+   public final WardenRoute route = new WardenRoute();
    public Class_b0f82e7a 字惙 = new Class_b0f82e7a();
    public Class_99a94486 字惚 = new Class_99a94486();
    public Class_25ae7459 字惛 = new Class_25ae7459();
@@ -157,7 +159,7 @@ public final class Class_f53982dd {
    public void 方岑() {
 
       this.字惝.方峀(MinecraftClient.getInstance());
-      Class_1d497ace.字撎.方忶();
+      Class_1d497ace.current().方忶();
       if (this.字愖 >= 0) {
          this.字愗 = true;
          this.方山(MinecraftClient.getInstance());
@@ -180,7 +182,7 @@ public final class Class_f53982dd {
 
    public void 方屫(MinecraftClient var1) {
 
-      if (!this.字愔 && !KTLeave.isActive()) {
+      if (!this.字愔 && (BotSessions.isBackground() || !KTLeave.isActive())) {
          this.字愔 = true;
          this.字愘 = var1.player;
          int var2 = Class_1f7ad3e8.方帢();
@@ -353,14 +355,14 @@ public final class Class_f53982dd {
                   this.字愜 = "Пауза после смертей у точки дома: " + (this.字惸 - System.currentTimeMillis() + 999L) / 1000L + " с";
                } else {
                   long var6 = System.currentTimeMillis();
-                  if (!KTLeave.isActive()) {
+                  if ((BotSessions.isBackground() || !KTLeave.isActive())) {
                      if (this.字惹) {
                         this.字惹 = false;
                         this.字惻 = var6 + 20000L;
                         this.字愜 = "KTLeave завершён";
                      }
 
-                     if (var6 >= this.字惻
+                     if (!BotSessions.isBackground() && var6 >= this.字惻
                         && (var5.hurtTime > 0 || !this.字惧.方怄(3000L))
                         && Class_1f7ad3e8.方帢() == var2.anarchy()
                         && 方岀(var5)
@@ -392,7 +394,7 @@ public final class Class_f53982dd {
                         this.字惧.方怈();
                      }
 
-                     this.字愎 = !this.字惢 && !Class_1d497ace.字撎.方忹();
+                     this.字愎 = !this.字惢 && !Class_1d497ace.current().方忹();
                      this.字愍 = this.字愎;
                      if (!this.字惞.方岜().isEmpty()) {
                         this.字惱.accept(this.字惞.方岜());
@@ -433,9 +435,9 @@ public final class Class_f53982dd {
                               return;
                            }
 
-                           this.字愃 = this.字惝.方峍() || this.字惝.方峄() || !this.字惢 && Class_1d497ace.字撎.方忹();
+                           this.字愃 = this.字惝.方峍() || this.字惝.方峄() || !this.字惢 && Class_1d497ace.current().方忹();
                            if (!this.字愃) {
-                              Class_1d497ace.字撎.方忶();
+                              Class_1d497ace.current().方忶();
                            }
 
                            this.字惤.方怈();
@@ -453,7 +455,7 @@ public final class Class_f53982dd {
 
                         if (Class_1f7ad3e8.方帣() && this.字惣.方怍()) {
                            var var15 = var1.inGameHud.getBossBarHud();
-                           if (var15.bossBars.values().stream().anyMatch(var0 -> var0.getName().getString().contains("осталось времени"))) {
+                           if (!BotSessions.isBackground() && var15.bossBars.values().stream().anyMatch(var0 -> var0.getName().getString().contains("осталось времени"))) {
                               this.字惱.accept("На анархии осталось времени до перезапуска");
                            } else {
                               int var16 = Class_1f7ad3e8.方帢();
@@ -473,7 +475,7 @@ public final class Class_f53982dd {
                               } else if (this.字懒 != WardenStorageVisit.deposit) {
                                  if (this.字懒 == WardenStorageVisit.supply) {
                                     if (var16 == var2.supply_anarchy()) {
-                                       if (var2.supply_anarchy() != var2.anarchy()) {
+                                       if (var2.supply_anarchy() != var2.storage_anarchy()) {
                                           if (!this.字愑) {
                                              this.字愑 = true;
                                              Class_21abd31a.方屦(var1, "modifiers");
@@ -566,8 +568,12 @@ public final class Class_f53982dd {
                                     } else {
                                        if (var10 == Class_0013925c.complete || var10 == Class_0013925c.full) {
                                           方屴(var5);
-                                          Class_1d497ace.字撎.方忶();
-                                          if (!this.字惠.方崸(var1) && !this.字惠.方崹(var1)) {
+                                          Class_1d497ace.current().方忶();
+                                          if (!this.字惠.方崸(var1) && this.字惠.方崹(var1)) {
+                                             this.字惞.方岣();
+                                             this.方屶();
+                                             this.字愜 = "Добычи нет, только элитры — возвращаюсь на варден";
+                                          } else if (!this.字惠.方崸(var1)) {
                                              this.方岲();
                                              this.字愜 = "Элитры закончились, переход на анархию снабжения";
                                           } else {
@@ -580,12 +586,12 @@ public final class Class_f53982dd {
                                     this.字惞.方岣();
                                     this.方屶();
                                  }
-                              } else if (var16 != var2.anarchy()) {
+                              } else if (var16 != var2.storage_anarchy()) {
                                  this.字愅 = false;
                                  this.方岄();
                                  this.字惠.方峰(var1);
-                                 this.字惛.方忳(var2.anarchy());
-                                 this.字愜 = "Переход на анархию ".concat(String.valueOf(var2.anarchy()));
+                                 this.字惛.方忳(var2.storage_anarchy());
+                                 this.字愜 = "Переход на склад, анархия ".concat(String.valueOf(var2.storage_anarchy()));
                               } else if (this.字愅) {
                                  this.方屸(var1, var2, WardenStoragePurpose.deposit);
                               } else {
@@ -626,7 +632,7 @@ public final class Class_f53982dd {
                   var2.setVelocity(Vec3d.ZERO);
                }
             }
-         } else if (Class_1d497ace.字撎.方忹() && !this.字愍) {
+         } else if (Class_1d497ace.current().方忹() && !this.字愍) {
             var2.onLanding();
          }
       }
@@ -709,6 +715,16 @@ public final class Class_f53982dd {
 
    }
 
+   private boolean switchFarm(int current, double seconds) {
+      if (!route.switchIfEarlier(current, seconds, System.currentTimeMillis(), this.字惙::方崓)) return false;
+      this.字惼 = null;
+      this.字想.方峩();
+      this.字惟.方峟();
+      this.方岂(route.target());
+      this.字愜 = "Сундук раньше откроется на анархии " + route.target();
+      return true;
+   }
+
    public void 方屵(MinecraftClient var1, int var2, int var3) {
 
       if (var3 == var2) {
@@ -734,12 +750,17 @@ public final class Class_f53982dd {
             this.字愜 = "Надеваю элитры после осмотра сундука";
          } else if (var5 == null) {
             if (this.字惙.字憓.intersects(var1.player.getBoundingBox())) {
+               if (this.字惟.方峝(var3) > 0) {
+                  double soonest = this.字惙.方崓(var3);
+                  if (switchFarm(var3, Double.isNaN(soonest) ? Float.MAX_VALUE : soonest)) return;
+               }
                Class_2aa199ad var10 = this.字惟.方峠(this.字惙, var3, var1.player.getEntityPos());
                if (var10 == null) {
                   Entry var11 = this.方屪(var3)
                      .filter(var0 -> var0.getValue().方屇() && var0.getValue().方屚() >= 4.0F)
                      .min(Comparator.comparingDouble(var0 -> var0.getValue().方屚()))
                      .orElse(null);
+                  if (switchFarm(var3, var11 == null ? Float.MAX_VALUE : ((Class_356c1bf9)var11.getValue()).方屚())) return;
                   if (var11 == null) {
                      if (var1.player.getY() < -26.0) {
                         this.方屽(var1, new Vec3d(var1.player.getX(), -25.0, var1.player.getZ()));
@@ -821,12 +842,13 @@ public final class Class_f53982dd {
                this.字惼 = new Class_cfa6608b(var4, Class_1f7ad3e8.方帢(), 方岆(var3, var4, var21), var21);
             }
 
+            if (var1.world.isChunkLoaded(var7)) this.字惼.plan(var3);
             boolean var22 = this.方屼(var1, (Vec3d)var2.getKey());
             double var11 = this.字惼.方屃().distanceTo(this.字惼.方屁());
             double var13 = var11 / (this.字愚 * 20.0);
             double var15 = !var22 ? Math.max(1.6, var13 + 0.5) : Math.min(1.8, Math.max(1.15, var13 + 0.35));
             Vec3d var17 = this.字惼.方尿(var3.getEntityPos(), var5, var15);
-            this.字惽 = !this.字惼.方尾() && !this.字惼.方居() ? Class_e3998c54.方峚(var3.getEntityPos(), var17) : var17;
+            this.字惽 = this.字惼.方尾() ? this.字惼.next(var3.getEntityPos()) : !this.字惼.方居() ? Class_e3998c54.方峚(var3.getEntityPos(), var17) : var17;
             this.字惾 = var17;
             this.字惿 = this.字惼.方尾();
             this.字愀 = this.字惼.方居();
@@ -841,10 +863,11 @@ public final class Class_f53982dd {
             } else {
                if (!this.字惵) {
                   this.字惴.clear();
+                  if (this.字惼.path() != null) this.字惴.addAll(this.字惼.path());
                   this.字惵 = true;
                }
 
-               if (this.字惴.isEmpty() || this.字惴.getLast().squaredDistanceTo(var3.getEntityPos()) >= 1.0) {
+               if (this.字惼.path() == null && (this.字惴.isEmpty() || this.字惴.getLast().squaredDistanceTo(var3.getEntityPos()) >= 1.0)) {
                   this.字惴.add(var3.getEntityPos());
                }
             }
@@ -856,7 +879,22 @@ public final class Class_f53982dd {
                   ? (!this.字惼.方尾() ? "Лечу над сундуком" : "Спуск к сундуку")
                   : "Жду над сундуком: ".concat(String.valueOf(Math.max(0, (int)Math.ceil(var5)))).concat(" с");
                Vec3d var19 = var3.getEyePos();
-               if (((Class_356c1bf9)var2.getValue()).方屋() && !(var19.squaredDistanceTo(var23) > var8 * var8)) {
+               boolean reachable = var19.squaredDistanceTo(var23) <= var8 * var8;
+               int retry = this.字惼.stalled(var3.getEntityPos(), reachable, System.currentTimeMillis());
+               if (retry > 0) {
+                  this.字想.方峩();
+                  if (retry > 3) {
+                     var2.getValue().方屍();
+                     this.字惼 = null;
+                     this.字愜 = "Не могу подлететь к сундуку, пропускаю";
+                     return;
+                  }
+                  Vec3d alternate = 方岊(var1, var7, var8, var4.approach());
+                  if (alternate != null) this.字惼.方屄(this.字惼.方屃(), alternate);
+                  this.字惵 = false;
+                  this.字愜 = "Перестраиваю путь к сундуку";
+               }
+               if (var2.getValue().方屋() && reachable) {
                   this.字愜 = "Открытие сундука";
                   this.字惽 = var3.getEntityPos();
                   this.字惾 = this.字惽;
@@ -867,7 +905,7 @@ public final class Class_f53982dd {
                      } else {
                         Class_5fc91bae.方忍(var3, 0);
                         this.字惝.方岿((Vec3d)var2.getKey(), Class_1f7ad3e8.方帢(), ((Class_356c1bf9)var2.getValue()).方屈());
-                        Class_1d497ace.字撎.方态(500);
+                        Class_1d497ace.current().方态(500);
                         this.方岅(var1, var7, var8, var23);
                      }
                   }
@@ -915,7 +953,7 @@ public final class Class_f53982dd {
             if (var1.player == var5 && var5.isAlive()) {
                this.字惞.方岝(var1);
                this.字愃 = false;
-               Class_1d497ace.字撎.方忶();
+               Class_1d497ace.current().方忶();
             }
          }, 0);
          this.字愜 = "Оставляю ресурсы на точке и выхожу через /hub";
@@ -1091,7 +1129,7 @@ public final class Class_f53982dd {
    public boolean 方岁(MinecraftClient var1) {
       if (this.字愖 < 0 && !this.字愗) {
          ItemStack var2 = var1.player.getEquippedStack(EquipmentSlot.CHEST);
-         return !var2.isOf(Items.ELYTRA) || var2.willBreakNextUse() || !this.字惢 && !Class_1d497ace.字撎.方忹() && this.字惛.字撅.方怄(800L);
+         return !var2.isOf(Items.ELYTRA) || var2.willBreakNextUse() || !this.字惢 && !Class_1d497ace.current().方忹() && this.字惛.字撅.方怄(800L);
       } else {
          return false;
       }

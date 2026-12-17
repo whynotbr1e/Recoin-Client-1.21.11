@@ -201,8 +201,19 @@ public class StaffList extends AbstractDraggable {
             for (Map.Entry<PlayerListEntry, Animation> staff : list.entrySet()) {
                 PlayerListEntry player = staff.getKey();
                 if (player == null) continue;
-                rows.add(new Row(player.getProfile().name(), HudKit.skin(player), getStaffStatusColor(player),
-                        HudStyle.clamp01(staff.getValue().getOutput().floatValue())));
+                String name = player.getProfile().name();
+                Identifier skin = HudKit.skin(player);
+                int status = getStaffStatusColor(player);
+                float alpha = HudStyle.clamp01(staff.getValue().getOutput().floatValue());
+                int i = rows.size();
+                Row row = i < rowPool.size() ? rowPool.get(i) : null;
+                if (row == null || !row.name.equals(name) || !java.util.Objects.equals(row.skin, skin)
+                        || row.status != status || row.alpha != alpha) {
+                    row = new Row(name, skin, status, alpha);
+                    if (i == rowPool.size()) rowPool.add(row);
+                    else rowPool.set(i, row);
+                }
+                rows.add(row);
             }
         }
         if (NursultanHud.active()) drawCompactRows(context, matrix);
@@ -303,6 +314,7 @@ public class StaffList extends AbstractDraggable {
     private static final List<Row> PREVIEW = List.of(
             new Row("moder_ivan", null, STATUS_ONLINE, 1.0F),
             new Row("Sakura", null, STATUS_VANISH, 1.0F));
+    private final List<Row> rowPool = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
 
     protected String roleLabel(PlayerListEntry player) {

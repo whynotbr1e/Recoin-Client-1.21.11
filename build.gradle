@@ -33,12 +33,6 @@ repositories {
         name = "redlance"
         url = "https://repo.redlance.org/public"
     }
-    maven {
-        name = "mchv"
-        url = "https://mvn.mchv.eu/repository/mchv/"
-        content { includeGroup "it.tdlight" }
-    }
-
     mavenCentral()
 }
 
@@ -91,10 +85,6 @@ dependencies {
     libImpl "com.electronwill.night-config:core:3.8.3"
     libImpl "com.electronwill.night-config:toml:3.8.3"
     libImpl "org.eclipse.jdt:ecj:3.42.0"
-    libImpl("it.tdlight:tdlight-java:3.5.9+td.1.8.68") {
-        exclude group: "org.slf4j"
-    }
-    libImpl "it.tdlight:tdlight-natives:4.0.597:windows_amd64"
 
     configurations.libImpl.dependencies.each {
         implementation(it)

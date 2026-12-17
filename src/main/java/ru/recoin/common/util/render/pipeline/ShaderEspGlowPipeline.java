@@ -4,8 +4,6 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DestFactor;
-import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
@@ -41,6 +39,8 @@ public final class ShaderEspGlowPipeline {
     private GpuBuffer vertex;
     private ByteBuffer data;
     private GpuTexture modelMask;
+    private int sharedFrames;
+    private GpuTextureView ownedMaskView;
     private GpuTextureView modelMaskView;
     private GpuTexture modelSource;
     private GpuTextureView modelSourceView;
@@ -61,7 +61,7 @@ public final class ShaderEspGlowPipeline {
                 .withFragmentShader(Identifier.of("recoin", "core/recoin_shader_esp_source"))
                 .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                 .withSampler("MaskSampler")
-                .withBlend(new BlendFunction(SourceFactor.ONE, DestFactor.ZERO, SourceFactor.ONE, DestFactor.ZERO))
+                .withoutBlend()
                 .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                 .withDepthWrite(false).withCull(false);
         if (define != null) builder.withShaderDefine(define);
@@ -91,23 +91,39 @@ public final class ShaderEspGlowPipeline {
         modelCaptured = false;
     }
 
-    public void captureModels(Framebuffer outline, boolean customColor, int color, int divisor) {
+    public void captureModels(Framebuffer outline, GpuTextureView sharedMask, boolean customColor, int color, int divisor) {
         modelCaptured = false;
         if (outline == null || outline.getColorAttachment() == null) return;
         int width = outline.textureWidth;
         int height = outline.textureHeight;
         if (width <= 0 || height <= 0) return;
         ensure();
-        if (modelMaskView == null || modelMaskView.getWidth(0) != width || modelMaskView.getHeight(0) != height) {
-            releaseModelTextures();
-            modelMask = RenderSystem.getDevice().createTexture(() -> "recoin:shader_esp_model_mask",
-                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                    TextureFormat.RGBA8, width, height, 1, 1);
-            modelMaskView = RenderSystem.getDevice().createTextureView(modelMask);
-        }
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(outline.getColorAttachment(), modelMask, 0, 0, 0, 0, 0, width, height);
-        if (blurDivisor != divisor) releaseBlurTextures();
+        // Glass marks opaque pixels. Glow reads only the 0.25/0.5 alpha markers, untouched by glass.
+        if (sharedMask != null && !sharedMask.isClosed()
+                && sharedMask.getWidth(0) == width && sharedMask.getHeight(0) == height) {
+            if (ownedMaskView != null && ++sharedFrames >= 120) {
+                ownedMaskView.close();
+                modelMask.close();
+                ownedMaskView = null;
+                modelMask = null;
+            }
+            modelMaskView = sharedMask;
+        } else {
+            sharedFrames = 0;
+            if (ownedMaskView == null || ownedMaskView.getWidth(0) != width || ownedMaskView.getHeight(0) != height) {
+                releaseModelTextures();
+                modelMask = RenderSystem.getDevice().createTexture(() -> "recoin:shader_esp_model_mask",
+                        GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                        TextureFormat.RGBA8, width, height, 1, 1);
+                ownedMaskView = RenderSystem.getDevice().createTextureView(modelMask);
+            }
+            encoder.copyTextureToTexture(outline.getColorAttachment(), modelMask, 0, 0, 0, 0, 0, width, height);
+            modelMaskView = ownedMaskView;
+        }
+        if (blurDivisor != divisor || (modelSourceView != null
+                && (modelSourceView.getWidth(0) != Math.ceilDiv(width, divisor)
+                || modelSourceView.getHeight(0) != Math.ceilDiv(height, divisor)))) releaseBlurTextures();
         blurDivisor = divisor;
         capturedColor = color;
         capturedCustomColor = customColor;
@@ -156,7 +172,7 @@ public final class ShaderEspGlowPipeline {
         modelCaptured = false;
         int width = main.textureWidth;
         int height = main.textureHeight;
-        if (modelMaskView.getWidth(0) != width || modelMaskView.getHeight(0) != height) return;
+        if (modelMaskView.isClosed() || modelMaskView.getWidth(0) != width || modelMaskView.getHeight(0) != height) return;
         float intensity = shader.getGlowIntensity();
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         if (intensity > 0.0F) {
@@ -228,7 +244,8 @@ public final class ShaderEspGlowPipeline {
     }
 
     private void releaseModelTextures() {
-        if (modelMaskView != null) modelMaskView.close();
+        if (ownedMaskView != null) ownedMaskView.close();
+        ownedMaskView = null;
         if (modelMask != null) modelMask.close();
         modelMaskView = null;
         modelMask = null;

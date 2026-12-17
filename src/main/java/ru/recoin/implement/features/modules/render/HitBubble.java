@@ -82,6 +82,8 @@ public final class HitBubble extends Module {
             float age = (float) ((now - bubble.started) / bubble.lifetime);
             float expansion = 1.0F - (float) Math.pow(1.0F - age, 3.0F);
             float radius = 0.045F + bubble.radius * expansion;
+            if (!ru.recoin.common.util.render.Render3DUtil.visibleEffect(
+                    bubble.position.x, bubble.position.y, bubble.position.z, radius * 1.5 + 0.1)) continue;
             Vec3d position = bubble.position.subtract(cameraPosition);
             if (position.lengthSquared() < 0.01D) continue;
             position = position.subtract(position.normalize().multiply(0.04D));

@@ -120,10 +120,13 @@ final class FunPayClient implements AutoCloseable, DeliveryQueue.Transport {
 
     @Override
     public List<Message> history(long buyer) throws IOException, InterruptedException {
-        JsonObject response = json(request("/chat/history?node=" + chatNode(buyer) + "&last_message=999999999999", Map.of()));
+        JsonObject response = json(request("/chat/history?node=" + chatNode(buyer) + "&last_message=999999999999", Map.of(), true));
         List<Message> messages = new ArrayList<>();
         try {
-            for (JsonElement element : response.getAsJsonObject("chat").getAsJsonArray("messages")) {
+            if (!response.has("chat") || !response.get("chat").isJsonObject()) return messages;
+            JsonObject chat = response.getAsJsonObject("chat");
+            if (!chat.has("messages") || !chat.get("messages").isJsonArray()) return messages;
+            for (JsonElement element : chat.getAsJsonArray("messages")) {
                 JsonObject message = element.getAsJsonObject();
                 Element text = Jsoup.parse(message.get("html").getAsString()).selectFirst(".chat-msg-text, .message-text");
                 if (text != null) {
@@ -155,18 +158,46 @@ final class FunPayClient implements AutoCloseable, DeliveryQueue.Transport {
         }
     }
 
+    @Override
+    public void refund(String id) throws IOException, InterruptedException {
+        if (!DeliverySettings.ORDER_ID.matcher(id).matches()) throw new IOException("Некорректный ID заказа.");
+        JsonObject response = json(request("/orders/refund", Map.of("id", id, "csrf_token", csrf)));
+        if (response.has("error") && !response.get("error").isJsonNull()) {
+            JsonElement err = response.get("error");
+            boolean failed = !err.isJsonPrimitive()
+                    || (err.getAsJsonPrimitive().isBoolean() ? err.getAsBoolean()
+                        : err.getAsJsonPrimitive().isNumber() ? err.getAsInt() != 0
+                        : !err.getAsString().isBlank());
+            if (failed) {
+                String msg = response.has("msg") && !response.get("msg").isJsonNull()
+                        ? response.get("msg").getAsString()
+                        : (err.isJsonPrimitive() && err.getAsJsonPrimitive().isString()
+                            ? err.getAsString() : "FunPay отклонил возврат.");
+                throw new IOException("Ошибка возврата заказа #" + id + ": " + msg);
+            }
+        }
+    }
+
     private String chatNode(long buyer) {
         return "users-" + Math.min(buyer, seller) + "-" + Math.max(buyer, seller);
     }
 
     private String request(String path, Map<String, String> form) throws IOException, InterruptedException {
+        return request(path, form, !form.isEmpty());
+    }
+
+    private String request(String path, Map<String, String> form, boolean ajax) throws IOException, InterruptedException {
         var builder = HttpRequest.newBuilder(ORIGIN.resolve(path)).timeout(Duration.ofSeconds(20))
                 .header("Accept-Language", "ru-RU,ru;q=0.9");
+        if (ajax) {
+            builder.header("X-Requested-With", "XMLHttpRequest")
+                    .header("Referer", "https://funpay.com/");
+        }
         if (!form.isEmpty()) {
             String body = form.entrySet().stream()
                     .map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue())).collect(Collectors.joining("&"));
             builder.header("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-                    .header("Origin", "https://funpay.com").header("X-Requested-With", "XMLHttpRequest")
+                    .header("Origin", "https://funpay.com")
                     .POST(HttpRequest.BodyPublishers.ofString(body));
         }
         var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

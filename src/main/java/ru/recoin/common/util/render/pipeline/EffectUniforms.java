@@ -7,6 +7,13 @@ import java.nio.ByteBuffer;
 public final class EffectUniforms {
     private static DynamicUniformStorage<Upload> storage;
 
+    private static final StableUniformCache panels = new StableUniformCache(128, 256);
+
+    static GpuBufferSlice writePanel(ByteBuffer data) {
+        GpuBufferSlice cached = panels.lookup(data);
+        return cached != null ? cached : write(data);
+    }
+
     private EffectUniforms() {
     }
 
@@ -17,10 +24,12 @@ public final class EffectUniforms {
     }
 
     public static void beginFrame() {
+        panels.beginFrame();
         if (storage != null) storage.clear();
     }
 
     public static void close() {
+        panels.close();
         if (storage != null) {
             storage.close();
             storage = null;
