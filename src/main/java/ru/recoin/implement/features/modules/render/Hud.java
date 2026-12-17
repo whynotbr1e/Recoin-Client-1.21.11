@@ -16,6 +16,7 @@ import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.implement.features.draggables.ModuleArrayList;
 import ru.recoin.implement.features.draggables.WardenFlyHud;
+import ru.recoin.implement.features.draggables.AncientBotHud;
 import ru.recoin.implement.screens.menu.MenuScreen;
 
 import java.awt.*;
@@ -47,8 +48,8 @@ public class Hud extends Module {
 
     public MultiSelectSetting interfaceSettings = new MultiSelectSetting("Elements", "Customize the interface elements")
                 .value("Watermark", "Banner", "Hot Keys", ModuleArrayList.NAME, "ServerHelper Binds", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Inventory", "Notifications", "Media Player", "Totem Counter", "Bot Views", WardenFlyHud.NAME,
-                        "Coordinates", "Speed")
-                .selected("Watermark", "Hot Keys", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Notifications", "Totem Counter");
+                        AncientBotHud.NAME, "Coordinates", "Speed")
+                .selected("Watermark", "Hot Keys", "Potions", "Staff", "Target Hud", "Armor", "Cooldowns", "Notifications", "Totem Counter", AncientBotHud.NAME);
 
     public SelectSetting arrayListCategory = new SelectSetting("Категория Array List", "Какие включённые модули показывать в Array List")
             .value("Все", "Combat", "Movement", "Player", "Misc", "Scripts")
@@ -160,9 +161,6 @@ public class Hud extends Module {
             .setColor(0xFF121212)
             .presets(0xFF121212, 0xFF000000, 0xFF111827, 0xFFFFFFFF, 0xFF6C9AFD, 0xFF8C7FFF,
                     0xFF45D5FF, 0xFF55E6B2, 0xFFFF6B9A);
-    public SelectSetting hudVariantSetting = new SelectSetting("HUD Type", "Select HUD design (1 — classic, 2 — new)")
-            .value("1", "2")
-            .selected("1");
     public SelectSetting hudStyleSetting = new SelectSetting("Стиль HUD", "Оформление элементов HUD")
             .value("Блюр", "Жидкое стекло")
             .selected("Блюр");
@@ -238,7 +236,7 @@ public class Hud extends Module {
 
     public Hud() {
         super("Interface", ModuleCategory.RENDER);
-        setup(languageSetting, interfaceSettings, hudVariantSetting, arrayListCategory, botViewCount, botViewFps, bannerPromoCode, bannerDiscount, openThemeEditor,
+        setup(languageSetting, interfaceSettings, arrayListCategory, botViewCount, botViewFps, bannerPromoCode, bannerDiscount, openThemeEditor,
                 guiScaleSetting, guiOpacitySetting, blurQualitySetting, hudStyleSetting, hudShimmer,
                 hudOpacitySetting, hudBlurStrengthSetting, hudRoundnessSetting, hudBlurColorSetting, interface3DSetting, interfaceWorldSetting,
                 notificationSettings, cooldownReadyChat,
@@ -257,7 +255,7 @@ public class Hud extends Module {
     }
 
     public boolean isHud2() {
-        return hudVariantSetting.isSelected("2");
+        return true;
     }
 
     public java.util.List<ru.recoin.api.feature.module.setting.Setting> getGuiSettings() {

@@ -29,6 +29,11 @@ public final class Class_3a810343 {
 
    public static int 方徺() { return revision; }
 
+   public static List<WorldChunk> loadedChunks(ClientWorld world) {
+      var loaded = chunks.get(world);
+      return loaded == null ? List.of() : List.copyOf(loaded);
+   }
+
    public static List<BlockEntity> 方德(ClientWorld world) {
       var loaded = chunks.get(world);
       if (loaded == null) return List.of();

@@ -15,6 +15,15 @@ public class Setting {
 
     @Setter
     private boolean internal;
+    private Supplier<Boolean> lockCondition;
+
+    protected void lockWhen(Supplier<Boolean> condition) {
+        lockCondition = condition;
+    }
+
+    public boolean isLocked() {
+        return lockCondition != null && lockCondition.get();
+    }
 
     public Setting(String name) {
         this.name = name;

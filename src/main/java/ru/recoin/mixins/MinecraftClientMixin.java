@@ -193,6 +193,8 @@ public abstract class MinecraftClientMixin implements QuickImports {
         if (appleFarm != null && appleFarm.controlsBlockBreaking()) ci.cancel();
         var autoMine = ru.recoin.implement.features.modules.misc.AutoMine.getInstance();
         if (autoMine != null && autoMine.controlsBlockBreaking()) ci.cancel();
+        var ancient = ru.recoin.implement.features.modules.misc.AncientBot.getInstance();
+        if (ancient != null && ancient.controlsBlockBreaking()) ci.cancel();
     }
     private int recoin$lastScaledWidth;
     private int recoin$lastScaledHeight;

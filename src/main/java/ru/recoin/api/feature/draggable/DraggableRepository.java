@@ -38,7 +38,8 @@ public class DraggableRepository {
                 new StaffList(),
                 new Notifications(),
                 new MediaPlayer(),
-                new WardenFlyHud()
+                new WardenFlyHud(),
+                new AncientBotHud()
         );
         register(
                 new ArmorPiece("Armor Helmet", net.minecraft.entity.EquipmentSlot.HEAD, 0),

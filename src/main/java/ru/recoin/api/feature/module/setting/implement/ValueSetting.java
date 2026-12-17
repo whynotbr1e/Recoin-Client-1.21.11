@@ -12,6 +12,15 @@ import java.util.function.Supplier;
 @Accessors(chain = true)
 public class ValueSetting extends Setting {
     private float value, min, max, step;
+    private float lockedValue;
+
+    public void lockWhen(Supplier<Boolean> condition, float value) {
+        lockedValue = normalizeValue(value);
+        super.lockWhen(condition);
+    }
+
+    public float getValue() { return isLocked() ? lockedValue : value; }
+    public float getConfiguredValue() { return value; }
     private float defaultValue;
     private boolean integer;
     private boolean defaultValueInitialized;
@@ -36,7 +45,7 @@ public class ValueSetting extends Setting {
     }
 
     public int getInt() {
-        return (int) value;
+        return (int) getValue();
     }
 
     public ValueSetting setValue(float value) {

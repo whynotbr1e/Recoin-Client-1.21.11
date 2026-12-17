@@ -37,8 +37,7 @@ public final class BackTrack extends Module {
             .value("Классика", SMOOTH_MODE, FUNTIME_MODE);
     private final ValueSetting delay = new ValueSetting("Задержка, мс", "Через сколько миллисекунд обновлять сохранённую позицию и область попадания цели")
             .setValue(200.0F).range(10.0F, 1000.0F).step(10.0F).visible(this::isClassicMode);
-    private final ValueSetting smoothDelay = new ValueSetting("Задержка движения, мс", "Плавно накапливать задержку движения цели, затем применять обновления по очереди")
-            .setValue(300.0F).range(50.0F, 1000.0F).step(10.0F).visible(() -> mode.isSelected(SMOOTH_MODE));
+    private static final long SMOOTH_DELAY_NANOS = TimeUnit.MILLISECONDS.toNanos(270);
     private final ValueSetting funTimeDelay = new ValueSetting("FunTime Packet Delay", "На сколько миллисекунд задерживать обновления позиции цели. При долгом удержании используется отдельное время")
             .setValue(120.0F).range(50.0F, 1500.0F).step(10.0F).visible(this::isFunTimeMode);
     private final ValueSetting funTimeMinRange = new ValueSetting("FunTime Min Range", "Ниже этой дистанции задержка позиции не начинается. Расстояние измеряется до области попадания цели")
@@ -106,7 +105,7 @@ public final class BackTrack extends Module {
 
     public BackTrack() {
         super("BackTrack", "BackTrack", ModuleCategory.COMBAT);
-        setup(mode, delay, smoothDelay, funTimeDelay, longHold, holdTime, holdCooldown, funTimeMinRange, funTimeMaxRange, recoil,
+        setup(mode, delay, funTimeDelay, longHold, holdTime, holdCooldown, funTimeMinRange, funTimeMaxRange, recoil,
                 strictReach, onlyAura, onlyRetreating, flushApproach, flushKnockback, sync, range, showGhost,
                 ghostStyle, themeGhost, ghostColor, brightness, fillOpacity, outlineOpacity, outlineWidth, neonStrength, throughWalls);
     }
@@ -161,7 +160,7 @@ public final class BackTrack extends Module {
             snapshot = null;
             snapshotPosition = null;
             packetQueue.updateSmooth(target, isState() && !isPositionFrozen(target),
-                    TimeUnit.MILLISECONDS.toNanos(smoothDelay.getInt()), this::withinSmoothRange);
+                    SMOOTH_DELAY_NANOS, this::withinSmoothRange);
             return;
         }
         if (!isClassicMode()) {

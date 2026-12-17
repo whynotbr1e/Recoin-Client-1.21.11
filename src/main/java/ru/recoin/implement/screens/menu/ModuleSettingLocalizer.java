@@ -681,7 +681,6 @@ public final class ModuleSettingLocalizer {
         // Comprehensive bidirectional RU <-> EN labels & options
         LABELS.add("Blur Quality", "Качество блюра");
         LABELS.add("GUI in World", "GUI в мире");
-        LABELS.add("HUD Type", "Вид HUD");
         LABELS.add("HUD Style", "Стиль HUD");
         LABELS.add("Bot Views Count", "Экранов ботов");
         LABELS.add("Bot Views FPS", "FPS экранов ботов");

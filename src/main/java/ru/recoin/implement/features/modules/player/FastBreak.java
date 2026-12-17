@@ -17,6 +17,7 @@ public class FastBreak extends Module {
 
     @EventHandler
     public void onBlockBreaking(BlockBreakingEvent e) {
+        if (ru.recoin.implement.features.modules.misc.AncientBot.applyingBotBreak()) return;
         BlockPos blockPos = e.blockPos();
         Direction direction = e.direction();
         if (mc.interactionManager.currentBreakingProgress >= 0.5) {

@@ -204,8 +204,7 @@ public class Aura extends Module {
     public final BooleanSetting otvodka = new BooleanSetting("Отводка прицела",
             "Когда цель пропадает, прицел плавно возвращается туда, куда ты смотрел")
             .setValue(true)
-            .lockedOffWhen(ServerUtil::isSpookyTime)
-            .visible(() -> ServerUtil.isSpookyTime() || !aimMode.isSelected("FunTime"));
+            .visible(() -> !aimMode.isSelected("FunTime"));
 
     ru.recoin.api.feature.module.setting.implement.ButtonSetting rotationBuilder = new ru.recoin.api.feature.module.setting.implement.ButtonSetting("Настроить ротацию", "Открывает конструктор ротаций")
             .setButtonName("Открыть")
@@ -214,6 +213,24 @@ public class Aura extends Module {
 
     public Aura() {
         super("Attack Aura", ModuleCategory.COMBAT);
+
+        // Effective values from the spooky profile. Keep the user's selection for other servers.
+        java.util.function.Supplier<Boolean> spooky = () -> mc.world != null && mc.getNetworkHandler() != null
+                && !mc.isInSingleplayer() && ServerUtil.isSpookyTime();
+        targetType.lockWhen(spooky, "Players");
+        priority.lockWhen(spooky, "Distance");
+        aimMode.lockWhen(spooky, SpookyTestSmoothMode.NAME);
+        correctionType.lockWhen(spooky, "Focused");
+        attackDistance.lockWhen(spooky, 4.3F);
+        extraAimDistance.lockWhen(spooky, 1.1F);
+        attackSetting.lockWhen(spooky, "Break Shield", "No Attack In Containers", "Ignore The Walls",
+                "No Attack When Eat", "Crits Only Space", "Only Critical");
+        fullMaceCooldown.lockWhen(spooky, true);
+        onlyThroughPartialBlocks.lockWhen(spooky, true);
+        randomizeHits.lockWhen(spooky, true);
+        maxDamage.lockWhen(spooky, false);
+        sprintResetMode.lockWhen(spooky, "Legit");
+        otvodka.lockWhen(spooky, true);
 
         priority.setVisible(() -> !aimMode.isSelected("FunTime"));
         sprintResetMode.setVisible(() -> !aimMode.isSelected("FunTime"));

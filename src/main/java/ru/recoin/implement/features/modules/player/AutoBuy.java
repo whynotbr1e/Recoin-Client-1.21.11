@@ -50,6 +50,10 @@ public final class AutoBuy extends Module {
     private static final Set<String> SPOOKY_NAMES = FunTimeCatalog.BY_NAME.keySet();
     public final SelectSetting serverMode = new SelectSetting("Режим сервера", "Auction parser")
             .value("FunTime", "SpookyTime").selected("FunTime");
+
+    private boolean isFunTime() {
+        return serverMode.isSelected("FunTime");
+    }
     public final BooleanSetting autoReparse = new BooleanSetting("Auto ReParse", "Повторный парсинг цен").setValue(false);
     public final ValueSetting reparseEvery = new ValueSetting("ReParse Every (min)", "Интервал парсинга")
             .setValue(30).range(5, 240).step(5).visible(autoReparse::isValue);
@@ -68,6 +72,16 @@ public final class AutoBuy extends Module {
     private final Deque<Purchase> purchaseHistory = new ArrayDeque<>();
     private final Deque<PurchaseAttempt> purchaseAttempts = new ArrayDeque<>();
     private Candidate pendingPurchase;
+    private Candidate observedLot;
+    private Candidate lastFunTimeClick;
+    private long lastFunTimeClickAt;
+    private long buyAt;
+    private long confirmAt;
+    private long refreshAt;
+    private long refreshTimeout;
+    private int refreshSyncId;
+    private int refreshRevision;
+    private boolean funTimeActive;
     private long pendingPurchaseAt;
     private long lastRejectedConfirmNotice;
     private long nextAction;
@@ -113,6 +127,7 @@ public final class AutoBuy extends Module {
     @Override
     public void activate() {
         auctionEnabled = false;
+        resetFunTime();
         pendingPurchase = null;
         purchaseAttempts.clear();
         cancelPriceParse();
@@ -126,6 +141,7 @@ public final class AutoBuy extends Module {
     @Override
     public void deactivate() {
         auctionEnabled = false;
+        resetFunTime();
         pendingPurchase = null;
         purchaseAttempts.clear();
         cancelPriceParse();
@@ -141,12 +157,49 @@ public final class AutoBuy extends Module {
         }
     }
 
+    private void resetFunTime() {
+        funTimeActive = isFunTime();
+        observedLot = lastFunTimeClick = null;
+        buyAt = confirmAt = refreshAt = refreshTimeout = nextAction = 0L;
+        pendingPurchase = null;
+        auctionReopenAt = 0L;
+    }
+
+    private static boolean sameLot(Candidate previous, ItemStack stack, long price) {
+        return previous != null && previous.price == price && previous.stack.getCount() == stack.getCount()
+                && ItemStack.areItemsAndComponentsEqual(previous.stack, stack);
+    }
+
+    private boolean readyToBuy(Candidate lot, long now) {
+        if (!sameLot(observedLot, lot.stack, lot.price) || observedLot.slot != lot.slot
+                || !observedLot.name.equals(lot.name)) {
+            observedLot = lot;
+            buyAt = now + ThreadLocalRandom.current().nextInt(150, 201);
+            return false;
+        }
+        if (now < buyAt) return false;
+        observedLot = null;
+        lastFunTimeClick = lot;
+        lastFunTimeClickAt = now;
+        confirmAt = 0L;
+        return true;
+    }
+
     @EventHandler
     public void onTick(TickEvent event) {
+        boolean funTime = isFunTime();
+        if (funTimeActive != funTime) {
+            resetFunTime();
+            cancelPriceParse();
+            scheduleNextAnarchySwap(System.currentTimeMillis());
+        }
         if (mc.player == null || mc.interactionManager == null) return;
         long now = System.currentTimeMillis();
+        if (funTime && !auctionEnabled && !parseActive && !autoReparse.isValue()) return;
+        if (funTime && pendingPurchase != null && now - pendingPurchaseAt >= 5000L) pendingPurchase = null;
+        boolean waiting = funTime && auctionEnabled && pendingPurchase != null;
         purchaseAttempts.removeIf(attempt -> now - attempt.clickedAt > PURCHASE_TIMEOUT);
-        if (autoReparse.isValue() && !parseActive
+        if (!waiting && autoReparse.isValue() && !parseActive
                 && now - lastParseReset >= (long)(reparseEvery.getValue() * 60_000L)
                 && mc.currentScreen instanceof HandledScreen<?> current && isAuctionScreen(current)) {
             startPriceParse(now);
@@ -155,11 +208,6 @@ public final class AutoBuy extends Module {
             tickPriceParse(now);
             return;
         }
-        if (auctionEnabled && serverMode.isSelected("FunTime") && now >= nextAnarchySwap) {
-            swapToNextAnarchy();
-            scheduleNextAnarchySwap(now);
-            auctionReopenAt = now + 11_000L;
-        }
         if (auctionEnabled && auctionReopenAt != 0L && now >= auctionReopenAt) {
             auctionReopenAt = 0L;
             if (mc.currentScreen != null) mc.player.closeHandledScreen();
@@ -167,11 +215,21 @@ public final class AutoBuy extends Module {
             nextAction = now + 1_000L;
             return;
         }
-        if (!(mc.currentScreen instanceof HandledScreen<?> screen) || now < nextAction) return;
+        if (!(mc.currentScreen instanceof HandledScreen<?> screen)) {
+            observedLot = null;
+            return;
+        }
+        if (now < nextAction && !waiting) return;
         String title = normalize(screen.getTitle().getString());
         if (isConfirm(title)) {
             if (!auctionEnabled) return;
+            if (funTime && !waiting) return;
+            if (waiting) {
+                if (confirmAt == 0L) confirmAt = now + ThreadLocalRandom.current().nextInt(150, 221);
+                if (now < confirmAt) return;
+            }
             Slot confirm = findConfirm(screen);
+            if (waiting && confirm == null) return;
             boolean allowed = confirm != null && pendingPurchase != null
                     && now - pendingPurchaseAt < 5_000L && confirmPriceAllowed(screen, pendingPurchase);
             if (allowed) {
@@ -189,10 +247,20 @@ public final class AutoBuy extends Module {
             nextAction = now + confirmCooldown.getInt();
             return;
         }
-        if (!isAuction(title)) return;
+        if (!isAuction(title) || (funTime && !auctionEnabled)) return;
+        if (waiting) {
+            if (now - pendingPurchaseAt < 1300L || now < nextAction) return;
+            pendingPurchase = null;
+        }
         if (trackAuctionSlowdown(screen, now)) return;
+        if (funTime && now < refreshTimeout) {
+            var handler = screen.getScreenHandler();
+            if (handler.syncId == refreshSyncId && handler.getRevision() == refreshRevision) return;
+            refreshTimeout = 0L;
+        }
 
         Candidate best = null;
+        double bestRatio = Double.POSITIVE_INFINITY;
         long balance = auctionEnabled ? AuctionHelper.readScoreboardBalance() : Long.MAX_VALUE;
         int containerSlots = Math.max(0, screen.getScreenHandler().slots.size() - 36);
         for (int i = 0; i < containerSlots; i++) {
@@ -201,22 +269,26 @@ public final class AutoBuy extends Module {
             ItemStack stack = slot.getStack();
             List<Text> tooltip = stack.getTooltip(Item.TooltipContext.DEFAULT, mc.player, TooltipType.BASIC);
             if (AuctionListingUtil.isUnavailable(stack, tooltip)) continue;
-            long totalPrice = serverMode.isSelected("FunTime")
-                    ? AuctionPriceParser.getFunTimeTooltipTotal(tooltip)
+            long totalPrice = funTime ? AuctionPriceParser.getNightixTotal(tooltip)
                     : AuctionPriceParser.getTooltipTotal(tooltip);
             if (totalPrice <= 0) continue;
+            if (funTime && now - lastFunTimeClickAt < 5000L && sameLot(lastFunTimeClick, stack, totalPrice)) continue;
             for (Map.Entry<String, Long> wanted : prices.entrySet()) {
                 CatalogItem item = catalogItem(wanted.getKey());
                 if (item == null || !matchesListing(item, stack, tooltip)) continue;
-                if (totalPrice <= wanted.getValue() * Math.max(1, stack.getCount())
-                        && (balance == Long.MAX_VALUE || totalPrice <= balance)
-                        && (best == null || totalPrice < best.price)) {
+                long limit = wanted.getValue() * Math.max(1, stack.getCount());
+                if (totalPrice > limit || totalPrice > balance) continue;
+                double ratio = funTime ? (double) totalPrice / limit : totalPrice;
+                if (ratio < bestRatio) {
+                    bestRatio = ratio;
                     best = new Candidate(slot, totalPrice, wanted.getKey(), stack.copy());
                 }
+                if (funTime) break;
             }
         }
         if (!auctionEnabled) return;
         if (best != null) {
+            if (funTime && !readyToBuy(best, now)) return;
             pendingPurchase = best;
             pendingPurchaseAt = now;
             purchaseAttempts.addLast(new PurchaseAttempt(best, now));
@@ -226,15 +298,32 @@ public final class AutoBuy extends Module {
             nextAction = now + buyCooldown.getInt();
             return;
         }
+        if (funTime) {
+            observedLot = null;
+            if (now >= nextAnarchySwap) {
+                swapToNextAnarchy();
+                scheduleNextAnarchySwap(now);
+                auctionReopenAt = now + ThreadLocalRandom.current().nextInt(10000, 11001);
+                nextAction = auctionReopenAt;
+                return;
+            }
+            if (now < refreshAt) return;
+            refreshAt = now + ThreadLocalRandom.current().nextInt(500, 801);
+        }
         Slot refresh = findRefreshButton(screen);
         if (refresh != null) {
+            if (funTime) {
+                refreshSyncId = screen.getScreenHandler().syncId;
+                refreshRevision = screen.getScreenHandler().getRevision();
+                refreshTimeout = now + 1500L;
+            }
             click(screen, refresh);
             if (detectAuctionSlowdown.isValue()) {
                 refreshSentAt = now;
                 refreshSignature = auctionSignature(screen);
             }
         }
-        nextAction = now + refreshDelay();
+        if (!funTime) nextAction = now + 300L;
     }
 
     public List<CatalogItem> catalog() {
@@ -243,7 +332,7 @@ public final class AutoBuy extends Module {
     public Map<String, Long> selectedPrices() {
         Map<String, Long> visible = new LinkedHashMap<>();
         for (Map.Entry<String, Long> entry : prices.entrySet()) {
-            if (serverMode.isSelected("FunTime") ? FunTimeCatalog.BY_NAME.containsKey(entry.getKey())
+            if (isFunTime() ? FunTimeCatalog.BY_NAME.containsKey(entry.getKey())
                     : SPOOKY_NAMES.contains(entry.getKey())) {
                 visible.put(entry.getKey(), entry.getValue());
             }
@@ -278,6 +367,7 @@ public final class AutoBuy extends Module {
 
     public void toggleAuctionEnabled() {
         auctionEnabled = !auctionEnabled;
+        if (isFunTime() || funTimeActive) resetFunTime();
         long now = System.currentTimeMillis();
         nextAction = now;
         if (auctionEnabled) scheduleNextAnarchySwap(now);
@@ -306,6 +396,10 @@ public final class AutoBuy extends Module {
             sendParseMessage("Сначала выбери предметы в AutoBuy");
             lastParseReset = now;
             return;
+        }
+        if (isFunTime()) {
+            observedLot = pendingPurchase = null;
+            auctionReopenAt = 0L;
         }
         parseActive = true;
         parseItemName = null;
@@ -372,7 +466,7 @@ public final class AutoBuy extends Module {
     }
 
     private long parseAuctionPrice(HandledScreen<?> screen, String name) {
-        boolean funTime = serverMode.isSelected("FunTime");
+        boolean funTime = isFunTime();
         CatalogItem wanted = funTime ? FunTimeCatalog.BY_NAME.get(name)
                 : SPOOKY.stream().filter(item -> item.name().equals(name)).findFirst().orElse(null);
         if (wanted == null) return -1L;
@@ -390,12 +484,17 @@ public final class AutoBuy extends Module {
             boolean sameName = normalize(stack.getName().getString()).contains(expectedName);
             if (!sameItem && !sameName) continue;
             if (funTime) {
-                if (!sameName && !FunTimeItemMatcher.matches(wanted, stack, tooltip)) continue;
-            } else if (!sameName && !stackText(stack).contains(expectedName)) continue;
+                if (!FunTimeItemMatcher.matches(wanted, stack, tooltip)) continue;
+                long total = AuctionPriceParser.getNightixTotal(tooltip);
+                if (total > 0) unitPrices.add(Math.max(1L, total / Math.max(1, stack.getCount())));
+                continue;
+            }
+            if (!sameName && !stackText(stack).contains(expectedName)) continue;
             long unitPrice = AuctionPriceParser.getMarketUnitPrice(tooltip, stack.getCount());
             if (unitPrice > 0L) unitPrices.add(unitPrice);
         }
         if (unitPrices.isEmpty()) return -1L;
+        if (funTime) return Collections.min(unitPrices);
         unitPrices.sort(Long::compareTo);
         int sampleSize = Math.min(5, unitPrices.size());
         double sum = 0.0D;
@@ -471,13 +570,13 @@ public final class AutoBuy extends Module {
     }
 
     private CatalogItem catalogItem(String name) {
-        if (serverMode.isSelected("FunTime")) return FunTimeCatalog.BY_NAME.get(name);
+        if (isFunTime()) return FunTimeCatalog.BY_NAME.get(name);
         for (CatalogItem item : SPOOKY) if (item.name().equals(name)) return item;
         return null;
     }
 
     private boolean matchesListing(CatalogItem item, ItemStack stack, List<Text> tooltip) {
-        if (serverMode.isSelected("FunTime")) return FunTimeItemMatcher.matches(item, stack, tooltip);
+        if (isFunTime()) return FunTimeItemMatcher.matches(item, stack, tooltip);
         return matchesSpookyListing(item, stack, tooltip);
     }
 
@@ -503,6 +602,7 @@ public final class AutoBuy extends Module {
         Long limit = prices.get(purchase.name);
         if (limit == null || purchase.price > limit * Math.max(1, purchase.stack.getCount())) return false;
         long confirmedPrice = -1L;
+        boolean itemVerified = !isFunTime();
         int containerSlots = Math.max(0, screen.getScreenHandler().slots.size() - 36);
         for (int i = 0; i < containerSlots; i++) {
             ItemStack stack = screen.getScreenHandler().getSlot(i).getStack();
@@ -511,10 +611,16 @@ public final class AutoBuy extends Module {
                     || !normalize(stack.getName().getString()).equals(normalize(purchase.stack.getName().getString())))) continue;
             List<Text> tooltip = stack.getTooltip(Item.TooltipContext.DEFAULT, mc.player, TooltipType.BASIC);
             if (AuctionListingUtil.isUnavailable(stack, tooltip)) continue;
-            long price = AuctionPriceParser.getTooltipTotal(tooltip);
+            if (isFunTime() && !isGreenConfirmItem(stack)) {
+                CatalogItem wanted = catalogItem(purchase.name);
+                if (wanted == null || stack.getCount() != purchase.stack.getCount()
+                        || !matchesListing(wanted, stack, tooltip)) return false;
+                itemVerified = true;
+            }
+            long price = isFunTime() ? AuctionPriceParser.getNightixTotal(tooltip) : AuctionPriceParser.getTooltipTotal(tooltip);
             if (price > 0L) confirmedPrice = Math.max(confirmedPrice, price);
         }
-        return confirmedPrice > 0L && confirmedPrice <= purchase.price
+        return itemVerified && confirmedPrice > 0L && confirmedPrice <= purchase.price
                 && confirmedPrice <= limit * Math.max(1, purchase.stack.getCount());
     }
 
@@ -594,28 +700,20 @@ public final class AutoBuy extends Module {
             Slot slot = screen.getScreenHandler().getSlot(i);
             if (!slot.hasStack()) continue;
             String text = stackText(slot.getStack());
-            if (text.contains("обнов") || text.contains("refresh") || text.contains("перезагруз")) {
+            if (text.contains("обнов") || text.contains("refresh") || text.contains("перезагруз")
+                    || (isFunTime() && text.contains("⟲"))) {
                 if (result == null || slot.id > result.id) result = slot;
             }
         }
         return result;
     }
 
-    private int refreshDelay() {
-        if (serverMode.isSelected("SpookyTime")) return 300;
-        long remaining = nextAnarchySwap - System.currentTimeMillis();
-        if (remaining > 20_000L) return 100 + ThreadLocalRandom.current().nextInt(51);
-        float progress = Math.max(0.0F, Math.min(2.0F, (20_000L - remaining) / 10_000.0F));
-        int minimum = 150 + Math.round(progress * 50.0F);
-        return minimum + ThreadLocalRandom.current().nextInt(51);
-    }
-
     private void scheduleNextAnarchySwap(long now) {
-        nextAnarchySwap = now + 55_000L + ThreadLocalRandom.current().nextLong(5_001L);
+        nextAnarchySwap = now + ThreadLocalRandom.current().nextLong(50_000L, 65_001L);
     }
 
     public boolean isCameraShakeActive() {
-        return isState() && serverMode.isSelected("FunTime") && auctionEnabled && mc.player != null
+        return isState() && isFunTime() && auctionEnabled && mc.player != null
                 && mc.currentScreen instanceof HandledScreen<?> screen
                 && isAuctionScreen(screen);
     }

@@ -65,6 +65,28 @@ public class AuctionPriceParser {
         return currencyFallback;
     }
 
+    private static final Pattern NIGHTIX_TOTAL = Pattern.compile(
+            "(?<![\\p{L}\\p{N}])(?:цен[аa]|стоимость|price|итого|сумма|total|общая|за весь лот|за все)"
+            + "(?:\\s+(?:лота|товара|покупки|всего))?\\s*[:：]?\\s*[$₽¤]?\\s*"
+            + "([0-9]+(?:[\\s.,][0-9]+)*)(?:\\s*([kкmм]))?\\s*(?:[$₽¤]|р\\.?|rub|монет[аы]?|coins?)?\\s*$");
+
+    public static long getNightixTotal(List<Text> tooltip) {
+        long total = -1L;
+        // Skip the custom item name. Never treat a unit price as the stack total.
+        for (int i = 1; i < tooltip.size(); i++) {
+            String line = Formatting.strip(tooltip.get(i).getString());
+            if (line == null) continue;
+            line = line.toLowerCase(Locale.ROOT).replace('ё', 'е')
+                    .replace('\u00a0', ' ').replace('\u202f', ' ').trim();
+            if (isPerItemLine(line)) continue;
+            long price = parseMarketPrice(line, NIGHTIX_TOTAL);
+            if (price <= 0L) continue;
+            if (total > 0L && total != price) return -1L;
+            total = price;
+        }
+        return total;
+    }
+
     public static long getFunTimeTooltipTotal(List<Text> tooltip) {
         if (tooltip == null) return -1L;
         for (int i = 0; i < tooltip.size(); i++) {

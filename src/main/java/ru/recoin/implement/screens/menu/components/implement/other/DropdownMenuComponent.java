@@ -1626,6 +1626,12 @@ public class DropdownMenuComponent extends AbstractComponent {
 
     private void drawSetting(DrawContext context, MatrixStack matrix, Setting setting, float sx, float sy, float sw,
                              float sh, int mouseX, int mouseY, float visibleTop, float visibleBottom) {
+        if (setting.isLocked()) {
+            if (inlineChoices == setting) inlineChoices = null;
+            if (draggingValue == setting) draggingValue = null;
+            drawCosmeticLock(matrix, sx + sw - 6, sy + 12.5F);
+            sw -= 17;
+        }
         if (setting instanceof ru.recoin.implement.features.modules.movement.fireworkbooster.BoosterSectionHeaderSetting) {
             drawSimpleRow(matrix, settingName(setting.getName()), "", sx, sy, sw, false);
         } else if (setting instanceof ValueSetting value) {
@@ -2142,6 +2148,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private boolean clickSetting(Setting setting, double mouseX, double mouseY, int button) {
+        if (setting.isLocked()) return true;
         Bounds b = settingBounds.get(setting);
         if (setting instanceof ValueSetting value) {
             Bounds track = sliderBounds.get(value);
@@ -2453,6 +2460,7 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private void applyValueDrag(ValueSetting value, double mouseX, float x, float w) {
+        if (value.isLocked()) return;
         float percent = MathHelper.clamp(((float) mouseX - x) / Math.max(1.0F, w), 0.0F, 1.0F);
         float next = value.getMin() + (value.getMax() - value.getMin()) * percent;
         if (value.getStep() > 0.0F) {

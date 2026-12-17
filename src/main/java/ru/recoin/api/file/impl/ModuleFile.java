@@ -156,7 +156,7 @@ public class ModuleFile extends ClientFile {
             moduleObject.add(setting.getName(), booleanObject);
         }
         if (setting instanceof ValueSetting valueSetting) {
-            moduleObject.addProperty(setting.getName(), valueSetting.getValue());
+            moduleObject.addProperty(setting.getName(), valueSetting.getConfiguredValue());
         }
         if (setting instanceof ColorSetting colorSetting) {
             moduleObject.addProperty(setting.getName(), colorSetting.getColor());
@@ -175,10 +175,10 @@ public class ModuleFile extends ClientFile {
             moduleObject.addProperty(setting.getName(), textSetting.getText());
         }
         if (setting instanceof SelectSetting selectSetting) {
-            moduleObject.addProperty(setting.getName(), selectSetting.getSelected());
+            moduleObject.addProperty(setting.getName(), selectSetting.getConfiguredSelection());
         }
         if (setting instanceof MultiSelectSetting multiSelectSetting) {
-            List<String> selected = multiSelectSetting.getSelected();
+            List<String> selected = multiSelectSetting.getConfiguredSelection();
             String selectedAsString = String.join(",", selected);
             moduleObject.addProperty(setting.getName(), selectedAsString);
         }
@@ -238,8 +238,11 @@ public class ModuleFile extends ClientFile {
 
             if (moduleObject.has("bind")) module.setKey(moduleObject.get("bind").getAsInt());
             if (moduleObject.has("type")) module.setType(moduleObject.get("type").getAsInt());
-            if (moduleObject.has("state")) module.setState(moduleObject.get("state").getAsBoolean());
+            // AncientBot's first activation prints the configured homes and chest labels.
+            boolean guideUsesSettings = module instanceof ru.recoin.implement.features.modules.misc.AncientBot;
+            if (!guideUsesSettings && moduleObject.has("state")) module.setState(moduleObject.get("state").getAsBoolean());
             module.settings().forEach(setting -> updateSettingFromJsonObject(moduleObject, setting));
+            if (guideUsesSettings && moduleObject.has("state")) module.setState(moduleObject.get("state").getAsBoolean());
             if (module instanceof Hud hud) {
                 // Custom is saved as a theme but isn't a selectable preset.
                 JsonElement theme = moduleObject.get(hud.themeSetting.getName());
@@ -268,6 +271,13 @@ public class ModuleFile extends ClientFile {
             }
         }
 
+        String ancientHud = ru.recoin.implement.features.draggables.AncientBotHud.NAME;
+        if (!functionObject.has(ancientHud.toLowerCase())) {
+            var hud = ru.recoin.implement.features.modules.render.Hud.getInstance();
+            if (hud != null && !hud.interfaceSettings.isSelected(ancientHud)) {
+                hud.interfaceSettings.getSelected().add(ancientHud);
+            }
+        }
         if (!functionObject.has(ru.recoin.implement.features.draggables.WardenFlyHud.NAME.toLowerCase())) {
             ru.recoin.implement.features.modules.misc.WardenFly wardenFly =
                     ru.recoin.implement.features.modules.misc.WardenFly.getInstance();
@@ -420,6 +430,11 @@ public class ModuleFile extends ClientFile {
         }
         if (setting instanceof SelectSetting selectSetting) {
             String selected = settingElement.getAsString();
+            if ("Режим сервера".equals(setting.getName())
+                    && selectSetting.getList().equals(List.of("FunTime", "SpookyTime"))
+                    && ("FunTime Classic".equals(selected) || "FunTime Nightix".equals(selected))) {
+                selected = "FunTime";
+            }
             if (("Nursultan HUD".equals(selected) || "Compact HUD".equals(selected)) && selectSetting.getList().contains("Блюр")) {
                 selected = "Блюр";
             } else if ("Ghost Type".equals(setting.getName()) && "Вид 4 (Debuda)".equals(selected)) {

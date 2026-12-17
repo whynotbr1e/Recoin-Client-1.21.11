@@ -13,6 +13,16 @@ import java.util.function.Supplier;
 @Setter
 public class MultiSelectSetting extends Setting {
     private List<String> list, selected = new ArrayList<>();
+    private List<String> lockedValues;
+
+    public void lockWhen(Supplier<Boolean> condition, String... values) {
+        lockedValues = List.of(values);
+        if (!list.containsAll(lockedValues)) throw new IllegalArgumentException(getName());
+        super.lockWhen(condition);
+    }
+
+    public List<String> getSelected() { return isLocked() ? new ArrayList<>(lockedValues) : selected; }
+    public List<String> getConfiguredSelection() { return selected; }
 
     public MultiSelectSetting(String name, String description) {
         super(name, description);
@@ -35,6 +45,6 @@ public class MultiSelectSetting extends Setting {
     }
 
     public boolean isSelected(String name) {
-        return selected.contains(name);
+        return (isLocked() ? lockedValues : selected).contains(name);
     }
 }

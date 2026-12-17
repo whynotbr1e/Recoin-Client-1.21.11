@@ -12,6 +12,16 @@ import java.util.function.Supplier;
 public class SelectSetting extends Setting {
     @Setter
     private String selected;
+    private String lockedValue;
+
+    public void lockWhen(Supplier<Boolean> condition, String value) {
+        if (!list.contains(value)) throw new IllegalArgumentException(value);
+        lockedValue = value;
+        super.lockWhen(condition);
+    }
+
+    public String getSelected() { return isLocked() ? lockedValue : selected; }
+    public String getConfiguredSelection() { return selected; }
     private List<String> list;
 
     public SelectSetting(String name, String description) {
@@ -38,7 +48,7 @@ public class SelectSetting extends Setting {
     }
 
     public boolean isSelected(String name) {
-        return selected.equalsIgnoreCase(name);
+        return getSelected().equalsIgnoreCase(name);
     }
 
 }

@@ -74,6 +74,7 @@ public class AutoTool extends Module {
 
     @EventHandler
     public void onBlockBreaking(BlockBreakingEvent e) {
+        if (ru.recoin.implement.features.modules.misc.AncientBot.applyingBotBreak()) return;
         if (isAppleFarmActive()) return;
         breaking.reset();
         lastBreakPos = e.blockPos();
