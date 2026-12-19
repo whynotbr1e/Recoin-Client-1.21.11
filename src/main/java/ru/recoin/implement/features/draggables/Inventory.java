@@ -92,7 +92,7 @@ public class Inventory extends AbstractDraggable {
             if (count <= 1) continue;
             HudKit.textRight(matrix, font, 8, count < COUNTS.length ? COUNTS[count] : Integer.toString(count),
                     slotX(left, i, slotW, gap) + slotW - 1.0F,
-                    slotY(top, i, slotH, gap) + 6.0F, HudKit.TEXT);
+                    slotY(top, i, slotH, gap) + (hud2 ? 7.5F : 6.0F), HudKit.TEXT);
         }
     }
 
