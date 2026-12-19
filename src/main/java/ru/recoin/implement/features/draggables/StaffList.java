@@ -40,12 +40,12 @@ public class StaffList extends AbstractDraggable {
     }
 
     public final Map<PlayerListEntry, Animation> list = new LinkedHashMap<>();
-    private final Set<UUID> onlinePlayers = new HashSet<>();
     private final Set<String> scoreboardPlayers = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
     private final StaffRoleMatcher roleMatcher = new StaffRoleMatcher(Formatting::strip);
     private final Map<UUID, PlayerListEntry> staffById = new HashMap<>();
     private final Map<String, PlayerListEntry> staffByName = new HashMap<>();
     private final Map<Text, Boolean> teamTextRoles = new IdentityHashMap<>();
+    private final Map<String, String> foldedNames = new HashMap<>();
     private final Map<UUID, DisplayRole> displayRoles = new HashMap<>();
     private Scoreboard roleScoreboard;
     private Language roleLanguage;
@@ -65,7 +65,6 @@ public class StaffList extends AbstractDraggable {
     public void tick() {
         if (mc.player == null || mc.world == null) {
             list.clear();
-            onlinePlayers.clear();
             scoreboardPlayers.clear();
             staffById.clear();
             staffByName.clear();
@@ -77,12 +76,11 @@ public class StaffList extends AbstractDraggable {
         Language language = Language.getInstance();
         if (roleScoreboard != scoreboard || roleLanguage != language) clearRoleCaches(scoreboard, language);
         Collection<PlayerListEntry> playerList = network.getPlayerList();
-        onlinePlayers.clear();
         staffById.clear();
         staffByName.clear();
         list.keySet().removeIf(entry -> {
             GameProfile profile = entry.getProfile();
-            String name = profile.name().toLowerCase(Locale.ROOT);
+            String name = foldName(profile.name());
             if (staffById.containsKey(profile.id()) || staffByName.containsKey(name)) return true;
             staffById.put(profile.id(), entry);
             staffByName.put(name, entry);
@@ -91,10 +89,9 @@ public class StaffList extends AbstractDraggable {
         for (PlayerListEntry entry : playerList) {
             GameProfile profile = entry.getProfile();
             if (profile == null) continue;
-            onlinePlayers.add(profile.id());
             Team team = scoreboard.getScoreHolderTeam(profile.name());
             Text displayName = entry.getDisplayName();
-            String name = profile.name().toLowerCase(Locale.ROOT);
+            String name = foldName(profile.name());
             if (staffById.containsKey(profile.id()) || staffByName.containsKey(name)
                     || StaffRegistry.contains(profile.name()) || hasStaffRole(team)
                     || displayName != null && hasStaffDisplayRole(profile, displayName)) {
@@ -110,7 +107,7 @@ public class StaffList extends AbstractDraggable {
             boolean staffTeam = hasStaffRole(team);
             if (!staffTeam && !namedStaff && staffByName.isEmpty()) continue;
             for (String name : team.getPlayerList()) {
-                if (staffByName.containsKey(name.toLowerCase(Locale.ROOT))) {
+                if (staffByName.containsKey(foldName(name))) {
                     scoreboardPlayers.add(name);
                     continue;
                 }
@@ -125,7 +122,7 @@ public class StaffList extends AbstractDraggable {
             }
         }
         for (Map.Entry<PlayerListEntry, Animation> staff : list.entrySet()) {
-            boolean inTab = onlinePlayers.contains(staff.getKey().getProfile().id());
+            boolean inTab = network.getPlayerListEntry(staff.getKey().getProfile().id()) != null;
             String name = staff.getKey().getProfile().name();
             boolean onScoreboard = name != null && !name.isBlank() && scoreboardPlayers.contains(name);
             if (!inTab && !onScoreboard) {
@@ -160,7 +157,17 @@ public class StaffList extends AbstractDraggable {
         return staff;
     }
 
+    private String foldName(String name) {
+        String existing = foldedNames.get(name);
+        if (existing != null) return existing;
+        if (foldedNames.size() >= ROLE_CACHE_LIMIT) foldedNames.clear();
+        String key = name.toLowerCase(Locale.ROOT);
+        foldedNames.put(name, key);
+        return key;
+    }
+
     private void clearRoleCaches(Scoreboard scoreboard, Language language) {
+        foldedNames.clear();
         teamTextRoles.clear();
         displayRoles.clear();
         roleMatcher.clear();
@@ -172,7 +179,7 @@ public class StaffList extends AbstractDraggable {
 
     private void trackStaff(GameProfile profile, Text displayName, Map<UUID, PlayerListEntry> staffById,
                             Map<String, PlayerListEntry> staffByName) {
-        String name = profile.name().toLowerCase(Locale.ROOT);
+        String name = foldName(profile.name());
         PlayerListEntry existing = staffById.get(profile.id());
         if (existing == null) existing = staffByName.get(name);
         if (existing != null && existing.getProfile().id().equals(profile.id())) {
@@ -204,7 +211,7 @@ public class StaffList extends AbstractDraggable {
                 String name = player.getProfile().name();
                 Identifier skin = HudKit.skin(player);
                 int status = getStaffStatusColor(player);
-                float alpha = HudStyle.clamp01(staff.getValue().getOutput().floatValue());
+                float alpha = HudStyle.clamp01((float) staff.getValue().getOutputValue());
                 int i = rows.size();
                 Row row = i < rowPool.size() ? rowPool.get(i) : null;
                 if (row == null || !row.name.equals(name) || !java.util.Objects.equals(row.skin, skin)
@@ -243,8 +250,8 @@ public class StaffList extends AbstractDraggable {
         HudKit.iconRight(context, HudKit.USERS, right, y + 3.5F + 8.5F * 0.5F, HudKit.HEADER_ICON, HudKit.accent());
         FontRenderer section = HudKit.font(7);
         HudStyle.text(matrix, section, "ONLINE", left, y + 14.5F, 4.0F, HudKit.MUTED);
-        String online = String.valueOf(list.size());
-        HudStyle.text(matrix, section, online, right - HudKit.width(section, online), y + 14.5F, 4.0F, HudKit.MUTED);
+        String online = HudKit.number(list.size());
+        section.drawAligned(online, right, HudStyle.textY(section, online, y + 14.5F, 4.0F), 1.0F, HudKit.MUTED);
 
         float top = y + 21.0F;
         for (Row row : rows) {
@@ -257,8 +264,8 @@ public class StaffList extends AbstractDraggable {
                 HudStyle.text(matrix, font, HudKit.fit(font, row.name, right - chip - 3.5F - nameX), nameX, rowTop,
                         9.0F, HudKit.TEXT);
                 HudKit.chip(matrix, right - chip, rowTop + 0.5F, chip, 8.0F, 2.5F, HudKit.CHIP, HudKit.CHIP_OUTLINE, 0.35F);
-                HudStyle.text(matrix, stateFont, state, right - chip * 0.5F - HudKit.width(stateFont, state) * 0.5F,
-                        rowTop + 0.5F, 8.0F, stateColor(row.status, HudKit.SUCCESS));
+                stateFont.drawAligned(state, right - chip * 0.5F, HudStyle.textY(stateFont, state, rowTop + 0.5F, 8.0F),
+                        0.5F, stateColor(row.status, HudKit.SUCCESS));
             });
             top += row.alpha * ROW_STEP;
         }

@@ -470,7 +470,7 @@ public class ModuleFile extends ClientFile {
             } else if ("Rotation Type".equals(setting.getName())) {
                 selected = switch (selected) {
                     case "Shard 1" -> "HolyFake";
-                    case "Shard 2" -> "Shard";
+                    case "Shard", "Shard 2" -> "Shard Old";
                     case "AI", "FunTime (AI)" -> "Neuro";
                     case "ShardSecret" -> HoweMineSmoothMode.MODE;
                     case "test", "Test", "Shard Test", "Mimical", "Human" -> selectSetting.getList().getFirst();

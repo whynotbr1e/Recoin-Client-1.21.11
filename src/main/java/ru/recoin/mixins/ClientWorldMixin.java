@@ -1,6 +1,7 @@
 package ru.recoin.mixins;
 
 import net.minecraft.client.world.ClientWorld;
+import ru.recoin.implement.features.modules.render.RenderEntityIndex;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
@@ -18,7 +19,18 @@ import ru.recoin.implement.events.render.WorldLoadEvent;
 import ru.recoin.implement.features.modules.render.NoRender;
 
 @Mixin(ClientWorld.class)
-public class ClientWorldMixin implements QuickImports {
+public abstract class ClientWorldMixin implements QuickImports, RenderEntityIndex.Source {
+    @org.spongepowered.asm.mixin.Shadow
+    protected abstract net.minecraft.world.entity.EntityLookup<Entity> getEntityLookup();
+
+    @Override
+    public RenderEntityIndex recoin$snapshot() {
+        var lookup = getEntityLookup();
+        if (lookup instanceof SimpleEntityLookupAccessor accessor) {
+            return ((RenderEntityIndex.Source) accessor.recoin$getIndex()).recoin$snapshot();
+        }
+        return new RenderEntityIndex(lookup.iterate());
+    }
 
     @Inject(method = "removeEntity", at = @At("HEAD"))
     private void recoin$entityRemoval(int id, Entity.RemovalReason reason, CallbackInfo ci) {

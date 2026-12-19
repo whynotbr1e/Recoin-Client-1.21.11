@@ -160,10 +160,6 @@ void main() {
         fragColor = vec4(foggedColor, 1.0);
         return;
     }
-    vec3 V_dir = viewPos / max(dist, 0.000001);
-
-    vec3 worldOffset = (uViewRot * vec4(viewPos, 0.0)).xyz;
-    vec3 worldPos = uCameraPos.xyz + worldOffset;
 
     vec3 N_view = getNormalFromDepth(vUV, viewPos);
     vec3 N_world = normalize((uViewRot * vec4(N_view, 0.0)).xyz);
@@ -193,6 +189,8 @@ void main() {
 
     vec3 perturbedN_view = N_view;
     if (ripplesEnabled > 0.5 && isGround > 0.05) {
+        vec3 worldOffset = (uViewRot * vec4(viewPos, 0.0)).xyz;
+        vec3 worldPos = uCameraPos.xyz + worldOffset;
         vec2 dN = getWaterWaves(worldPos.xz, time, rippleSpeed, qualityIdx);
         vec3 perturbedN_world = normalize(vec3(-dN.x * isGround * 0.45, 1.0, -dN.y * isGround * 0.45));
         perturbedN_view = normalize((transpose(uViewRot) * vec4(perturbedN_world, 0.0)).xyz);
@@ -201,6 +199,7 @@ void main() {
         }
     }
 
+    vec3 V_dir = viewPos / max(dist, 0.000001);
     vec3 R_view = reflect(V_dir, perturbedN_view);
 
     float NdotV = clamp(dot(-V_dir, perturbedN_view), 0.0, 1.0);
@@ -237,14 +236,12 @@ void main() {
         stepSize = 0.12;
     }
 
-    float dither = getDither(gl_FragCoord.xy);
-
     vec3 hitColor = vec3(0.0);
     float hitAlpha = 0.0;
     
-    vec3 rayOrigin = viewPos + perturbedN_view * 0.03;
-
     if (R_view.z < 0.05 && reflWeight > 0.02) {
+        float dither = getDither(gl_FragCoord.xy);
+        vec3 rayOrigin = viewPos + perturbedN_view * 0.03;
         vec4 rayClipOrigin = uProjection * vec4(rayOrigin, 1.0);
         vec4 rayClipDirection = uProjection * vec4(R_view, 0.0);
         float hitT = 0.0;
@@ -260,7 +257,6 @@ void main() {
             }
             if (t > maxDist) break;
 
-            vec3 P_ray = rayOrigin + R_view * t;
             vec4 pClip = rayClipOrigin + rayClipDirection * t;
             if (pClip.w <= 0.001) break;
 
@@ -277,7 +273,7 @@ void main() {
             }
 
             float sceneZ = getViewZFromDepth(dSamp);
-            float depthDelta = sceneZ - P_ray.z;
+            float depthDelta = sceneZ - (rayOrigin.z + R_view.z * t);
             float dynamicThickness = max(curStep * 1.5, 0.06 + 0.015 * t);
 
             if (depthDelta >= 0.0 && depthDelta < dynamicThickness) {
@@ -285,6 +281,7 @@ void main() {
                 float tMax = t;
                 vec2 refinedUV = sUV;
                 float lastSamp = dSamp;
+                float lastSceneZ = sceneZ;
 
                 for (int b = 0; b < binarySteps; b++) {
                     float tMid = (tMin + tMax) * 0.5;
@@ -300,28 +297,24 @@ void main() {
                         continue;
                     }
 
-                    float mSceneZ = getViewZFromDepth(mSamp);
+                    float mSceneZ = mSamp == lastSamp ? lastSceneZ : getViewZFromDepth(mSamp);
                     float mDelta = mSceneZ - (rayOrigin.z + R_view.z * tMid);
 
                     if (mDelta >= 0.0) {
                         tMax = tMid;
                         refinedUV = mUV;
                         lastSamp = mSamp;
+                        lastSceneZ = mSceneZ;
                     } else {
                         tMin = tMid;
                     }
                 }
 
+                if (tMax < stepSize * 2.5 && length(abs(refinedUV - vUV) * uScreen.xy) < 3.5) continue;
                 vec3 hitViewPos = getViewPosFromRawDepth(refinedUV, lastSamp);
-                vec3 hitRayPos = rayOrigin + R_view * tMax;
-                float finalDelta = hitViewPos.z - hitRayPos.z;
+                float finalDelta = hitViewPos.z - (rayOrigin.z + R_view.z * tMax);
 
                 if (finalDelta >= -0.03 && finalDelta < dynamicThickness) {
-                    vec2 uvDiff = abs(refinedUV - vUV) * uScreen.xy;
-                    if (length(uvDiff) < 3.5 && tMax < stepSize * 2.5) {
-                        continue;
-                    }
-
                     vec3 hitNormal = getNormalFromDepth(refinedUV, hitViewPos);
                     if (dot(hitNormal, R_view) >= -0.05) {
                         continue;
@@ -336,7 +329,6 @@ void main() {
         }
 
         if (foundHit && finalHitUV.x >= 0.0) {
-            hitColor = texture(Sampler0, finalHitUV).rgb;
 
             float screenFade = smoothstep(0.0, 0.10, finalHitUV.x) * (1.0 - smoothstep(0.90, 1.0, finalHitUV.x)) *
                                smoothstep(0.0, 0.10, finalHitUV.y) * (1.0 - smoothstep(0.90, 1.0, finalHitUV.y));
@@ -344,6 +336,7 @@ void main() {
             float facingFade = 1.0 - smoothstep(-0.25, 0.05, R_view.z);
 
             hitAlpha = screenFade * rayDistFade * facingFade;
+            if (hitAlpha > 0.0) hitColor = texture(Sampler0, finalHitUV).rgb;
         }
     }
 
@@ -370,7 +363,7 @@ void main() {
 
     vec3 totalReflection = mix(skyRefl, hitColor, hitAlpha);
 
-    vec3 finalColor = mix(darkenedBase, totalReflection, fresnel * effectiveStrength);
+    vec3 finalColor = mix(darkenedBase, totalReflection, reflWeight);
 
     if (fogActive > 0.5 && uFogColor.a > 0.001) {
         finalColor = mix(finalColor, uFogColor.rgb, fogFactor * uFogColor.a);

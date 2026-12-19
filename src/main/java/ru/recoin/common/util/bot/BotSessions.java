@@ -85,6 +85,11 @@ public class BotSessions implements QuickImports {
         return context != null && mc.isOnThread();
     }
 
+    public ru.recoin.implement.features.modules.misc.AppleFarmer backgroundAppleFarmer() {
+        BotSession session = contextSession();
+        return session == null || session.brain == null ? null : session.brain.appleFarmer();
+    }
+
     public WardenFly backgroundWarden() {
         BotSession session = contextSession();
         return session == null || session.brain == null ? null : session.brain.wardenFly();
@@ -243,6 +248,10 @@ public class BotSessions implements QuickImports {
                     || connection.getPacketListener() != listener) return;
             if (!listener.accepts(packet)) return;
             try {
+                if (packet instanceof net.minecraft.network.packet.s2c.play.InventoryS2CPacket contents) {
+                    var farmer = backgroundAppleFarmer();
+                    if (farmer != null && farmer.isState()) farmer.receiveContents(contents);
+                }
                 WardenFly warden = backgroundWarden();
                 if (warden != null && warden.isState() && listener instanceof ClientPlayNetworkHandler handler) {
                     if (packet instanceof net.minecraft.network.packet.s2c.play.GameMessageS2CPacket chat && !chat.overlay()) {

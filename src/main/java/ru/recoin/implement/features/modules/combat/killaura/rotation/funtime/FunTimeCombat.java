@@ -95,6 +95,42 @@ public final class FunTimeCombat implements QuickImports {
         return ready(config, lead, true, true);
     }
 
+    public int aimTicks(AttackPerpetratorConfigurable config, boolean second) {
+        if (canPrepareAttack(config, 0)) return 0;
+        if (second) {
+            if (canPrepareAim(config, 4)) return 4;
+            if (player != null && hasLowCeiling() && config.isOnlyCritical() && !player.isOnGround()
+                    && player.getVelocity().y < 0 && !player.isTouchingWater() && !player.isClimbing()
+                    && !immobile() && !player.hasVehicle() && !restrictedEffect() && canPrepareAim(config, 1)) return 1;
+            return 20;
+        }
+        if (!canPrepareAim(config, 20)) return 20;
+        int low = 0, high = 20;
+        while (low < high) {
+            int mid = (low + high) >>> 1;
+            if (canPrepareAim(config, mid)) high = mid;
+            else low = mid + 1;
+        }
+        return Math.min(20, Math.max(1, Math.max(low, ticksUntilCritical(config))));
+    }
+
+    private int ticksUntilCritical(AttackPerpetratorConfigurable config) {
+        var state = criticalState(config);
+        if (!state.onlyCritical() || state.water() || state.web() || state.restrictedEffect()) return 0;
+        boolean jumping = state.jumpPressed() || state.inputJump();
+        if (state.smartCritical() && state.onGround() && !jumping) return 0;
+        if (state.climbing() || state.immobile() || state.riding()) return 20;
+        int cooldown = 0;
+        while (cooldown < 20 && player.getAttackCooldownProgress(cooldown + .5F) <= .9F) cooldown++;
+        if (!state.onGround() && state.fallDistance() > 0) return cooldown;
+        if (state.onGround() && !jumping) return 20;
+        double velocity = state.onGround()
+                ? player.getAttributeValue(net.minecraft.entity.attribute.EntityAttributes.JUMP_STRENGTH)
+                    + player.getJumpBoostVelocityModifier()
+                : player.getVelocity().y;
+        return Math.max(cooldown, FunTimeCombatRules.ticksUntilDescent(velocity, player.getFinalGravity(), 20));
+    }
+
     public boolean canCommitAttack(AttackPerpetratorConfigurable config) {
         return ready(config, 0, true, false) && !player.isSprinting();
     }
@@ -188,14 +224,18 @@ public final class FunTimeCombat implements QuickImports {
                 || PlayerIntersectionUtil.isBoxInBlock(player.getBoundingBox(), Blocks.COBWEB)) return false;
         double range = config.getMaximumRange() + 1.0;
         if (BackTrack.boundingBox(config.getTarget()).squaredMagnitude(player.getEyePos()) > range * range) return false;
-        Box body = player.getBoundingBox().contract(0.001, 0.0, 0.001);
-        Box ceiling = new Box(body.minX, body.maxY, body.minZ, body.maxX, body.maxY + 0.42, body.maxZ);
-        if (world.isSpaceEmpty(player, ceiling)) return false;
+        if (!hasLowCeiling()) return false;
         var stack = player.getMainHandStack();
         return player.getAttackCooldownProgress(2.5F) <= 0.9F
                 || !FunTimeCombatRules.cooldownAllowed(false, false, stack.isIn(ItemTags.SWORDS),
                 player.getAttackCooldownProgress(2.0F), swordThreshold, smashed, true, player.getVelocity().y,
                 false, player.age, 2, nextAttackTick);
+    }
+
+    private boolean hasLowCeiling() {
+        Box body = player.getBoundingBox().contract(0.001, 0.0, 0.001);
+        Box ceiling = new Box(body.minX, body.maxY, body.minZ, body.maxX, body.maxY + 0.42, body.maxZ);
+        return !world.isSpaceEmpty(player, ceiling);
     }
 
     private boolean restrictedEffect() {

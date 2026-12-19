@@ -43,7 +43,7 @@ public class StyledBlurPipeline {
     private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_styled_blur");
     private static final int BUFFER_SIZE = 128;
     private static final float BLUR_BUFFER_SCALE = 0.35F;
-    private static final int BLUR_TILE_SIZE = 32;
+    private static final int BLUR_TILE_SIZE = 16;
     private static final Vector4f COLOR_MODULATOR = new Vector4f(1F, 1F, 1F, 1F);
     private static final Vector3f MODEL_OFFSET = new Vector3f();
     private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
@@ -109,8 +109,7 @@ public class StyledBlurPipeline {
     private float preparedGuiScale;
     private int preparedFbWidth;
     private int preparedFbHeight;
-    private GpuTexture copyTexture;
-    private GpuTextureView copyTextureView;
+    private final BlurBackdrop backdrop = new BlurBackdrop("recoin:styled_blur_copy");
     private GpuTexture tempTexture;
     private GpuTextureView tempTextureView;
     private GpuTexture preparedTexture;
@@ -124,7 +123,7 @@ public class StyledBlurPipeline {
     private final float[] fullFrameRadii = new float[4];
     private boolean scissorActive;
 
-    private boolean frameSnapshotValid;
+    private GpuTextureView snapshot;
     private float lastScreenWidth = -1.0F;
     private float lastScreenHeight = -1.0F;
     private float lastGuiScale = -1.0F;
@@ -132,15 +131,25 @@ public class StyledBlurPipeline {
     // Four pixel bounds per missing rectangle, reused across calls.
     private int[] blurRects = new int[32];
     private final BitSet preparedTiles = new BitSet();
+    // Keep only tile coordinates. All pixels still come from the current frame.
+    private final int[] hudRequests = new int[4 * 64];
+    private int hudRequestSize;
+    private long hudRequestFrame = -2;
+    private float hudRequestRadius;
+    private int hudRequestWidth, hudRequestHeight;
+    private int haloLeft, haloRight, haloBottom, haloTop;
     private float preparedBlurRadius = -1.0F;
+    private GpuBufferSlice horizontalData, verticalData;
+    private long uniformFrame;
     private boolean liveMode;
 
     public void beginFrame() {
+        horizontalData = verticalData = null;
         hudBackdrop = null;
         preparedEncoder = null;
         preparedTransforms = null;
         preparedSampler = null;
-        frameSnapshotValid = false;
+        snapshot = null;
         preparedBlurValid = false;
         preparedTiles.clear();
     }
@@ -278,7 +287,7 @@ public class StyledBlurPipeline {
             renderPass.setPipeline(GLASS_PIPELINE);
             renderPass.setVertexBuffer(0, dummyVertexBuffer);
             renderPass.bindTexture("Sampler0", preparedTextureView, preparedSampler);
-            renderPass.bindTexture("Sampler1", copyTextureView, preparedSampler);
+            renderPass.bindTexture("Sampler1", snapshot, preparedSampler);
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("DynamicTransforms", preparedTransforms);
             renderPass.setUniform("GlassData", glassUniform);
@@ -365,7 +374,7 @@ public class StyledBlurPipeline {
         float guiScale = getGuiScale(client);
 
         if (screenWidth != lastScreenWidth || screenHeight != lastScreenHeight || guiScale != lastGuiScale) {
-            frameSnapshotValid = false;
+            snapshot = null;
             preparedBlurValid = false;
             lastScreenWidth = screenWidth;
             lastScreenHeight = screenHeight;
@@ -373,10 +382,9 @@ public class StyledBlurPipeline {
         }
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        if (recreated || !frameSnapshotValid) {
-            encoder.copyTextureToTexture(ru.recoin.common.util.render.HudLayer.source(client.getFramebuffer()).getColorAttachment(), copyTexture,
-                    0, 0, 0, 0, 0, fbWidth, fbHeight);
-            frameSnapshotValid = true;
+        GpuTextureView input = backdrop.prepare(encoder, client.getFramebuffer(), recreated ? null : snapshot);
+        if (recreated || snapshot != input) {
+            snapshot = input;
             preparedBlurValid = false;
         }
 
@@ -403,6 +411,8 @@ public class StyledBlurPipeline {
                                  float screenHeight, int fbWidth, int fbHeight, float guiScale) {
         if (!preparedBlurValid || Math.abs(preparedBlurRadius - radius) > 0.05F) {
             preparedTiles.clear();
+            haloLeft = haloRight = 0;
+            horizontalData = verticalData = null;
             preparedBlurRadius = radius;
         }
         int columns = (lastBlurWidth + BLUR_TILE_SIZE - 1) / BLUR_TILE_SIZE;
@@ -424,6 +434,43 @@ public class StyledBlurPipeline {
             }
         }
         int used = 0;
+        if (Render2DUtil.isHudDecorationActive()
+                && MinecraftClient.getInstance().currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen) {
+            long frame = EffectUniforms.frame();
+            if (frame != hudRequestFrame) {
+                // Stable HUD panels can share a single horizontal/vertical pass pair.
+                // A moved or newly visible panel falls through to the normal missing-tile path.
+                if (frame == hudRequestFrame + 1 && hudRequestRadius == preparedBlurRadius
+                        && hudRequestWidth == lastBlurWidth && hudRequestHeight == lastBlurHeight) {
+                    for (int i = 0; i < hudRequestSize; i += 4) {
+                        used = collectMissingTiles(columns, hudRequests[i], hudRequests[i + 1],
+                                hudRequests[i + 2], hudRequests[i + 3], used);
+                    }
+                }
+                hudRequestFrame = frame;
+                hudRequestSize = 0;
+                hudRequestRadius = preparedBlurRadius;
+                hudRequestWidth = lastBlurWidth;
+                hudRequestHeight = lastBlurHeight;
+            }
+            if (hudRequestRadius == preparedBlurRadius && hudRequestSize < hudRequests.length
+                    && hudRequestWidth == lastBlurWidth && hudRequestHeight == lastBlurHeight) {
+                hudRequests[hudRequestSize++] = firstColumn;
+                hudRequests[hudRequestSize++] = endColumn;
+                hudRequests[hudRequestSize++] = firstRow;
+                hudRequests[hudRequestSize++] = endRow;
+            }
+        }
+        used = collectMissingTiles(columns, firstColumn, endColumn, firstRow, endRow, used);
+        if (used == 0) return;
+
+        preparedBlurValid = false;
+        drawBlurRects(encoder, dynamicTransforms, sampler, screenWidth, screenHeight,
+                fbWidth, fbHeight, guiScale, preparedBlurRadius, used);
+        preparedBlurValid = true;
+    }
+
+    private int collectMissingTiles(int columns, int firstColumn, int endColumn, int firstRow, int endRow, int used) {
         for (int row = firstRow; row < endRow; row++) {
             int rowOffset = row * columns;
             int missing = preparedTiles.nextClearBit(rowOffset + firstColumn);
@@ -452,14 +499,7 @@ public class StyledBlurPipeline {
                 missing = preparedTiles.nextClearBit(gapEnd);
             }
         }
-        if (used == 0) return;
-
-        // All rectangles sample the same snapshot. Finish their horizontal halos before
-        // reading the temporary texture, with only one target switch per group.
-        preparedBlurValid = false;
-        drawBlurRects(encoder, dynamicTransforms, sampler, screenWidth, screenHeight,
-                fbWidth, fbHeight, guiScale, preparedBlurRadius, used);
-        preparedBlurValid = true;
+        return used;
     }
 
     private void drawHorizontalRect(RenderPass renderPass, float screenWidth, float screenHeight,
@@ -481,17 +521,42 @@ public class StyledBlurPipeline {
                 horizontalRatio * (endColumn - 0.5) / lastBlurWidth));
         int tempFirstColumn = Math.max(0, (int) Math.floor(left * lastBlurWidth - 0.5) - 1);
         int tempEndColumn = Math.min(lastBlurWidth, (int) Math.ceil(right * lastBlurWidth + 0.5) + 1);
+        // Adjacent panels often read overlapping rows of the horizontal pass.
+        // Reuse only full-width intersections from this snapshot and radius.
+        int bottom = tempFirstRow, top = tempEndRow;
+        if (haloLeft <= tempFirstColumn && haloRight >= tempEndColumn
+                && haloBottom <= top && haloTop >= bottom) {
+            if (haloBottom <= bottom) {
+                tempFirstRow = haloTop;
+                if (tempFirstRow >= tempEndRow) return;
+                bottom = haloBottom;
+            } else if (haloTop >= top) {
+                tempEndRow = haloBottom;
+                top = haloTop;
+            }
+        }
         renderPass.enableScissor(tempFirstColumn, tempFirstRow,
                 tempEndColumn - tempFirstColumn, tempEndRow - tempFirstRow);
         renderPass.draw(0, 6);
+        haloLeft = tempFirstColumn;
+        haloRight = tempEndColumn;
+        haloBottom = bottom;
+        haloTop = top;
     }
 
     private void drawBlurRects(CommandEncoder encoder, GpuBufferSlice dynamicTransforms, GpuSampler sampler,
                                float screenWidth, float screenHeight, int fbWidth, int fbHeight,
                                float guiScale, float radius, int used) {
-        prepareUniformData(0.0F, 0.0F, screenWidth, screenHeight, screenWidth, screenHeight, fbWidth, fbHeight,
-                guiScale, radius, fullFrameRadii, 0xFFFFFFFF, 1.0F, 0.0F, 0.0F, 1.0F);
-        GpuBufferSlice effectUniform2 = EffectUniforms.write(dataBuffer);
+        // Only the scissors change between tiles of the same Gaussian pass.
+        if (horizontalData == null || uniformFrame != EffectUniforms.frame()) {
+            prepareUniformData(0.0F, 0.0F, screenWidth, screenHeight, screenWidth, screenHeight, fbWidth, fbHeight,
+                    guiScale, radius, fullFrameRadii, 0xFFFFFFFF, 1.0F, 0.0F, 0.0F, 1.0F);
+            horizontalData = EffectUniforms.write(dataBuffer);
+            prepareUniformData(0.0F, 0.0F, screenWidth, screenHeight, screenWidth, screenHeight, fbWidth, fbHeight,
+                    guiScale, radius, fullFrameRadii, 0xFFFFFFFF, 0.0F, 1.0F, 0.0F, 1.0F);
+            verticalData = EffectUniforms.write(dataBuffer);
+            uniformFrame = EffectUniforms.frame();
+        }
 
         try (RenderPass renderPass = encoder.createRenderPass(
                 () -> "recoin:styled_blur_horizontal_pass",
@@ -499,18 +564,14 @@ public class StyledBlurPipeline {
                 OptionalInt.empty())) {
             renderPass.setPipeline(GAUSSIAN_PIPELINE);
             renderPass.setVertexBuffer(0, dummyVertexBuffer);
-            renderPass.bindTexture("Sampler0", copyTextureView, sampler);
+            renderPass.bindTexture("Sampler0", snapshot, sampler);
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("DynamicTransforms", dynamicTransforms);
-            renderPass.setUniform("BlurData", effectUniform2);
+            renderPass.setUniform("BlurData", horizontalData);
             for (int i = 0; i < used; i += 4) {
                 drawHorizontalRect(renderPass, screenWidth, screenHeight, fbWidth, fbHeight, guiScale, radius, i);
             }
         }
-
-        prepareUniformData(0.0F, 0.0F, screenWidth, screenHeight, screenWidth, screenHeight, fbWidth, fbHeight,
-                guiScale, radius, fullFrameRadii, 0xFFFFFFFF, 0.0F, 1.0F, 0.0F, 1.0F);
-        GpuBufferSlice effectUniform3 = EffectUniforms.write(dataBuffer);
 
         try (RenderPass renderPass = encoder.createRenderPass(
                 () -> "recoin:styled_blur_vertical_pass",
@@ -521,7 +582,7 @@ public class StyledBlurPipeline {
             renderPass.bindTexture("Sampler0", tempTextureView, sampler);
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("DynamicTransforms", dynamicTransforms);
-            renderPass.setUniform("BlurData", effectUniform3);
+            renderPass.setUniform("BlurData", verticalData);
             for (int i = 0; i < used; i += 4) {
                 int left = blurRects[i], bottom = blurRects[i + 1];
                 renderPass.enableScissor(left, bottom, blurRects[i + 2] - left, blurRects[i + 3] - bottom);
@@ -606,14 +667,8 @@ public class StyledBlurPipeline {
     }
 
     private void releaseTextures() {
-        if (copyTextureView != null) {
-            copyTextureView.close();
-            copyTextureView = null;
-        }
-        if (copyTexture != null) {
-            copyTexture.close();
-            copyTexture = null;
-        }
+        snapshot = null;
+        backdrop.close();
         if (tempTextureView != null) {
             tempTextureView.close();
             tempTextureView = null;
@@ -633,18 +688,10 @@ public class StyledBlurPipeline {
     }
 
     private void createTextures(int width, int height, float bufferScale) {
-        copyTexture = RenderSystem.getDevice().createTexture(
-                () -> "recoin:styled_blur_copy",
-                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                TextureFormat.RGBA8,
-                width, height, 1, 1
-        );
-        copyTextureView = RenderSystem.getDevice().createTextureView(copyTexture);
-
         int blurWidth = Math.max(1, Math.round(width * bufferScale));
         int blurHeight = Math.max(1, Math.round(height * bufferScale));
         lastBufferScale = bufferScale;
-        frameSnapshotValid = false;
+        snapshot = null;
         tempTexture = RenderSystem.getDevice().createTexture(
                 () -> "recoin:styled_blur_temp",
                 GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,

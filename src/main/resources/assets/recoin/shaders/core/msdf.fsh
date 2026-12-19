@@ -47,7 +47,8 @@ vec2 insideQuad(vec2 uvOffset, vec2 quadOffset) {
 
 void main() {
     float range = screenPxRange();
-    vec2 alpha = coverage(texCoord, range);
+    // At range <= 6 the centre sample has zero weight.
+    vec2 alpha = range > 6.0 ? coverage(texCoord, range) : vec2(0.0);
     if (range < 8.0) {
         vec2 dx = dFdx(texCoord);
         vec2 dy = dFdy(texCoord);

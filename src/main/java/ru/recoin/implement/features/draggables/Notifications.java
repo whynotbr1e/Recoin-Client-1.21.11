@@ -423,7 +423,7 @@ public class Notifications extends AbstractDraggable {
         float totalHeight = 0.0F;
         for (Notification notification : list) {
             widest = Math.max(widest, cardWidth(titleFont, subtitleFont, notification));
-            totalHeight += (cardHeight(notification) + CARD_GAP) * notification.anim.getOutput().floatValue();
+            totalHeight += (cardHeight(notification) + CARD_GAP) * (float) notification.anim.getOutputValue();
         }
         setWidth(Math.max(1, Math.round(widest)));
         setHeight(Math.max(Math.round(baseHeight), Math.round(totalHeight)));
@@ -431,7 +431,7 @@ public class Notifications extends AbstractDraggable {
 
         float offsetY = anchorOffset;
         for (Notification notification : list) {
-            float anim = notification.anim.getOutput().floatValue();
+            float anim = (float) notification.anim.getOutputValue();
             float width = cardWidth(titleFont, subtitleFont, notification);
             float height = cardHeight(notification);
             float startY = getY() + offsetY;

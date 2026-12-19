@@ -71,8 +71,8 @@ public class DirectBlurPipeline {
 
     private GpuBuffer dummyVertexBuffer;
     private ByteBuffer dataBuffer;
-    private GpuTexture copyTexture;
-    private GpuTextureView copyTextureView;
+    private final BlurBackdrop backdrop = new BlurBackdrop("recoin:direct_blur_copy");
+    private GpuTextureView snapshot;
     private GpuTexture prepassTexture;
     private GpuTextureView prepassTextureView;
     private int lastWidth;
@@ -81,7 +81,6 @@ public class DirectBlurPipeline {
     private boolean scissorActive;
 
     private static final long MAX_SNAPSHOT_AGE_NS = 5_000_000L;
-    private boolean frameSnapshotValid;
     private boolean reusablePrepass;
     private int preparedLeft, preparedBottom, preparedRight, preparedTop;
     private float preparedX, preparedY, preparedWidth, preparedHeight, preparedRadius;
@@ -92,7 +91,7 @@ public class DirectBlurPipeline {
     private boolean liveMode;
 
     public void beginFrame() {
-        frameSnapshotValid = false;
+        snapshot = null;
     }
 
     public void setLiveMode(boolean liveMode) {
@@ -118,7 +117,7 @@ public class DirectBlurPipeline {
         float guiScale = getGuiScale(client);
 
         if (screenWidth != lastScreenWidth || screenHeight != lastScreenHeight || guiScale != lastGuiScale) {
-            frameSnapshotValid = false;
+            snapshot = null;
             lastScreenWidth = screenWidth;
             lastScreenHeight = screenHeight;
             lastGuiScale = guiScale;
@@ -126,11 +125,11 @@ public class DirectBlurPipeline {
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         long now = System.nanoTime();
-        if (liveMode || recreated || !frameSnapshotValid || (now - lastSnapshotNanos) >= MAX_SNAPSHOT_AGE_NS) {
-            encoder.copyTextureToTexture(ru.recoin.common.util.render.HudLayer.source(client.getFramebuffer()).getColorAttachment(), copyTexture,
-                    0, 0, 0, 0, 0, fbWidth, fbHeight);
+        boolean refresh = liveMode || recreated || snapshot == null || (now - lastSnapshotNanos) >= MAX_SNAPSHOT_AGE_NS;
+        GpuTextureView input = backdrop.prepare(encoder, client.getFramebuffer(), refresh ? null : snapshot);
+        if (refresh || input != snapshot) {
             reusablePrepass = false;
-            frameSnapshotValid = true;
+            snapshot = input;
             lastSnapshotNanos = now;
         }
 
@@ -171,7 +170,7 @@ public class DirectBlurPipeline {
                     OptionalInt.empty())) {
                 renderPass.setPipeline(PREPASS_PIPELINE);
                 renderPass.setVertexBuffer(0, dummyVertexBuffer);
-                renderPass.bindTexture("Sampler0", copyTextureView, sampler);
+                renderPass.bindTexture("Sampler0", snapshot, sampler);
                 RenderSystem.bindDefaultUniforms(renderPass);
                 renderPass.setUniform("DynamicTransforms", dynamicTransforms);
                 renderPass.setUniform("BlurData", prepassUniform);
@@ -289,14 +288,8 @@ public class DirectBlurPipeline {
     }
 
     private void releaseTextures() {
-        if (copyTextureView != null) {
-            copyTextureView.close();
-            copyTextureView = null;
-        }
-        if (copyTexture != null) {
-            copyTexture.close();
-            copyTexture = null;
-        }
+        snapshot = null;
+        backdrop.close();
         if (prepassTextureView != null) {
             prepassTextureView.close();
             prepassTextureView = null;
@@ -308,13 +301,6 @@ public class DirectBlurPipeline {
     }
 
     private void createTextures(int width, int height) {
-        copyTexture = RenderSystem.getDevice().createTexture(
-                () -> "recoin:direct_blur_copy",
-                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                TextureFormat.RGBA8,
-                width, height, 1, 1
-        );
-        copyTextureView = RenderSystem.getDevice().createTextureView(copyTexture);
         prepassTexture = RenderSystem.getDevice().createTexture(
                 () -> "recoin:direct_blur_prepass",
                 GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,

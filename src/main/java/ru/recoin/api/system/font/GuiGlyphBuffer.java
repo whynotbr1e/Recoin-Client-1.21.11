@@ -1,11 +1,14 @@
 package ru.recoin.api.system.font;
 
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 public final class GuiGlyphBuffer {
     private static final int STRIDE = 14;
     private int[] data;
     private int size;
+    private ByteBuffer packed;
+    private boolean packedValid;
 
     public GuiGlyphBuffer() { this(16); }
 
@@ -22,7 +25,7 @@ public final class GuiGlyphBuffer {
     }
 
     public static final class SnapshotPool {
-        // Powers of two from 4 to 2048 glyphs. At most 448 KiB of retained glyph data.
+        // At most 448 KiB of glyphs and 896 KiB of lazily packed vertices.
         private static final int MAX_GLYPHS = 8192;
         private final GuiGlyphBuffer[][] bins = new GuiGlyphBuffer[10][];
         private final int[] used = new int[bins.length];
@@ -43,6 +46,20 @@ public final class GuiGlyphBuffer {
             }
             used[bin]++;
             GuiGlyphBuffer copy = buffers[index];
+            // Compare all raw fields, including position, UV, tint and MSDF range.
+            int words = source.size * STRIDE;
+            if (source.size >= 8 && copy.size == source.size
+                    && Arrays.equals(copy.data, 0, words, source.data, 0, words)) {
+                if (!copy.packedValid) {
+                    if (copy.packed == null) {
+                        copy.packed = ByteBuffer.allocate((4 << bin) * 4 * VERTEX_BYTES)
+                                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                    }
+                    copy.writeVertices(copy.packed.clear(), 0, source.size);
+                    copy.packedValid = true;
+                }
+                return copy;
+            }
             copy.clear();
             copy.addAll(source);
             return copy;
@@ -57,7 +74,10 @@ public final class GuiGlyphBuffer {
 
     public boolean isEmpty() { return size == 0; }
 
-    public void clear() { size = 0; }
+    public void clear() {
+        size = 0;
+        packedValid = false;
+    }
 
     public float value(int glyph, int component) {
         return Float.intBitsToFloat(data[glyph * STRIDE + component]);
@@ -65,7 +85,32 @@ public final class GuiGlyphBuffer {
 
     public int color(int glyph) { return data[glyph * STRIDE + 12]; }
 
+    // POSITION_TEXTURE_COLOR_LIGHT, four vertices per glyph in GUI winding order.
+    public static final int VERTEX_BYTES = 28;
+
+    public void writeVertices(ByteBuffer target, int first, int count) {
+        java.util.Objects.checkFromIndexSize(first, count, size);
+        if (packedValid && target.order() == packed.order()) {
+            target.put(packed.array(), first * 4 * VERTEX_BYTES, count * 4 * VERTEX_BYTES);
+            return;
+        }
+        for (int i = first * STRIDE, end = (first + count) * STRIDE; i < end; i += STRIDE) {
+            int rgba = Integer.reverseBytes(Integer.rotateLeft(data[i + 12], 8));
+            int range = Math.round(Float.intBitsToFloat(data[i + 13]) * 100.0F) & 0xffff;
+            vertex(target, i, data[i + 8], data[i + 9], rgba, range);
+            vertex(target, i + 2, data[i + 8], data[i + 11], rgba, range | 2 << 16);
+            vertex(target, i + 4, data[i + 10], data[i + 11], rgba, range | 3 << 16);
+            vertex(target, i + 6, data[i + 10], data[i + 9], rgba, range | 1 << 16);
+        }
+    }
+
+    private void vertex(ByteBuffer target, int xy, int u, int v, int rgba, int light) {
+        target.putInt(data[xy]).putInt(data[xy + 1]).putInt(0)
+                .putInt(u).putInt(v).putInt(rgba).putInt(light);
+    }
+
     private void ensure(int count) {
+        packedValid = false;
         int required = count * STRIDE;
         if (required > data.length) data = Arrays.copyOf(data, Math.max(required, data.length + Math.max(STRIDE, data.length / 2)));
     }

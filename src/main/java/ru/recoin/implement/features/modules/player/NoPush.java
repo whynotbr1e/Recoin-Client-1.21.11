@@ -9,6 +9,7 @@ import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.api.feature.module.setting.implement.MultiSelectSetting;
 import ru.recoin.common.util.other.Instance;
+import ru.recoin.common.util.world.ServerUtil;
 import ru.recoin.implement.events.block.PushEvent;
 import ru.recoin.implement.events.player.PlayerCollisionEvent;
 
@@ -24,6 +25,10 @@ public class NoPush extends Module {
 
     public static NoPush getInstance() {
         return Instance.get(NoPush.class);
+    }
+
+    public boolean shouldNoClipBlocks() {
+        return isState() && ignoreSetting.isSelected("Block") && ServerUtil.isCurrentSpookyTimeConnection();
     }
 
     public boolean shouldIgnoreBorder() {

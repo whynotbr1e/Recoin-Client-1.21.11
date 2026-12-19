@@ -10,6 +10,7 @@ layout(std140) uniform GlowData {
 uniform sampler2D MaskSampler;
 uniform sampler2D GlowSampler;
 in vec2 texCoord;
+flat in vec4 mistTaps[12];
 out vec4 fragColor;
 
 float hash(vec2 p) {
@@ -29,21 +30,16 @@ float peak(vec3 c) {
 
 // Integrate along the silhouette below this pixel. The animation phase
 // depends on distance from the source, so camera motion cannot scroll it.
-vec3 risingMist(vec2 uv, vec2 px, vec2 glowScale, float time) {
+vec3 risingMist(vec2 uv, vec2 px, vec2 glowScale) {
     vec3 mist = vec3(0.0);
-    float height = clamp(80.0 / px.y / 1080.0, 48.0, 144.0);
-    for (int i = 1; i <= 12; ++i) {
-        float h = float(i) / 13.0;
-        float y = uv.y - h * height * px.y;
+    for (int i = 0; i < 12; ++i) {
+        vec4 tap = mistTaps[i];
+        float y = uv.y - tap.y * px.y;
         if (y < 0.0) break;
-        float phase = h * 7.0 - time * 2.6;
-        float bend = h * height * (0.045 * sin(phase) + 0.022 * sin(phase * 1.7));
-        vec2 source = vec2(uv.x + bend * px.x, y);
+        vec2 source = vec2(uv.x + tap.x * px.x, y);
         if (source.x < 0.0 || source.x > 1.0) continue;
         vec3 sampleGlow = texture(GlowSampler, source * glowScale).rgb;
-        float fade = (1.0 - h) * (1.0 - h);
-        float pulse = 0.85 + 0.15 * sin(phase * 1.4);
-        mist += sampleGlow * fade * pulse;
+        mist += sampleGlow * tap.z * tap.w;
     }
     return mist * 0.39;
 }
@@ -61,22 +57,29 @@ void main() {
         float slice = hash(vec2(floor(p.y / 9.0), floor(time * 13.0)));
         uv.x += step(0.925, slice) * (slice - 0.9625) * 500.0 * style.y * px.x;
     }
-    vec3 glow = texture(GlowSampler, uv * glowScale).rgb;
-    float inside = coverage(uv);
+    vec4 maskSample = texture(MaskSampler, uv);
+    float inside = float(maskSample.a > 0.73 && maskSample.a < 0.77);
+    // Only the ghost body actually uses bloom inside the silhouette.
+    vec3 glow = vec3(0.0);
+    if (inside == 0.0 || ghost) glow = texture(GlowSampler, uv * glowScale).rgb;
     float strength = peak(glow);
     if (inside == 0.0 && strength < 0.001 && !ghost) discard;
     vec3 haze = vec3(0.0);
     if (ghost && inside == 0.0) {
-        haze = risingMist(uv, px, glowScale, time * style.x);
+        haze = risingMist(uv, px, glowScale);
         if (max(strength, peak(haze)) < 0.001) discard;
     }
 
-    vec3 color = tint.a >= 0.0 ? tint.rgb : texture(MaskSampler, uv).rgb;
+    vec3 color = tint.a >= 0.0 ? tint.rgb : maskSample.rgb;
     float reach = ghost ? 2.0 : 1.0;
     vec2 dx = vec2(px.x * reach, 0.0);
     vec2 dy = vec2(0.0, px.y * reach);
-    float neighbors = coverage(uv + dx) + coverage(uv - dx) + coverage(uv + dy) + coverage(uv - dy);
-    float rim = min(1.0, abs(inside * 4.0 - neighbors));
+    // Binary coverage: one differing neighbour already saturates the rim.
+    float rim = 0.0;
+    if (inside != 0.0 || any(notEqual(glow, vec3(0.0)))) {
+        if (coverage(uv + dx) != inside || coverage(uv - dx) != inside ||
+            coverage(uv + dy) != inside || coverage(uv - dy) != inside) rim = 1.0;
+    }
     float halo = ghost ? 0.24 : (hologram ? 0.52 : 1.48);
     vec3 emission = (glow * halo + haze) * data.w;
     if (inside == 0.0) {

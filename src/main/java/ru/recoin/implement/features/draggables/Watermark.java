@@ -35,6 +35,12 @@ public class Watermark extends AbstractDraggable {
     private static final float V1_LOGO_H = 4.1F;
     private static final String[] BRAND_LETTERS = {"R", "e", "c", "o", "i", "n"};
     private final List<Metric> metrics = new ArrayList<>(9);
+    private static final String BRAND = "Recoin";
+    private final ClassicMetric[] classicSlots = new ClassicMetric[6];
+    private final float[] classicWidths = new float[6];
+    private final int[] lastNumbers = new int[3];
+    private String lastPosition;
+    private int lastX, lastY, lastZ;
     private final List<ClassicMetric> classicMetrics = new ArrayList<>(6);
     private boolean dirty = true;
     private boolean lastHud2;
@@ -198,7 +204,7 @@ public class Watermark extends AbstractDraggable {
         if (hud.watermarkMetrics.isSelected("TIME")) metrics.add(new Metric(HudKit.CLOCK_COMPACT, cachedTime, ""));
         if (mc.player != null && hud.watermarkMetrics.isSelected("COORDS")) {
             BlockPos pos = mc.player.getBlockPos();
-            metrics.add(new Metric("$", pos.getX() + " " + pos.getY() + " " + pos.getZ(), "xyz"));
+            metrics.add(new Metric("$", coordinates(pos), "xyz"));
         }
         if (mc.player != null && hud.watermarkMetrics.isSelected("BPS")) {
             float speed = (float) (MovingUtil.getSpeedSqrt(mc.player) * 20.0F);
@@ -235,7 +241,7 @@ public class Watermark extends AbstractDraggable {
         refreshClassicMetrics(hud);
 
         boolean showBrandText = hud.watermarkRecoinText.isValue();
-        String brandText = "Recoin";
+        String brandText = BRAND;
         float brandTextWidth = HudKit.width(brandFont, brandText);
         String user = userName();
         float brandLeadWidth = showBrandText
@@ -244,7 +250,10 @@ public class Watermark extends AbstractDraggable {
         float brandWidth = brandLeadWidth + V1_ICON + 1.5F + HudKit.width(brandFont, user);
         float width = V1_PAD + brandWidth;
         if (!classicMetrics.isEmpty()) width += V1_GAP + 0.5F;
-        for (ClassicMetric metric : classicMetrics) width += V1_GAP + compactWidth(metric, valueFont, unitFont);
+        for (int i = 0; i < classicMetrics.size(); i++) {
+            classicWidths[i] = compactWidth(classicMetrics.get(i), valueFont, unitFont);
+            width += V1_GAP + classicWidths[i];
+        }
         width += V1_PAD;
         setWidth((int) Math.ceil(width));
         setHeight((int) V1_HEIGHT);
@@ -263,7 +272,7 @@ public class Watermark extends AbstractDraggable {
         HudKit.icon(context, HudKit.LOGO, cx, centerY - V1_LOGO_H * 0.5F, V1_LOGO_W, V1_LOGO_H, HudKit.accent());
         cx += V1_LOGO_W + 2.5F;
         if (showBrandText) {
-            drawBrandGradientText(matrix, brandFont, brandText, cx, y, V1_HEIGHT, HudKit.TEXT_BRAND, HudKit.accent());
+            drawBrandGradientText(matrix, brandFont, cx, y, V1_HEIGHT, HudKit.TEXT_BRAND, HudKit.accent());
             cx += brandTextWidth + V1_GAP;
             HudKit.rect(matrix, cx, centerY - 3.0F, 0.5F, 6.0F, 0.0F, 0x17EDF2FC);
             cx += 0.5F + V1_GAP;
@@ -275,27 +284,53 @@ public class Watermark extends AbstractDraggable {
         cx += V1_GAP;
         HudKit.rect(matrix, cx, centerY - 3.0F, 0.5F, 6.0F, 0.0F, 0x17EDF2FC);
         cx += 0.5F;
-        for (ClassicMetric metric : classicMetrics) {
+        for (int i = 0; i < classicMetrics.size(); i++) {
+            ClassicMetric metric = classicMetrics.get(i);
             cx += V1_GAP;
             HudKit.iconCenter(context, metric.icon, cx + V1_ICON * 0.5F, centerY, V1_ICON, HudKit.accent());
             float textX = cx + V1_ICON + 1.5F;
             textX += HudStyle.text(matrix, valueFont, metric.value, textX, y, V1_HEIGHT, HudKit.TEXT_BRAND) + 1.5F;
             HudStyle.text(matrix, unitFont, metric.label, textX, y + 0.5F, V1_HEIGHT, HudKit.MUTED_SOFT);
-            cx += compactWidth(metric, valueFont, unitFont);
+            cx += classicWidths[i];
         }
+    }
+
+    private void number(int slot, String icon, int value, String label) {
+        if (classicSlots[slot] == null || lastNumbers[slot] != value) {
+            classicSlots[slot] = new ClassicMetric(icon, Integer.toString(value), label);
+            lastNumbers[slot] = value;
+        }
+        classicMetrics.add(classicSlots[slot]);
+    }
+
+    private void metric(int slot, String icon, String value, String label) {
+        if (classicSlots[slot] == null || !classicSlots[slot].value.equals(value)) {
+            classicSlots[slot] = new ClassicMetric(icon, value, label);
+        }
+        classicMetrics.add(classicSlots[slot]);
+    }
+
+    private String coordinates(BlockPos pos) {
+        if (lastPosition == null || lastX != pos.getX() || lastY != pos.getY() || lastZ != pos.getZ()) {
+            lastX = pos.getX();
+            lastY = pos.getY();
+            lastZ = pos.getZ();
+            lastPosition = lastX + " " + lastY + " " + lastZ;
+        }
+        return lastPosition;
     }
 
     private void refreshClassicMetrics(Hud hud) {
         classicMetrics.clear();
-        if (hud.watermarkMetrics.isSelected("FPS")) classicMetrics.add(new ClassicMetric(HudKit.MICROCHIP, String.valueOf(fpsCount), "fps"));
-        if (hud.watermarkMetrics.isSelected("PING")) classicMetrics.add(new ClassicMetric(HudKit.WIFI, String.valueOf(ping()), "ms"));
+        if (hud.watermarkMetrics.isSelected("FPS")) number(0, HudKit.MICROCHIP, fpsCount, "fps");
+        if (hud.watermarkMetrics.isSelected("PING")) number(1, HudKit.WIFI, ping(), "ms");
         if (hud.watermarkMetrics.isSelected("TPS")) {
-            classicMetrics.add(new ClassicMetric(HudKit.DATABASE, String.valueOf(Math.round(ServerUtil.TPS)), "tps"));
+            number(2, HudKit.DATABASE, Math.round(ServerUtil.TPS), "tps");
         }
-        if (hud.watermarkMetrics.isSelected("TIME")) classicMetrics.add(new ClassicMetric(HudKit.CLOCK_COMPACT, cachedTime, "time"));
+        if (hud.watermarkMetrics.isSelected("TIME")) metric(3, HudKit.CLOCK_COMPACT, cachedTime, "time");
         if (mc.player != null && hud.watermarkMetrics.isSelected("COORDS")) {
             BlockPos pos = mc.player.getBlockPos();
-            classicMetrics.add(new ClassicMetric(HudKit.USER, pos.getX() + " " + pos.getY() + " " + pos.getZ(), "xyz"));
+            metric(4, HudKit.USER, coordinates(pos), "xyz");
         }
         if (mc.player != null && hud.watermarkMetrics.isSelected("BPS")) {
             float speed = (float) (MovingUtil.getSpeedSqrt(mc.player) * 20.0F);
@@ -303,7 +338,7 @@ public class Watermark extends AbstractDraggable {
                 cachedSpeed = speed;
                 cachedSpeedText = String.format(Locale.ROOT, "%.1f", speed);
             }
-            classicMetrics.add(new ClassicMetric(HudKit.RUNNING, cachedSpeedText, "b/s"));
+            metric(5, HudKit.RUNNING, cachedSpeedText, "b/s");
         }
     }
 
@@ -311,15 +346,16 @@ public class Watermark extends AbstractDraggable {
         return V1_ICON + 1.5F + HudKit.width(valueFont, metric.value) + 1.5F + HudKit.width(unitFont, metric.label);
     }
 
-    private static void drawBrandGradientText(MatrixStack matrix, FontRenderer font, String text,
+    private static void drawBrandGradientText(MatrixStack matrix, FontRenderer font,
                                               float x, float top, float boxHeight, int baseColor, int accentColor) {
+        String text = BRAND;
         float baseline = HudStyle.textY(font, text, top, boxHeight);
         float start = x - font.getStringBounds(text).x();
         float totalWidth = Math.max(1.0F, font.getStringWidth(text));
         double time = System.nanoTime() / 1_000_000_000.0D;
         float advance = 0.0F;
         for (int i = 0; i < text.length(); i++) {
-            String glyph = text.substring(i, i + 1);
+            String glyph = BRAND_LETTERS[i];
             float glyphWidth = font.getStringWidth(glyph);
             float pos = (advance + glyphWidth * 0.5F) / totalWidth;
             float wave = 0.5F + 0.5F * (float) Math.sin(time * 5.4D - pos * Math.PI * 1.7D);

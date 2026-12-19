@@ -40,6 +40,33 @@ public final class HudStyle implements QuickImports {
     private HudStyle() {
     }
 
+    // Both renderers consume the shape immediately. Queued draws own copies of
+    // the numeric fields, so no mutable vectors escape into a later GUI layer.
+    private static final ShapeProperties RECT = ShapeProperties.builder()
+            .round(new org.joml.Vector4f()).color(new org.joml.Vector4i()).build();
+    private static final ShapeProperties PANEL = ShapeProperties.builder()
+            .round(new org.joml.Vector4f()).color(HudKit.BACKGROUND)
+            .softness(5).quality(50).outlineColor(0).build();
+
+    private static void place(ShapeProperties shape, MatrixStack matrix, float x, float y,
+                              float width, float height, float radius) {
+        shape.setMatrix(matrix);
+        shape.setX(x);
+        shape.setY(y);
+        shape.setWidth(width);
+        shape.setHeight(height);
+        shape.getRound().set(radius);
+    }
+
+    static void panelBlur(MatrixStack matrix, float x, float y, float width, float height, float radius) {
+        place(PANEL, matrix, x, y, width, height, radius);
+        try {
+            blur.render(PANEL);
+        } finally {
+            PANEL.setMatrix(null);
+        }
+    }
+
     public static int accent() {
         return ColorUtil.getClientColor();
     }
@@ -106,7 +133,13 @@ public final class HudStyle implements QuickImports {
     }
 
     public static void rect(MatrixStack matrix, float x, float y, float width, float height, float radius, int color) {
-        rectangle.render(ShapeProperties.create(matrix, x, y, width, height).round(radius).color(color).build());
+        place(RECT, matrix, x, y, width, height, radius);
+        RECT.getColor().set(color);
+        try {
+            rectangle.render(RECT);
+        } finally {
+            RECT.setMatrix(null);
+        }
     }
 
     public static void guiPanel(MatrixStack matrix, float x, float y, float width, float height, float radius) {
@@ -244,8 +277,7 @@ public final class HudStyle implements QuickImports {
     }
 
     public static float text(MatrixStack matrix, FontRenderer font, String text, float x, float top, float height, int color) {
-        font.drawString(matrix, text, x - font.getStringBounds(text).x(), textY(font, text, top, height), color);
-        return textWidth(font, text);
+        return font.drawAligned(text, x, textY(font, text, top, height), 0.0F, color);
     }
 
     public static float icon(MatrixStack matrix, String glyph, float x, float top, float height, int color) {

@@ -29,15 +29,20 @@ final class ProjectileEntityIndex {
     private Candidate nearest;
     private Vec3d hitPosition;
     private double nearestDistance;
+    private double lowX, highX, lowY, highY, lowZ, highZ;
+    private long lastCell = Long.MIN_VALUE;
+    private List<Candidate> lastBucket;
 
     EntityHitResult raycast(ClientWorld world, float progress, Vec3d from, Vec3d to, Entity owner) {
         long tick = world.getTime();
-        if (world != indexedWorld || tick != indexedTick || progress != indexedProgress) rebuild(world, tick, progress);
+        if (world != indexedWorld || tick != indexedTick || progress != indexedProgress) refresh(world, tick, progress);
         if (count == 0) return null;
 
         double minX = Math.min(from.x, to.x) - SEARCH_PADDING, maxX = Math.max(from.x, to.x) + SEARCH_PADDING;
         double minY = Math.min(from.y, to.y) - SEARCH_PADDING, maxY = Math.max(from.y, to.y) + SEARCH_PADDING;
         double minZ = Math.min(from.z, to.z) - SEARCH_PADDING, maxZ = Math.max(from.z, to.z) + SEARCH_PADDING;
+        // Reject segments outside the union before walking cells or the small-world list.
+        if (minY > highY || maxY < lowY || minX > highX || maxX < lowX || minZ > highZ || maxZ < lowZ) return null;
         int firstX = cell(minX), lastX = cell(maxX), firstZ = cell(minZ), lastZ = cell(maxZ);
         nearest = null;
         hitPosition = null;
@@ -50,7 +55,12 @@ final class ProjectileEntityIndex {
         } else {
             for (int x = firstX; x <= lastX; x++) {
                 for (int z = firstZ; z <= lastZ; z++) {
-                    List<Candidate> bucket = cells.get(key(x, z));
+                    long cell = key(x, z);
+                    if (lastCell != cell) {
+                        lastCell = cell;
+                        lastBucket = cells.get(cell);
+                    }
+                    List<Candidate> bucket = lastBucket;
                     if (bucket == null) continue;
                     for (int i = 0; i < bucket.size(); i++) {
                         test(bucket.get(i), owner, from, to, minX, maxX, minY, maxY, minZ, maxZ);
@@ -68,10 +78,11 @@ final class ProjectileEntityIndex {
                       double minX, double maxX, double minY, double maxY, double minZ, double maxZ) {
         if (candidate.queryId == queryId) return;
         candidate.queryId = queryId;
-        if (candidate.entity == owner || !candidate.entity.isAlive()) return;
+        if (candidate.entity == owner) return;
         Box bounds = candidate.bounds;
         if (bounds.maxX < minX || bounds.minX > maxX || bounds.maxY < minY || bounds.minY > maxY
                 || bounds.maxZ < minZ || bounds.minZ > maxZ) return;
+        if (!candidate.entity.isAlive()) return;
         if (candidate.hitBox == null) candidate.hitBox = bounds.expand(HIT_PADDING);
         Vec3d position = candidate.hitBox.raycast(from, to).orElse(null);
         if (position == null) return;
@@ -85,30 +96,53 @@ final class ProjectileEntityIndex {
         }
     }
 
-    private void rebuild(ClientWorld world, long tick, float progress) {
-        clear();
+    private void refresh(ClientWorld world, long tick, float progress) {
+        if (world != indexedWorld) clear();
         indexedWorld = world;
         indexedTick = tick;
         indexedProgress = progress;
-        for (Entity entity : RenderEntityIndex.WORLD.collisionTargets(world)) {
-            if (!(entity instanceof LivingEntity living) || !living.isAlive()) continue;
+        // Buckets contain ordered slots, not entity references. An immutable Box
+        // can survive many rendered frames. Movement within the same cells only
+        // invalidates the narrow-phase box and the overall rejection bounds.
+        int previousCount = count;
+        count = 0;
+        boolean boundsChanged = false;
+        boolean cellsChanged = false;
+        for (LivingEntity living : RenderEntityIndex.of(world).living) {
+            if (!living.isAlive()) continue;
             if (count == candidates.size()) candidates.add(new Candidate(count));
             Candidate candidate = candidates.get(count++);
             candidate.entity = living;
-            candidate.bounds = living.getBoundingBox();
+            Box box = living.getBoundingBox();
+            if (box != candidate.bounds) {
+                boundsChanged = true;
+                cellsChanged |= candidate.setBounds(box);
+            }
         }
+        for (int i = count; i < previousCount; i++) candidates.get(i).release();
+        if (!boundsChanged && count == previousCount) return;
+        lowX = lowY = lowZ = Double.POSITIVE_INFINITY;
+        highX = highY = highZ = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < count; i++) {
+            Box box = candidates.get(i).bounds;
+            lowX = Math.min(lowX, box.minX);
+            lowY = Math.min(lowY, box.minY);
+            lowZ = Math.min(lowZ, box.minZ);
+            highX = Math.max(highX, box.maxX);
+            highY = Math.max(highY, box.maxY);
+            highZ = Math.max(highZ, box.maxZ);
+        }
+        if (!cellsChanged && count == previousCount) return;
+        clearCells();
         if (count < MIN_INDEX_SIZE) return;
         for (int i = 0; i < count; i++) {
             Candidate candidate = candidates.get(i);
-            Box bounds = candidate.bounds;
-            int firstX = cell(bounds.minX), lastX = cell(bounds.maxX);
-            int firstZ = cell(bounds.minZ), lastZ = cell(bounds.maxZ);
-            if (cellCount(firstX, lastX, firstZ, lastZ) > 16 || bounds.isNaN()) {
+            if (candidate.large) {
                 largeCandidates.add(candidate);
                 continue;
             }
-            for (int x = firstX; x <= lastX; x++) {
-                for (int z = firstZ; z <= lastZ; z++) {
+            for (int x = candidate.firstX; x <= candidate.lastX; x++) {
+                for (int z = candidate.firstZ; z <= candidate.lastZ; z++) {
                     long key = key(x, z);
                     List<Candidate> bucket = cells.get(key);
                     if (bucket == null) {
@@ -123,16 +157,17 @@ final class ProjectileEntityIndex {
         }
     }
 
-    void clear() {
+    private void clearCells() {
+        lastCell = Long.MIN_VALUE;
+        lastBucket = null;
         for (int i = 0; i < cells.size(); i++) cellPool.get(i).clear();
-        for (int i = 0; i < count; i++) {
-            Candidate candidate = candidates.get(i);
-            candidate.entity = null;
-            candidate.bounds = null;
-            candidate.hitBox = null;
-        }
         cells.clear();
         largeCandidates.clear();
+    }
+
+    void clear() {
+        clearCells();
+        for (int i = 0; i < count; i++) candidates.get(i).release();
         count = 0;
         indexedWorld = null;
         nearest = null;
@@ -157,6 +192,28 @@ final class ProjectileEntityIndex {
         private Box bounds;
         private Box hitBox;
         private long queryId;
+        private int firstX, lastX, firstZ, lastZ;
+        private boolean large;
+
+        private boolean setBounds(Box box) {
+            int x0 = cell(box.minX), x1 = cell(box.maxX);
+            int z0 = cell(box.minZ), z1 = cell(box.maxZ);
+            boolean oversized = cellCount(x0, x1, z0, z1) > 16 || box.isNaN();
+            boolean changed = x0 != firstX || x1 != lastX || z0 != firstZ || z1 != lastZ || large != oversized;
+            firstX = x0;
+            lastX = x1;
+            firstZ = z0;
+            lastZ = z1;
+            large = oversized;
+            bounds = box;
+            hitBox = null;
+            return changed;
+        }
+
+        private void release() {
+            entity = null;
+            bounds = hitBox = null;
+        }
 
         private Candidate(int order) {
             this.order = order;

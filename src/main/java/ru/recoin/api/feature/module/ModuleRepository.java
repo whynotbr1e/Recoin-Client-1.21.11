@@ -57,7 +57,7 @@ public class ModuleRepository {
                 new BassBoost(),
                 new ItemScroller(),
                 new LockSlot(),
-                new AppleFarm(),
+                new AppleFarmer(),
                 new Hud(),
                 new CooldownHotbar(),
                 new AuctionHelper(),

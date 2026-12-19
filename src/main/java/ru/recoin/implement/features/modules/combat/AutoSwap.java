@@ -8,22 +8,14 @@ import lombok.experimental.NonFinal;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.FoodComponent;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.attribute.EntityAttribute;
-import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.text.Text;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import org.lwjgl.glfw.GLFW;
 import ru.recoin.api.event.EventHandler;
@@ -50,7 +42,6 @@ import ru.recoin.implement.features.draggables.Notifications;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.function.Predicate;
@@ -76,7 +67,7 @@ public class AutoSwap extends Module {
             .value("Shield", "Golden Apple", "Player Head", "Firework Rocket", "Totem of Undying", "Food");
 
     MultiSelectSetting ignore = new MultiSelectSetting("Ignore", "Talismans ignored during auto swap")
-            .value("Mraka", "Tirana", "Demona");
+            .value("Mraka", "Tirana", "Demona", "Vihrya");
 
     TextSetting wheelSlotOne = new TextSetting("WheelSlotOne", "Hidden wheel slot").visible(() -> false).setText("");
     TextSetting wheelSlotTwo = new TextSetting("WheelSlotTwo", "Hidden wheel slot").visible(() -> false).setText("");
@@ -482,7 +473,7 @@ public class AutoSwap extends Module {
 
     private Slot getBestSlot(String signature) {
         return PlayerInventoryUtil.getSlot(s -> !PlayerInventoryUtil.isBundleBackedSlot(s)
-                        && !isIgnoredTalisman(s.getStack())
+                        && !TalismanSelection.matches(s.getStack(), ignore)
                         && stackKey(s.getStack()).equals(signature) && s.id != 46 && s.id != 45,
                 Comparator.comparing(slot -> slot.getStack().hasEnchantments()));
     }
@@ -490,97 +481,11 @@ public class AutoSwap extends Module {
     private Slot getBestSlotByMatcher(Predicate<ItemStack> matcher) {
         return PlayerInventoryUtil.getSlot(
                 slot -> !PlayerInventoryUtil.isBundleBackedSlot(slot)
-                        && !isIgnoredTalisman(slot.getStack())
+                        && !TalismanSelection.matches(slot.getStack(), ignore)
                         && matcher.test(slot.getStack()) && slot.id != 46 && slot.id != 45,
                 Comparator.<Slot>comparingInt(slot -> foodValue(slot.getStack()))
                         .thenComparing(slot -> slot.getStack().hasEnchantments())
         );
-    }
-
-    private boolean isIgnoredTalisman(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !stack.isOf(Items.TOTEM_OF_UNDYING) || ignore.getSelected().isEmpty()) {
-            return false;
-        }
-        String name = normalizeText(stack.getName().getString());
-        String lore = getNormalizedLore(stack);
-        if (ignore.isSelected("Mraka") && matchesMrakaTalisman(stack, name, lore)) {
-            return true;
-        }
-        if (ignore.isSelected("Tirana") && matchesTiranaTalisman(stack, name, lore)) {
-            return true;
-        }
-        return ignore.isSelected("Demona") && matchesDemonaTalisman(stack, name, lore);
-    }
-
-    private boolean matchesMrakaTalisman(ItemStack stack, String name, String lore) {
-        if (name.contains("мрак") || name.contains("mrak") || name.contains("gloom") || lore.contains("мрак сгущается рядом")) {
-            return true;
-        }
-        return hasOffhandAttribute(stack, EntityAttributes.ARMOR, 1.5D, false)
-                && hasOffhandAttribute(stack, EntityAttributes.MAX_HEALTH, 1.5D, false);
-    }
-
-    private boolean matchesTiranaTalisman(ItemStack stack, String name, String lore) {
-        if (name.contains("тиран") || name.contains("tiran") || name.contains("tyrant") || lore.contains("тиран подавляет слабых")) {
-            return true;
-        }
-        return hasOffhandAttribute(stack, EntityAttributes.ATTACK_DAMAGE, 2.0D, false)
-                && hasOffhandAttribute(stack, EntityAttributes.ARMOR, 2.0D, false)
-                && hasOffhandAttribute(stack, EntityAttributes.MAX_HEALTH, -4.0D, false);
-    }
-
-    private boolean matchesDemonaTalisman(ItemStack stack, String name, String lore) {
-        if (name.contains("демон") || name.contains("demon") || lore.contains("печать разжигает ярость")) {
-            return true;
-        }
-        return hasOffhandAttribute(stack, EntityAttributes.ATTACK_DAMAGE, 2.5D, false)
-                && hasOffhandAttribute(stack, EntityAttributes.ATTACK_SPEED, 0.10D, true);
-    }
-
-    private boolean hasOffhandAttribute(ItemStack stack, RegistryEntry<EntityAttribute> attribute, double expectedValue, boolean multiplied) {
-        AttributeModifiersComponent modifiers = stack.getOrDefault(
-                DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT);
-        for (AttributeModifiersComponent.Entry entry : modifiers.modifiers()) {
-            if (!entry.slot().matches(EquipmentSlot.OFFHAND) || !entry.attribute().equals(attribute)) {
-                continue;
-            }
-            EntityAttributeModifier.Operation op = entry.modifier().operation();
-            boolean opMatches = multiplied
-                    ? (op == EntityAttributeModifier.Operation.ADD_MULTIPLIED_BASE
-                    || op == EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
-                    : op == EntityAttributeModifier.Operation.ADD_VALUE;
-            if (opMatches && Math.abs(entry.modifier().value() - expectedValue) < 0.005D) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private String getNormalizedLore(ItemStack stack) {
-        LoreComponent lore = stack.get(DataComponentTypes.LORE);
-        if (lore == null || lore.lines().isEmpty()) {
-            return "";
-        }
-        StringBuilder builder = new StringBuilder();
-        for (Text line : lore.lines()) {
-            builder.append(' ').append(line.getString());
-        }
-        return normalizeText(builder.toString());
-    }
-
-    private String normalizeText(String raw) {
-        if (raw == null || raw.isEmpty()) {
-            return "";
-        }
-        String stripped = Formatting.strip(raw);
-        if (stripped == null) {
-            return "";
-        }
-        return stripped.toLowerCase(Locale.ROOT)
-                .replace('ё', 'е')
-                .replace('\u00A0', ' ')
-                .replace('\u202F', ' ')
-                .replaceAll("\\s+", " ");
     }
 
     private void openWheelItemPicker() {

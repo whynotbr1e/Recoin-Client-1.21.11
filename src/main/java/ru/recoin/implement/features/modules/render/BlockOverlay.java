@@ -348,9 +348,12 @@ public final class BlockOverlay extends Module {
         BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
         for (int i = 0; i < NEON_EDGES.length; i += 2) {
             Vec3d from = corners[NEON_EDGES[i]], to = corners[NEON_EDGES[i + 1]];
-            if (glowStrength > 0) capsule(buffer, matrix, from, to, hazeWidth, haze);
-            if (glowStrength > 0) capsule(buffer, matrix, from, to, glowWidth, glow);
-            capsule(buffer, matrix, from, to, coreWidth, core);
+            Vec3d direction = to.subtract(from);
+            if (direction.lengthSquared() < 1.0E-10D) continue;
+            Vec3d unit = direction.normalize();
+            if (glowStrength > 0) capsule(buffer, matrix, from, to, direction, unit, hazeWidth, haze);
+            if (glowStrength > 0) capsule(buffer, matrix, from, to, direction, unit, glowWidth, glow);
+            capsule(buffer, matrix, from, to, direction, unit, coreWidth, core);
         }
         BufferRenderer.drawWithGlobalProgram(buffer.end());
         LegacyRenderSystem.enableCull();
@@ -361,10 +364,9 @@ public final class BlockOverlay extends Module {
         LegacyRenderSystem.disableBlend();
     }
 
-    private static void capsule(BufferBuilder buffer, Matrix4f matrix, Vec3d a, Vec3d b, float halfWidth, int color) {
-        Vec3d direction = b.subtract(a);
-        if (direction.lengthSquared() < 1.0E-10D) return;
-        Vec3d axis = direction.normalize().multiply(halfWidth);
+    private static void capsule(BufferBuilder buffer, Matrix4f matrix, Vec3d a, Vec3d b,
+                                Vec3d direction, Vec3d unit, float halfWidth, int color) {
+        Vec3d axis = unit.multiply(halfWidth);
         Vec3d start = a.subtract(axis), end = b.add(axis);
         int pieces = NEON_PIECES + 2;
         double capShare = halfWidth / start.distanceTo(end);

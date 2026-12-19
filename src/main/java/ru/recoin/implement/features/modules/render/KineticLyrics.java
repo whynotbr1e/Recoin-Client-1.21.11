@@ -219,8 +219,7 @@ public final class KineticLyrics extends Module {
         float alpha = appear * fadeOut;
         if (alpha <= 0.03F) return;
 
-        Vec3d world = chunk.point.add(0.0D, age / 1000.0D * RISE_PER_SECOND, 0.0D);
-        Vec3d relative = world.subtract(mc.gameRenderer.getCamera().getCameraPos());
+        Vec3d eye = mc.gameRenderer.getCamera().getCameraPos();
         float pop = 0.7F + 0.3F * (1.0F - (1.0F - appear) * (1.0F - appear));
         float textSize = TEXT_SIZE * size.getValue() * pop;
         float settle = MathHelper.clamp((age - FADE_IN_MS) / 500.0F, 0.0F, 1.0F);
@@ -231,7 +230,7 @@ public final class KineticLyrics extends Module {
         float shadowOffset = textSize * 0.045F;
 
         matrices.push();
-        matrices.translate(relative.x, relative.y, relative.z);
+        matrices.translate(chunk.point.x - eye.x, chunk.point.y + age / 1000.0D * RISE_PER_SECOND - eye.y, chunk.point.z - eye.z);
         matrices.multiply(chunk.rotation);
         matrices.scale(1.0F, -1.0F, 1.0F);
         Matrix4f matrix = matrices.peek().getPositionMatrix();

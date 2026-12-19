@@ -117,11 +117,16 @@ public class ShulkerPreview extends Module {
     private void rememberBundle(ItemStack stack) {
         if (stack.isEmpty() || !isBundle(stack)) return;
         List<ItemStack> items = getContainerItems(stack);
-        if (isHidden(items) || items.stream().allMatch(ItemStack::isEmpty)) return;
+        if (isHidden(items)) return;
+        boolean empty = true;
+        for (ItemStack item : items) if (!item.isEmpty()) { empty = false; break; }
+        if (empty) return;
         String key = memoryKey(stack, items);
         List<ItemStack> remembered = bundleMemory.get(key);
         if (remembered != null && sameContents(remembered, items)) return;
-        bundleMemory.put(key, items.stream().map(ItemStack::copy).toList());
+        List<ItemStack> snapshot = new ArrayList<>(items.size());
+        for (ItemStack item : items) snapshot.add(item.copy());
+        bundleMemory.put(key, List.copyOf(snapshot));
         if (bundleMemory.size() > 256) bundleMemory.remove(bundleMemory.keySet().iterator().next());
     }
 
@@ -190,7 +195,7 @@ public class ShulkerPreview extends Module {
     public void onDraw(DrawEvent event) {
         if (!inWorld.isValue() || mc.world == null || mc.player == null) return;
 
-        for (ItemEntity itemEntity : RenderEntityIndex.HUD.itemsFor(mc.world)) {
+        for (ItemEntity itemEntity : RenderEntityIndex.of(mc.world).items) {
             if (mc.player.squaredDistanceTo(itemEntity) > 4096.0D) continue;
             ItemStack stack = itemEntity.getStack();
             boolean bundle = isBundle(stack);

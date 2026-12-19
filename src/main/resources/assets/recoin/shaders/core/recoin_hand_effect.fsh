@@ -243,7 +243,8 @@ void main() {
     playerClip();
     int mode = int(data.w + 0.5);
     vec3 base = texture(SceneSampler, texCoord).rgb;
-    float edge = playerEdge();
+    float edge = 0.0;
+    if (mode == 16 || mode == 19 || mode == 26) edge = playerEdge();
     vec3 effect;
     if (mode == 16) {
         float flow = handAuraFbm3(texCoord * vec2(9.0, 7.0) - vec2(data.z * 0.15, data.z * 0.5));
@@ -272,6 +273,10 @@ void main() {
 #endif
     if (mode == 26) {
         float handCover = smoothstep(0.025, 0.38, texture(MaskSampler, clamp(texCoord, texelSize * 0.5, vec2(1.0) - texelSize * 0.5)).a);
+        if (handCover == 1.0) {
+            fragColor = vec4(clamp(scene.rgb, 0.0, 1.0), 1.0);
+            return;
+        }
         vec3 bloom = texture(GlowSampler, texCoord).rgb;
         float strength = clamp(params.x, 0.0, 3.0) * color1.a * 2.2;
         vec3 emitted = bloom * strength * (1.0 - handCover);
@@ -315,15 +320,25 @@ void main() {
         vec4 sceneBefore = texture(SceneBeforeSampler, texCoord);
         float fillHands = params.w > 0.5 ? 1.0 : 0.0;
         vec2 driftUv = clamp(texCoord, texelSize * 0.5, vec2(1.0) - texelSize * 0.5);
-        float softFieldNoise = handAuraNoise21(vec2(
+        // Noise is a convex interpolation of fract() values. Bound its maximum
+        // contribution before spending four hashes on fully transparent aura.
+        float field = blurMask * 0.86 + trailMask * 0.52;
+        float softFieldNoise = 0.0;
+        if (field > 0.045) softFieldNoise = handAuraNoise21(vec2(
                 driftUv.x * 6.2 + time * 0.05,
                 driftUv.y * 5.8 - time * 0.04));
         vec4 activeColor = color1;
 
-        float edge = handAuraSoftEdge(texCoord, centerGlow);
         float outerField = clamp(
-                blurMask * 0.86 + trailMask * 0.52 + softFieldNoise * 0.024,
+                field + softFieldNoise * 0.024,
                 0.0, 1.0);
+        // Both aura terms are multiplied by outer. Retain the original background/hand blend.
+        if (outerField <= 0.07) {
+            vec3 fill = mix(scene.rgb, activeColor.rgb, activeColor.a * fillHands);
+            fragColor = vec4(clamp(mix(sceneBefore.rgb, fill, handCover), 0.0, 1.0), 1.0);
+            return;
+        }
+        float edge = handAuraSoftEdge(texCoord, centerGlow);
         float outer = smoothstep(0.07, 0.64, outerField);
         outer *= 1.0 - handCover * 0.975;
         outer = pow(clamp(outer, 0.0, 1.0), 1.16);

@@ -293,11 +293,13 @@ public final class Cosmetics extends Module {
         return WARDROBE_PETS;
     }
 
+    private static final java.util.Map<String, String> PET_IDS = new java.util.HashMap<>();
+    static {
+        for (String[] pet : WARDROBE_PETS) PET_IDS.putIfAbsent(pet[0], pet[1]);
+    }
+
     public static String wardrobePetId(String name) {
-        for (String[] pet : WARDROBE_PETS) {
-            if (pet[0].equals(name)) return pet[1];
-        }
-        return null;
+        return PET_IDS.get(name);
     }
 
     @Override
@@ -433,7 +435,10 @@ public final class Cosmetics extends Module {
     private static final java.util.Map<String, String> BACKPACK_FILE_MAP = new java.util.HashMap<>();
     private final java.util.Map<String, CosmeticModel> cachedModels = new java.util.concurrent.ConcurrentHashMap<>();
 
+    private static final java.util.Map<String, String> WATCH_FILES = new java.util.HashMap<>();
+
     static {
+        for (int i = 0; i < WATCHES.length; i++) WATCH_FILES.putIfAbsent(WATCHES[i], "cosmetic_" + (40 + i) + ".json");
         WING_FILE_MAP.put("крылья ангела", "cosmetic_22.json");
         WING_FILE_MAP.put("крылья вулкана", "cosmetic_26.json");
         WING_FILE_MAP.put("крылья дракончика", "cosmetic_23.json");
@@ -474,10 +479,8 @@ public final class Cosmetics extends Module {
     public CosmeticModel getActiveWatchModel() {
         String sel = watchModel.getSelected();
         if (ru.recoin.implement.screens.menu.casino.CosmeticCollections.isLocked(sel)) return null;
-        for (int i = 0; i < WATCHES.length; i++) {
-            if (WATCHES[i].equals(sel)) return getOrLoadCosmetic("cosmetic_" + (40 + i) + ".json");
-        }
-        return null;
+        String file = WATCH_FILES.get(sel);
+        return file == null ? null : getOrLoadCosmetic(file);
     }
 
     private CosmeticModel getOrLoadCosmetic(String fileName) {

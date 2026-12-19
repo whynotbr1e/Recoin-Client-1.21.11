@@ -60,8 +60,7 @@ public final class HitBubblePipeline {
     private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
     private GpuBuffer uniform;
     private ByteBuffer data;
-    private GpuTexture scene;
-    private GpuTextureView sceneView;
+    private ScreenEffectResources.ColorCopy scene;
     private int width;
     private int height;
 
@@ -76,7 +75,7 @@ public final class HitBubblePipeline {
             data.putFloat(width).putFloat(height).putFloat(strength)
                     .putFloat((System.currentTimeMillis() % 100_000L) / 1000.0F).flip();
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            encoder.copyTextureToTexture(framebuffer.getColorAttachment(), scene, 0, 0, 0, 0, 0, width, height);
+            encoder.copyTextureToTexture(framebuffer.getColorAttachment(), scene.texture, 0, 0, 0, 0, 0, width, height);
             encoder.writeToBuffer(uniform.slice(), data);
             BuiltBuffer.DrawParameters parameters = built.getDrawParameters();
             GpuBuffer vertices = parameters.format().uploadImmediateVertexBuffer(built.getBuffer());
@@ -91,7 +90,7 @@ public final class HitBubblePipeline {
                 pass.disableScissor();
                 pass.setVertexBuffer(0, vertices);
                 pass.setIndexBuffer(indexBuffer, indices.getIndexType());
-                pass.bindTexture("SceneSampler", sceneView, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+                pass.bindTexture("SceneSampler", scene.view, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", transforms);
                 pass.setUniform("BubbleData", uniform);
@@ -101,12 +100,10 @@ public final class HitBubblePipeline {
     }
 
     public void close() {
-        if (sceneView != null) sceneView.close();
-        if (scene != null) scene.close();
+        if (scene != null) scene.release();
+        scene = null;
         if (uniform != null) uniform.close();
         if (data != null) MemoryUtil.memFree(data);
-        sceneView = null;
-        scene = null;
         uniform = null;
         data = null;
         width = 0;
@@ -120,12 +117,9 @@ public final class HitBubblePipeline {
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 16);
         }
         if (scene != null && width == targetWidth && height == targetHeight) return;
-        if (sceneView != null) sceneView.close();
-        if (scene != null) scene.close();
-        scene = RenderSystem.getDevice().createTexture(() -> "recoin:hit_bubble_scene",
-                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8,
-                targetWidth, targetHeight, 1, 1);
-        sceneView = RenderSystem.getDevice().createTextureView(scene);
+        if (scene != null) scene.release();
+        scene = null;
+        scene = ScreenEffectResources.ColorCopy.acquire(targetWidth, targetHeight);
         width = targetWidth;
         height = targetHeight;
     }

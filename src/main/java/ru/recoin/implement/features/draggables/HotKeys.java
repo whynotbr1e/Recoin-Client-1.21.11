@@ -30,6 +30,7 @@ public class HotKeys extends AbstractDraggable {
     private final Map<Object, Row> entries = new IdentityHashMap<>();
     private final List<Row> active = new ArrayList<>();
     protected final List<Module> keysList = new ArrayList<>();
+    private final List<ClassicRow> classicPool = new ArrayList<>();
     private final List<ClassicRow> classicRows = new ArrayList<>();
     private static final Comparator<Row> CATEGORY_ORDER = Comparator.comparingInt(row -> row.category.ordinal());
     private final Motion panelWidth = new Motion(MIN_WIDTH);
@@ -50,7 +51,7 @@ public class HotKeys extends AbstractDraggable {
         active.clear();
         keysList.clear();
         for (Module module : Main.getInstance().getModuleProvider().getModules()) {
-            if (module.getKey() != -1 && module.getAnimation().getOutput().floatValue() != 0) {
+            if (module.getKey() != -1 && (float) module.getAnimation().getOutputValue() != 0) {
                 keysList.add(module);
             }
             if (!module.isState()) continue;
@@ -62,7 +63,11 @@ public class HotKeys extends AbstractDraggable {
             }
         }
         // Stable order within each category, independent of the order keys were pressed.
-        if (active.size() > 1) active.sort(CATEGORY_ORDER);
+        for (int i = 1; i < active.size(); i++) {
+            if (CATEGORY_ORDER.compare(active.get(i - 1), active.get(i)) <= 0) continue;
+            active.sort(CATEGORY_ORDER);
+            break;
+        }
         for (int i = 0; i < active.size(); i++) {
             Row row = active.get(i);
             if (row.position == null) row.position = new Motion(i * STEP);
@@ -97,8 +102,17 @@ public class HotKeys extends AbstractDraggable {
                 classicRows.addAll(CLASSIC_PREVIEW);
             } else {
                 for (Module module : keysList) {
-                    classicRows.add(new ClassicRow(module.getName(), StringUtil.getBindName(module.getKey()),
-                            module.getCategory(), HudStyle.clamp01(module.getAnimation().getOutput().floatValue())));
+                    int i = classicRows.size();
+                    ClassicRow row = i < classicPool.size() ? classicPool.get(i) : null;
+                    String name = module.getName(), bind = StringUtil.getBindName(module.getKey());
+                    float alpha = HudStyle.clamp01((float) module.getAnimation().getOutputValue());
+                    if (row == null || row.alpha != alpha || row.category != module.getCategory()
+                            || !row.name.equals(name) || !row.bind.equals(bind)) {
+                        row = new ClassicRow(name, bind, module.getCategory(), alpha);
+                        if (i == classicPool.size()) classicPool.add(row);
+                        else classicPool.set(i, row);
+                    }
+                    classicRows.add(row);
                 }
             }
             drawList(context, matrix);

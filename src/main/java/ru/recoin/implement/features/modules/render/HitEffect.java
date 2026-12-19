@@ -124,13 +124,24 @@ public final class HitEffect extends Module {
         for (Spark spark : sparks) drawSpark(spark, now, delta);
     }
 
+    private static final double[] RING_X = new double[49], RING_Y = new double[49];
+    static {
+        for (int i = 1; i <= 48; i++) {
+            RING_X[i] = Math.cos(i * Math.TAU / 48);
+            RING_Y[i] = Math.sin(i * Math.TAU / 48);
+        }
+    }
+
     private static void drawRing(Hit hit, float progress) {
         double radius = radius(hit, progress);
         float fade = (float) Math.pow(1 - progress, 1.6) * Math.min(1, progress / 0.06F);
         int tint = ColorUtil.overCol(hit.tint(), 0xFFFFFFFF, 0.2F);
         Vec3d previous = hit.point().add(hit.right().multiply(radius));
         for (int i = 1; i <= 48; i++) {
-            Vec3d point = hit.point().add(axis(hit, i * Math.TAU / 48).multiply(radius));
+            double x = RING_X[i], y = RING_Y[i];
+            Vec3d right = hit.right(), up = hit.up();
+            Vec3d point = hit.point().add((right.x * x + up.x * y) * radius,
+                    (right.y * x + up.y * y) * radius, (right.z * x + up.z * y) * radius);
             line(previous, point, tint, fade, 1.15F, 3.5F);
             previous = point;
         }
@@ -144,13 +155,17 @@ public final class HitEffect extends Module {
             if (!hit.mode().equals("Ripple")) continue;
             float age = Math.clamp(seconds(now - hit.start()) / hit.lifetime(), 0.0F, 1.0F);
             double radius = radius(hit, age) * 1.2;
+            if (!ru.recoin.common.util.render.Render3DUtil.visibleEffect(hit.point().x, hit.point().y, hit.point().z, radius * 2 + 0.1)) continue;
             Vec3d center = hit.point().subtract(camera);
             int tint = ColorUtil.replAlpha(hit.tint(), 1 - age);
             for (int corner = 0; corner < 4; corner++) {
                 int x = corner == 0 || corner == 3 ? -1 : 1;
                 int y = corner < 2 ? -1 : 1;
-                Vec3d p = center.add(hit.right().multiply(radius * x)).add(hit.up().multiply(radius * y));
-                buffer.vertex(matrix, (float) p.x, (float) p.y, (float) p.z).texture(x, y).color(tint);
+                double dx = radius * x, dy = radius * y;
+                buffer.vertex(matrix,
+                        (float) (center.x + hit.right().x * dx + hit.up().x * dy),
+                        (float) (center.y + hit.right().y * dx + hit.up().y * dy),
+                        (float) (center.z + hit.right().z * dx + hit.up().z * dy)).texture(x, y).color(tint);
             }
         }
         var built = buffer.endNullable();
@@ -166,12 +181,15 @@ public final class HitEffect extends Module {
         var axis = axis(hit, hit.angle());
         var normal = axis(hit, hit.angle() + Math.PI / 2);
         Vec3d previous = null;
+        double length = 1.45 * (1 + 0.08 * hit.combo()) * (second ? 0.85 : 1);
         for (int segment = 0; segment <= 15; segment++) {
             double progress = start + (end - start) * segment / 15;
             double x = progress * 2 - 1;
-            double length = 1.45 * (1 + 0.08 * hit.combo()) * (second ? 0.85 : 1);
-            Vec3d point = hit.point().add(axis.multiply(x * length * 0.5))
-                    .add(normal.multiply(0.16 * (1 - x * x) + (second ? 0.13 : 0)));
+            double a = x * length * 0.5;
+            double b = 0.16 * (1 - x * x) + (second ? 0.13 : 0);
+            Vec3d origin = hit.point();
+            Vec3d point = new Vec3d(origin.x + axis.x * a + normal.x * b,
+                    origin.y + axis.y * a + normal.y * b, origin.z + axis.z * a + normal.z * b);
             if (previous != null) {
                 float taper = (float) Math.pow(Math.sin(Math.PI * progress), 0.7) * smooth(segment / 4.5F);
                 line(previous, point, hit.tint(), fade * taper, 1.3F + taper, 6.0F * taper);

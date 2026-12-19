@@ -8,9 +8,9 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
-import org.joml.Vector3f;
 import org.lwjgl.opengl.GL13;
 import ru.recoin.api.system.shape.Shape;
+import ru.recoin.api.system.shape.ShapeBounds;
 import ru.recoin.api.system.shape.ShapeProperties;
 import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.color.ColorUtil;
@@ -38,11 +38,7 @@ public class Blur implements Shape, QuickImports {
     public static final float SIGMA_TO_RADIUS = 1.4F;
     private static final float HUD_BLUR_SIGMA = 5.0F;
     private final float[] directRadii = new float[4];
-    private final Vector3f p1 = new Vector3f();
-    private final Vector3f p2 = new Vector3f();
-    private final Vector3f p3 = new Vector3f();
-    private final Vector3f p4 = new Vector3f();
-    private final Bounds directBounds = new Bounds();
+    private final ShapeBounds directBounds = new ShapeBounds();
     private long lastFramebufferCopyNanos;
     private boolean colorlessMode;
     private boolean exactMode;
@@ -117,14 +113,14 @@ public class Blur implements Shape, QuickImports {
             return;
         }
 
-        Bounds bounds = bounds(shape);
+        ShapeBounds bounds = directBounds.project(shape);
         float scale = hudShapeScale(shape);
         if (hud && !gui) {
-            DropShadowPipeline.INSTANCE.drawHudShadow(bounds.x, bounds.y, bounds.width, bounds.height,
+            DropShadowPipeline.INSTANCE.drawHudShadow(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     remapRadii(shape), scale, Hud.getInstance().hudOpacitySetting.getValue());
             return;
         }
-        DropShadowPipeline.INSTANCE.draw(bounds.x, bounds.y, bounds.width, bounds.height,
+        DropShadowPipeline.INSTANCE.draw(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                 remapRadii(shape), 8.6F * scale, 0.5F * scale,
                 Render2DUtil.applyRenderAlpha(ColorUtil.getColor(0, 0, 0, 0.25F)));
     }
@@ -147,8 +143,8 @@ public class Blur implements Shape, QuickImports {
 
     private boolean renderDirect(ShapeProperties shape) {
         try {
-            Bounds bounds = bounds(shape);
-            if (bounds.width <= 0.0F || bounds.height <= 0.0F) return true;
+            ShapeBounds bounds = directBounds.project(shape);
+            if (bounds.width() <= 0.0F || bounds.height() <= 0.0F) return true;
             float blurRadius = Math.max(45.0F, shape.getSoftness() * 20.0F);
             if (shouldDisableBlur()) {
                 renderSolid(shape);
@@ -156,13 +152,13 @@ public class Blur implements Shape, QuickImports {
             }
             int tint = getBlurTint(shape.getColor().x);
             if (useStyledBlur()) {
-                STYLED_PIPELINE.drawBlur(bounds.x, bounds.y, bounds.width, bounds.height,
+                STYLED_PIPELINE.drawBlur(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                         styledBlurRadius(), remapRadii(shape), tint, ColorUtil.alpha(tint) / 255.0F,
                         Render2DUtil.getRenderAlpha());
             } else {
                 int color = Render2DUtil.applyRenderAlpha(tint);
                 if (ColorUtil.alpha(color) <= 0) return true;
-                DIRECT_PIPELINE.drawBlur(bounds.x, bounds.y, bounds.width, bounds.height,
+                DIRECT_PIPELINE.drawBlur(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                         blurRadius, remapRadii(shape), color);
             }
             return true;
@@ -173,12 +169,12 @@ public class Blur implements Shape, QuickImports {
 
     public boolean renderGlass(ShapeProperties shape) {
         try {
-            Bounds bounds = bounds(shape);
-            if (bounds.width <= 0.0F || bounds.height <= 0.0F) return true;
+            ShapeBounds bounds = directBounds.project(shape);
+            if (bounds.width() <= 0.0F || bounds.height() <= 0.0F) return true;
             float opacity = ru.recoin.common.util.render.Render2DUtil.getRenderAlpha();
             if (opacity <= 0.0F) return true;
             Hud hud = Hud.getInstance();
-            STYLED_PIPELINE.drawLiquidGlass(bounds.x, bounds.y, bounds.width, bounds.height,
+            STYLED_PIPELINE.drawLiquidGlass(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     0.0F, remapRadii(shape), hud.hudBlurColorSetting.getColor(), 0.0F, opacity,
                     GLASS_REFRACTION, GLASS_CHROMATIC, GLASS_SPECULAR, 0.0F);
             return true;
@@ -189,13 +185,13 @@ public class Blur implements Shape, QuickImports {
 
     private boolean renderLiquidGlass(ShapeProperties shape) {
         try {
-            Bounds bounds = bounds(shape);
-            if (bounds.width <= 0.0F || bounds.height <= 0.0F) return true;
+            ShapeBounds bounds = directBounds.project(shape);
+            if (bounds.width() <= 0.0F || bounds.height() <= 0.0F) return true;
             float opacity = ru.recoin.common.util.render.Render2DUtil.getRenderAlpha();
             if (opacity <= 0.0F) return true;
 
             Hud hud = Hud.getInstance();
-            STYLED_PIPELINE.drawLiquidGlass(bounds.x, bounds.y, bounds.width, bounds.height,
+            STYLED_PIPELINE.drawLiquidGlass(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     styledBlurRadius(), remapRadii(shape),
                     hud.hudBlurColorSetting.getColor(), 0.24F * hud.hudOpacitySetting.getValue(), opacity,
                     GLASS_REFRACTION, GLASS_CHROMATIC, GLASS_SPECULAR, GLASS_FROST);
@@ -226,11 +222,11 @@ public class Blur implements Shape, QuickImports {
         Matrix4f transform = shape.getMatrix().peek().getPositionMatrix();
         float scale = (float) Math.hypot(transform.m00(), transform.m01());
         float radiusPx = sigma * SIGMA_TO_RADIUS * scale * (float) mc.getWindow().getScaleFactor();
-        Bounds bounds = bounds(shape);
+        ShapeBounds bounds = directBounds.project(shape);
         int tint = shape.getColor().x;
         float[] radii = remapRadii(shape);
         for (int i = 0; i < radii.length; i++) radii[i] *= scale;
-        STYLED_PIPELINE.drawBlur(bounds.x, bounds.y, bounds.width, bounds.height, radiusPx,
+        STYLED_PIPELINE.drawBlur(bounds.x(), bounds.y(), bounds.width(), bounds.height(), radiusPx,
                 radii, tint, ColorUtil.alpha(tint) / 255.0F, opacity);
     }
 
@@ -242,10 +238,10 @@ public class Blur implements Shape, QuickImports {
             rectangle.render(shape);
             return;
         }
-        Bounds bounds = bounds(shape);
+        ShapeBounds bounds = directBounds.project(shape);
         float offset = Math.max(0.5F, 2.0F * Hud.getInstance().hudBlurStrengthSetting.getValue());
         int tint = shape.getColor().x;
-        STYLED_PIPELINE.drawHudBlur(bounds.x, bounds.y, bounds.width, bounds.height, offset,
+        STYLED_PIPELINE.drawHudBlur(bounds.x(), bounds.y(), bounds.width(), bounds.height(), offset,
                 remapRadii(shape), tint, ColorUtil.alpha(tint) / 255.0F, opacity);
     }
 
@@ -281,11 +277,11 @@ public class Blur implements Shape, QuickImports {
             return;
         }
 
-        Bounds bounds = bounds(header);
-        float scale = bounds.height / header.getHeight();
+        ShapeBounds bounds = directBounds.project(header);
+        float scale = bounds.height() / header.getHeight();
         float offset = Math.max(0.5F, 2.0F * Hud.getInstance().hudBlurStrengthSetting.getValue());
         int tint = header.getColor().x;
-        STYLED_PIPELINE.drawHudBlurRows(bounds.x, bounds.y, bounds.width, bounds.height, rowOffset * scale,
+        STYLED_PIPELINE.drawHudBlurRows(bounds.x(), bounds.y(), bounds.width(), bounds.height(), rowOffset * scale,
                 rowHeight * scale, rowStep * scale, offset, remapRadii(header), rowRadius * scale, tint,
                 ColorUtil.alpha(tint) / 255.0F, opacity, rowCount, rowAlpha);
     }
@@ -369,31 +365,6 @@ public class Blur implements Shape, QuickImports {
 
     private float hudShapeScale(ShapeProperties shape) {
         return isGuiContext() ? 1.0F : Render2DUtil.hudShapeScale(shape.getMatrix());
-    }
-
-    private Bounds bounds(ShapeProperties shape) {
-        Matrix4f matrix = shape.getMatrix().peek().getPositionMatrix();
-        matrix.transformPosition(shape.getX(), shape.getY(), 0.0F, p1);
-        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY(), 0.0F, p2);
-        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY() + shape.getHeight(), 0.0F, p3);
-        matrix.transformPosition(shape.getX(), shape.getY() + shape.getHeight(), 0.0F, p4);
-        float minX = Math.min(Math.min(p1.x, p2.x), Math.min(p3.x, p4.x));
-        float maxX = Math.max(Math.max(p1.x, p2.x), Math.max(p3.x, p4.x));
-        float minY = Math.min(Math.min(p1.y, p2.y), Math.min(p3.y, p4.y));
-        float maxY = Math.max(Math.max(p1.y, p2.y), Math.max(p3.y, p4.y));
-        directBounds.set(minX, minY, maxX - minX, maxY - minY);
-        return directBounds;
-    }
-
-    private static final class Bounds {
-        private float x, y, width, height;
-
-        private void set(float x, float y, float width, float height) {
-            this.x = x;
-            this.y = y;
-            this.width = width;
-            this.height = height;
-        }
     }
 
     public void setup() {

@@ -56,6 +56,31 @@ public final class GlyphBufferChecks {
         output.add(new Glyph(left,top,left,bottom,right,bottom,right,top,u0,v0,u1,v1,g.color,g.range));
     }
 
+    private static void verifyVertices(GuiGlyphBuffer batch, List<Glyph> reference) {
+        var buffer = java.nio.ByteBuffer.allocate(64 * 4 * 28).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int[] corners = {0, 2, 3, 1};
+        for (int first = 0; first < batch.size(); first += 64) {
+            int count = Math.min(64, batch.size() - first);
+            batch.writeVertices(buffer.clear(), first, count);
+            buffer.flip();
+            for (int i = first; i < first + count; i++) {
+                Glyph g = reference.get(i);
+                float[] xy = {g.x0,g.y0,g.x1,g.y1,g.x2,g.y2,g.x3,g.y3};
+                for (int k = 0; k < 4; k++) {
+                    check(buffer.getFloat() == xy[k*2] && buffer.getFloat() == xy[k*2+1]
+                            && buffer.getFloat() == 0, "XYZ");
+                    check(buffer.getFloat() == (k < 2 ? g.u0 : g.u1)
+                            && buffer.getFloat() == (k == 0 || k == 3 ? g.v0 : g.v1), "UV");
+                    check(buffer.get() == (byte)(g.color >>> 16) && buffer.get() == (byte)(g.color >>> 8)
+                            && buffer.get() == (byte)g.color && buffer.get() == (byte)(g.color >>> 24), "RGBA");
+                    check(buffer.getShort() == (short)Math.round(g.range * 100f)
+                            && buffer.getShort() == corners[k], "Range and corner");
+                }
+            }
+            check(!buffer.hasRemaining(), "Exact byte count");
+        }
+    }
+
     public static void main(String[] args) {
         Random random=new Random(0x5245434F494EL);
         GuiGlyphBuffer batch=new GuiGlyphBuffer(0);
@@ -78,6 +103,26 @@ public final class GlyphBufferChecks {
         GuiGlyphBuffer copied=new GuiGlyphBuffer(batch);
         batch.clear();
         equal(copied,reference);
+        verifyVertices(copied,reference);
+        var pool = new GuiGlyphBuffer.SnapshotPool();
+        var labels = new ArrayList<>(reference.subList(0, 97));
+        var source = new GuiGlyphBuffer();
+        for (Glyph glyph : labels) add(source, glyph);
+        for (int pass = 0; pass < 3; pass++) {
+            pool.reset();
+            verifyVertices(pool.snapshot(source), labels);
+        }
+        pool.reset();
+        var previous = pool.snapshot(source);
+        labels.set(64, reference.get(109));
+        source.clear();
+        for (Glyph glyph : labels) add(source, glyph);
+        verifyVertices(pool.snapshot(source), labels);
+        verifyVertices(previous, reference.subList(0, 97));
+        pool.reset();
+        verifyVertices(pool.snapshot(source), labels);
+        pool.reset();
+        verifyVertices(pool.snapshot(source), labels);
         check(batch.isEmpty(),"Scratch clear does not mutate submitted glyphs");
         copied.addAll(copied);
         List<Glyph> doubled=new ArrayList<>(reference);doubled.addAll(reference);equal(copied,doubled);

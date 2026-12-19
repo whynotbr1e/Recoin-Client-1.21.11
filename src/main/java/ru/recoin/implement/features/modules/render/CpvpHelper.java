@@ -20,7 +20,7 @@ import ru.recoin.implement.events.render.DrawEvent;
 import ru.recoin.implement.events.render.WorldLoadEvent;
 
 import java.net.InetSocketAddress;
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -34,6 +34,11 @@ public final class CpvpHelper extends Module {
     private static final int TEXT_COLOR = 0xFFF5F6FA;
     private static final int COUNT_COLOR = 0xFFFFD778;
     private static final ItemStack TOTEM = Items.TOTEM_OF_UNDYING.getDefaultStack();
+
+    private static final String[] POP_LABELS = new String[128];
+    static {
+        for (int i = 0; i < POP_LABELS.length; i++) POP_LABELS[i] = "×" + i;
+    }
 
     private final Map<UUID, Integer> pops = new HashMap<>();
 
@@ -77,34 +82,56 @@ public final class CpvpHelper extends Module {
         drawDonutHost(context, width);
     }
 
-    private void drawOpponents(DrawContext context, int width, int height) {
-        var opponents = mc.world.getPlayers().stream()
-                .filter(player -> player != mc.player && player.isAlive() && !player.isSpectator()
-                        && !FriendUtils.isFriend(player))
-                .sorted(Comparator.comparingDouble(player -> player.squaredDistanceTo(mc.player)))
-                .toList();
-        if (opponents.isEmpty()) return;
+    private final ArrayList<PlayerEntity> opponents = new ArrayList<>();
+    private double[] distances = new double[0];
 
+    private void drawOpponents(DrawContext context, int width, int height) {
         int top = 24;
         int left = 7;
         int panelWidth = Math.min(146, width / 2 - 16);
-        int rows = Math.min(opponents.size(), Math.max(0, (height - top - 55) / ROW_HEIGHT));
-        if (rows == 0 || panelWidth < 56) return;
-        boolean overflow = rows < opponents.size();
+        int limit = (height - top - 55) / ROW_HEIGHT;
+        if (limit <= 0 || panelWidth < 56) return;
+        if (distances.length < limit) distances = new double[limit];
+        opponents.clear();
+        int totalOpponents = 0;
+        // Only keep visible rows. Equal distances retain encounter order.
+        for (PlayerEntity player : mc.world.getPlayers()) {
+            if (player == mc.player || !player.isAlive() || player.isSpectator() || FriendUtils.isFriend(player)) continue;
+            totalOpponents++;
+            double distance = player.squaredDistanceTo(mc.player);
+            int lo = 0, hi = opponents.size();
+            if (hi == limit) {
+                if (Double.compare(distance, distances[hi - 1]) >= 0) continue;
+                opponents.remove(--hi);
+            }
+            while (lo < hi) {
+                int mid = (lo + hi) >>> 1;
+                if (Double.compare(distance, distances[mid]) < 0) hi = mid;
+                else lo = mid + 1;
+            }
+            System.arraycopy(distances, lo, distances, lo + 1, opponents.size() - lo);
+            distances[lo] = distance;
+            opponents.add(lo, player);
+        }
+        int rows = opponents.size();
+        boolean overflow = totalOpponents > rows;
+        if (rows == 0) return;
         context.fill(left, top, left + panelWidth, top + (rows + (overflow ? 1 : 0)) * ROW_HEIGHT, PANEL_COLOR);
         for (int i = 0; i < rows; i++) {
             PlayerEntity player = opponents.get(i);
             int y = top + i * ROW_HEIGHT;
             drawArrow(context, left + 8, y + 7, Arrows.getRotations(player) - mc.player.getYaw());
-            String total = "×" + pops.getOrDefault(player.getUuid(), 0);
+            int popped = pops.getOrDefault(player.getUuid(), 0);
+            String total = popped >= 0 && popped < POP_LABELS.length ? POP_LABELS[popped] : "×" + popped;
             int countX = left + panelWidth - 5 - mc.textRenderer.getWidth(total);
             int nameX = left + 17;
             String name = mc.textRenderer.trimToWidth(player.getGameProfile().name(), Math.max(0, countX - nameX - 5));
             context.drawTextWithShadow(mc.textRenderer, name, nameX, y + 3, TEXT_COLOR);
             context.drawTextWithShadow(mc.textRenderer, total, countX, y + 3, COUNT_COLOR);
         }
+        opponents.clear();
         if (overflow) {
-            context.drawTextWithShadow(mc.textRenderer, "+" + (opponents.size() - rows), left + 5,
+            context.drawTextWithShadow(mc.textRenderer, "+" + (totalOpponents - rows), left + 5,
                     top + rows * ROW_HEIGHT + 3, TEXT_COLOR);
         }
     }

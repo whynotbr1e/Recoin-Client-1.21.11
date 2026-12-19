@@ -6,6 +6,7 @@ import net.minecraft.client.gl.MappableRingBuffer;
 import net.minecraft.client.gui.render.GuiRenderer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -24,30 +25,23 @@ public class GuiRendererRingPoolMixin {
 
     @Shadow
     @Final
+    @Mutable
     private Map<VertexFormat, MappableRingBuffer> bufferByVertexFormat;
 
     @Unique
     private final List<Map<VertexFormat, MappableRingBuffer>> recoin$ringSets = new ArrayList<>();
     @Unique
     private int recoin$ringSetIndex;
-    @Unique
-    private Map<VertexFormat, MappableRingBuffer> recoin$activeRingSet;
 
     @Inject(method = "render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V", at = @At("HEAD"))
     private void recoin$selectRingSet(GpuBufferSlice fogBuffer, CallbackInfo ci) {
-        recoin$storeActiveRingSet();
         int index = recoin$ringSetIndex;
         recoin$ringSetIndex = (index + 1) % RECOIN$MAX_RING_SETS;
         if (index == recoin$ringSets.size()) {
-            recoin$ringSets.add(new HashMap<>());
+            // Each pass owns its map, including any buffers resized by GuiRenderer.
+            recoin$ringSets.add(index == 0 ? bufferByVertexFormat : new Object2ObjectOpenHashMap<>());
         }
-        recoin$activeRingSet = recoin$ringSets.get(index);
-        bufferByVertexFormat.putAll(recoin$activeRingSet);
-    }
-
-    @Inject(method = "render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V", at = @At("RETURN"))
-    private void recoin$storeRingSet(GpuBufferSlice fogBuffer, CallbackInfo ci) {
-        recoin$storeActiveRingSet();
+        bufferByVertexFormat = recoin$ringSets.get(index);
     }
 
     @Inject(method = "incrementFrame", at = @At("HEAD"))
@@ -57,23 +51,13 @@ public class GuiRendererRingPoolMixin {
 
     @Inject(method = "close", at = @At("HEAD"))
     private void recoin$closeRingSets(CallbackInfo ci) {
-        recoin$storeActiveRingSet();
         for (Map<VertexFormat, MappableRingBuffer> set : recoin$ringSets) {
             for (MappableRingBuffer ring : set.values()) {
                 ring.close();
             }
+            set.clear();
         }
         recoin$ringSets.clear();
-    }
-
-    @Unique
-    private void recoin$storeActiveRingSet() {
-        if (recoin$activeRingSet == null) {
-            return;
-        }
-        recoin$activeRingSet.clear();
-        recoin$activeRingSet.putAll(bufferByVertexFormat);
-        bufferByVertexFormat.clear();
-        recoin$activeRingSet = null;
+        recoin$ringSetIndex = 0;
     }
 }

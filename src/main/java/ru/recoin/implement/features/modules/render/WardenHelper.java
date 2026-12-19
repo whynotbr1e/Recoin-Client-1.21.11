@@ -4,7 +4,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.decoration.DisplayEntity.TextDisplayEntity;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -59,17 +58,21 @@ public final class WardenHelper extends Module implements QuickImports {
         for (int x = WardenArea.MIN_X >> 4; x <= WardenArea.MAX_X >> 4; x++) {
             for (int z = WardenArea.MIN_Z >> 4; z <= WardenArea.MAX_Z >> 4; z++) {
                 if (!mc.world.isChunkLoaded(x, z)) continue;
-                for (var blockEntity : mc.world.getChunk(x, z).getBlockEntities().values()) {
+                var chunk = mc.world.getChunkManager().getWorldChunk(x, z);
+                if (chunk == null || chunk.getBlockEntities().isEmpty()) continue;
+                for (var chest : ChunkRenderIndex.of(chunk).chests) {
+                    var blockEntity = chest.entity();
                     BlockPos pos = blockEntity.getPos();
-                    if (blockEntity instanceof ChestBlockEntity && !blockEntity.isRemoved()
-                            && WardenArea.containsChest(pos.getX(), pos.getY(), pos.getZ())) chests.put(pos.toImmutable(), new Box(pos));
+                    if (!blockEntity.isRemoved()
+                            && WardenArea.containsChest(pos.getX(), pos.getY(), pos.getZ())) chests.put(pos.toImmutable(), chest.bounds());
                 }
             }
         }
         long now = System.currentTimeMillis();
         if (chests.isEmpty()) return;
         int anarchy = ServerUtil.getAnarchy();
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : RenderEntityIndex.of(mc.world).labels) {
+            if (!(entity instanceof TextDisplayEntity || entity instanceof ArmorStandEntity)) continue;
             if (entity.getBlockX() < WardenArea.MIN_X - 2 || entity.getBlockX() > WardenArea.MAX_X + 2
                     || entity.getBlockZ() < WardenArea.MIN_Z - 2 || entity.getBlockZ() > WardenArea.MAX_Z + 2) continue;
             String text;

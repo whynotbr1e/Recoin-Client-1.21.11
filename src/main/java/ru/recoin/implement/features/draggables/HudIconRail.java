@@ -95,7 +95,7 @@ public final class HudIconRail {
 
     static float animatedX(AbstractDraggable draggable, float x) {
         float progress = Math.max(0.0F, Math.min(1.0F,
-                draggable.getScaleAnimation().getOutput().floatValue()));
+                (float) draggable.getScaleAnimation().getOutputValue()));
         return x - (1.0F - progress) * 5.0F;
     }
 

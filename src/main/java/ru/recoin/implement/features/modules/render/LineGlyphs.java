@@ -136,16 +136,17 @@ public final class LineGlyphs extends Module {
         if (fade < 0.005F) return;
 
         float travelled = 0.0F;
+        float from = fade * 0.22F;
         for (int index = 1; index < glyph.points.length && travelled < visibleLength; index++) {
             Vec3d start = glyph.points[index - 1];
             Vec3d end = glyph.points[index];
             float size = glyph.lengths[index];
             float shown = Math.min(size, visibleLength - travelled);
-            float from = fade * (0.22F + 0.78F * travelled / visibleLength);
             float to = fade * (0.22F + 0.78F * (travelled + shown) / visibleLength);
-            Vec3d tip = start.lerp(end, shown / size);
+            Vec3d tip = shown == size ? glyph.tips[index] : start.lerp(end, shown / size);
             Render3DUtil.drawLineGradient(start, tip, ColorUtil.multAlpha(tint, from * 0.24F), ColorUtil.multAlpha(tint, to * 0.24F), 3.2F, true);
             Render3DUtil.drawLineGradient(start, tip, ColorUtil.multAlpha(core, from * 0.92F), ColorUtil.multAlpha(core, to * 0.92F), 1.2F, true);
+            from = to;
             travelled += size;
         }
     }
@@ -154,12 +155,17 @@ public final class LineGlyphs extends Module {
         private final Vec3d[] points;
         private final float pathLength;
         private final float[] lengths;
+        private final Vec3d[] tips;
         private float age;
 
         private Glyph(Vec3d[] points, float pathLength) {
             this.points = points;
             lengths = new float[points.length];
-            for (int i = 1; i < points.length; i++) lengths[i] = (float) points[i - 1].distanceTo(points[i]);
+            tips = new Vec3d[points.length];
+            for (int i = 1; i < points.length; i++) {
+                lengths[i] = (float) points[i - 1].distanceTo(points[i]);
+                tips[i] = points[i - 1].lerp(points[i], 1.0);
+            }
             this.pathLength = pathLength;
         }
     }

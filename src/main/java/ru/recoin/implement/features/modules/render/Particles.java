@@ -128,7 +128,7 @@ public final class Particles extends Module {
         var random = ThreadLocalRandom.current();
         var camera = mc.gameRenderer.getCamera();
         if (sources.isSelected("Вокруг") && mc.player.age % 4 == 0) {
-            for (int i = 0; i < amount.getInt(); i++) {
+            for (int i = 0, count = amount.getInt(); i < count; i++) {
                 double a = Math.toRadians(camera.getYaw() + random.nextDouble(-80, 80));
                 Vec3d pos = camera.getCameraPos().add(-Math.sin(a) * random.nextDouble(3, 30),
                         random.nextDouble(-4, 13), Math.cos(a) * random.nextDouble(3, 30));
@@ -145,7 +145,7 @@ public final class Particles extends Module {
         boolean pearls = sources.isSelected("Жемчуг"), arrows = sources.isSelected("Стрелы");
         boolean tridents = sources.isSelected("Трезубцы");
         if (pearls || arrows || tridents) {
-            for (Entity e : mc.world.getEntities()) {
+            for (Entity e : RenderEntityIndex.of(mc.world).projectiles) {
                 boolean pearl = pearls && e instanceof EnderPearlEntity;
                 if (!pearl && !((tridents && e instanceof TridentEntity)
                         || (arrows && (e instanceof ArrowEntity || e instanceof SpectralArrowEntity)))) continue;
@@ -161,6 +161,7 @@ public final class Particles extends Module {
         pops.entrySet().removeIf(entry -> {
             Entity entity = entry.getKey();
             if (entity.isRemoved()) return true;
+            Vec3d origin = entity.getEntityPos().add(0, entity.getHeight() / 2, 0);
             for (int i = 0; i < 16; i++) {
                 Vec3d v = new Vec3d(random.nextDouble(-1, 1), random.nextDouble(-1, 1), random.nextDouble(-1, 1));
                 if (v.lengthSquared() > 1) continue;
@@ -168,7 +169,7 @@ public final class Particles extends Module {
                 int red = (int) (255 * ((gold ? .6 : .1) + random.nextDouble(.2)));
                 int green = (int) (255 * ((gold ? .6 : .4) + random.nextDouble(.3)));
                 int color = red << 16 | green << 8 | (int) (random.nextDouble() * 51);
-                spawn(entity.getEntityPos().add(0, entity.getHeight() / 2, 0), v.add(0, .2, 0),
+                spawn(origin, v.add(0, .2, 0),
                         color, now, 3000 + random.nextDouble(600), .75, true, true);
             }
             entry.setValue(entry.getValue() - 1);
@@ -266,10 +267,10 @@ public final class Particles extends Module {
                     velocity = velocity.subtract(normal.multiply(2 * velocity.dotProduct(normal)));
                 }
             }
-            velocity = velocity.multiply(drag);
-            position = position.add(velocity);
+            double x = velocity.x * drag, y = velocity.y * drag, z = velocity.z * drag;
+            position = position.add(x, y, z);
             double resistance = gravity ? .9998 : .901;
-            velocity = velocity.multiply(resistance, 1, resistance).add(0, gravity ? -.02 : -.00005, 0);
+            velocity = new Vec3d(x * resistance, y + (gravity ? -.02 : -.00005), z * resistance);
         }
     }
 }

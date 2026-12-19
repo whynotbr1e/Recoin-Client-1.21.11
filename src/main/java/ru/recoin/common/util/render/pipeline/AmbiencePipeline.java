@@ -69,18 +69,20 @@ public final class AmbiencePipeline {
         data.flip();
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(fb.getColorAttachment(), resources.color, 0, 0, 0, 0, 0, w, h);
+        boolean direct = ScreenPassPair.canProduce(fb);
+        if (!direct) encoder.copyTextureToTexture(fb.getColorAttachment(), resources.color, 0, 0, 0, 0, 0, w, h);
         encoder.writeToBuffer(resources.uniform.slice(), data);
         GpuSampler linear = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
         GpuSampler nearest = RenderSystem.getSamplerCache().get(FilterMode.NEAREST);
-        try (RenderPass pass = encoder.createRenderPass(() -> "recoin:ambience", fb.getColorAttachmentView(), OptionalInt.empty())) {
+        try (RenderPass pass = encoder.createRenderPass(() -> "recoin:ambience", direct ? resources.colorView : fb.getColorAttachmentView(), OptionalInt.empty())) {
             pass.setPipeline(PIPELINE);
             pass.setVertexBuffer(0, resources.vertex);
-            pass.bindTexture("Sampler0", resources.colorView, linear);
+            pass.bindTexture("Sampler0", direct ? fb.getColorAttachmentView() : resources.colorView, linear);
             pass.bindTexture("Sampler1", fb.getDepthAttachmentView(), nearest);
             pass.setUniform("Uniforms", resources.uniform);
             pass.draw(0, 3);
         }
+        if (direct) ScreenPassPair.produced(fb, resources.color);
     }
 
     public void close() {

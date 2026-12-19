@@ -59,8 +59,7 @@ public final class SaturationPipeline {
     private GpuBuffer uniformBuffer;
     private GpuBuffer dummyVertexBuffer;
     private ByteBuffer dataBuffer;
-    private GpuTexture copyTexture;
-    private GpuTextureView copyView;
+    private ScreenEffectResources.ColorCopy copy;
     private int lastWidth;
     private int lastHeight;
 
@@ -90,7 +89,7 @@ public final class SaturationPipeline {
         dataBuffer.putFloat(0.0F).putFloat(0.0F).flip();
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(framebuffer.getColorAttachment(), copyTexture,
+        encoder.copyTextureToTexture(framebuffer.getColorAttachment(), copy.texture,
                 0, 0, 0, 0, 0, framebuffer.textureWidth, framebuffer.textureHeight);
         encoder.writeToBuffer(uniformBuffer.slice(), dataBuffer);
 
@@ -103,7 +102,7 @@ public final class SaturationPipeline {
                 OptionalInt.empty())) {
             pass.setPipeline(PIPELINE);
             pass.setVertexBuffer(0, dummyVertexBuffer);
-            pass.bindTexture("MainSampler", copyView, sampler);
+            pass.bindTexture("MainSampler", copy.view, sampler);
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("DynamicTransforms", transforms);
             pass.setUniform("SaturationData", uniformBuffer);
@@ -127,30 +126,20 @@ public final class SaturationPipeline {
     }
 
     private void ensureTextures(int width, int height) {
-        if (copyTexture != null && width == lastWidth && height == lastHeight) return;
-        if (copyView != null) copyView.close();
-        if (copyTexture != null) copyTexture.close();
-        copyTexture = RenderSystem.getDevice().createTexture(
-                () -> "recoin:saturation_copy",
-                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                TextureFormat.RGBA8,
-                width,
-                height,
-                1,
-                1);
-        copyView = RenderSystem.getDevice().createTextureView(copyTexture);
+        if (copy != null && width == lastWidth && height == lastHeight) return;
+        if (copy != null) copy.release();
+        copy = null;
+        copy = ScreenEffectResources.ColorCopy.acquire(width, height);
         lastWidth = width;
         lastHeight = height;
     }
 
     private void release() {
-        if (copyView != null) copyView.close();
-        if (copyTexture != null) copyTexture.close();
+        if (copy != null) copy.release();
+        copy = null;
         if (uniformBuffer != null) uniformBuffer.close();
         if (dummyVertexBuffer != null) dummyVertexBuffer.close();
         if (dataBuffer != null) MemoryUtil.memFree(dataBuffer);
-        copyView = null;
-        copyTexture = null;
         uniformBuffer = null;
         dummyVertexBuffer = null;
         dataBuffer = null;

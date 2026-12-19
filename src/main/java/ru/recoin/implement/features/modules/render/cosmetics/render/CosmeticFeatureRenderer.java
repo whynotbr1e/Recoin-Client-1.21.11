@@ -18,6 +18,8 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
       super(context);
    }
 
+   private final MatrixStack localMatrices = new MatrixStack();
+
    @Override
    public void render(MatrixStack matrices, OrderedRenderCommandQueue commandQueue, int light, PlayerEntityRenderState state, float limbAngle, float tickDelta) {
       MinecraftClient client = MinecraftClient.getInstance();
@@ -31,17 +33,16 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
          return;
       }
 
-      boolean isSelf = (state.id == player.getId());
-      if (isSelf && client.options.getPerspective().isFirstPerson()) {
+      if (state.id != player.getId() || client.options.getPerspective().isFirstPerson()) {
          return;
       }
 
-      if (cosmetics.getWingsGroup().isValue() && isSelf) {
+      if (cosmetics.getWingsGroup().isValue()) {
          CosmeticModel wingModel = cosmetics.getActiveWingModel();
          if (wingModel != null && wingModel.getTextureId() != null) {
             RenderLayer layer = RenderLayers.entityCutoutNoCull(wingModel.getTextureId());
             commandQueue.submitCustom(matrices, layer, (entry, vertexConsumer) -> {
-               MatrixStack localMatrices = new MatrixStack();
+               localMatrices.loadIdentity();
                localMatrices.peek().getPositionMatrix().set(entry.getPositionMatrix());
                localMatrices.peek().getNormalMatrix().set(entry.getNormalMatrix());
                CosmeticRenderer.getInstance().renderCosmetic(wingModel, player, localMatrices, vertexConsumer, light, this.getContextModel(), tickDelta);
@@ -49,12 +50,12 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
          }
       }
 
-      if (cosmetics.getBackpacksGroup().isValue() && isSelf) {
+      if (cosmetics.getBackpacksGroup().isValue()) {
          CosmeticModel backpackModel = cosmetics.getActiveBackpackModel();
          if (backpackModel != null && backpackModel.getTextureId() != null) {
             RenderLayer layer = RenderLayers.entityCutoutNoCull(backpackModel.getTextureId());
             commandQueue.submitCustom(matrices, layer, (entry, vertexConsumer) -> {
-               MatrixStack localMatrices = new MatrixStack();
+               localMatrices.loadIdentity();
                localMatrices.peek().getPositionMatrix().set(entry.getPositionMatrix());
                localMatrices.peek().getNormalMatrix().set(entry.getNormalMatrix());
                CosmeticRenderer.getInstance().renderCosmetic(backpackModel, player, localMatrices, vertexConsumer, light, this.getContextModel(), tickDelta);
@@ -62,12 +63,12 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
          }
       }
 
-      if (cosmetics.getWatchesGroup().isValue() && isSelf) {
+      if (cosmetics.getWatchesGroup().isValue()) {
          CosmeticModel watchModel = cosmetics.getActiveWatchModel();
          if (watchModel != null && watchModel.getTextureId() != null) {
             RenderLayer layer = RenderLayers.entityCutoutNoCull(watchModel.getTextureId());
             commandQueue.submitCustom(matrices, layer, (entry, vertexConsumer) -> {
-               MatrixStack localMatrices = new MatrixStack();
+               localMatrices.loadIdentity();
                localMatrices.peek().getPositionMatrix().set(entry.getPositionMatrix());
                localMatrices.peek().getNormalMatrix().set(entry.getNormalMatrix());
                CosmeticRenderer.getInstance().renderCosmetic(watchModel, player, localMatrices, vertexConsumer, light, this.getContextModel(), tickDelta);

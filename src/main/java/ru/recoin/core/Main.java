@@ -26,7 +26,6 @@ import ru.recoin.api.feature.draggable.DraggableRepository;
 import ru.recoin.api.file.*;
 import ru.recoin.api.repository.macro.MacroRepository;
 import ru.recoin.api.event.EventManager;
-import ru.recoin.implement.features.modules.render.RenderEntityIndex;
 import ru.recoin.api.feature.module.ModuleProvider;
 import ru.recoin.api.feature.module.ModuleRepository;
 import ru.recoin.api.feature.module.ModuleSwitcher;
@@ -266,7 +265,7 @@ public class Main implements ModInitializer {
         Render3DUtil.setLastWorldSpaceMatrix(matrices.peek());
         ChinaHatFeatureRenderer.renderPending();
         WorldRenderEvent event = new WorldRenderEvent(matrices, tickProgress);
-        RenderEntityIndex.WORLD.dispatch(event);
+        EventManager.callEvent(event);
         Render3DUtil.onWorldRender(event);
     }
 

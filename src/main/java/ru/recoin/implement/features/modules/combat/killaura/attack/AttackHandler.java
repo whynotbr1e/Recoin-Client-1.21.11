@@ -36,7 +36,6 @@ import ru.recoin.implement.events.item.UsingItemEvent;
 import ru.recoin.implement.events.packet.PacketEvent;
 import ru.recoin.implement.features.modules.combat.Aura;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.HoweMineSmoothMode;
-import ru.recoin.implement.features.modules.combat.killaura.rotation.angle.ShardTestSmoothMode;
 import ru.recoin.implement.features.modules.combat.TriggerBot;
 import ru.recoin.mixins.HeldItemRendererAccessor;
 import ru.recoin.implement.features.modules.combat.BackTrack;
@@ -64,8 +63,6 @@ public class AttackHandler implements QuickImports {
     private boolean packetOnGround = true;
     private double packetX, packetY, packetZ, packetVelocityY;
     private float packetFallDistance;
-    private int shardThresholdTick = -1;
-    private float shardFallThreshold;
     private boolean packetSprintResetActive;
     private boolean packetSprintWasActive;
     private boolean funTimeSprintRestorePending;
@@ -144,9 +141,8 @@ public class AttackHandler implements QuickImports {
             return;
         }
         if (!isWithinAttackRange(config)
-                || (aura != null && (aura.getAimMode().isSelected(ShardTestSmoothMode.MODE)
-                        || aura.getAimMode().isSelected(HoweMineSmoothMode.MODE))
-                        && !aura.isShardReady(config.getTarget()))) {
+                || (aura != null && aura.getAimMode().isSelected(HoweMineSmoothMode.MODE)
+                        && !aura.isHoweMineReady())) {
             if (aura != null) damageAccessorySwap.restore();
             restorePacketSprintReset();
             restoreManualSprintKey(config);
@@ -708,7 +704,7 @@ public class AttackHandler implements QuickImports {
                 || mc.player.isSwimming();
     }
 
-    public int ticksUntilShardAttack(AttackPerpetrator.AttackPerpetratorConfigurable config, int leadTicks) {
+    public int ticksUntilAttack(AttackPerpetrator.AttackPerpetratorConfigurable config, int leadTicks) {
         AirStuck airStuck = AirStuck.getInstance();
         if ((airStuck != null && !airStuck.isRakejTestAttackReady())
                 || isItemActionReserved() || !isWithinAttackRange(config)) return -1;
@@ -800,6 +796,10 @@ public class AttackHandler implements QuickImports {
         if (config == null || config.getTarget() == null || !config.getTarget().isAlive()) {
             return false;
         }
+        Aura aura = auraOwner(config);
+        if (aura != null && aura.isFunTimeModel()) {
+            return aura.getFunTimeCombat().canPrepareAttack(config, ticks);
+        }
         if (config.isNoAttackInContainers() && isContainerScreen(mc.currentScreen)) {
             return false;
         }
@@ -807,7 +807,6 @@ public class AttackHandler implements QuickImports {
             return false;
         }
 
-        Aura aura = auraOwner(config);
         if (aura != null && aura.getPvpMode().isSelected("1.8")) {
             if (!cpsTimer.finished(nextCpsDelay - ticks * 50L)) return false;
             if (!requiresFullMaceCooldown(config)) return true;
@@ -838,7 +837,7 @@ public class AttackHandler implements QuickImports {
                 return true;
             }
             return !mc.player.isTouchingWater()
-                    && isPlayerInCriticalState(criticalState, criticalThreshold(config, aura));
+                    && isPlayerInCriticalState(criticalState, criticalThreshold(config));
         }
 
         return true;
@@ -856,17 +855,9 @@ public class AttackHandler implements QuickImports {
                 || mc.player.getAbilities().flying;
     }
 
-    private float criticalThreshold(AttackPerpetrator.AttackPerpetratorConfigurable config, Aura aura) {
+    private float criticalThreshold(AttackPerpetrator.AttackPerpetratorConfigurable config) {
         if (!config.isRandomizeHits()) return 0.01F;
-        if (aura == null || !aura.getAimMode().isSelected(ShardTestSmoothMode.MODE)) {
-            return java.util.concurrent.ThreadLocalRandom.current().nextFloat(0.01F, 0.08F);
-        }
-        // PRE prediction and POST validation must use the same threshold this tick.
-        if (shardThresholdTick != mc.player.age) {
-            shardThresholdTick = mc.player.age;
-            shardFallThreshold = java.util.concurrent.ThreadLocalRandom.current().nextFloat(0.01F, 0.08F);
-        }
-        return shardFallThreshold;
+        return java.util.concurrent.ThreadLocalRandom.current().nextFloat(0.01F, 0.08F);
     }
 
     private boolean isPlayerInCriticalState(CriticalState state, float threshold) {
@@ -964,6 +955,10 @@ public class AttackHandler implements QuickImports {
     }
 
     private boolean rayTraceTarget(AttackPerpetrator.AttackPerpetratorConfigurable config) {
+        Aura aura = auraOwner(config);
+        if (aura != null && aura.isFunTimeModel()) {
+            return aura.getFunTimeCombat().intersects(config, RotationController.INSTANCE.getRotation());
+        }
         if (usesMaceSmashRange(config)) {
             return RaytracingUtil.rayTrace(RotationController.INSTANCE.getRotation().toVector(), 1000.0D,
                     config.getBox(), config.isPartialBlocksOnly());

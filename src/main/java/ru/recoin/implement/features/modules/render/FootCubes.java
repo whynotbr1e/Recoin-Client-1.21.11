@@ -47,7 +47,6 @@ public final class FootCubes extends Module {
     private final BlockPos.Mutable block = new BlockPos.Mutable();
     private final Quaternionf orientation = new Quaternionf();
     private final Vector3f vector = new Vector3f();
-    private final float[] corners = new float[8 * 3];
     private ClientWorld world;
     private long previousFrame;
     private float spawnBudget;
@@ -111,8 +110,12 @@ public final class FootCubes extends Module {
         }
         visibleCubes.clear();
         for (Cube cube : cubes) {
+            cube.frameHalf = cube.halfSize();
             if (ru.recoin.common.util.render.Render3DUtil.visibleEffect(
-                    cube.x, cube.y, cube.z, cube.halfSize() * 7.0 + 0.1)) visibleCubes.add(cube);
+                    cube.x, cube.y, cube.z, cube.frameHalf * 7.0 + 0.1)) {
+                cube.frameAlpha = cube.opacity();
+                visibleCubes.add(cube);
+            }
         }
         if (visibleCubes.isEmpty()) return;
         int primary = color.getColor();
@@ -120,8 +123,8 @@ public final class FootCubes extends Module {
         if (glow.isValue() && Fx3D.begin(event.getStack(), HALO, true, true)) {
             try {
                 for (Cube cube : visibleCubes) {
-                    float half = cube.halfSize();
-                    float alpha = cube.opacity();
+                    float half = cube.frameHalf;
+                    float alpha = cube.frameAlpha;
                     int tint = Fx3D.mix(primary, secondary, cube.tint);
                     if (cube.airborne) {
                         Fx3D.billboard(cube.x, cube.y + half, cube.z, half * 7.2F, tint, alpha * 0.3F);
@@ -232,21 +235,36 @@ public final class FootCubes extends Module {
     }
 
     private void drawCube(Cube cube, int primary, int secondary, boolean rim) {
-        float alpha = cube.opacity();
+        float alpha = cube.frameAlpha;
         if (alpha < 0.004F) return;
-        float half = cube.halfSize();
-        orientation.fromAxisAngleRad(cube.axis, cube.angle);
-        for (int i = 0; i < 8; ++i) {
-            vector.set((i & 4) == 0 ? -half : half, (i & 2) == 0 ? -half : half, (i & 1) == 0 ? -half : half)
-                    .rotate(orientation);
-            corners[3 * i] = vector.x;
-            corners[3 * i + 1] = vector.y;
-            corners[3 * i + 2] = vector.z;
+        float half = cube.frameHalf;
+        float[] corners = cube.corners;
+        int bottom = 0, top = 0;
+        // The rim pass uses the exact same vertices as the preceding gem pass.
+        boolean moved = cube.cachedAngle != cube.angle || cube.cachedHalf != half
+                || !cube.cachedAxis.equals(cube.axis);
+        if (!rim && moved) {
+            orientation.fromAxisAngleRad(cube.axis, cube.angle);
+            for (int i = 0; i < 8; ++i) {
+                vector.set((i & 4) == 0 ? -half : half, (i & 2) == 0 ? -half : half, (i & 1) == 0 ? -half : half)
+                        .rotate(orientation);
+                corners[3 * i] = vector.x;
+                corners[3 * i + 1] = vector.y;
+                corners[3 * i + 2] = vector.z;
+            }
+            for (int face = 0; face < FACES.length; face++) {
+                cube.light[face] = 0.55F + 0.45F * Math.max(0, vector.set(NORMALS[face]).rotate(orientation).dot(LIGHT));
+            }
+            cube.cachedAxis.set(cube.axis);
+            cube.cachedAngle = cube.angle;
+            cube.cachedHalf = half;
         }
-        int bottom = Fx3D.mix(primary, secondary, cube.tint);
-        int top = Fx3D.mix(Fx3D.mix(primary, secondary, 1 - cube.tint), 0xFFFFFFFF, 0.25F);
+        if (!rim) {
+            bottom = Fx3D.mix(primary, secondary, cube.tint);
+            top = Fx3D.mix(Fx3D.mix(primary, secondary, 1 - cube.tint), 0xFFFFFFFF, 0.25F);
+        }
         for (int face = 0; face < FACES.length; face++) {
-            float lighting = 0.55F + 0.45F * Math.max(0, vector.set(NORMALS[face]).rotate(orientation).dot(LIGHT));
+            float lighting = cube.light[face];
             int lower = rim ? 0xFFFFFCF0 : Fx3D.mix(0, bottom, lighting);
             int upper = rim ? 0xFFF4F9FF : Fx3D.mix(0, top, lighting);
             for (int corner = 0; corner < 4; corner++) {
@@ -264,6 +282,11 @@ public final class FootCubes extends Module {
         float age, life, angle, spin;
         boolean airborne;
         final float size, tint;
+        float frameHalf, frameAlpha;
+        float cachedAngle = Float.NaN, cachedHalf;
+        final Vector3f cachedAxis = new Vector3f();
+        final float[] light = new float[FACES.length];
+        final float[] corners = new float[8 * 3];
         final Vector3f axis = new Vector3f(0, 1, 0);
 
         Cube(double x, double y, double z, float size, float life, float tint) {

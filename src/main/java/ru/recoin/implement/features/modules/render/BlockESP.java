@@ -33,6 +33,10 @@ public final class BlockESP extends Module {
             .value("Сундук", "Эндер сундук", "Шалкер", "Спавнер", "Бочка", "Приваты");
     public final ValueSetting regionRadius = new ValueSetting("Радиус", "Приваты")
             .setValue(32).range(10, 32).step(1).visible(() -> blockTypes.isSelected("Приваты"));
+    // Sections are already contiguous in scan order. Cull a group without reordering translucent draws.
+    private static final int GROUP_SIZE = 32;
+    private final List<Box> regionBounds = new ArrayList<>();
+    private final List<Box> markedBounds = new ArrayList<>();
     private final List<Marked> markedBlocks = new ArrayList<>();
     private List<Box> regionBlocks = new ArrayList<>();
     private List<Box> pendingRegionBlocks = new ArrayList<>();
@@ -52,6 +56,8 @@ public final class BlockESP extends Module {
 
     @Override
     public void clearWorldState() {
+        markedBounds.clear();
+        regionBounds.clear();
         markedBlocks.clear();
         regionBlocks.clear();
         pendingRegionBlocks.clear();
@@ -73,8 +79,12 @@ public final class BlockESP extends Module {
         if (mask != lastBlockMask || mask != 0 && now - lastEntityScan >= 300) {
             lastBlockMask = mask;
             lastEntityScan = now;
-            if (mask != 0) scanBlockEntities(mask);
-            else markedBlocks.clear();
+            if (mask == 0) {
+                markedBlocks.clear();
+                markedBounds.clear();
+            } else if (scanBlockEntities(mask)) {
+                rebuildBounds(markedBounds, markedBlocks.size(), false);
+            }
         }
 
         if (!blockTypes.isSelected("Приваты")) {
@@ -94,13 +104,37 @@ public final class BlockESP extends Module {
         if (regionScan != null && regionScan.advance(world, pendingRegionBlocks, regionBlocks)) {
             List<Box> previous = regionBlocks;
             regionBlocks = pendingRegionBlocks;
+            rebuildBounds(regionBounds, regionBlocks.size(), true);
             pendingRegionBlocks = previous;
             pendingRegionBlocks.clear();
             regionScan = null;
         }
     }
 
-    private void scanBlockEntities(int mask) {
+    private void rebuildBounds(List<Box> groups, int count, boolean region) {
+        if (count < GROUP_SIZE) { groups.clear(); return; }
+        int group = 0;
+        for (int first = 0; first < count; first += GROUP_SIZE, group++) {
+            Box start = region ? regionBlocks.get(first) : markedBlocks.get(first).box();
+            double x0 = start.minX, y0 = start.minY, z0 = start.minZ;
+            double x1 = start.maxX, y1 = start.maxY, z1 = start.maxZ;
+            for (int i = first + 1, end = Math.min(count, first + GROUP_SIZE); i < end; i++) {
+                Box b = region ? regionBlocks.get(i) : markedBlocks.get(i).box();
+                x0 = Math.min(x0, b.minX); y0 = Math.min(y0, b.minY); z0 = Math.min(z0, b.minZ);
+                x1 = Math.max(x1, b.maxX); y1 = Math.max(y1, b.maxY); z1 = Math.max(z1, b.maxZ);
+            }
+            if (group == groups.size()) groups.add(new Box(x0, y0, z0, x1, y1, z1));
+            else {
+                Box b = groups.get(group);
+                if (b.minX != x0 || b.minY != y0 || b.minZ != z0 || b.maxX != x1 || b.maxY != y1 || b.maxZ != z1)
+                    groups.set(group, new Box(x0, y0, z0, x1, y1, z1));
+            }
+        }
+        while (groups.size() > group) groups.removeLast();
+    }
+
+    private boolean scanBlockEntities(int mask) {
+        boolean changed = false;
         int count = 0;
         int cx = mc.player.getBlockX() >> 4;
         int cz = mc.player.getBlockZ() >> 4;
@@ -108,23 +142,27 @@ public final class BlockESP extends Module {
             for (int z = cz - 8; z <= cz + 8; z++) {
                 WorldChunk chunk = world.getChunkManager().getWorldChunk(x, z);
                 if (chunk == null) continue;
-                for (BlockEntity entity : chunk.getBlockEntities().values()) {
-                    int type = type(entity);
-                    if (type < 0 || (mask & 1 << type) == 0) continue;
-                    BlockPos pos = entity.getPos();
+                if (chunk.getBlockEntities().isEmpty()) continue;
+                var entries = ChunkRenderIndex.of(chunk).marked;
+                for (int i = 0; i < entries.size(); i++) {
+                    Marked entry = entries.get(i);
+                    if ((mask & 1 << entry.type()) == 0) continue;
                     if (count == markedBlocks.size()) {
-                        markedBlocks.add(new Marked(new Box(pos), type));
-                    } else {
-                        Marked old = markedBlocks.get(count);
-                        if (old.type() != type || !sameBlock(old.box(), pos.getX(), pos.getY(), pos.getZ())) {
-                            markedBlocks.set(count, new Marked(new Box(pos), type));
-                        }
+                        markedBlocks.add(entry);
+                        changed = true;
+                    } else if (markedBlocks.get(count) != entry) {
+                        markedBlocks.set(count, entry);
+                        changed = true;
                     }
                     count++;
                 }
             }
         }
-        while (markedBlocks.size() > count) markedBlocks.removeLast();
+        if (count < markedBlocks.size()) {
+            markedBlocks.subList(count, markedBlocks.size()).clear();
+            changed = true;
+        }
+        return changed;
     }
 
     private static boolean sameBlock(Box box, int x, int y, int z) {
@@ -138,7 +176,13 @@ public final class BlockESP extends Module {
         if (markedBlocks.isEmpty() && !regions) return;
         Frustum frustum = Render3DUtil.getWorldFrustum();
         int mask = selectedBlockMask();
-        for (Marked marked : markedBlocks) {
+        for (int i = 0; i < markedBlocks.size(); i++) {
+            if (i % GROUP_SIZE == 0 && frustum != null && !markedBounds.isEmpty()
+                    && !frustum.isVisible(markedBounds.get(i / GROUP_SIZE))) {
+                i += GROUP_SIZE - 1;
+                continue;
+            }
+            Marked marked = markedBlocks.get(i);
             if ((mask & 1 << marked.type()) != 0 && (frustum == null || frustum.isVisible(marked.box()))) {
                 Render3DUtil.drawBox(marked.box(), color(marked.type()), 1.5F, true, false, false);
             }
@@ -147,7 +191,13 @@ public final class BlockESP extends Module {
             long now = System.currentTimeMillis();
             int playerY = mc.player.getBlockY();
             regionColorCache.clear();
-            for (Box box : regionBlocks) {
+            for (int i = 0; i < regionBlocks.size(); i++) {
+                if (i % GROUP_SIZE == 0 && frustum != null && !regionBounds.isEmpty()
+                        && !frustum.isVisible(regionBounds.get(i / GROUP_SIZE))) {
+                    i += GROUP_SIZE - 1;
+                    continue;
+                }
+                Box box = regionBlocks.get(i);
                 if (frustum == null || frustum.isVisible(box)) {
                     int y = (int) box.minY;
                     int color = regionColorCache.get(y);
@@ -169,7 +219,7 @@ public final class BlockESP extends Module {
         return mask;
     }
 
-    private static int type(BlockEntity entity) {
+    static int type(BlockEntity entity) {
         if (entity instanceof ChestBlockEntity) return 0;
         if (entity instanceof EnderChestBlockEntity) return 1;
         if (entity instanceof ShulkerBoxBlockEntity) return 2;
@@ -204,7 +254,7 @@ public final class BlockESP extends Module {
                 || block == Blocks.CHAIN_COMMAND_BLOCK;
     }
 
-    private record Marked(Box box, int type) { }
+    record Marked(Box box, int type) { }
 
     private static final class RegionScan {
         private final int minX, minY, minZ, maxX, maxY, maxZ;
@@ -241,9 +291,12 @@ public final class BlockESP extends Module {
 
         private void scanSection(ChunkSection section, List<Box> results, List<Box> previous) {
             int x0 = sectionX << 4, y0 = sectionY << 4, z0 = sectionZ << 4;
-            for (int z = Math.max(z0, minZ); z <= Math.min(z0 + 15, maxZ); z++) {
-                for (int y = Math.max(y0, minY); y <= Math.min(y0 + 15, maxY); y++) {
-                    for (int x = Math.max(x0, minX); x <= Math.min(x0 + 15, maxX); x++) {
+            int firstX = Math.max(x0, minX), lastX = Math.min(x0 + 15, maxX);
+            int firstY = Math.max(y0, minY), lastY = Math.min(y0 + 15, maxY);
+            int lastZ = Math.min(z0 + 15, maxZ);
+            for (int z = Math.max(z0, minZ); z <= lastZ; z++) {
+                for (int y = firstY; y <= lastY; y++) {
+                    for (int x = firstX; x <= lastX; x++) {
                         if (isRegionBlock(section.getBlockState(x - x0, y - y0, z - z0))) {
                             // Reuse immutable boxes only when both position and scan order match.
                             int index = results.size();

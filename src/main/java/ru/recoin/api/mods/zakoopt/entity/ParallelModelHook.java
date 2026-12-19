@@ -38,7 +38,7 @@ public class ParallelModelHook {
 		translucent.sort(Comparator.comparingDouble(t -> -t.position().lengthSquared()));
 
 		JOBS.clear();
-		ParallelModels.begin();
+		ParallelModels.begin(submits);
 		try {
 			for (Map.Entry<RenderLayer, List<OrderedRenderCommandQueueImpl.ModelCommand<?>>> e : opaque.entrySet()) {
 				for (OrderedRenderCommandQueueImpl.ModelCommand<?> s : e.getValue()) {

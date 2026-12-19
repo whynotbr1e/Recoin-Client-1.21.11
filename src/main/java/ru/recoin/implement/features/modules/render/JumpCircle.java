@@ -211,9 +211,12 @@ public class JumpCircle extends Module {
         }
     }
 
+    private final List<JumpGlassPipeline.Ring> rings = new ArrayList<>();
+    private final Matrix4f glassView = new Matrix4f();
+
     private void renderGlassCircles(WorldRenderEvent event, long now) {
         Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
-        List<JumpGlassPipeline.Ring> rings = new ArrayList<>(circles.size());
+        rings.clear();
         for (CircleParticle circle : circles) {
             float progress = (float) ((now - circle.startTime) / circle.lifetime);
             float eased = easeOutCubic(progress);
@@ -232,7 +235,8 @@ public class JumpCircle extends Module {
                     (float) (circle.pos.z - cameraPos.z),
                     radius, tubeWidth, tubeHeight, tubeHeight + 0.006F, progress, circle.color, circle.ground));
         }
-        glassPipeline.draw(new Matrix4f(event.getStack().peek().getPositionMatrix()), rings, distortion.getValue());
+        if (!rings.isEmpty()) glassPipeline.draw(glassView.set(event.getStack().peek().getPositionMatrix()), rings, distortion.getValue());
+        rings.clear();
     }
 
     private void synchronizeWorld() {

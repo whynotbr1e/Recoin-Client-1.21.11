@@ -259,17 +259,22 @@ public final class Ambience extends Module {
         Fx3D.end();
     }
 
-    private static double[] skyPoint(Vec3d cam, double azimuthDeg, double elevationDeg, double distance) {
+    private final double[] skyA = new double[3], skyB = new double[3];
+
+    private static double[] skyPoint(double[] result, Vec3d cam, double azimuthDeg, double elevationDeg, double distance) {
         double az = Math.toRadians(azimuthDeg);
         double el = Math.toRadians(elevationDeg);
-        return new double[]{cam.x + Math.cos(el) * Math.cos(az) * distance, cam.y + Math.sin(el) * distance,
-                cam.z + Math.cos(el) * Math.sin(az) * distance};
+        double cosEl = Math.cos(el);
+        result[0] = cam.x + cosEl * Math.cos(az) * distance;
+        result[1] = cam.y + Math.sin(el) * distance;
+        result[2] = cam.z + cosEl * Math.sin(az) * distance;
+        return result;
     }
 
     private void renderMoons(WorldRenderEvent event, Vec3d cam, float night) {
         float drift = time * 0.4F;
-        double[] blue = skyPoint(cam, 38 + drift, 36, 100);
-        double[] red = skyPoint(cam, 212 + drift * 1.4, 22 + MathHelper.sin(time * 0.02F) * 3, 100);
+        double[] blue = skyPoint(skyA, cam, 38 + drift, 36, 100);
+        double[] red = skyPoint(skyB, cam, 212 + drift * 1.4, 22 + MathHelper.sin(time * 0.02F) * 3, 100);
         if (Fx3D.begin(event.getStack(), Fx3D.GLOW, true, true)) {
             Fx3D.billboard(blue[0], blue[1], blue[2], 46.0F, 0xFF7EA6FF, 0.35F * night);
             Fx3D.billboard(red[0], red[1], red[2], 26.0F, 0xFFFF6A6A, 0.32F * night);
@@ -312,10 +317,10 @@ public final class Ambience extends Module {
         for (int i = 0; i < 26; i++) {
             float k = i / 26.0F;
             float at = Math.max(0.0F, t - k * 0.35F);
-            double[] p = skyPoint(cam, star.az + star.dAz * at, star.el + star.dEl * at, 100);
+            double[] p = skyPoint(skyA, cam, star.az + star.dAz * at, star.el + star.dEl * at, 100);
             Fx3D.billboard(p[0], p[1], p[2], 1.4F * (1.0F - k * 0.7F), Fx3D.mix(0xFFFFFFFF, 0xFF8EB8FF, k), brightness * (1.0F - k));
         }
-        double[] head = skyPoint(cam, star.az + star.dAz * t, star.el + star.dEl * t, 100);
+        double[] head = skyPoint(skyA, cam, star.az + star.dAz * t, star.el + star.dEl * t, 100);
         Fx3D.billboard(head[0], head[1], head[2], 5.0F, 0xFFBFD8FF, brightness * 0.5F);
         Fx3D.end();
     }

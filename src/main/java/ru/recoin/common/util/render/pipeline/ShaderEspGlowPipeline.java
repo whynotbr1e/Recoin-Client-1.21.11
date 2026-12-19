@@ -35,12 +35,17 @@ public final class ShaderEspGlowPipeline {
     private static final RenderPipeline MODEL_STRIP = sourcePipeline("strip", "STRIP_GLOW_MODELS");
     private static final RenderPipeline MODEL_BLUR = bloomPipeline("blur", "HORIZONTAL", false);
     private static final RenderPipeline MODEL_BLUR_VERTICAL = bloomPipeline("blur_vertical", "VERTICAL", false);
+    private static final RenderPipeline SPARSE_X = bloomPipeline("sparse_x", "HORIZONTAL", false, true);
+    private static final RenderPipeline SPARSE_Y = bloomPipeline("sparse_y", "VERTICAL", false, true);
+    private final MaskCoveragePipeline coverage = new MaskCoveragePipeline();
     private static final RenderPipeline MODEL_BLOOM = bloomPipeline("bloom", null, true);
+    private static final RenderPipeline MODEL_SPARSE_BLOOM = bloomPipeline("sparse_bloom", null, true, true);
     private static final RenderPipeline MODEL_RESOLVED_BLOOM = bloomPipeline("bloom_resolved", "RESOLVED", true);
     private static final RenderPipeline ITEM_COMPOSITE = RenderPipelines.register(RenderPipeline.builder()
             .withLocation(Identifier.of("recoin", "pipeline/item_shader"))
             .withVertexShader(SHADER)
             .withFragmentShader(Identifier.of("recoin", "core/item_shader"))
+            .withShaderDefine("ITEM_COMPOSITE")
             .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
             .withUniform("GlowData", UniformType.UNIFORM_BUFFER)
             .withSampler("MaskSampler").withSampler("GlowSampler")
@@ -59,11 +64,8 @@ public final class ShaderEspGlowPipeline {
     private GpuTextureView modelBlurView;
     private boolean modelCaptured;
     private int blurDivisor;
-    private final float[] pairedTaps = new float[MAX_RADIUS];
-    private float cachedRadius = Float.NaN;
-    private int cachedDivisor;
-    private float centerWeight;
-    private int pairCount;
+    private final BlurKernel modelKernel = new BlurKernel();
+    private final BlurKernel itemKernel = new BlurKernel();
 
     private static RenderPipeline sourcePipeline(String name, String define) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
@@ -81,6 +83,10 @@ public final class ShaderEspGlowPipeline {
     }
 
     private static RenderPipeline bloomPipeline(String name, String define, boolean composite) {
+        return bloomPipeline(name, define, composite, false);
+    }
+
+    private static RenderPipeline bloomPipeline(String name, String define, boolean composite, boolean sparse) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
                 .withLocation(Identifier.of("recoin", "pipeline/shader_esp_model_" + name))
                 .withVertexShader(SHADER)
@@ -91,6 +97,7 @@ public final class ShaderEspGlowPipeline {
                 .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                 .withDepthWrite(false).withCull(false);
         if (define != null) builder.withShaderDefine(define);
+        if (sparse) builder.withShaderDefine("SPARSE").withSampler("CoverageSampler");
         if (composite) builder.withSampler("MaskSampler").withBlend(BlendFunction.ADDITIVE);
         return RenderPipelines.register(builder.build());
     }
@@ -185,6 +192,7 @@ public final class ShaderEspGlowPipeline {
         int width = main.textureWidth;
         int height = main.textureHeight;
         boolean itemPass = items != null;
+        BlurKernel kernel = itemPass ? itemKernel : modelKernel;
         float intensity = itemPass ? items.intensity() : shader.getGlowIntensity();
         boolean blur = itemPass || intensity > 0;
         int color = itemPass ? items.color() : shader.getGlowColor();
@@ -193,12 +201,12 @@ public final class ShaderEspGlowPipeline {
         if (blur) {
             prepareGlowSource(encoder, width, height, color, custom, itemPass);
             float radius = itemPass ? (items.mode() == 2 ? 14 : 20) : shader.getGlowRadius();
-            updateBlurKernel(radius, blurDivisor);
+            kernel.update(radius, blurDivisor);
         }
         data.clear();
         data.putFloat(Math.ceilDiv(width, blurDivisor)).putFloat(Math.ceilDiv(height, blurDivisor))
                 .putFloat(itemPass ? items.mode() : 0).putFloat(intensity);
-        data.putFloat(itemPass ? items.opacity() : shader.getFillOpacity()).putFloat(centerWeight).putFloat(pairCount).putFloat(blurDivisor);
+        data.putFloat(itemPass ? items.opacity() : shader.getFillOpacity()).putFloat(kernel.centerWeight).putFloat(kernel.pairCount).putFloat(blurDivisor);
         if (itemPass) {
             float seconds = Math.floorMod(System.nanoTime(), 4096_000_000_000L) / 1e9F;
             data.putFloat(items.smokeSpeed()).putFloat(items.distortion()).putFloat(items.scanLines() ? 1 : 0).putFloat(seconds);
@@ -209,21 +217,31 @@ public final class ShaderEspGlowPipeline {
         }
         data.putFloat((color >> 16 & 255) / 255.0F).putFloat((color >> 8 & 255) / 255.0F)
                 .putFloat((color & 255) / 255.0F).putFloat(custom ? (color >>> 24) / 255.0F : -1.0F);
-        for (float tap : pairedTaps) data.putFloat(tap);
+        for (float tap : kernel.pairedTaps) data.putFloat(tap);
         data.flip();
         GpuBufferSlice uniforms = EffectUniforms.write(data);
         GpuSampler sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
         boolean reduced = itemPass || blurDivisor != 1;
+        GpuTextureView verticalCoverage = null;
         if (blur) {
-            drawBlur(encoder, MODEL_BLUR, modelSourceView, modelBlurView, sampler, uniforms);
-            if (reduced) drawBlur(encoder, MODEL_BLUR_VERTICAL, modelBlurView, modelSourceView, sampler, uniforms);
+            // The reduction pass is only worthwhile for wide kernels.
+            boolean wide = kernel.pairCount >= 8;
+            drawBlur(encoder, wide ? SPARSE_X : MODEL_BLUR, modelSourceView, modelBlurView, sampler, uniforms);
+            if (reduced) drawBlur(encoder, wide ? SPARSE_Y : MODEL_BLUR_VERTICAL, modelBlurView, modelSourceView, sampler, uniforms);
+            // Full resolution folds the vertical taps into the composite. Test the actual
+            // horizontal output, so its halo counts even outside the original silhouette.
+            else if (wide) verticalCoverage = coverage.drawRgb(modelBlurView);
         }
         try (RenderPass pass = encoder
                 .createRenderPass(() -> "recoin:shader_esp_model_bloom", main.getColorAttachmentView(), OptionalInt.empty())) {
-            pass.setPipeline(itemPass ? ITEM_COMPOSITE : reduced ? MODEL_RESOLVED_BLOOM : MODEL_BLOOM);
+            RenderPipeline full = verticalCoverage != null ? MODEL_SPARSE_BLOOM : MODEL_BLOOM;
+            pass.setPipeline(itemPass ? ITEM_COMPOSITE : reduced ? MODEL_RESOLVED_BLOOM : full);
             pass.setVertexBuffer(0, vertex);
             pass.bindTexture("MaskSampler", modelMaskView, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
             pass.bindTexture("GlowSampler", blur ? (reduced ? modelSourceView : modelBlurView) : modelMaskView, sampler);
+            if (verticalCoverage != null) {
+                pass.bindTexture("CoverageSampler", verticalCoverage, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
+            }
             pass.setUniform("GlowData", uniforms);
             pass.draw(0, 6);
         }
@@ -231,35 +249,46 @@ public final class ShaderEspGlowPipeline {
 
     private void drawBlur(CommandEncoder encoder, RenderPipeline pipeline, GpuTextureView from, GpuTextureView to,
                           GpuSampler sampler, GpuBufferSlice uniforms) {
+        GpuTextureView tiles = pipeline == SPARSE_X || pipeline == SPARSE_Y ? coverage.drawRgb(from) : null;
         try (RenderPass pass = encoder.createRenderPass(() -> "recoin:shader_esp_blur", to, OptionalInt.empty())) {
             pass.setPipeline(pipeline);
             pass.setVertexBuffer(0, vertex);
             pass.bindTexture("GlowSampler", from, sampler);
+            if (tiles != null) pass.bindTexture("CoverageSampler", tiles, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
             pass.setUniform("GlowData", uniforms);
             pass.draw(0, 6);
         }
     }
 
-    private void updateBlurKernel(float radius, int divisor) {
-        if (cachedRadius == radius && cachedDivisor == divisor) return;
-        cachedRadius = radius;
-        cachedDivisor = divisor;
-        int taps = Math.clamp((int) Math.ceil(radius / divisor), 1, MAX_RADIUS);
-        double sigma = Math.max(1.0, radius * 0.5) / divisor;
-        double falloff = -0.5 / (sigma * sigma);
-        double total = 1.0;
-        pairCount = 0;
-        for (int tap = 1; tap <= taps; tap += 2) {
-            double first = Math.exp(falloff * tap * tap);
-            double second = tap < taps ? Math.exp(falloff * (tap + 1) * (tap + 1)) : 0.0;
-            double weight = first + second;
-            pairedTaps[pairCount * 2] = (float) (tap + second / weight);
-            pairedTaps[pairCount * 2 + 1] = (float) weight;
-            total += 2.0 * weight;
-            pairCount++;
+    // Model and item passes alternate with independent radii.
+    private static final class BlurKernel {
+        private final float[] pairedTaps = new float[MAX_RADIUS];
+        private float cachedRadius = Float.NaN;
+        private int cachedDivisor;
+        private float centerWeight;
+        private int pairCount;
+
+        private void update(float radius, int divisor) {
+            if (cachedRadius == radius && cachedDivisor == divisor) return;
+            cachedRadius = radius;
+            cachedDivisor = divisor;
+            int taps = Math.clamp((int) Math.ceil(radius / divisor), 1, MAX_RADIUS);
+            double sigma = Math.max(1.0, radius * 0.5) / divisor;
+            double falloff = -0.5 / (sigma * sigma);
+            double total = 1.0;
+            pairCount = 0;
+            for (int tap = 1; tap <= taps; tap += 2) {
+                double first = Math.exp(falloff * tap * tap);
+                double second = tap < taps ? Math.exp(falloff * (tap + 1) * (tap + 1)) : 0.0;
+                double weight = first + second;
+                pairedTaps[pairCount * 2] = (float) (tap + second / weight);
+                pairedTaps[pairCount * 2 + 1] = (float) weight;
+                total += 2.0 * weight;
+                pairCount++;
+            }
+            centerWeight = (float) (1.0 / total);
+            for (int pair = 0; pair < pairCount; pair++) pairedTaps[pair * 2 + 1] /= (float) total;
         }
-        centerWeight = (float) (1.0 / total);
-        for (int pair = 0; pair < pairCount; pair++) pairedTaps[pair * 2 + 1] /= (float) total;
     }
 
     private void releaseModelTextures() {
@@ -284,6 +313,7 @@ public final class ShaderEspGlowPipeline {
     }
 
     public void close() {
+        coverage.close();
         releaseModelTextures();
         if (vertex != null) vertex.close();
         if (data != null) MemoryUtil.memFree(data);

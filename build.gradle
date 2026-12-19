@@ -170,6 +170,11 @@ tasks.named("runClient") {
     dependsOn(prepareRunClientClassSnapshot)
     finalizedBy(removeRunClientClassSnapshot)
     setClasspath(files(classpath.files.collect { runClientSnapshots[it] ?: it }))
+    // Opt in per launch. Do not change the Gradle daemon or external launchers.
+    if (project.hasProperty("recoinLowPause")) {
+        jvmArgs '-XX:+UseZGC', '-XX:+ZGenerational'
+        maxHeapSize = '4G'
+    }
 }
 
 tasks.named("remapJar") {

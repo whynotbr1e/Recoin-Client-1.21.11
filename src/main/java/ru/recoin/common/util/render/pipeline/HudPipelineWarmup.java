@@ -17,6 +17,7 @@ public final class HudPipelineWarmup {
             case 3 -> StyledBlurPipeline.GAUSSIAN_PIPELINE;
             case 4 -> StyledBlurPipeline.HUD_PIPELINE;
             case 5 -> StyledBlurPipeline.PIPELINE;
+            case 6 -> DirectRectPipeline.SMALL_PIPELINE;
             default -> null;
         };
         if (pipeline == null) return;

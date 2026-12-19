@@ -17,6 +17,7 @@ import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.render.LegacyRenderSystem;
+import ru.recoin.common.util.render.WeatherVertices;
 import ru.recoin.common.util.render.pipeline.WinterPipeline;
 import ru.recoin.compat.render.BufferRenderer;
 import ru.recoin.compat.render.GlStateManager;
@@ -29,12 +30,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+import static ru.recoin.common.util.render.WeatherVertices.withAlpha;
+
 public final class Winter extends Module {
     private static final Matrix4f curProj = new Matrix4f();
     private static final Matrix4f curView = new Matrix4f();
     private static final Vector3f curCam = new Vector3f();
     private static float curFov = 70.0F;
     private static boolean hasCurrent;
+    private static final Matrix4f inverseProjection = new Matrix4f();
+    private static final Matrix4f cameraRotation = new Matrix4f();
+    private static final Vector3f cameraPosition = new Vector3f();
     private static final WinterPipeline pipeline = new WinterPipeline();
     private static final long startTime = System.currentTimeMillis();
 
@@ -82,9 +88,14 @@ public final class Winter extends Module {
         }
     }
 
+    private static final int SNOW = WeatherVertices.rgb(0.96F, 0.98F, 1.0F);
+    private static final int TIP = WeatherVertices.rgb(0.92F, 0.96F, 1.0F);
+    private static final int EDGE = WeatherVertices.rgb(0.90F, 0.95F, 1.0F);
+    private final transient WeatherVertices vertices = new WeatherVertices();
     private final Matrix4f flakeMatrix = new Matrix4f();
     private final Quaternionf flakeRotation = new Quaternionf();
 
+    private final java.util.ArrayDeque<Snowflake> recycled = new java.util.ArrayDeque<>();
     private final List<Snowflake> snowflakes = new ArrayList<>();
     private final Random random = new Random();
     private long lastFrameNanos;
@@ -112,6 +123,7 @@ public final class Winter extends Module {
         snowWorld = mc.world;
         synchronized (snowflakes) {
             snowflakes.clear();
+            recycled.clear();
             if (FALLING_SNOW && mc.player != null) {
                 Vec3d p = mc.player.getEyePos();
                 int target = getTargetSnowCount();
@@ -129,6 +141,7 @@ public final class Winter extends Module {
         snowWorld = null;
         synchronized (snowflakes) {
             snowflakes.clear();
+            recycled.clear();
         }
     }
 
@@ -137,6 +150,7 @@ public final class Winter extends Module {
         if (mc.player == null || mc.world != snowWorld) {
             synchronized (snowflakes) {
                 snowflakes.clear();
+                recycled.clear();
             }
             snowWorld = mc.world;
             lastFrameNanos = 0L;
@@ -191,11 +205,11 @@ public final class Winter extends Module {
         Matrix4f proj = mc.gameRenderer.getBasicProjectionMatrix(fov);
         if (proj == null) return;
 
-        Matrix4f invProj = new Matrix4f(proj).invert();
-        Matrix4f viewRot = new Matrix4f().rotation(camera.getRotation());
+        Matrix4f invProj = inverseProjection.set(proj).invert();
+        Matrix4f viewRot = cameraRotation.rotation(camera.getRotation());
 
         Vec3d p = camera.getCameraPos();
-        Vector3f camPos = new Vector3f((float) p.x, (float) p.y, (float) p.z);
+        Vector3f camPos = cameraPosition.set((float) p.x, (float) p.y, (float) p.z);
         float time = (float) ((System.currentTimeMillis() - startTime) / 1000.0);
 
         float snowAmt = WORLD_SNOW ? SNOW_COVERAGE : 0.0f;
@@ -262,12 +276,19 @@ public final class Winter extends Module {
         int target = getTargetSnowCount();
 
         synchronized (snowflakes) {
-            snowflakes.removeIf(s -> {
-                double dx = s.x - center.x;
-                double dz = s.z - center.z;
-                return s.dead || (dx * dx + dz * dz > (SNOW_RADIUS + 8.0F) * (SNOW_RADIUS + 8.0F))
-                        || s.y < center.y - 14.0 || s.y > center.y + 28.0;
-            });
+            int live = 0, count = snowflakes.size();
+            for (int i = 0; i < count; i++) {
+                Snowflake s = snowflakes.get(i);
+                double dx = s.x - center.x, dz = s.z - center.z;
+                if (dx * dx + dz * dz > (SNOW_RADIUS + 8.0F) * (SNOW_RADIUS + 8.0F)
+                        || s.y < center.y - 14.0 || s.y > center.y + 28.0) {
+                    if (recycled.size() < target) recycled.addLast(s);
+                    continue;
+                }
+                if (live != i) snowflakes.set(live, s);
+                live++;
+            }
+            if (live != count) snowflakes.subList(live, count).clear();
 
             boolean fill = snowflakes.size() < target / 2;
             int spawnBudget = fill ? Math.min(target - snowflakes.size(), 400) : Math.min(target - snowflakes.size(), 120);
@@ -284,17 +305,14 @@ public final class Winter extends Module {
                 double swayX = Math.sin(clock * s.swayFreq + s.phase) * s.swayAmp;
                 double swayZ = Math.cos(clock * s.swayFreq * 0.78 + s.phase * 0.65) * s.swayAmp;
 
-                s.vx = (windX + swayX) * s.weight;
-                s.vz = (windZ + swayZ) * s.weight;
-                s.vy = -speedMul * 0.95 * (1.3 + 0.8 * s.weight);
+                double vx = (windX + swayX) * s.weight;
+                double vz = (windZ + swayZ) * s.weight;
+                double vy = -speedMul * 0.95 * (1.3 + 0.8 * s.weight);
 
-                s.prevX = s.x;
-                s.prevY = s.y;
-                s.prevZ = s.z;
 
-                s.x += s.vx * dt;
-                s.y += s.vy * dt;
-                s.z += s.vz * dt;
+                s.x += vx * dt;
+                s.y += vy * dt;
+                s.z += vz * dt;
                 s.rotation += s.rotSpeed * dt;
             }
         }
@@ -309,13 +327,11 @@ public final class Winter extends Module {
                 ? center.y + 16.0 + random.nextFloat() * 8.0
                 : center.y + random.nextFloat() * 26.0 - 8.0;
 
-        Snowflake s = new Snowflake();
+        Snowflake s = recycled.pollLast();
+        if (s == null) s = new Snowflake();
         s.x = x;
         s.y = y;
         s.z = z;
-        s.prevX = x;
-        s.prevY = y;
-        s.prevZ = z;
         s.weight = 0.55f + random.nextFloat() * 0.85f;
         s.baseSize = 0.08f + random.nextFloat() * 0.18f;
         s.phase = random.nextFloat() * 62.8f;
@@ -343,6 +359,8 @@ public final class Winter extends Module {
                 double distSq = dx * dx + dy * dy + dz * dz;
                 if (distSq > (SNOW_RADIUS + 4.0) * (SNOW_RADIUS + 4.0) || distSq < 0.20) continue;
 
+                if (!ru.recoin.common.util.render.Render3DUtil.visibleEffect(
+                        s.x, s.y, s.z, 2.0 * s.baseSize + 0.1)) continue;
                 double dist = Math.sqrt(distSq);
                 float distFade = dist < 0.85 ? (float) (dist / 0.85) : (dist > SNOW_RADIUS * 0.75f ? 1.0f - (float) ((dist - SNOW_RADIUS * 0.75f) / (SNOW_RADIUS * 0.25f)) : 1.0f);
                 float a = s.alpha * distFade;
@@ -352,7 +370,7 @@ public final class Winter extends Module {
                         .rotate(cameraRotation).rotate(flakeRotation.rotationZ(s.rotation * 0.017453292F));
 
                 if (s.type == 0) {
-                    drawCrystalFlake(buffer, m, s.baseSize, a);
+                    drawCrystalFlake(buffer, m, s, a);
                 } else if (s.type == 1) {
                     drawStarFlake(buffer, m, s.baseSize, a);
                 } else {
@@ -365,17 +383,20 @@ public final class Winter extends Module {
         if (built != null) BufferRenderer.drawWithGlobalProgram(built);
     }
 
-    private void drawCrystalFlake(BufferBuilder b, Matrix4f m, float size, float a) {
+    // Only the detailed crystal has enough fixed geometry to justify a cache.
+    // Build it on first visibility, and reuse its array across snowflake respawns.
+    private static void buildCrystal(float[] xy, float size) {
+        int cursor = 0;
         float armLen = size * 0.55f;
         float armWidth = size * 0.06f;
         float branchLen = size * 0.22f;
         float branchWidth = size * 0.045f;
 
         float cr = size * 0.12f;
-        b.vertex(m, -cr, -cr, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-        b.vertex(m, cr, -cr, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-        b.vertex(m, cr, cr, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-        b.vertex(m, -cr, cr, 0.0f).color(0.96F, 0.98F, 1.0F, a);
+        xy[cursor++] = -cr; xy[cursor++] = -cr;
+        xy[cursor++] = cr; xy[cursor++] = -cr;
+        xy[cursor++] = cr; xy[cursor++] = cr;
+        xy[cursor++] = -cr; xy[cursor++] = cr;
 
         for (int i = 0; i < 6; i++) {
             float cos = ARM_COS[i];
@@ -386,10 +407,10 @@ public final class Winter extends Module {
             float tipX = cos * armLen;
             float tipY = sin * armLen;
 
-            b.vertex(m, -px, -py, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-            b.vertex(m, px, py, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-            b.vertex(m, tipX + px * 0.5f, tipY + py * 0.5f, 0.0f).color(0.92F, 0.96F, 1.0F, a * 0.85f);
-            b.vertex(m, tipX - px * 0.5f, tipY - py * 0.5f, 0.0f).color(0.92F, 0.96F, 1.0F, a * 0.85f);
+            xy[cursor++] = -px; xy[cursor++] = -py;
+            xy[cursor++] = px; xy[cursor++] = py;
+            xy[cursor++] = tipX + px * 0.5f; xy[cursor++] = tipY + py * 0.5f;
+            xy[cursor++] = tipX - px * 0.5f; xy[cursor++] = tipY - py * 0.5f;
 
             float nodeDist = armLen * 0.55f;
             float nodeX = cos * nodeDist;
@@ -400,35 +421,63 @@ public final class Winter extends Module {
             float bpx1 = BRANCH1_NEG_SIN[i] * branchWidth * 0.5f;
             float bpy1 = BRANCH1_COS[i] * branchWidth * 0.5f;
 
-            b.vertex(m, nodeX - bpx1, nodeY - bpy1, 0.0f).color(0.96F, 0.98F, 1.0F, a * 0.9f);
-            b.vertex(m, nodeX + bpx1, nodeY + bpy1, 0.0f).color(0.96F, 0.98F, 1.0F, a * 0.9f);
-            b.vertex(m, nodeX + bx1 + bpx1 * 0.4f, nodeY + by1 + bpy1 * 0.4f, 0.0f).color(0.90F, 0.95F, 1.0F, a * 0.65f);
-            b.vertex(m, nodeX + bx1 - bpx1 * 0.4f, nodeY + by1 - bpy1 * 0.4f, 0.0f).color(0.90F, 0.95F, 1.0F, a * 0.65f);
+            xy[cursor++] = nodeX - bpx1; xy[cursor++] = nodeY - bpy1;
+            xy[cursor++] = nodeX + bpx1; xy[cursor++] = nodeY + bpy1;
+            xy[cursor++] = nodeX + bx1 + bpx1 * 0.4f; xy[cursor++] = nodeY + by1 + bpy1 * 0.4f;
+            xy[cursor++] = nodeX + bx1 - bpx1 * 0.4f; xy[cursor++] = nodeY + by1 - bpy1 * 0.4f;
 
             float bx2 = BRANCH2_COS[i] * branchLen;
             float by2 = BRANCH2_SIN[i] * branchLen;
             float bpx2 = BRANCH2_NEG_SIN[i] * branchWidth * 0.5f;
             float bpy2 = BRANCH2_COS[i] * branchWidth * 0.5f;
 
-            b.vertex(m, nodeX - bpx2, nodeY - bpy2, 0.0f).color(0.96F, 0.98F, 1.0F, a * 0.9f);
-            b.vertex(m, nodeX + bpx2, nodeY + bpy2, 0.0f).color(0.96F, 0.98F, 1.0F, a * 0.9f);
-            b.vertex(m, nodeX + bx2 + bpx2 * 0.4f, nodeY + by2 + bpy2 * 0.4f, 0.0f).color(0.90F, 0.95F, 1.0F, a * 0.65f);
-            b.vertex(m, nodeX + bx2 - bpx2 * 0.4f, nodeY + by2 - bpy2 * 0.4f, 0.0f).color(0.90F, 0.95F, 1.0F, a * 0.65f);
+            xy[cursor++] = nodeX - bpx2; xy[cursor++] = nodeY - bpy2;
+            xy[cursor++] = nodeX + bpx2; xy[cursor++] = nodeY + bpy2;
+            xy[cursor++] = nodeX + bx2 + bpx2 * 0.4f; xy[cursor++] = nodeY + by2 + bpy2 * 0.4f;
+            xy[cursor++] = nodeX + bx2 - bpx2 * 0.4f; xy[cursor++] = nodeY + by2 - bpy2 * 0.4f;
         }
     }
 
+    private void drawCrystalFlake(BufferBuilder b, Matrix4f m, Snowflake flake, float a) {
+        if (flake.crystal == null || flake.crystalSize != flake.baseSize) {
+            if (flake.crystal == null) flake.crystal = new float[(4 + 6 * 12) * 2];
+            buildCrystal(flake.crystal, flake.baseSize);
+            flake.crystalSize = flake.baseSize;
+        }
+        float[] xy = flake.crystal;
+        int core = withAlpha(SNOW, a);
+        int tip = withAlpha(TIP, a * 0.85F);
+        int node = withAlpha(SNOW, a * 0.9F);
+        int edge = withAlpha(EDGE, a * 0.65F);
+        crystalQuad(b, m, xy, 0, core, core);
+        for (int i = 8; i < xy.length; i += 24) {
+            crystalQuad(b, m, xy, i, core, tip);
+            crystalQuad(b, m, xy, i + 8, node, edge);
+            crystalQuad(b, m, xy, i + 16, node, edge);
+        }
+    }
+
+    private void crystalQuad(BufferBuilder b, Matrix4f m, float[] xy, int i, int start, int end) {
+        vertices.put(b, m, xy[i], xy[i + 1], start);
+        vertices.put(b, m, xy[i + 2], xy[i + 3], start);
+        vertices.put(b, m, xy[i + 4], xy[i + 5], end);
+        vertices.put(b, m, xy[i + 6], xy[i + 7], end);
+    }
+
     private void drawStarFlake(BufferBuilder b, Matrix4f m, float size, float a) {
+        int core = withAlpha(SNOW, a);
+        int side = withAlpha(SNOW, a * 0.8F);
         float h = size * 0.55f;
         float w = size * 0.08f;
-        b.vertex(m, -w, 0.0f, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-        b.vertex(m, w, 0.0f, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-        b.vertex(m, 0.0f, h, 0.0f).color(0.90F, 0.95F, 1.0F, 0.0f);
-        b.vertex(m, 0.0f, -h, 0.0f).color(0.90F, 0.95F, 1.0F, 0.0f);
+        vertices.put(b, m, -w, 0.0f, core);
+        vertices.put(b, m, w, 0.0f, core);
+        vertices.put(b, m, 0.0f, h, EDGE);
+        vertices.put(b, m, 0.0f, -h, EDGE);
 
-        b.vertex(m, 0.0f, -w, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-        b.vertex(m, 0.0f, w, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-        b.vertex(m, h, 0.0f, 0.0f).color(0.90F, 0.95F, 1.0F, 0.0f);
-        b.vertex(m, -h, 0.0f, 0.0f).color(0.90F, 0.95F, 1.0F, 0.0f);
+        vertices.put(b, m, 0.0f, -w, core);
+        vertices.put(b, m, 0.0f, w, core);
+        vertices.put(b, m, h, 0.0f, EDGE);
+        vertices.put(b, m, -h, 0.0f, EDGE);
 
         float hd = h * 0.65f;
         float wd = w * 0.7f;
@@ -437,38 +486,40 @@ public final class Winter extends Module {
             float sin = STAR_SIN[i];
             float px = -sin * wd;
             float py = cos * wd;
-            b.vertex(m, -px, -py, 0.0f).color(0.96F, 0.98F, 1.0F, a * 0.8f);
-            b.vertex(m, px, py, 0.0f).color(0.96F, 0.98F, 1.0F, a * 0.8f);
-            b.vertex(m, cos * hd, sin * hd, 0.0f).color(0.90F, 0.95F, 1.0F, 0.0f);
-            b.vertex(m, -cos * hd, -sin * hd, 0.0f).color(0.90F, 0.95F, 1.0F, 0.0f);
+            vertices.put(b, m, -px, -py, side);
+            vertices.put(b, m, px, py, side);
+            vertices.put(b, m, cos * hd, sin * hd, EDGE);
+            vertices.put(b, m, -cos * hd, -sin * hd, EDGE);
         }
     }
 
     private void drawFluffyFlake(BufferBuilder b, Matrix4f m, float size, float a) {
+        int core = withAlpha(SNOW, a);
+        int side = withAlpha(SNOW, a * 0.7F);
         float hs = size * 0.5f;
         float qs = size * 0.22f;
-        b.vertex(m, -qs, -qs, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-        b.vertex(m, qs, -qs, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-        b.vertex(m, qs, qs, 0.0f).color(0.96F, 0.98F, 1.0F, a);
-        b.vertex(m, -qs, qs, 0.0f).color(0.96F, 0.98F, 1.0F, a);
+        vertices.put(b, m, -qs, -qs, core);
+        vertices.put(b, m, qs, -qs, core);
+        vertices.put(b, m, qs, qs, core);
+        vertices.put(b, m, -qs, qs, core);
 
         float hw = size * 0.08f;
-        b.vertex(m, -hw, 0.0f, 0.0f).color(0.96F, 0.98F, 1.0F, a * 0.7f);
-        b.vertex(m, hw, 0.0f, 0.0f).color(0.96F, 0.98F, 1.0F, a * 0.7f);
-        b.vertex(m, 0.0f, hs, 0.0f).color(0.90F, 0.95F, 1.0F, 0.0f);
-        b.vertex(m, 0.0f, -hs, 0.0f).color(0.90F, 0.95F, 1.0F, 0.0f);
+        vertices.put(b, m, -hw, 0.0f, side);
+        vertices.put(b, m, hw, 0.0f, side);
+        vertices.put(b, m, 0.0f, hs, EDGE);
+        vertices.put(b, m, 0.0f, -hs, EDGE);
 
-        b.vertex(m, 0.0f, -hw, 0.0f).color(0.96F, 0.98F, 1.0F, a * 0.7f);
-        b.vertex(m, 0.0f, hw, 0.0f).color(0.96F, 0.98F, 1.0F, a * 0.7f);
-        b.vertex(m, hs, 0.0f, 0.0f).color(0.90F, 0.95F, 1.0F, 0.0f);
-        b.vertex(m, -hs, 0.0f, 0.0f).color(0.90F, 0.95F, 1.0F, 0.0f);
+        vertices.put(b, m, 0.0f, -hw, side);
+        vertices.put(b, m, 0.0f, hw, side);
+        vertices.put(b, m, hs, 0.0f, EDGE);
+        vertices.put(b, m, -hs, 0.0f, EDGE);
     }
 
     private static final class Snowflake {
         double x, y, z;
-        double prevX, prevY, prevZ;
-        double vx, vy, vz;
         float baseSize;
+        float crystalSize;
+        float[] crystal;
         float phase;
         float rotation;
         float rotSpeed;
@@ -477,6 +528,5 @@ public final class Winter extends Module {
         float swayFreq;
         float weight;
         int type;
-        boolean dead;
     }
 }

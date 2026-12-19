@@ -40,6 +40,7 @@ public final class OrbitGhostTargetESP implements QuickImports {
     private double swingPhase;
 
     public void reset() {
+        if (lastTarget == null && lastWorld == null && lastFrame == 0L) return;
         for (Vec3d[] trail : ghostTrails) Arrays.fill(trail, null);
         for (Vec3d[] trail : soulTrails) Arrays.fill(trail, null);
         lastTarget = null;
@@ -195,9 +196,9 @@ public final class OrbitGhostTargetESP implements QuickImports {
         if (distance < spacing) return;
         int steps = MathHelper.clamp((int) (distance / spacing), 1, trail.length);
         Vec3d previous = trail[0];
+        System.arraycopy(trail, 0, trail, steps, trail.length - steps);
         for (int step = 1; step <= steps; step++) {
-            System.arraycopy(trail, 0, trail, 1, trail.length - 1);
-            trail[0] = previous.lerp(position, (double) step / steps);
+            trail[steps - step] = previous.lerp(position, (double) step / steps);
         }
     }
 

@@ -30,10 +30,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import ru.recoin.implement.features.modules.render.RenderEntityIndex;
+import ru.recoin.api.event.EventManager;
 import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.math.MathUtil;
 import ru.recoin.common.util.render.HudFinalPass;
+import ru.recoin.common.util.render.ChatWidgetBatch;
 import ru.recoin.common.util.render.ShapeShaderRenderer;
 import ru.recoin.common.util.render.Render2DUtil;
 import ru.recoin.common.util.logger.LoggerUtil;
@@ -57,6 +58,8 @@ import java.util.Set;
 public abstract class InGameHudMixin implements QuickImports {
     @Unique
     private final Hud hud = Hud.getInstance();
+    @Unique
+    private final ChatWidgetBatch recoin$chatBatch = new ChatWidgetBatch();
     @Unique
     private final Set<String> recoin$loggedDraggableErrors = new HashSet<>();
     @Unique
@@ -170,7 +173,7 @@ public abstract class InGameHudMixin implements QuickImports {
         Render2DUtil.setTextYOffset(-2.5F);
         try {
             DrawEvent event = new DrawEvent(context, drawEngine, tickCounter.getTickProgress(false));
-            RenderEntityIndex.HUD.dispatch(event);
+            EventManager.callEvent(event);
 
             Render2DUtil.onRender(context);
             context.drawDeferredElements();
@@ -180,6 +183,47 @@ public abstract class InGameHudMixin implements QuickImports {
             Render2DUtil.setQueuedShapeActive(previousQueuedShape);
             Render2DUtil.setTextYOffset(0.0F);
             Render2DUtil.setActiveContext(null);
+        }
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static void recoin$drawWidget(DrawContext context, ru.recoin.api.feature.draggable.AbstractDraggable draggable,
+                                          float scale, boolean editingHud, boolean showShimmer, ChatWidgetBatch batch) {
+        float centerX = draggable.getX() + draggable.getWidth() / 2.0F;
+        float centerY = draggable.getY() + draggable.getHeight() / 2.0F;
+        float elementScale = draggable.getRenderedScale();
+        boolean group = editingHud && scale == 1.0F && HudKit.canGroupChatWidget(draggable)
+                && !draggable.isDragging();
+        boolean combine = group && !showShimmer && HudKit.canBatchWidget(draggable);
+        batch.before(context, draggable, elementScale, group);
+        batch.beginText(context, combine);
+        context.getMatrices().pushMatrix();
+        if (elementScale != 1.0F) {
+            context.getMatrices().translate(centerX, centerY);
+            context.getMatrices().scale(elementScale, elementScale);
+            context.getMatrices().translate(-centerX, -centerY);
+        }
+        Render2DUtil.setRenderAlpha(scale);
+        Render2DUtil.setHudDecorationActive(true);
+        ShapeShaderRenderer.beginHudShimmer(showShimmer);
+        try {
+            ru.recoin.api.system.shape.implement.Rectangle.beginBatch();
+            try {
+                HudKit.drawWidget(draggable, context);
+                Render2DUtil.onRender(context);
+                context.drawDeferredElements();
+                batch.endText(context, combine);
+            } finally {
+                ru.recoin.api.system.shape.implement.Rectangle.endBatch();
+            }
+            if (showShimmer) HudEditorOverlay.renderShimmer(context, draggable, editingHud);
+            batch.after(draggable, elementScale, group);
+        } finally {
+            batch.endWidget();
+            ShapeShaderRenderer.endHudShimmer();
+            Render2DUtil.setHudDecorationActive(false);
+            Render2DUtil.setRenderAlpha(1.0F);
+            context.getMatrices().popMatrix();
         }
     }
 
@@ -210,6 +254,8 @@ public abstract class InGameHudMixin implements QuickImports {
                 if (editingHud) {
                     HudEditorOverlay.renderBackdrop(context, hud, tickCounter.getTickProgress(false));
                 }
+                ChatWidgetBatch batch = recoin$chatBatch;
+                batch.clear();
                 for (var draggable : Main.getInstance().getDraggableRepository().renderOrder()) {
                     if (draggable.canDraw(hud, draggable)) {
                         draggable.startAnimation();
@@ -222,41 +268,18 @@ public abstract class InGameHudMixin implements QuickImports {
                         draggable.validPosition();
 
                         try {
-                            Runnable draw = () -> {
-                                float centerX = draggable.getX() + draggable.getWidth() / 2.0F;
-                                float centerY = draggable.getY() + draggable.getHeight() / 2.0F;
-                                context.getMatrices().pushMatrix();
-                                context.getMatrices().translate(centerX, centerY);
-                                float elementScale = draggable.getRenderedScale();
-                                context.getMatrices().scale(elementScale, elementScale);
-                                context.getMatrices().translate(-centerX, -centerY);
-                                Render2DUtil.setRenderAlpha(scale);
-                                Render2DUtil.setHudDecorationActive(true);
-                                ShapeShaderRenderer.beginHudShimmer(showShimmer);
-                                try {
-                                    HudKit.drawWidget(draggable, context);
-                                    Render2DUtil.onRender(context);
-                                    context.drawDeferredElements();
-                                    ru.recoin.api.system.font.FontRenderer.flushQueuedText(context);
-                                    if (showShimmer) HudEditorOverlay.renderShimmer(context, draggable, editingHud);
-                                    ru.recoin.common.util.render.GuiRenderFlusher.flush();
-                                } finally {
-                                    ShapeShaderRenderer.endHudShimmer();
-                                    Render2DUtil.setHudDecorationActive(false);
-                                    Render2DUtil.setRenderAlpha(1.0F);
-                                    context.getMatrices().popMatrix();
-                                }
-                            };
-                            if (draggable instanceof Notifications) {
-                                draw.run();
+                            if (scale == 1.0F || draggable instanceof Notifications) {
+                                recoin$drawWidget(context, draggable, scale, editingHud, showShimmer, batch);
                             } else {
                                 MathUtil.scale(matrix,
                                         draggable.getX() + draggable.getWidth() / 2.0F,
                                         draggable.getY() + draggable.getHeight() / 2.0F,
-                                        scale, draw);
+                                        scale, () -> recoin$drawWidget(context, draggable, scale, editingHud, showShimmer, batch));
                             }
                         } catch (ConcurrentModificationException ignored) {
+                            batch.barrier();
                         } catch (RuntimeException exception) {
+                            batch.barrier();
                             String name = draggable.getClass().getSimpleName();
                             if (recoin$loggedDraggableErrors.add(name)) {
                                 LoggerUtil.error("Skipped broken HUD draggable: " + name, exception);
@@ -264,6 +287,7 @@ public abstract class InGameHudMixin implements QuickImports {
                         }
                     }
                 }
+                batch.finish();
             }
             if (!(client.currentScreen instanceof ChatScreen)) {
                 HudEditorOverlay.renderClosing(context);

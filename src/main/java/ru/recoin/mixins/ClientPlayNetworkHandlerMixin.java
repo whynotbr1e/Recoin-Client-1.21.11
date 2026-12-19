@@ -24,6 +24,7 @@ import ru.recoin.common.QuickImports;
 import ru.recoin.implement.events.block.BlockUpdateEvent;
 import ru.recoin.implement.events.chat.ChatEvent;
 import ru.recoin.implement.events.chat.ChatCommandEvent;
+import ru.recoin.implement.events.player.ServerRotationEvent;
 import ru.recoin.api.system.sound.SoundManager;
 import ru.recoin.core.Main;
 import ru.recoin.common.util.bot.BotSessions;
@@ -52,7 +53,13 @@ public class ClientPlayNetworkHandlerMixin implements QuickImports {
         boolean local = mc.isOnThread() && !BotSessions.isBackground()
                 && mc.player != null && mc.player.networkHandler == (Object) this;
         AirStuck airStuck = local ? AirStuck.getInstance() : null;
-        boolean preserveCamera = local && airStuck != null && airStuck.isRakejTestActive();
+        boolean cancelServerRotation = false;
+        if (local) {
+            ServerRotationEvent serverRotationEvent = new ServerRotationEvent();
+            EventManager.callEvent(serverRotationEvent);
+            cancelServerRotation = serverRotationEvent.isCancelled();
+        }
+        boolean preserveCamera = (local && airStuck != null && airStuck.isRakejTestActive()) || cancelServerRotation;
         float camYaw = 0.0F, camPitch = 0.0F, camLastYaw = 0.0F, camLastPitch = 0.0F;
         if (preserveCamera) {
             camYaw = mc.player.getYaw();

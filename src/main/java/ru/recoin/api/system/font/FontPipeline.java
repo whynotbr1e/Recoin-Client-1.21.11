@@ -43,6 +43,7 @@ import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import ru.recoin.mixins.DrawContextAccessor;
+import ru.recoin.api.mods.zakoopt.gl.RawVertices;
 import ru.recoin.core.Main;
 import ru.recoin.implement.screens.menu.MenuScreen;
 
@@ -160,6 +161,8 @@ public class FontPipeline {
     private final GuiGlyphBuffer clipB = new GuiGlyphBuffer();
     private final GuiGlyphBuffer queuedCharScratch = new GuiGlyphBuffer();
     private final TextSlot[] textSlots = new TextSlot[512];
+    private final TextSlot[] batchSlots = new TextSlot[1024];
+    private final GuiGlyphRun.Cache movingLabels = new GuiGlyphRun.Cache();
 
     // Store only repeated, stationary labels. Never retain a pooled GUI snapshot:
     // clearing a layer allows its buffers to be overwritten by the next draw.
@@ -169,6 +172,9 @@ public class FontPipeline {
         float x, y, size, sx, sy, tx, ty;
         int color;
         MsdfGuiElement element;
+        GuiGlyphBuffer glyphs;
+        float minX, minY, maxX, maxY;
+        boolean ready;
 
         boolean matches(FontAtlas atlas, String text, float x, float y, float size, int color,
                         float sx, float sy, float tx, float ty) {
@@ -186,6 +192,7 @@ public class FontPipeline {
             this.tx = tx;
             this.ty = ty;
             element = null;
+            ready = false;
             return false;
         }
     }
@@ -243,6 +250,20 @@ public class FontPipeline {
 
         @Override
         public void setupVertices(VertexConsumer vertexConsumer) {
+            VertexFormat format = VertexFormats.POSITION_TEXTURE_COLOR_LIGHT;
+            if (chars.size() >= 8 && format.getVertexSize() == GuiGlyphBuffer.VERTEX_BYTES
+                    && java.nio.ByteOrder.nativeOrder() == java.nio.ByteOrder.LITTLE_ENDIAN
+                    && RawVertices.accepts(vertexConsumer, format)) {
+                for (int first = 0; first < chars.size(); first += 64) {
+                    int count = Math.min(64, chars.size() - first);
+                    try (MemoryStack stack = MemoryStack.stackPush()) {
+                        ByteBuffer data = stack.malloc(count * 4 * GuiGlyphBuffer.VERTEX_BYTES);
+                        chars.writeVertices(data, first, count);
+                        RawVertices.push(vertexConsumer, stack, MemoryUtil.memAddress(data.flip()), count * 4, format);
+                    }
+                }
+                return;
+            }
             for (int i = 0; i < chars.size(); i++) {
                 int packedRange = Math.round(chars.value(i, 13) * 100.0F);
                 int color = chars.color(i);
@@ -305,6 +326,8 @@ public class FontPipeline {
 
     void close() {
         java.util.Arrays.fill(textSlots, null);
+        java.util.Arrays.fill(batchSlots, null);
+        movingLabels.clear();
         charCountInBatch = 0;
         guiTextBatches.clear();
         guiTextBatchPool.clear();
@@ -352,12 +375,19 @@ public class FontPipeline {
         boolean affine = matrices.m01() == 0.0F && matrices.m10() == 0.0F;
         float m00 = matrices.m00(), m11 = matrices.m11(), m20 = matrices.m20(), m21 = matrices.m21();
         TextSlot repeated = null;
-        if (affine && !menuTextBatchActive && !glow && text.length() <= 64) {
+        if (affine && !glow && text.length() <= (menuTextBatchActive ? 32 : 64)) {
+            TextSlot[] slots = menuTextBatchActive ? batchSlots : textSlots;
             int hash = 31 * (31 * text.hashCode() + Float.hashCode(x)) + Float.hashCode(y);
-            int index = (hash ^ (hash >>> 16)) & (textSlots.length - 1);
-            TextSlot slot = textSlots[index];
-            if (slot == null) textSlots[index] = slot = new TextSlot();
+            int index = (hash ^ (hash >>> 16)) & (slots.length - 1);
+            TextSlot slot = slots[index];
+            if (slot == null) slots[index] = slot = new TextSlot();
             if (slot.matches(atlas, text, x, y, size, color, m00, m11, m20, m21)) {
+                if (menuTextBatchActive && slot.ready) {
+                    // Batch.add copies the glyphs. Clipping and layer order still use the current frame.
+                    queueGuiText(atlas.getTextureId(), Main.getInstance().getScissorManager().currentScreenRect(),
+                            slot.glyphs, slot.minX, slot.minY, slot.maxX, slot.maxY);
+                    return;
+                }
                 if (slot.element != null && Objects.equals(slot.element.scissor(),
                         Main.getInstance().getScissorManager().currentScreenRect())) {
                     ((DrawContextAccessor) context).recoin$getState().addSimpleElement(slot.element);
@@ -365,6 +395,16 @@ public class FontPipeline {
                 }
                 repeated = slot;
             }
+        }
+        GuiGlyphRun run = affine && menuTextBatchActive && !glow && repeated == null
+                ? movingLabels.lookup(atlas, text, size, color) : null;
+        if (run != null && run.ready) {
+            run.emit(chars, x, y, m00, m11, m20, m21, pxRange);
+            if (!chars.isEmpty()) {
+                queueGuiText(atlas.getTextureId(), Main.getInstance().getScissorManager().currentScreenRect(),
+                        chars, run.minX, run.minY, run.maxX, run.maxY);
+            }
+            return;
         }
         boolean hasFormatting = text.indexOf('\u00A7') >= 0 || text.indexOf('&') >= 0
                 || text.indexOf('\uFFFD') >= 0 || text.indexOf('\u23CF') >= 0 || text.indexOf('\u0412') >= 0;
@@ -410,14 +450,17 @@ public class FontPipeline {
             }
             if (glyph == null) glyph = atlas.getGlyph('?');
             if (glyph == null) {
+                if (run != null) run.append(null, 0, size * 0.5F, scale, 0, currentColor);
                 cursorX += size * 0.5F;
                 i += charCount;
                 continue;
             }
 
-            cursorX += atlas.getKerning(prevCodePoint, codePoint) * scale;
+            float kerning = atlas.getKerning(prevCodePoint, codePoint) * scale;
+            cursorX += kerning;
             prevCodePoint = codePoint;
             float yOffset = glyph.yOffset * scale + (syntheticUnderscore ? size * 0.35F : 0.0F);
+            if (run != null) run.append(glyph, kerning, glyph.xAdvance * scale, scale, yOffset, currentColor);
             if (glyph.width > 0 && glyph.height > 0) {
                 float gx0 = cursorX + glyph.xOffset * scale;
                 float gy0 = cursorY + yOffset;
@@ -453,9 +496,20 @@ public class FontPipeline {
             i += charCount;
         }
 
+        if (run != null) run.ready = true;
         if (!chars.isEmpty()) {
             ScreenRect scissor = Main.getInstance().getScissorManager().currentScreenRect();
             if (menuTextBatchActive && !glow) {
+                if (repeated != null) {
+                    if (repeated.glyphs == null) repeated.glyphs = new GuiGlyphBuffer(chars.size());
+                    repeated.glyphs.clear();
+                    repeated.glyphs.addAll(chars);
+                    repeated.minX = minX;
+                    repeated.minY = minY;
+                    repeated.maxX = maxX;
+                    repeated.maxY = maxY;
+                    repeated.ready = true;
+                }
                 queueGuiText(atlas.getTextureId(), scissor, chars, minX, minY, maxX, maxY);
             } else {
                 ScreenRect bounds = new ScreenRect((int) Math.floor(minX), (int) Math.floor(minY),
@@ -511,7 +565,16 @@ public class FontPipeline {
         releaseQueuedBatches();
     }
 
+    // A widget can reuse the previous widget's last atlas only for its first
+    // batch. Later textures must keep their original first-use order.
+    private int firstWidgetBatch;
+
+    void nextWidget() {
+        firstWidgetBatch = guiTextBatches.size();
+    }
+
     private void releaseQueuedBatches() {
+        firstWidgetBatch = 0;
         for (int i = 0; i < guiTextBatches.size(); i++) {
             GuiTextBatch batch = guiTextBatches.get(i);
             batch.release();
@@ -522,7 +585,13 @@ public class FontPipeline {
 
     private void queueGuiText(Identifier texture, ScreenRect scissor, GuiGlyphBuffer chars,
                               float minX, float minY, float maxX, float maxY) {
-        for (GuiTextBatch batch : guiTextBatches) {
+        int size = guiTextBatches.size();
+        if (firstWidgetBatch == size && size != 0) {
+            GuiTextBatch last = guiTextBatches.getLast();
+            if (last.texture.equals(texture) && Objects.equals(last.scissor, scissor)) firstWidgetBatch--;
+        }
+        for (int i = firstWidgetBatch; i < size; i++) {
+            GuiTextBatch batch = guiTextBatches.get(i);
             if (batch.texture.equals(texture) && Objects.equals(batch.scissor, scissor)) {
                 batch.add(chars, minX, minY, maxX, maxY);
                 return;
@@ -818,8 +887,8 @@ public class FontPipeline {
             int next = text.codePointAt(index + charCount);
             if (next == '#' && index + charCount + 7 <= text.length()) {
                 try {
-                    String hex = text.substring(index + charCount + 1, index + charCount + 7);
-                    formatScratch.set(charCount + 7, true, inheritAlpha((0xFF << 24) | Integer.parseInt(hex, 16), defaultColor));
+                    int rgb = Integer.parseInt(text, index + charCount + 1, index + charCount + 7, 16);
+                    formatScratch.set(charCount + 7, true, inheritAlpha((0xFF << 24) | rgb, defaultColor));
                     return formatScratch;
                 } catch (Exception ignored) {
                 }
@@ -844,7 +913,8 @@ public class FontPipeline {
             int end = text.indexOf('\u23CF', index + charCount);
             if (end > index) {
                 try {
-                    formatScratch.set(end - index + 1, true, inheritAlpha(Integer.parseInt(text.substring(index + charCount, end)), defaultColor));
+                    int argb = Integer.parseInt(text, index + charCount, end, 10);
+                    formatScratch.set(end - index + 1, true, inheritAlpha(argb, defaultColor));
                     return formatScratch;
                 } catch (NumberFormatException ignored) {
                     formatScratch.set(end - index + 1, false, 0);

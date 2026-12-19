@@ -430,6 +430,7 @@ public final class MenuDescriptionLocalizer {
         DESCRIPTIONS_EN.put("Закругление углов HUD (назад — закругленнее, прямо — квадратнее)",
                 "HUD corner roundness (left — rounder, right — squarer)");
         DESCRIPTIONS_EN.put("Цвет блюра элементов HUD", "HUD element blur color");
+        DESCRIPTIONS_EN.put("Выбор оформления HUD (Вид 1 — прошлый, Вид 2 — нынешний)", "Select HUD layout (Style 1 — previous, Style 2 — current)");
         DESCRIPTIONS_EN.put("Оформление элементов HUD", "HUD element visual style");
         DESCRIPTIONS_EN.put("Цвет иконок и элементов управления GUI", "GUI icon and control accent color");
         DESCRIPTIONS_EN.put("Цвет тонирования блюра GUI", "GUI blur background tint color");

@@ -918,9 +918,10 @@ public class DropdownMenuComponent extends AbstractComponent {
         if (autoBuyPage == null) autoBuyPage = new AutoBuyScreen(autoBuy);
         MatrixStack matrix = ru.recoin.common.util.render.MatrixStackCompat.from(context.getMatrices());
         float expand = updateExpand(autoBuy, expanded.contains(autoBuy) && hasSettings(autoBuy));
-        float cardHeight = moduleHeight(autoBuy, pw, expand);
+        float contentHeight = expand > 0.002F ? settingsHeight(autoBuy, pw) : 0;
+        float cardHeight = cardHeight(contentHeight, expand);
         autoBuyModuleBounds = new Bounds(px, py, pw, cardHeight);
-        drawModule(context, matrix, autoBuy, px, py, pw, mouseX, mouseY, delta, py, py + cardHeight, false, List.of());
+        drawModule(context, matrix, autoBuy, px, py, pw, mouseX, mouseY, delta, py, py + cardHeight, false, contentHeight, List.of());
         FontRenderer.flushQueuedText(context);
         int pageTop = py + (int) Math.ceil(cardHeight + ROW_GAP);
         int pageHeight = Math.max(0, ph - (pageTop - py));
@@ -1396,10 +1397,12 @@ public class DropdownMenuComponent extends AbstractComponent {
                 moduleMotions.put(module, motion);
             }
             motion.moveTo(targetX, targetY, now, reorder);
-            columns[column] += moduleHeight(module, cardWidth, expand) + ROW_GAP;
+            motion.contentHeight = expand > 0.002F ? settingsHeight(module, cardWidth) : 0;
+            motion.height = cardHeight(motion.contentHeight, expand);
+            columns[column] += motion.height + ROW_GAP;
         }
         moduleLayoutOrder = list;
-        moduleMotions.keySet().retainAll(list);
+        if (moduleMotions.size() > list.size()) moduleMotions.keySet().retainAll(list);
         float max = Math.max(0, Math.max(columns[0], columns[1]) - ROW_GAP - viewH);
         String scrollKey = scrollKey(category);
         float current = MathHelper.clamp(scroll.getOrDefault(scrollKey, 0.0F), -max, 0);
@@ -1431,8 +1434,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         if (layered) {
             for (Module module : paintOrder) {
                 ModuleMotion motion = moduleMotions.get(module);
-                float expand = expandAnimation.getOrDefault(module, 0.0F);
-                float moduleHeight = moduleHeight(module, cardWidth, expand);
+                float moduleHeight = motion.height;
                 panelOcclusionsScratch.add(moduleTextOcclusion(context, px + motion.x,
                         viewY + smooth + entranceOffset + motion.y, cardWidth, moduleHeight));
             }
@@ -1445,7 +1447,7 @@ public class DropdownMenuComponent extends AbstractComponent {
                 Module module = paintOrder.get(i);
                 ModuleMotion motion = moduleMotions.get(module);
                 drawModule(context, matrix, module, px + motion.x, viewY + smooth + entranceOffset + motion.y, cardWidth,
-                        mouseX, mouseY, delta, viewY, clipBottom, layered,
+                        mouseX, mouseY, delta, viewY, clipBottom, layered, motion.contentHeight,
                         layered ? panelOcclusionsScratch.subList(i + 1, panelOcclusionsScratch.size()) : List.of());
             }
             if (deferPanelIcons && deferredPanelIconCount > 0) {
@@ -1469,7 +1471,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         }
     }
     private float drawModule(DrawContext context, MatrixStack matrix, Module module, float mx, float my, float mw,
-                             int mouseX, int mouseY, float delta, float visibleTop, float visibleBottom, boolean layered,
+                             int mouseX, int mouseY, float delta, float visibleTop, float visibleBottom, boolean layered, float contentHeight,
                              List<FontRenderer.TextOcclusion> occlusions) {
         boolean configurable = hasSettings(module);
         float expand = expandAnimation.getOrDefault(module, 0.0F);
@@ -1482,8 +1484,8 @@ public class DropdownMenuComponent extends AbstractComponent {
             moduleHoverStart.remove(module);
         }
         float active = (float) module.getAnimation().getOutputValue();
-        float settingsVisibleH = expand > 0.002F ? settingsHeight(module, mw) * expand : 0.0F;
-        float moduleH = moduleHeight(module, mw, expand);
+        float settingsVisibleH = expand > 0.002F ? contentHeight * expand : 0.0F;
+        float moduleH = cardHeight(contentHeight, expand);
 
         if (my + moduleH <= visibleTop || my >= visibleBottom) {
             updateBindChip(module, bindingModule == module);
@@ -1546,7 +1548,7 @@ public class DropdownMenuComponent extends AbstractComponent {
         }
 
         if (settingsVisibleH > 0.0F) {
-            drawSettings(context, matrix, module, mx, my + ROW_H - 2.0F, mw, mouseX, mouseY, delta, expand,
+            drawSettings(context, matrix, module, mx, my + ROW_H - 2.0F, mw, mouseX, mouseY, delta, expand, settingsVisibleH,
                     visibleTop, visibleBottom);
         }
         if (layered) {
@@ -1572,12 +1574,10 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private float drawSettings(DrawContext context, MatrixStack matrix, Module module, float sx, float sy, float sw,
-                               int mouseX, int mouseY, float delta, float expand,
+                               int mouseX, int mouseY, float delta, float expand, float visibleH,
                                float visibleTop, float visibleBottom) {
-        float h = settingsHeight(module, sw);
         sx += PAD;
         sw -= PAD * 2;
-        float visibleH = h * expand;
         float settingsTop = Math.max(sy - 1.0F, visibleTop);
         float settingsBottom = Math.min(sy + visibleH + 1.0F, visibleBottom);
         if (settingsBottom <= settingsTop) {
@@ -2537,7 +2537,11 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private float moduleHeight(Module module, float width, float expand) {
-        return ROW_H + (expand > 0.002F ? (settingsHeight(module, width) + SETTINGS_BOTTOM_PAD) * expand : 0);
+        return cardHeight(expand > 0.002F ? settingsHeight(module, width) : 0, expand);
+    }
+
+    private float cardHeight(float contentHeight, float expand) {
+        return ROW_H + (expand > 0.002F ? (contentHeight + SETTINGS_BOTTOM_PAD) * expand : 0);
     }
 
     private float settingsHeight(Module module, float width) {
@@ -2847,7 +2851,7 @@ public class DropdownMenuComponent extends AbstractComponent {
             case "Swing Duration" -> "Длительность удара";
             case "Friend Add" -> "Добавить друга";
             case "Additional Distance" -> "Доп. дистанция";
-            case "Extra Aim Distance" -> "Доп. дистанция наведения";
+            case "Extra Aim Distance", "Aim Addition" -> "Доп. дистанция наведения";
             case "Extra Delay" -> "Доп. задержка";
             case "Friends" -> "Друзья";
             case "Smoke" -> "Дым";
@@ -3925,6 +3929,9 @@ public class DropdownMenuComponent extends AbstractComponent {
     }
 
     private static final class ModuleMotion {
+        // Measured once per layout pass, including the current choice animations.
+        private float contentHeight;
+        private float height;
         private float x;
         private float y;
         private float fromX;

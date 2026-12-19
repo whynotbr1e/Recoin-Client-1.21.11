@@ -54,11 +54,15 @@ public class Workers {
 		}
 
 		public void start() {
+			start(COUNT);
+		}
+
+		public void start(int maxWorkers) {
 			if (started) {
 				return;
 			}
 			started = true;
-			for (int h = COUNT; h > 0; h--) {
+			for (int h = Math.min(COUNT, maxWorkers); h > 0; h--) {
 				POOL.execute(this::work);
 			}
 		}

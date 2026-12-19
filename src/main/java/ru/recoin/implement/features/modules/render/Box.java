@@ -58,7 +58,8 @@ public class Box extends Module {
         var frustum = Render3DUtil.getWorldFrustum();
 
         Iterable<? extends Entity> entities = includeWorld
-                ? RenderEntityIndex.WORLD.forWorld(mc.world).targets : mc.world.getPlayers();
+                ? RenderEntityIndex.of(mc.world).select(renderItems, renderSelf || renderPlayers || renderNakedPlayers || renderAnimals || renderMobs)
+                : mc.world.getPlayers();
         for (Entity entity : entities) {
             if (!shouldRender(entity, renderSelf, renderPlayers, renderNakedPlayers,
                     renderItems, renderAnimals, renderMobs)) {

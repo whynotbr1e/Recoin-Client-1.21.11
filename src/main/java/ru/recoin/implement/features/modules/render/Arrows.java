@@ -87,15 +87,20 @@ public class Arrows extends Module {
         boolean showItems = targetsSetting.isSelected("Items");
         boolean showOtherEntities = showVillagers || showAnimals || showMobs || showItems;
         boolean showEntities = showOtherEntities || showPlayers || showNaked;
-        Iterable<? extends Entity> entities = showOtherEntities ? RenderEntityIndex.HUD.forWorld(mc.world).targets
+        Iterable<? extends Entity> entities = showOtherEntities ? RenderEntityIndex.of(mc.world).select(showItems,
+                showPlayers || showNaked || showVillagers || showAnimals || showMobs)
                 : showEntities ? mc.world.getPlayers() : java.util.List.of();
         boolean showItemDistance = itemDistanceSetting.isValue(), showTargetDistance = targetDistanceSetting.isValue();
+        double originX = MathUtil.interpolate(mc.player.lastX, mc.player.getX());
+        double originZ = MathUtil.interpolate(mc.player.lastZ, mc.player.getZ());
         boolean hasTargets = false;
         for (Entity entity : entities) {
             if (!shouldShow(entity, showPlayers, showNaked, showVillagers, showAnimals, showMobs, showItems)) continue;
             hasTargets = true;
             int color = getTargetColor(entity);
-            float yaw = getRotations(entity) - mc.player.getYaw();
+            double dx = MathUtil.interpolate(entity.lastX, entity.getX()) - originX;
+            double dz = MathUtil.interpolate(entity.lastZ, entity.getZ()) - originZ;
+            float yaw = (float) -(Math.atan2(dx, dz) * (180 / Math.PI)) - mc.player.getYaw();
             boolean item = entity instanceof ItemEntity;
             int sprite = item ? 1 : 0;
             drawArrow(context, middleW, middleH, posY, size, yaw, sprite, color);

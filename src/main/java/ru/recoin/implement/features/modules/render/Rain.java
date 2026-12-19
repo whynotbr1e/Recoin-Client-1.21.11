@@ -10,11 +10,11 @@ import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import ru.recoin.api.event.EventHandler;
 import ru.recoin.api.feature.module.Module;
 import ru.recoin.api.feature.module.ModuleCategory;
@@ -25,6 +25,7 @@ import ru.recoin.api.feature.module.setting.implement.ValueSetting;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.other.Instance;
 import ru.recoin.common.util.render.LegacyRenderSystem;
+import ru.recoin.common.util.render.WeatherVertices;
 import ru.recoin.compat.render.BufferRenderer;
 import ru.recoin.compat.render.GlStateManager;
 import ru.recoin.compat.render.ShaderProgramKeys;
@@ -33,10 +34,11 @@ import ru.recoin.implement.events.render.WorldRenderEvent;
 
 import java.util.ArrayList;
 import java.util.ArrayDeque;
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
+
+import static ru.recoin.common.util.render.WeatherVertices.withAlpha;
 
 public class Rain extends Module {
     public static Rain getInstance() {
@@ -118,10 +120,16 @@ public class Rain extends Module {
     private final ArrayDeque<Splash> splashPool = new ArrayDeque<>();
     private final ArrayDeque<Droplet> dropletPool = new ArrayDeque<>();
     private final ArrayDeque<Mist> mistPool = new ArrayDeque<>();
-    private final Map<Long, Integer> groundCache = new HashMap<>();
+    private final Long2IntOpenHashMap groundCache = new Long2IntOpenHashMap();
     private final BlockPos.Mutable scratchPos = new BlockPos.Mutable();
     private final Random random = new Random();
     private final transient Matrix4f particleMatrix = new Matrix4f();
+    private final transient WeatherVertices vertices = new WeatherVertices();
+    private final transient Vector3f rippleInner = new Vector3f();
+    private final transient Vector3f rippleOuter = new Vector3f();
+    private final transient Quaternionf yawRotation = new Quaternionf();
+    private final transient Quaternionf tiltRotation = new Quaternionf();
+    private transient double rightX, rightZ;
 
     private long lastFrameNanos;
     private float clock;
@@ -208,7 +216,7 @@ public class Rain extends Module {
         return MathHelper.clamp(count, 40, MAX_DROPS);
     }
 
-    private float[] resolveColor() {
+    private int resolveColor() {
         int color;
         if (colorMode.isSelected("Custom")) {
             color = customColor.getColor();
@@ -217,10 +225,7 @@ public class Rain extends Module {
         } else {
             color = 0xFFC8DCE8;
         }
-        float r = ((color >> 16) & 0xFF) / 255f;
-        float g = ((color >> 8) & 0xFF) / 255f;
-        float b = (color & 0xFF) / 255f;
-        return new float[]{r, g, b};
+        return color & 0x00FFFFFF;
     }
 
     private float random(float min, float max) {
@@ -229,8 +234,8 @@ public class Rain extends Module {
 
     private int surfaceY(int x, int z) {
         long key = (((long) x) << 32) ^ (z & 0xFFFFFFFFL);
-        Integer cached = groundCache.get(key);
-        if (cached != null) return cached;
+        int cached = groundCache.getOrDefault(key, Integer.MIN_VALUE);
+        if (cached != Integer.MIN_VALUE) return cached;
 
         int top;
         try {
@@ -295,14 +300,13 @@ public class Rain extends Module {
         drop.x = x;
         drop.y = y;
         drop.z = z;
-        drop.prevX = x;
-        drop.prevY = y;
-        drop.prevZ = z;
         drop.vx = 0.0D;
         drop.vz = 0.0D;
         drop.mass = random(0.6f, 1.4f) * presetMass();
         drop.vy = -random(6.0f, 11.0f) * drop.mass;
         drop.phase = random(0.0f, 62.8f);
+        drop.terminal = TERMINAL_VELOCITY * drop.mass;
+        drop.acceleration = GRAVITY * drop.mass;
         drop.brightness = random(0.55f, 1.0f);
         drop.ground = surfaceY(MathHelper.floor(x), MathHelper.floor(z));
         drop.dead = false;
@@ -312,17 +316,23 @@ public class Rain extends Module {
     private void updateDrops(Vec3d center, float dt) {
         int target = targetDropCount();
 
-        drops.removeIf(d -> {
+        float r = radius.getValue() + 6.0f;
+        float cutoffSquared = r * r;
+        double ceiling = center.y + altitude.getValue() + 20.0;
+        int kept = 0, countBeforeSpawn = drops.size();
+        for (int i = 0; i < countBeforeSpawn; i++) {
+            Drop d = drops.get(i);
             double dx = d.x - center.x;
             double dz = d.z - center.z;
-            float r = radius.getValue() + 6.0f;
-            if (d.dead || dx * dx + dz * dz > r * r || d.y < d.ground - 1.0
-                    || d.y > center.y + altitude.getValue() + 20.0) {
+            if (d.dead || dx * dx + dz * dz > cutoffSquared || d.y < d.ground - 1.0
+                    || d.y > ceiling) {
                 if (dropPool.size() < MAX_DROPS) dropPool.offerFirst(d);
-                return true;
+                continue;
             }
-            return false;
-        });
+            if (kept != i) drops.set(kept, d);
+            kept++;
+        }
+        if (kept != countBeforeSpawn) drops.subList(kept, countBeforeSpawn).clear();
 
         boolean fill = drops.size() < target / 2;
         int spawnBudget = fill ? Math.min(target - drops.size(), 900) : Math.min(target - drops.size(), 260);
@@ -332,29 +342,31 @@ public class Rain extends Module {
 
         float speedMul = fallSpeed.getValue();
         float windMul = wind.getValue() * presetWind();
+        double relaxation = Math.min(1.0, dt * 3.2);
+        double slowPhase = clock * 0.55, fastPhase = clock * 1.7, sidePhase = clock * 0.31;
 
         for (int i = 0, size = drops.size(); i < size; i++) {
             Drop d = drops.get(i);
 
-            double gust = 0.65 + 0.35 * Math.sin(clock * 0.55 + d.phase * 0.15)
-                    + 0.18 * Math.sin(clock * 1.7 + d.phase);
-            double windX = windMul * 3.1 * gust;
-            double windZ = windMul * 1.7 * Math.sin(clock * 0.31 + d.phase * 0.05) * gust;
+            double windX = 0.0, windZ = 0.0;
+            if (windMul != 0.0F) {
+                double gust = 0.65 + 0.35 * Math.sin(slowPhase + d.phase * 0.15)
+                        + 0.18 * Math.sin(fastPhase + d.phase);
+                windX = windMul * 3.1 * gust;
+                windZ = windMul * 1.7 * Math.sin(sidePhase + d.phase * 0.05) * gust;
+            }
 
-            double drag = 1.0 - Math.min(0.92, Math.abs(d.vy) / (TERMINAL_VELOCITY * d.mass));
-            d.vy -= GRAVITY * d.mass * drag * dt;
-            if (d.vy < -TERMINAL_VELOCITY * d.mass) d.vy = -TERMINAL_VELOCITY * d.mass;
+            double drag = 1.0 - Math.min(0.92, Math.abs(d.vy) / (d.terminal));
+            d.vy -= d.acceleration * drag * dt;
+            if (d.vy < -d.terminal) d.vy = -d.terminal;
 
-            d.vx += (windX - d.vx) * Math.min(1.0, dt * 3.2);
-            d.vz += (windZ - d.vz) * Math.min(1.0, dt * 3.2);
+            d.vx += (windX - d.vx) * relaxation;
+            d.vz += (windZ - d.vz) * relaxation;
 
             double nx = d.x + d.vx * dt * speedMul;
             double ny = d.y + d.vy * dt * speedMul;
             double nz = d.z + d.vz * dt * speedMul;
 
-            d.prevX = d.x;
-            d.prevY = d.y;
-            d.prevZ = d.z;
 
             boolean hit = false;
             if (ny <= d.ground + 2.5) {
@@ -413,33 +425,37 @@ public class Rain extends Module {
     }
 
     private void updateDroplets(float dt) {
-        for (int i = dropletList.size() - 1; i >= 0; i--) {
+        int kept = 0;
+        for (int i = 0, count = dropletList.size(); i < count; i++) {
             Droplet dr = dropletList.get(i);
             dr.life += dt;
             if (dr.life >= dr.maxLife) {
-                dropletList.remove(i);
                 if (dropletPool.size() < 1400) dropletPool.offerFirst(dr);
                 continue;
             }
-            dr.prevX = dr.x;
-            dr.prevY = dr.y;
-            dr.prevZ = dr.z;
+            if (kept != i) dropletList.set(kept, dr);
+            kept++;
             dr.vy -= GRAVITY * 0.55 * dt;
             dr.x += dr.vx * dt;
             dr.y += dr.vy * dt;
             dr.z += dr.vz * dt;
         }
+        if (kept < dropletList.size()) dropletList.subList(kept, dropletList.size()).clear();
     }
 
     private void updateSplashes(float dt) {
-        for (int i = splashList.size() - 1; i >= 0; i--) {
+        int kept = 0;
+        for (int i = 0, count = splashList.size(); i < count; i++) {
             Splash s = splashList.get(i);
             s.life += dt;
             if (s.life >= s.maxLife) {
-                splashList.remove(i);
                 if (splashPool.size() < 700) splashPool.offerFirst(s);
+            } else {
+                if (kept != i) splashList.set(kept, s);
+                kept++;
             }
         }
+        if (kept < splashList.size()) splashList.subList(kept, splashList.size()).clear();
     }
 
     private void updateMist(Vec3d center, float dt) {
@@ -525,7 +541,7 @@ public class Rain extends Module {
         updateLightning(dt);
         if (drops.isEmpty() && splashList.isEmpty() && dropletList.isEmpty() && mistList.isEmpty()) return;
 
-        float[] rgb = resolveColor();
+        int rgb = resolveColor();
         float ambient = ambientLight(camera);
         float brightnessMul = MathHelper.clamp(ambient + flash * 0.9f, 0.0f, 1.65f);
         float alphaMul = opacity.getValue() * brightnessMul;
@@ -539,10 +555,15 @@ public class Rain extends Module {
         LegacyRenderSystem.disableCull();
         LegacyRenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
 
-        prepareStreaks(matrices, camera, cam, alphaMul);
+        float cameraYaw = camera.getYaw();
+        float yawRad = (float) Math.toRadians(cameraYaw);
+        rightX = Math.cos(yawRad);
+        rightZ = Math.sin(yawRad);
+        yawRotation.rotationY(-cameraYaw * 0.017453292F);
+        prepareStreaks(matrices, cam, alphaMul);
         LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA);
         BufferBuilder translucent = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-        if (groundMist.isValue()) drawMist(translucent, matrices, camera, cam, rgb, alphaMul);
+        if (groundMist.isValue()) drawMist(translucent, matrices, cam, rgb, alphaMul);
         drawStreaks(translucent, rgb, false);
         if (splashes.isValue()) drawRipples(translucent, matrices, cam, rgb, alphaMul);
         drawBatch(translucent);
@@ -551,8 +572,8 @@ public class Rain extends Module {
         BufferBuilder additive = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
         drawStreaks(additive, rgb, true);
         if (splashes.isValue()) {
-            drawCrowns(additive, matrices, camera, cam, rgb, alphaMul);
-            if (droplets.isValue()) drawDroplets(additive, matrices, camera, cam, rgb, alphaMul);
+            drawCrowns(additive, matrices, cam, rgb, alphaMul);
+            if (droplets.isValue()) drawDroplets(additive, matrices, cam, rgb, alphaMul);
         }
         drawBatch(additive);
 
@@ -569,23 +590,16 @@ public class Rain extends Module {
         if (built != null) BufferRenderer.drawWithGlobalProgram(built);
     }
 
-    private void prepareStreaks(MatrixStack ms, Camera camera, Vec3d cam, float alphaMul) {
+    private void prepareStreaks(MatrixStack ms, Vec3d cam, float alphaMul) {
         visibleDrops.clear();
         if (drops.isEmpty()) return;
 
         float sizeMul = dropSize.getValue();
         float r = radius.getValue();
         float fadeStart = r * 0.62f;
-        float cameraYaw = camera.getYaw();
-        float yawRad = (float) Math.toRadians(cameraYaw);
-        double rightX = Math.cos(yawRad);
-        double rightZ = Math.sin(yawRad);
-        Quaternionf yawRotation = RotationAxis.POSITIVE_Y.rotationDegrees(-cameraYaw);
-        Quaternionf tiltRotation = new Quaternionf();
 
         for (int i = 0, size = drops.size(); i < size; i++) {
             Drop d = drops.get(i);
-            d.renderAlpha = 0.0F;
 
             double dx = d.x - cam.x;
             double dy = d.y - cam.y;
@@ -626,7 +640,7 @@ public class Rain extends Module {
         }
     }
 
-    private void drawStreaks(BufferBuilder buffer, float[] rgb, boolean highlight) {
+    private void drawStreaks(BufferBuilder buffer, int rgb, boolean highlight) {
         for (int i = 0, size = visibleDrops.size(); i < size; i++) {
             Drop d = visibleDrops.get(i);
             float alpha = d.renderAlpha * (highlight ? 0.30f : 0.42f);
@@ -640,36 +654,36 @@ public class Rain extends Module {
             float top = length * 0.5f;
             float bottom = -length * 0.5f;
 
-            float headAlpha = alpha;
-            float tailAlpha = 0.0f;
+            int head = withAlpha(rgb, alpha);
             float headWidth = half;
             float tailWidth = half * 0.35f;
 
-            buffer.vertex(m, -tailWidth, top, 0.0f).color(rgb[0], rgb[1], rgb[2], tailAlpha);
-            buffer.vertex(m, tailWidth, top, 0.0f).color(rgb[0], rgb[1], rgb[2], tailAlpha);
-            buffer.vertex(m, headWidth, bottom, 0.0f).color(rgb[0], rgb[1], rgb[2], headAlpha);
-            buffer.vertex(m, -headWidth, bottom, 0.0f).color(rgb[0], rgb[1], rgb[2], headAlpha);
+            vertices.put(buffer, m, -tailWidth, top, rgb);
+            vertices.put(buffer, m, tailWidth, top, rgb);
+            vertices.put(buffer, m, headWidth, bottom, head);
+            vertices.put(buffer, m, -headWidth, bottom, head);
 
             if (!highlight) {
                 float halo = half * 2.6f;
-                float haloAlpha = alpha * 0.22f;
-                buffer.vertex(m, -halo * 0.5f, top, 0.0f).color(rgb[0], rgb[1], rgb[2], 0.0f);
-                buffer.vertex(m, halo * 0.5f, top, 0.0f).color(rgb[0], rgb[1], rgb[2], 0.0f);
-                buffer.vertex(m, halo, bottom, 0.0f).color(rgb[0], rgb[1], rgb[2], haloAlpha);
-                buffer.vertex(m, -halo, bottom, 0.0f).color(rgb[0], rgb[1], rgb[2], haloAlpha);
+                int glow = withAlpha(rgb, alpha * 0.22f);
+                vertices.put(buffer, m, -halo * 0.5f, top, rgb);
+                vertices.put(buffer, m, halo * 0.5f, top, rgb);
+                vertices.put(buffer, m, halo, bottom, glow);
+                vertices.put(buffer, m, -halo, bottom, glow);
             } else {
                 float lensTop = bottom + length * 0.34f;
                 float lensWidth = half * 1.25f;
-                buffer.vertex(m, -lensWidth, lensTop, 0.0f).color(1.0f, 1.0f, 1.0f, 0.0f);
-                buffer.vertex(m, lensWidth, lensTop, 0.0f).color(1.0f, 1.0f, 1.0f, 0.0f);
-                buffer.vertex(m, lensWidth, bottom, 0.0f).color(1.0f, 1.0f, 1.0f, alpha * 0.85f);
-                buffer.vertex(m, -lensWidth, bottom, 0.0f).color(1.0f, 1.0f, 1.0f, alpha * 0.85f);
+                int shine = withAlpha(0xFFFFFF, alpha * 0.85f);
+                vertices.put(buffer, m, -lensWidth, lensTop, 0xFFFFFF);
+                vertices.put(buffer, m, lensWidth, lensTop, 0xFFFFFF);
+                vertices.put(buffer, m, lensWidth, bottom, shine);
+                vertices.put(buffer, m, -lensWidth, bottom, shine);
             }
 
         }
     }
 
-    private void drawRipples(BufferBuilder buffer, MatrixStack ms, Vec3d cam, float[] rgb, float alphaMul) {
+    private void drawRipples(BufferBuilder buffer, MatrixStack ms, Vec3d cam, int rgb, float alphaMul) {
         if (splashList.isEmpty()) return;
 
         for (int i = 0, size = splashList.size(); i < size; i++) {
@@ -682,6 +696,7 @@ public class Rain extends Module {
             float alpha = alphaMul * (1.0f - progress) * (s.water ? 0.5f : 0.38f);
             if (alpha <= 0.01f) continue;
 
+            if (!ru.recoin.common.util.render.Render3DUtil.visibleEffect(s.x, s.y, s.z, outer + 0.1)) continue;
             double dx = s.x - cam.x;
             double dy = s.y - cam.y;
             double dz = s.z - cam.z;
@@ -689,29 +704,27 @@ public class Rain extends Module {
             Matrix4f m = particleMatrix.set(ms.peek().getPositionMatrix())
                     .translate((float) dx, (float) dy, (float) dz);
 
-            for (int seg = 0; seg < RIPPLE_SEGMENTS; seg++) {
-                float ix0 = RIPPLE_COS[seg] * inner;
-                float iz0 = RIPPLE_SIN[seg] * inner;
-                float ix1 = RIPPLE_COS[seg + 1] * inner;
-                float iz1 = RIPPLE_SIN[seg + 1] * inner;
-                float ox0 = RIPPLE_COS[seg] * outer;
-                float oz0 = RIPPLE_SIN[seg] * outer;
-                float ox1 = RIPPLE_COS[seg + 1] * outer;
-                float oz1 = RIPPLE_SIN[seg + 1] * outer;
-
-                buffer.vertex(m, ix0, 0.0f, iz0).color(rgb[0], rgb[1], rgb[2], alpha);
-                buffer.vertex(m, ix1, 0.0f, iz1).color(rgb[0], rgb[1], rgb[2], alpha);
-                buffer.vertex(m, ox1, 0.0f, oz1).color(rgb[0], rgb[1], rgb[2], 0.0f);
-                buffer.vertex(m, ox0, 0.0f, oz0).color(rgb[0], rgb[1], rgb[2], 0.0f);
+            // Adjacent segments share both transformed endpoints. Preserve the final
+            // sin(2*pi) sample as well as the original order of all transparent quads.
+            int rim = withAlpha(rgb, alpha);
+            m.transformPosition(RIPPLE_COS[0] * inner, 0, RIPPLE_SIN[0] * inner, rippleInner);
+            m.transformPosition(RIPPLE_COS[0] * outer, 0, RIPPLE_SIN[0] * outer, rippleOuter);
+            for (int seg = 1; seg <= RIPPLE_SEGMENTS; seg++) {
+                buffer.vertex(rippleInner.x, rippleInner.y, rippleInner.z).color(rim);
+                float ox = rippleOuter.x, oy = rippleOuter.y, oz = rippleOuter.z;
+                float cos = RIPPLE_COS[seg], sin = RIPPLE_SIN[seg];
+                m.transformPosition(cos * inner, 0, sin * inner, rippleInner);
+                m.transformPosition(cos * outer, 0, sin * outer, rippleOuter);
+                buffer.vertex(rippleInner.x, rippleInner.y, rippleInner.z).color(rim);
+                buffer.vertex(rippleOuter.x, rippleOuter.y, rippleOuter.z).color(rgb);
+                buffer.vertex(ox, oy, oz).color(rgb);
             }
 
         }
     }
 
-    private void drawCrowns(BufferBuilder buffer, MatrixStack ms, Camera camera, Vec3d cam, float[] rgb, float alphaMul) {
+    private void drawCrowns(BufferBuilder buffer, MatrixStack ms, Vec3d cam, int rgb, float alphaMul) {
         if (splashList.isEmpty()) return;
-
-        Quaternionf yawRotation = RotationAxis.POSITIVE_Y.rotationDegrees(-camera.getYaw());
 
         for (int i = 0, size = splashList.size(); i < size; i++) {
             Splash s = splashList.get(i);
@@ -722,30 +735,26 @@ public class Rain extends Module {
             float height = s.scale * (0.55f * (float) Math.sin(local * Math.PI));
             float alpha = alphaMul * (1.0f - local) * 0.32f;
             if (alpha <= 0.01f || height <= 0.005f) continue;
+            if (!ru.recoin.common.util.render.Render3DUtil.visibleEffect(s.x, s.y, s.z, s.scale + 0.1)) continue;
 
             Matrix4f m = particleMatrix.set(ms.peek().getPositionMatrix())
                     .translate((float) (s.x - cam.x), (float) (s.y - cam.y), (float) (s.z - cam.z))
                     .rotate(yawRotation);
 
             float base = s.scale * 0.16f;
-            buffer.vertex(m, -base * 0.25f, height, 0.0f).color(rgb[0], rgb[1], rgb[2], 0.0f);
-            buffer.vertex(m, base * 0.25f, height, 0.0f).color(rgb[0], rgb[1], rgb[2], 0.0f);
-            buffer.vertex(m, base, 0.0f, 0.0f).color(rgb[0], rgb[1], rgb[2], alpha);
-            buffer.vertex(m, -base, 0.0f, 0.0f).color(rgb[0], rgb[1], rgb[2], alpha);
+            int tint = withAlpha(rgb, alpha);
+            vertices.put(buffer, m, -base * 0.25f, height, rgb);
+            vertices.put(buffer, m, base * 0.25f, height, rgb);
+            vertices.put(buffer, m, base, 0.0f, tint);
+            vertices.put(buffer, m, -base, 0.0f, tint);
 
         }
     }
 
-    private void drawDroplets(BufferBuilder buffer, MatrixStack ms, Camera camera, Vec3d cam, float[] rgb, float alphaMul) {
+    private void drawDroplets(BufferBuilder buffer, MatrixStack ms, Vec3d cam, int rgb, float alphaMul) {
         if (dropletList.isEmpty()) return;
 
         float sizeMul = dropSize.getValue();
-        float cameraYaw = camera.getYaw();
-        float yawRad = (float) Math.toRadians(cameraYaw);
-        double rightX = Math.cos(yawRad);
-        double rightZ = Math.sin(yawRad);
-        Quaternionf yawRotation = RotationAxis.POSITIVE_Y.rotationDegrees(-cameraYaw);
-        Quaternionf tiltRotation = new Quaternionf();
 
         for (int i = 0, size = dropletList.size(); i < size; i++) {
             Droplet d = dropletList.get(i);
@@ -756,6 +765,7 @@ public class Rain extends Module {
             double speed = Math.sqrt(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
             float length = (float) MathHelper.clamp(speed * 0.03 * sizeMul, 0.04, 0.4);
             float width = 0.016f * sizeMul;
+            if (!ru.recoin.common.util.render.Render3DUtil.visibleEffect(d.x, d.y, d.z, length + width + 0.1)) continue;
 
             double horizontal = d.vx * rightX + d.vz * rightZ;
             float tilt = (float) Math.toDegrees(Math.atan2(horizontal, -d.vy + 0.0001));
@@ -765,18 +775,17 @@ public class Rain extends Module {
                     .rotate(yawRotation)
                     .rotate(tiltRotation.rotationZ((float) Math.toRadians(-tilt)));
 
-            buffer.vertex(m, -width * 0.4f, length * 0.5f, 0.0f).color(rgb[0], rgb[1], rgb[2], 0.0f);
-            buffer.vertex(m, width * 0.4f, length * 0.5f, 0.0f).color(rgb[0], rgb[1], rgb[2], 0.0f);
-            buffer.vertex(m, width, -length * 0.5f, 0.0f).color(rgb[0], rgb[1], rgb[2], alpha);
-            buffer.vertex(m, -width, -length * 0.5f, 0.0f).color(rgb[0], rgb[1], rgb[2], alpha);
+            int tint = withAlpha(rgb, alpha);
+            vertices.put(buffer, m, -width * 0.4f, length * 0.5f, rgb);
+            vertices.put(buffer, m, width * 0.4f, length * 0.5f, rgb);
+            vertices.put(buffer, m, width, -length * 0.5f, tint);
+            vertices.put(buffer, m, -width, -length * 0.5f, tint);
 
         }
     }
 
-    private void drawMist(BufferBuilder buffer, MatrixStack ms, Camera camera, Vec3d cam, float[] rgb, float alphaMul) {
+    private void drawMist(BufferBuilder buffer, MatrixStack ms, Vec3d cam, int rgb, float alphaMul) {
         if (mistList.isEmpty()) return;
-
-        Quaternionf yawRotation = RotationAxis.POSITIVE_Y.rotationDegrees(-camera.getYaw());
 
         for (int i = 0, size = mistList.size(); i < size; i++) {
             Mist mist = mistList.get(i);
@@ -792,10 +801,11 @@ public class Rain extends Module {
             float half = mist.size * 0.5f;
             float top = mist.size * 0.42f;
 
-            buffer.vertex(m, -half, top, 0.0f).color(rgb[0], rgb[1], rgb[2], 0.0f);
-            buffer.vertex(m, half, top, 0.0f).color(rgb[0], rgb[1], rgb[2], 0.0f);
-            buffer.vertex(m, half, 0.0f, 0.0f).color(rgb[0], rgb[1], rgb[2], alpha);
-            buffer.vertex(m, -half, 0.0f, 0.0f).color(rgb[0], rgb[1], rgb[2], alpha);
+            int tint = withAlpha(rgb, alpha);
+            vertices.put(buffer, m, -half, top, rgb);
+            vertices.put(buffer, m, half, top, rgb);
+            vertices.put(buffer, m, half, 0.0f, tint);
+            vertices.put(buffer, m, -half, 0.0f, tint);
 
         }
     }
@@ -813,9 +823,8 @@ public class Rain extends Module {
         final Matrix4f renderMatrix = new Matrix4f();
         float renderAlpha, renderLength, renderWidth;
         double x, y, z;
-        double prevX, prevY, prevZ;
         double vx, vy, vz;
-        double mass = 1.0;
+        double mass = 1.0, terminal, acceleration;
         double ground;
         float phase;
         float brightness = 1.0f;
@@ -824,7 +833,6 @@ public class Rain extends Module {
 
     private static final class Droplet {
         double x, y, z;
-        double prevX, prevY, prevZ;
         double vx, vy, vz;
         float life;
         float maxLife = 0.4f;

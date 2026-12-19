@@ -100,6 +100,7 @@ public class ChinaHatRenderer implements QuickImports {
     }
 
     private static final int STEPS_COUNT = 360 / STEP;
+    private static final Vector3f[] BRIM = new Vector3f[STEPS_COUNT + 1];
     private static final float[] PRECOMPUTED_X = new float[STEPS_COUNT + 1];
     private static final float[] PRECOMPUTED_Z = new float[STEPS_COUNT + 1];
 
@@ -108,6 +109,7 @@ public class ChinaHatRenderer implements QuickImports {
             float angle = (i * STEP) * MathHelper.RADIANS_PER_DEGREE;
             PRECOMPUTED_X[i] = MathHelper.sin(angle) * RADIUS;
             PRECOMPUTED_Z[i] = -MathHelper.cos(angle) * RADIUS;
+            BRIM[i] = new Vector3f(PRECOMPUTED_X[i], BRIM_Y, PRECOMPUTED_Z[i]);
         }
     }
 
@@ -173,15 +175,7 @@ public class ChinaHatRenderer implements QuickImports {
         int color = ColorUtil.multDark(ColorUtil.getClientColor(), 0.9F) | 0xFF000000;
 
         for (int i = 0; i < STEPS_COUNT; i++) {
-            float x1 = PRECOMPUTED_X[i];
-            float z1 = PRECOMPUTED_Z[i];
-            float x2 = PRECOMPUTED_X[i + 1];
-            float z2 = PRECOMPUTED_Z[i + 1];
-
-            Vector3f start = new Vector3f(x1, BRIM_Y, z1);
-            Vector3f end = new Vector3f(x2, BRIM_Y, z2);
-
-            Render3DUtil.vertexLine(entry, buffer, start, end, color, color);
+            Render3DUtil.vertexLine(entry, buffer, BRIM[i], BRIM[i + 1], color, color);
         }
 
         BufferRenderer.drawWithGlobalProgram(buffer.end());

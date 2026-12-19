@@ -130,7 +130,7 @@ public class SkeletonESP extends Module {
             if (player == mc.player ? !self : !isRemoteTarget(player, players, nakedPlayers)) continue;
             if (frustum != null && !frustum.isVisible(player.getBoundingBox().expand(1.0D))) continue;
             if (buffer == null) buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-            int color = FriendUtils.isFriend(player) ? friendlyColor : normalColor;
+            int color = normalColor != friendlyColor && FriendUtils.isFriend(player) ? friendlyColor : normalColor;
             drawSkeleton(event.getStack(), buffer, player, camera, event.getPartialTicks(), color);
         }
         if (buffer == null) return;
@@ -187,27 +187,28 @@ public class SkeletonESP extends Module {
         }
         if (swimming) matrices.translate(0.0F, -0.95F, 0.0F);
 
-        drawSegment(buffer, 0.0F, hips, hipOffset, 0.0F, neck, 0.0F, color);
-        drawSegment(buffer, -0.37F, shoulders, 0.0F, 0.37F, shoulders, 0.0F, color);
-        drawSegment(buffer, -0.15F, hips, hipOffset, 0.15F, hips, hipOffset, color);
-        drawLimb(buffer, model.head, 0.0F, neck, 0.0F, 0.15F, color);
-        drawLimb(buffer, model.rightLeg, 0.15F, hips, hipOffset, -0.6F, color);
-        drawLimb(buffer, model.leftLeg, -0.15F, hips, hipOffset, -0.6F, color);
-        drawLimb(buffer, model.rightArm, 0.37F, shoulders, 0.0F, -0.55F, color);
-        drawLimb(buffer, model.leftArm, -0.37F, shoulders, 0.0F, -0.55F, color);
+        int glow = ColorUtil.multAlpha(color, 0.3F);
+        drawSegment(buffer, 0.0F, hips, hipOffset, 0.0F, neck, 0.0F, color, glow);
+        drawSegment(buffer, -0.37F, shoulders, 0.0F, 0.37F, shoulders, 0.0F, color, glow);
+        drawSegment(buffer, -0.15F, hips, hipOffset, 0.15F, hips, hipOffset, color, glow);
+        drawLimb(buffer, model.head, 0.0F, neck, 0.0F, 0.15F, color, glow);
+        drawLimb(buffer, model.rightLeg, 0.15F, hips, hipOffset, -0.6F, color, glow);
+        drawLimb(buffer, model.leftLeg, -0.15F, hips, hipOffset, -0.6F, color, glow);
+        drawLimb(buffer, model.rightArm, 0.37F, shoulders, 0.0F, -0.55F, color, glow);
+        drawLimb(buffer, model.leftArm, -0.37F, shoulders, 0.0F, -0.55F, color, glow);
     }
 
-    private void drawLimb(BufferBuilder buffer, ModelPart part, float x, float y, float z, float length, int color) {
+    private void drawLimb(BufferBuilder buffer, ModelPart part, float x, float y, float z, float length, int color, int glow) {
         matrices.push();
         matrices.translate(x, y, z);
         if (part.roll != 0.0F) matrices.multiply(rotation.rotationZ(part.roll));
         if (part.yaw != 0.0F) matrices.multiply(rotation.rotationY(-part.yaw));
         if (part.pitch != 0.0F) matrices.multiply(rotation.rotationX(-part.pitch));
-        drawSegment(buffer, 0.0F, 0.0F, 0.0F, 0.0F, length, 0.0F, color);
+        drawSegment(buffer, 0.0F, 0.0F, 0.0F, 0.0F, length, 0.0F, color, glow);
         matrices.pop();
     }
 
-    private void drawSegment(BufferBuilder buffer, float x1, float y1, float z1, float x2, float y2, float z2, int color) {
+    private void drawSegment(BufferBuilder buffer, float x1, float y1, float z1, float x2, float y2, float z2, int color, int glow) {
         Matrix4f matrix = matrices.peek().getPositionMatrix();
         matrix.transformPosition(start.set(x1, y1, z1));
         matrix.transformPosition(end.set(x2, y2, z2));
@@ -224,7 +225,7 @@ public class SkeletonESP extends Module {
         if (normalLength < 1.0E-6F) return;
         float distance = MathHelper.sqrt(cx * cx + cy * cy + cz * cz);
         float width = Math.max(0.008F, distance * 0.0022F * MathHelper.clamp(1.35F - distance / 80.0F, 0.5F, 1.0F)) / normalLength;
-        drawQuad(buffer, nx, ny, nz, width * 1.9F, ColorUtil.multAlpha(color, 0.3F));
+        drawQuad(buffer, nx, ny, nz, width * 1.9F, glow);
         drawQuad(buffer, nx, ny, nz, width, color);
     }
 

@@ -108,16 +108,18 @@ public final class TotemEffect extends Module {
         Camera camera = mc.gameRenderer.getCamera();
         MatrixStack matrices = event.getStack();
         VertexConsumerProvider.Immediate buffers = mc.getBufferBuilders().getEntityVertexConsumers();
+        float riseHeight = height.getValue();
         for (Ghost ghost : ghosts) {
             float t = MathHelper.clamp((now - ghost.started) / (float) lifetime, 0.0F, 1.0F);
-            float rise = t * t * height.getValue() + t * 0.35F;
+            float rise = t * t * riseHeight + t * 0.35F;
             float fade = MathHelper.clamp(t / 0.08F, 0.0F, 1.0F) * (1.0F - t) * (1.0F - t);
             if (fade <= 0.01F) continue;
-            Vec3d relative = ghost.position.add(0.0D, rise, 0.0D).subtract(camera.getCameraPos());
+            Vec3d eye = camera.getCameraPos();
+            double x = ghost.position.x - eye.x, y = ghost.position.y + rise - eye.y, z = ghost.position.z - eye.z;
             int tint = ColorUtil.overCol(0xFFFFFFFF, ghost.color, 0.55F);
 
             matrices.push();
-            matrices.translate(relative.x, relative.y, relative.z);
+            matrices.translate(x, y, z);
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0F - ghost.bodyYaw + t * 40.0F));
             float scale = 0.9375F * (1.0F + t * 0.15F);
             matrices.scale(-scale, -scale, scale);
@@ -129,9 +131,8 @@ public final class TotemEffect extends Module {
             matrices.pop();
             buffers.draw();
 
-            Vec3d chest = relative.add(0.0D, 1.0D, 0.0D);
             matrices.push();
-            matrices.translate(chest.x, chest.y, chest.z);
+            matrices.translate(x, y + 1.0D, z);
             matrices.multiply(camera.getRotation());
             Render3DUtil.drawTextureAdditive(matrices.peek().copy(), GLOW, -1.1F, -1.4F, 2.2F, 2.8F,
                     new Vector4i(ColorUtil.multAlpha(ghost.color, 0.45F * fade)), false);

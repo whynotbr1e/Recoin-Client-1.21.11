@@ -51,7 +51,8 @@ void main() {
     float opacity = exp(-distance * distance / 0.045) * smoothstep(0.0, 0.12, sdf);
 #else
     float range = screenPxRange();
-    float opacity = coverage(texCoord, range);
+    // At range <= 6 the centre sample has zero weight.
+    float opacity = range > 6.0 ? coverage(texCoord, range) : float(0.0);
     if (range < 8.0) {
         vec2 dx = dFdx(texCoord);
         vec2 dy = dFdy(texCoord);

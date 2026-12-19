@@ -159,7 +159,7 @@ public final class ModuleDescriptionProvider {
             case "PvPSafe" -> "Выполняет защитные действия в опасных боевых ситуациях";
             case "ChatHelper" -> "Убирает спам и расширяет историю игрового чата";
             case "ItemTweaks" -> "Добавляет удобные действия с предметами и контейнерами";
-            case "AppleFarm" -> "Автоматически выращивает яблоки и чинит мотыгу";
+            case "AppleFarmer" -> "Выращивает деревья, собирает яблоки, чинит инструменты и сдаёт лут";
             case "AutoTrade" -> "Автоматически торгует с жителями по заданным правилам";
             case "AutoCraft" -> "Закупает материалы и крафтит выгодные изумрудные инструменты";
             case "BaseFinder" -> "Ищет признаки баз и контейнеры в загруженных чанках";
@@ -373,7 +373,7 @@ public final class ModuleDescriptionProvider {
             case "PvPSafe" -> "Performs defensive actions in dangerous PvP";
             case "ChatHelper" -> "Cleans up spam and extends chat history";
             case "ItemTweaks" -> "Quick item management in inventories";
-            case "AppleFarm" -> "Automates apple farming and hoe repair";
+            case "AppleFarmer" -> "Grows trees, collects apples, repairs tools and deposits loot";
             case "AutoTrade" -> "Automates villager trading";
             case "AutoCraft" -> "Buys materials and crafts profitable emerald tools";
             case "BaseFinder" -> "Detects signs of player bases and containers";

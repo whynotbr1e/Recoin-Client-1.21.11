@@ -27,7 +27,7 @@ import ru.recoin.implement.features.modules.render.tv.TVRenderer;
 import ru.recoin.implement.features.modules.render.tv.TVRepository;
 import ru.recoin.implement.features.modules.render.tv.TVScreen;
 
-import java.util.List;
+import java.util.regex.Pattern;
 
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class TVScreens extends Module {
@@ -52,6 +52,7 @@ public class TVScreens extends Module {
 
     @NonFinal
     String lastStage = "";
+    private static final Pattern PROGRESS_SUFFIX = Pattern.compile("[0-9%. ]+$");
     @NonFinal
     int ticks;
 
@@ -88,20 +89,25 @@ public class TVScreens extends Module {
     public void onTick(TickEvent e) {
         if (mc.player == null || mc.world == null || !TVRepository.isInstalled()) return;
         TVBrowser.initialize();
-        List<TVScreen> current = TVRepository.current();
-        updateStatus(!current.isEmpty());
+        String server = TVRepository.currentServer();
+        String dimension = TVRepository.currentDimension();
+        boolean hasScreens = false;
         Vec3d eye = mc.player.getEyePos();
         double load = loadDistance.getValue();
         for (TVScreen screen : TVRepository.screens) {
-            boolean visible = current.contains(screen) && screen.center().distanceTo(eye) <= load;
+            boolean current = server.equals(screen.getServer()) && dimension.equals(screen.getDimension());
+            hasScreens |= current;
+            boolean visible = current && screen.center().distanceTo(eye) <= load;
             if (!visible) {
                 TVRenderer.release(screen);
             } else {
                 TVRenderer.ensureBrowser(screen, resolution.getInt());
             }
         }
-        if (++ticks % 10 == 0) {
-            for (TVScreen screen : current) {
+        updateStatus(hasScreens);
+        if (++ticks % 10 == 0 && hasScreens) {
+            for (TVScreen screen : TVRepository.screens) {
+                if (!server.equals(screen.getServer()) || !dimension.equals(screen.getDimension())) continue;
                 if (screen.getBrowser() == null) continue;
                 float base = volume.getValue() / 100.0F;
                 if (fade.isValue()) {
@@ -118,7 +124,10 @@ public class TVScreens extends Module {
         if (mc.player == null || mc.world == null || TVRepository.screens.isEmpty()) return;
         Vec3d eye = mc.player.getEyePos();
         double load = loadDistance.getValue();
-        for (TVScreen screen : TVRepository.current()) {
+        String server = TVRepository.currentServer();
+        String dimension = TVRepository.currentDimension();
+        for (TVScreen screen : TVRepository.screens) {
+            if (!server.equals(screen.getServer()) || !dimension.equals(screen.getDimension())) continue;
             Vec3d center = screen.center();
             if (center.distanceTo(eye) > load || !ru.recoin.common.util.render.Render3DUtil.visibleEffect(
                     center.x, center.y, center.z, 1.5 + 0.5 * (screen.getWidth() + screen.getHeight()))) continue;
@@ -171,7 +180,10 @@ public class TVScreens extends Module {
             max = Math.min(max, eye.distanceTo(crosshairTarget.getPos()) + 0.1D);
         }
         Hit best = null;
-        for (TVScreen screen : TVRepository.current()) {
+        String server = TVRepository.currentServer();
+        String dimension = TVRepository.currentDimension();
+        for (TVScreen screen : TVRepository.screens) {
+            if (!server.equals(screen.getServer()) || !dimension.equals(screen.getDimension())) continue;
             double[] hit = screen.raycast(eye, direction, max);
             if (hit != null && (best == null || hit[2] < best.distance())) {
                 best = new Hit(screen, hit[0], hit[1], hit[2]);
@@ -207,7 +219,7 @@ public class TVScreens extends Module {
         if (!hasScreens && lastStage.isEmpty()) return;
         String status = TVBrowser.status();
         boolean ready = TVBrowser.isReady();
-        String stage = ready ? "ready" : TVBrowser.isFailed() ? "failed" : status.replaceAll("[0-9%. ]+$", "");
+        String stage = ready ? "ready" : TVBrowser.isFailed() ? "failed" : PROGRESS_SUFFIX.matcher(status).replaceAll("");
         if (!stage.equals(lastStage)) {
             lastStage = stage;
             message(ready ? "§a" + status : TVBrowser.isFailed() ? "§c" + status : "§7" + status);

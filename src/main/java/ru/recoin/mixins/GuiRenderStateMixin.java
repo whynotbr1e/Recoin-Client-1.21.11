@@ -11,10 +11,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.recoin.common.util.render.GuiRenderFlusher;
 import ru.recoin.common.util.render.ItemGuiAlpha;
 import ru.recoin.common.util.render.GuiItemState;
+import ru.recoin.common.util.render.ShapeShaderRenderer;
 import net.minecraft.client.render.item.KeyedItemRenderState;
 
 @Mixin(GuiRenderState.class)
-public class GuiRenderStateMixin implements GuiGlyphBuffer.SnapshotOwner, GuiItemState.Owner {
+public class GuiRenderStateMixin implements GuiGlyphBuffer.SnapshotOwner, GuiItemState.Owner, ShapeShaderRenderer.RoundOwner {
+    @Unique
+    private ShapeShaderRenderer.RoundPool recoin$roundPool;
+
+    @Override
+    public ShapeShaderRenderer.RoundPool recoin$roundPool() {
+        if (recoin$roundPool == null) recoin$roundPool = new ShapeShaderRenderer.RoundPool();
+        return recoin$roundPool;
+    }
+
     @Unique
     private GuiItemState.Pool recoin$itemStates;
 
@@ -45,6 +55,7 @@ public class GuiRenderStateMixin implements GuiGlyphBuffer.SnapshotOwner, GuiIte
 
     @Inject(method = "clear", at = @At("RETURN"))
     private void recoin$markClean(CallbackInfo ci) {
+        if (recoin$roundPool != null) recoin$roundPool.reset();
         if (recoin$itemStates != null) recoin$itemStates.reset();
         if (recoin$glyphSnapshots != null) recoin$glyphSnapshots.reset();
         GuiRenderFlusher.markStateClean((GuiRenderState) (Object) this);

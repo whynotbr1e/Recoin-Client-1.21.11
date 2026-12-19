@@ -33,6 +33,36 @@ public final class AtmosphereUniforms implements AutoCloseable {
         MemoryUtil.memSet(MemoryUtil.memAddress(buffer), 0, buffer.capacity());
     }
 
+    // Avoid a temporary varargs array for the scalar and vector uniforms updated each frame.
+    private void write(int offset, float value) {
+        buffer.putFloat(offset, Float.isFinite(value) ? value : 0.0F);
+    }
+
+    public void put(String name, float x) {
+        write(offset(name), x);
+    }
+
+    public void put(String name, float x, float y) {
+        int base = offset(name);
+        write(base, x);
+        write(base + Float.BYTES, y);
+    }
+
+    public void put(String name, float x, float y, float z) {
+        int base = offset(name);
+        write(base, x);
+        write(base + Float.BYTES, y);
+        write(base + 2 * Float.BYTES, z);
+    }
+
+    public void put(String name, float x, float y, float z, float w) {
+        int base = offset(name);
+        write(base, x);
+        write(base + Float.BYTES, y);
+        write(base + 2 * Float.BYTES, z);
+        write(base + 3 * Float.BYTES, w);
+    }
+
     public void put(String name, float... values) {
         putRange(name, values, 0, values.length);
     }

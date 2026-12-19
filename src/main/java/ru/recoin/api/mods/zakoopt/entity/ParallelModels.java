@@ -32,8 +32,11 @@ public class ParallelModels {
 	private final int PAGE = 1 << 20;
 
 	private final Map<ModelPart, Flat> FLATS = new WeakHashMap<>();
-	private final List<Job> BUILT = new ArrayList<>();
-	private final List<Job> POOL = new ArrayList<>();
+	private final int BATCH = 4;
+	// On small CPUs spinning workers can preempt the render thread or the integrated server.
+	private final boolean INLINE = Runtime.getRuntime().availableProcessors() <= 4;
+	private Job[] pool = new Job[0];
+	private int built;
 	private final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
 	private final List<Long> PAGES = new ArrayList<>();
 	private final List<Integer> PAGE_SIZES = new ArrayList<>();
@@ -45,11 +48,20 @@ public class ParallelModels {
 		return Features.PARALLEL_MODELS.on && !Features.ENTITY_ANIM_FREEZE.on;
 	}
 
-	public void begin() {
-		BUILT.clear();
+	public void begin(int submits) {
+		built = 0;
+		if (pool.length < submits) {
+			pool = java.util.Arrays.copyOf(pool, Math.max(submits, pool.length * 2));
+		}
 		page = 0;
 		pageUsed = 0;
-		stream = Workers.stream(i -> build(BUILT.get(i)));
+		if (!INLINE) stream = Workers.idleStream(ParallelModels::buildBatch);
+	}
+
+	private void buildBatch(int index) {
+		Scratch scratch = SCRATCH.get();
+		int first = index * BATCH;
+		for (int i = first; i < first + BATCH; i++) build(pool[i], scratch);
 	}
 
 	@SuppressWarnings({"unchecked", "rawtypes"})
@@ -58,13 +70,8 @@ public class ParallelModels {
 		ModelPart root = model.getRootPart();
 		Flat flat = FLATS.computeIfAbsent(root, Flat::new);
 		int n = flat.parts.length;
-		Job job;
-		if (BUILT.size() < POOL.size()) {
-			job = POOL.get(BUILT.size());
-		} else {
-			job = new Job();
-			POOL.add(job);
-		}
+		Job job = pool[built];
+		if (job == null) pool[built] = job = new Job();
 		job.flat = flat;
 		job.matrix = pose;
 		job.light = light;
@@ -76,8 +83,13 @@ public class ParallelModels {
 			job.flags = new byte[n];
 		}
 		int vertices = 0;
-		for (int i = 0; i < n; i++) {
+		for (int i = 0; i < n; ) {
 			ModelPart p = i == 0 ? root : flat.parts[i];
+			if (flat.empty[i] || !p.visible || (p.hidden && flat.end[i] == i + 1)) {
+				job.flags[i] = 0;
+				i = flat.end[i];
+				continue;
+			}
 			int o = i * FIELDS;
 			job.pose[o] = p.originX;
 			job.pose[o + 1] = p.originY;
@@ -88,31 +100,33 @@ public class ParallelModels {
 			job.pose[o + 6] = p.xScale;
 			job.pose[o + 7] = p.yScale;
 			job.pose[o + 8] = p.zScale;
-			job.flags[i] = (byte) ((p.visible ? 1 : 0) | (p.hidden ? 2 : 0));
-		}
-		for (int i = 0; i < n; ) {
-			if ((job.flags[i] & 1) == 0) {
-				i = flat.end[i];
-				continue;
-			}
-			if ((job.flags[i] & 2) == 0) {
+			job.flags[i] = (byte) (p.hidden ? 3 : 1);
+			if (!p.hidden) {
 				vertices += flat.vertices[i];
 			}
 			i++;
 		}
 		job.vertices = vertices;
 		job.address = reserve(vertices * STRIDE);
-		BUILT.add(job);
-		stream.publish(BUILT.size());
+		// Publish only complete batches. No worker reads a partially written job.
+		built++;
+		if (INLINE) {
+			build(job, SCRATCH.get());
+		} else if (built % BATCH == 0) {
+			stream.publish(built / BATCH);
+			if (built == BATCH * 3) stream.start(3);
+		}
 		return job;
 	}
 
 	public void end() {
-		Throwable error = stream.finish(BUILT.size());
+		if (INLINE) return;
+		Throwable error = stream.finish(built / BATCH);
 		stream = null;
 		if (error != null) {
 			throw new RuntimeException("zakoopt parallel models", error);
 		}
+		for (int i = built - built % BATCH; i < built; i++) build(pool[i], SCRATCH.get());
 	}
 
 	public boolean emit(Job job, VertexConsumer consumer, MemoryStack stack) {
@@ -150,8 +164,8 @@ public class ParallelModels {
 		return address;
 	}
 
-	private void build(Job job) {
-		Scratch s = SCRATCH.get();
+	private void build(Job job, Scratch s) {
+		if (job.vertices == 0) return;
 		s.poses.peek().copy(job.matrix);
 		s.at = job.address;
 		for (int i = 0; i < job.flat.parts.length; ) {
@@ -167,19 +181,24 @@ public class ParallelModels {
 		MatrixStack poses = s.poses;
 		Flat flat = job.flat;
 		int end = flat.end[i];
-		if ((job.flags[i] & 1) == 0 || flat.empty[i]) {
+		if ((job.flags[i] & 1) == 0) {
 			return end;
 		}
 		float[] p = job.pose;
 		int o = i * FIELDS;
-		poses.push();
-		poses.translate(p[o] / 16.0F, p[o + 1] / 16.0F, p[o + 2] / 16.0F);
-		if (p[o + 3] != 0.0F || p[o + 4] != 0.0F || p[o + 5] != 0.0F) {
+		boolean translate = p[o] != 0.0F || p[o + 1] != 0.0F || p[o + 2] != 0.0F;
+		boolean rotate = p[o + 3] != 0.0F || p[o + 4] != 0.0F || p[o + 5] != 0.0F;
+		boolean scale = p[o + 6] != 1.0F || p[o + 7] != 1.0F || p[o + 8] != 1.0F;
+		// Identity nodes can read the parent pose. Children push before mutating it.
+		boolean transformed = translate || rotate || scale;
+		if (transformed) poses.push();
+		if (translate) poses.translate(p[o] / 16.0F, p[o + 1] / 16.0F, p[o + 2] / 16.0F);
+		if (rotate) {
 			Quaternionf rotation = s.rotation.rotationZYX(p[o + 5], p[o + 4], p[o + 3]);
 			poses.peek().getPositionMatrix().rotate(rotation);
 			poses.peek().getNormalMatrix().rotate(rotation);
 		}
-		if (p[o + 6] != 1.0F || p[o + 7] != 1.0F || p[o + 8] != 1.0F) {
+		if (scale) {
 			poses.scale(p[o + 6], p[o + 7], p[o + 8]);
 		}
 		if ((job.flags[i] & 2) == 0) {
@@ -227,7 +246,7 @@ public class ParallelModels {
 		for (int c = i + 1; c < end; ) {
 			c = part(job, s, c);
 		}
-		poses.pop();
+		if (transformed) poses.pop();
 		return end;
 	}
 
@@ -328,7 +347,13 @@ public class ParallelModels {
 					cubes[i][c] = new Cube(source.get(c));
 					vertices[i] += cubes[i][c].index.length;
 				}
-				empty[i] = cubes[i].length == 0 && acc.zakoopt$children().isEmpty();
+			}
+			// Preorder makes each subtree a contiguous range, including nested empty groups.
+			for (int i = n - 1; i >= 0; i--) {
+				empty[i] = vertices[i] == 0;
+				for (int child = i + 1; empty[i] && child < end[i]; child = end[child]) {
+					empty[i] = empty[child];
+				}
 			}
 			parts[0] = null;
 		}

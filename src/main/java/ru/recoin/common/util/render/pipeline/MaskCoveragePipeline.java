@@ -19,26 +19,35 @@ import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 
 public final class MaskCoveragePipeline implements AutoCloseable {
-    private static final RenderPipeline ALPHA_PIPELINE = pipeline(false);
-    private static final RenderPipeline RED_PIPELINE = pipeline(true);
+    private static final RenderPipeline ALPHA_PIPELINE = pipeline("alpha", null);
+    private static final RenderPipeline RED_PIPELINE = pipeline("red", "MASK_RED");
+    private static final RenderPipeline RGB_PIPELINE = pipeline("rgb", "MASK_RGB");
     private GpuTexture texture;
     private GpuTextureView view;
     private GpuBuffer vertex;
 
-    private static RenderPipeline pipeline(boolean red) {
+    private static RenderPipeline pipeline(String name, String define) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
-                .withLocation(Identifier.of("recoin", "pipeline/mask_coverage_" + (red ? "red" : "alpha")))
+                .withLocation(Identifier.of("recoin", "pipeline/mask_coverage_" + name))
                 .withVertexShader(Identifier.of("recoin", "core/recoin_shader_esp_glow"))
                 .withFragmentShader(Identifier.of("recoin", "core/recoin_shader_esp_coverage"))
                 .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                 .withSampler("MaskSampler")
                 .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                 .withDepthWrite(false).withCull(false);
-        if (red) builder.withShaderDefine("MASK_RED");
+        if (define != null) builder.withShaderDefine(define);
         return RenderPipelines.register(builder.build());
     }
 
     public GpuTextureView draw(GpuTextureView source, boolean red) {
+        return draw(source, red ? RED_PIPELINE : ALPHA_PIPELINE);
+    }
+
+    GpuTextureView drawRgb(GpuTextureView source) {
+        return draw(source, RGB_PIPELINE);
+    }
+
+    private GpuTextureView draw(GpuTextureView source, RenderPipeline pipeline) {
         int width = (source.getWidth(0) + 15) / 16;
         int height = (source.getHeight(0) + 15) / 16;
         if (view == null || view.getWidth(0) != width || view.getHeight(0) != height) {
@@ -59,7 +68,7 @@ public final class MaskCoveragePipeline implements AutoCloseable {
         }
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
                 .createRenderPass(() -> "recoin:mask_coverage_pass", view, OptionalInt.empty())) {
-            pass.setPipeline(red ? RED_PIPELINE : ALPHA_PIPELINE);
+            pass.setPipeline(pipeline);
             pass.setVertexBuffer(0, vertex);
             pass.bindTexture("MaskSampler", source, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
             pass.draw(0, 6);

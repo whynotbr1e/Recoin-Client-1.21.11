@@ -92,6 +92,10 @@ public class FontRenderer {
         return new FontRenderer(exposedSize);
     }
 
+    public static void nextHudWidget() {
+        PIPELINE.nextWidget();
+    }
+
     public static void flushQueuedText(net.minecraft.client.gui.DrawContext context) {
         PIPELINE.flushQueuedText(context);
     }
@@ -145,14 +149,30 @@ public class FontRenderer {
 
     public void drawString(MatrixStack matrix, String text, double x, double y, int color) {
         if (disabled) return;
-        text = processText(text);
+        drawProcessed(processText(text), x, y, color);
+    }
+
+    /** Anchor the visible bounds at the left (0), centre (0.5) or right (1) edge. */
+    public float drawAligned(String text, float anchor, float baseline, float alignment, int color) {
+        if (disabled || text == null || text.isEmpty()) return 0.0F;
+        String processed = processText(text);
+        // Keep the cap-height reference glyphs independent of text replacement.
+        TextBounds bounds = "H".equals(text) || "Н".equals(text)
+                ? getStringBounds(text) : processedBounds(processed);
+        float left = alignment == 0.0F ? anchor : anchor - bounds.width() * alignment;
+        drawProcessed(processed, left - bounds.x(), baseline, color);
+        return bounds.width();
+    }
+
+    private void drawProcessed(String text, double x, double y, int color) {
         if (text.isEmpty()) return;
         y += Render2DUtil.getTextYOffset();
         color = Render2DUtil.applyRenderAlpha(color);
         if (ColorUtil.alpha(color) <= 0) return;
         FontAtlas drawAtlas = selectAtlas(text);
-        if (Render2DUtil.getActiveContext() != null) {
-            PIPELINE.drawTextQueued(Render2DUtil.getActiveContext(), drawAtlas, text, (float) x, (float) y, size, color);
+        var context = Render2DUtil.getActiveContext();
+        if (context != null) {
+            PIPELINE.drawTextQueued(context, drawAtlas, text, (float) x, (float) y, size, color);
         } else {
             PIPELINE.drawText(drawAtlas, text, (float) x, (float) y, size, color);
         }
@@ -247,7 +267,10 @@ public class FontRenderer {
             if (latinCapBounds == null) latinCapBounds = PIPELINE.getTextBounds(selectAtlas("H"), "H", size);
             return latinCapBounds;
         }
-        String processed = processText(text);
+        return processedBounds(processText(text));
+    }
+
+    private TextBounds processedBounds(String processed) {
         TextBounds cached = boundsCache.get(processed);
         if (cached != null) return cached;
         TextBounds bounds = PIPELINE.getTextBounds(selectAtlas(processed), processed, size);

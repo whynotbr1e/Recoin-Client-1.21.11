@@ -38,6 +38,7 @@ import ru.recoin.api.event.types.EventType;
 import ru.recoin.common.util.entity.PlayerInventoryComponent;
 import ru.recoin.common.util.wardentest.Class_182ebe02;
 import ru.recoin.implement.events.block.PushEvent;
+import ru.recoin.implement.features.modules.player.NoPush;
 import ru.recoin.implement.events.container.CloseScreenEvent;
 import ru.recoin.implement.events.item.UsingItemEvent;
 import ru.recoin.implement.events.item.ItemSlowdownEvent;
@@ -355,7 +356,15 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
         if (warden != null && client.player == (Object) this) {
             appliedMovement = warden.movement(client, appliedMovement);
         }
-        super.move(movementType, appliedMovement);
+        NoPush noPush = NoPush.getInstance();
+        boolean temporaryNoClip = !this.noClip && client.player == (Object) this
+                && noPush != null && noPush.shouldNoClipBlocks();
+        if (temporaryNoClip) this.noClip = true;
+        try {
+            super.move(movementType, appliedMovement);
+        } finally {
+            if (temporaryNoClip) this.noClip = false;
+        }
         this.autoJump((float) (this.getX() - oldX), (float) (this.getZ() - oldZ));
 
         ci.cancel();

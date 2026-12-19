@@ -36,6 +36,11 @@ public class ZakoOptConfig {
 		refresh();
 	}
 
+	/** Trigger the class initializer on the client thread before the first world frame. */
+	public void ensureLoaded() {
+		// Loading here also on subsequent frames would overwrite live settings.
+	}
+
 	private void load() {
 		if (Files.exists(FILE)) {
 			try {

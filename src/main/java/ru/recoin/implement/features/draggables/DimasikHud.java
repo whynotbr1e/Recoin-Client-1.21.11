@@ -34,7 +34,7 @@ final class DimasikHud {
     static void row(MatrixStack matrix, FontRenderer font, float x, float y, float width,
                     String name, String value, boolean icon) {
         HudStyle.text(matrix, font, name, x + (icon ? 16 : 5), y, ROW_HEIGHT, HudKit.TEXT);
-        HudStyle.text(matrix, font, value, x + width - 5 - HudKit.width(font, value), y, ROW_HEIGHT, HudKit.accent());
+        font.drawAligned(value, x + width - 5, HudStyle.textY(font, value, y, ROW_HEIGHT), 1.0F, HudKit.accent());
     }
 
     static Animation rowAnimation() {

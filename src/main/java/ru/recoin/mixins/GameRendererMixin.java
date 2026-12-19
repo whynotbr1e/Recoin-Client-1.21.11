@@ -43,6 +43,7 @@ import ru.recoin.implement.features.modules.render.JumpCircle;
 import ru.recoin.implement.features.modules.render.TargetESP;
 import ru.recoin.implement.features.modules.render.Saturation;
 import ru.recoin.implement.features.modules.render.WetWorld;
+import ru.recoin.common.util.render.pipeline.ScreenPassPair;
 import ru.recoin.implement.features.modules.render.ScanWorld;
 import ru.recoin.implement.features.modules.render.WorldTweaks;
 import ru.recoin.implement.features.modules.render.Winter;
@@ -275,14 +276,25 @@ public abstract class GameRendererMixin {
             Matrix4f viewMatrix = needsMatrices
                     ? recoin$effectViewMatrix.rotation(camera.getRotation().conjugate(recoin$effectRotation)) : null;
             WetWorld.updateMatrices(viewMatrix, proj, camera, fov);
-            WetWorld.render();
-            Winter.updateMatrices(viewMatrix, proj, camera, fov);
-            if (atmosphere == null || !atmosphere.isState()) Winter.render();
+            boolean showWinter = atmosphere == null || !atmosphere.isState();
+            ScreenPassPair.begin(showWinter && winter != null && winter.isState() && wetWorld != null && wetWorld.isState());
+            try {
+                WetWorld.render();
+                Winter.updateMatrices(viewMatrix, proj, camera, fov);
+                if (showWinter) Winter.render();
+            } finally {
+                ScreenPassPair.end();
+            }
             WorldTweaks.renderFog(proj);
             Atmosphere.render(proj);
-            ru.recoin.implement.features.modules.render.Ambience.renderPost(proj);
-            MotionBlur.updateMatrices(viewMatrix, proj, camera);
-            MotionBlur.render();
+            ScreenPassPair.begin(motionBlur != null && motionBlur.isState());
+            try {
+                ru.recoin.implement.features.modules.render.Ambience.renderPost(proj);
+                MotionBlur.updateMatrices(viewMatrix, proj, camera);
+                MotionBlur.render();
+            } finally {
+                ScreenPassPair.end();
+            }
             ScanWorld scanWorld = ScanWorld.getInstance();
             if (scanWorld != null && scanWorld.isState() && !ru.recoin.common.util.bot.BotViewRenderer.isRendering()) {
                 scanWorld.render();
@@ -398,6 +410,10 @@ public abstract class GameRendererMixin {
             return;
         }
         boolean layered = layerMode == ru.recoin.common.util.render.HudLayer.Mode.REFRESH;
+        if (!layered) {
+            var hud = ru.recoin.implement.features.modules.render.Hud.getInstance();
+            if (hud == null || !hud.isState()) return;
+        }
         guiState.clear();
         int mouseX = (int) client.mouse.getScaledX(client.getWindow());
         int mouseY = (int) client.mouse.getScaledY(client.getWindow());

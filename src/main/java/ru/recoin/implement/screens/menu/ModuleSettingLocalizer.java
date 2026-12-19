@@ -180,9 +180,12 @@ public final class ModuleSettingLocalizer {
         LABELS.add("Placement Range", "Дальность установки");
         LABELS.add("Friends", "Друзья");
         LABELS.add("Ignore", "Игнорировать");
+        LABELS.add("Swap To", "Свапать на");
+        DESCRIPTIONS.add("Prefer selected talismans when Auto Totem triggers", "При срабатывании AutoTotem сначала брать выбранные талисманы");
         OPTIONS.add("Mraka", "Мрака");
         OPTIONS.add("Tirana", "Тирана");
         OPTIONS.add("Demona", "Демона");
+        OPTIONS.add("Vihrya", "Вихря");
         DESCRIPTIONS.add("Talismans ignored during auto swap", "Талисманы, которые игнорируются при автосвапе");
         LABELS.add("Ignore Friends", "Игнорировать друзей");
         LABELS.add("Custom Models", "Кастомные модели");
@@ -681,7 +684,9 @@ public final class ModuleSettingLocalizer {
         // Comprehensive bidirectional RU <-> EN labels & options
         LABELS.add("Blur Quality", "Качество блюра");
         LABELS.add("GUI in World", "GUI в мире");
+        LABELS.add("HUD View", "Вид HUD");
         LABELS.add("HUD Style", "Стиль HUD");
+        DESCRIPTIONS.add("Select HUD layout (Style 1 — previous, Style 2 — current)", "Выбор оформления HUD (Вид 1 — прошлый, Вид 2 — нынешний)");
         LABELS.add("Bot Views Count", "Экранов ботов");
         LABELS.add("Bot Views FPS", "FPS экранов ботов");
         LABELS.add("Watermark Recoin Text", "Надпись Recoin в ватермарке");

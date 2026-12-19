@@ -14,7 +14,33 @@ uniform sampler2D GlowSampler;
 in vec2 texCoord;
 out vec4 fragColor;
 
+#ifdef SPARSE
+uniform sampler2D CoverageSampler;
+// Each paired tap spans at most two source texels. Pad for linear filtering
+// and use the original path along texture edges regardless of addressing mode.
+bool hasEmission() {
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    int radius = 2 * int(options.z);
+#ifdef HORIZONTAL
+    ivec2 extent = ivec2(radius + 2, 2);
+#else
+    ivec2 extent = ivec2(2, radius + 2);
+#endif
+    ivec2 lo = pixel - extent, hi = pixel + extent;
+    if (any(lessThan(lo, ivec2(0))) || any(greaterThanEqual(hi, textureSize(GlowSampler, 0)))) return true;
+    lo /= 16;
+    hi /= 16;
+    for (int y = lo.y; y <= hi.y; ++y)
+        for (int x = lo.x; x <= hi.x; ++x)
+            if (texelFetch(CoverageSampler, ivec2(x, y), 0).r > 0.0) return true;
+    return false;
+}
+#endif
+
 vec3 gaussianGlow(vec2 stepSize) {
+#ifdef SPARSE
+    if (!hasEmission()) return vec3(0.0);
+#endif
     vec3 result = texture(GlowSampler, texCoord).rgb * options.y;
     for (int pair = 0; pair < int(options.z); pair++) {
         vec4 packedPair = pairedTaps[pair / 2];
@@ -85,7 +111,7 @@ void main() {
         emission += bloom * data.w * 1.85;
     }
     if (!inside && style.x > 0.5) emission += silhouetteEdge(pixel, maskSize - 1) * 0.72;
-    if (style.z > 0.5) {
+    if (style.z > 0.5 && any(notEqual(emission, vec3(0.0)))) {
         float band = 0.5 + 0.5 * cos(6.2831853 * (texCoord.y * 2.2 - texCoord.x * 1.4 - style.w));
         emission *= 0.83 + 0.42 * pow(band, 4.0);
     }

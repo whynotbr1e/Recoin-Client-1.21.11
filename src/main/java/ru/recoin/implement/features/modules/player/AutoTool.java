@@ -23,7 +23,7 @@ import ru.recoin.implement.events.player.HotBarUpdateEvent;
 import ru.recoin.implement.events.player.TickEvent;
 import ru.recoin.implement.events.render.ItemRendererEvent;
 import ru.recoin.implement.features.modules.misc.ClickAction;
-import ru.recoin.implement.features.modules.misc.AppleFarm;
+import ru.recoin.implement.features.modules.misc.AppleFarmer;
 
 import java.util.Objects;
 
@@ -75,7 +75,7 @@ public class AutoTool extends Module {
     @EventHandler
     public void onBlockBreaking(BlockBreakingEvent e) {
         if (ru.recoin.implement.features.modules.misc.AncientBot.applyingBotBreak()) return;
-        if (isAppleFarmActive()) return;
+        if (isAppleFarmerActive()) return;
         breaking.reset();
         lastBreakPos = e.blockPos();
         if (mc.player == null || mc.player.isCreative() || !swap.finished(220)
@@ -113,7 +113,7 @@ public class AutoTool extends Module {
             clearSwapState();
         }
         if (PlayerInventoryComponent.isInventoryActionBusy()) return;
-        if (isAppleFarmActive()) {
+        if (isAppleFarmerActive()) {
             if (!restoreInventorySlot()) restoreHotbarSlot();
             return;
         }
@@ -244,8 +244,8 @@ public class AutoTool extends Module {
         return clickAction != null && clickAction.isExperienceSwapActive();
     }
 
-    private boolean isAppleFarmActive() {
-        AppleFarm farm = AppleFarm.getInstance();
+    private boolean isAppleFarmerActive() {
+        AppleFarmer farm = AppleFarmer.getInstance();
         return farm != null && farm.isState();
     }
 }

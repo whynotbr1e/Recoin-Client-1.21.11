@@ -141,12 +141,13 @@ public final class ScanWorld extends Module {
         }
         ByteBuffer data = pipeline.begin(inverseViewProjection, camera, style, width.getValue(), color.getColor(),
                 (now % 1_000_000_000_000L) / 1_000_000_000F, pulses.size());
+        float maxRadius = radius.getValue();
         for (Pulse pulse : pulses) {
             float progress = (now - pulse.start()) / (seconds * 1_000_000_000F);
-            Vec3d relativeCenter = pulse.center().subtract(camera);
+            Vec3d center = pulse.center();
             float fade = Math.min(1.0F, (1.0F - progress) * 4.0F);
-            data.putFloat((float) relativeCenter.x).putFloat((float) relativeCenter.y)
-                    .putFloat((float) relativeCenter.z).putFloat(radius.getValue() * progress);
+            data.putFloat((float) (center.x - camera.x)).putFloat((float) (center.y - camera.y))
+                    .putFloat((float) (center.z - camera.z)).putFloat(maxRadius * progress);
             data.putFloat(fade * fade).putFloat(0).putFloat(0).putFloat(0);
         }
         pipeline.draw(mc.getFramebuffer());

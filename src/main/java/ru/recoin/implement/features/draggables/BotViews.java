@@ -30,18 +30,18 @@ public final class BotViews extends AbstractDraggable {
 
     @Override
     public boolean visible() {
-        return !BotViewRenderer.sessions().isEmpty() || PlayerIntersectionUtil.isChat(mc.currentScreen);
+        return PlayerIntersectionUtil.isChat(mc.currentScreen) || !BotViewRenderer.sessions().isEmpty();
     }
 
     @Override
     public void drawDraggable(DrawContext context) {
         List<BotSession> all = BotViewRenderer.sessions();
-        List<BotSession> bots = all.stream().limit((int) Hud.getInstance().botViewCount.getValue()).toList();
-        boolean empty = bots.isEmpty();
-        int count = empty ? 4 : bots.size();
+        int shown = Math.min(all.size(), (int) Hud.getInstance().botViewCount.getValue());
+        boolean empty = shown == 0;
+        int count = empty ? 4 : shown;
         int columns = count == 1 ? 1 : 2;
         int rows = (count + columns - 1) / columns;
-        int extra = all.size() - bots.size();
+        int extra = all.size() - shown;
         setWidth(PAD * 2 + columns * CELL_W + (columns - 1) * GAP);
         setHeight(HEADER + rows * CELL_H + (rows - 1) * GAP + PAD + (extra > 0 ? 11 : 0));
         MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
@@ -54,7 +54,7 @@ public final class BotViews extends AbstractDraggable {
         for (int i = 0; i < count; i++) {
             float left = x + PAD + (i % columns) * (CELL_W + GAP);
             float top = y + HEADER + (i / columns) * (CELL_H + GAP);
-            BotSession bot = empty ? null : bots.get(i);
+            BotSession bot = empty ? null : all.get(i);
             Framebuffer frame = bot == null ? null : BotViewRenderer.frame(bot);
             HudKit.rect(matrix, left, top, CELL_W, IMAGE_H, 4, 0xC010151D);
             if (frame != null) {

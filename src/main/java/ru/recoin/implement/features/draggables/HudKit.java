@@ -53,6 +53,7 @@ public final class HudKit implements QuickImports {
     public static final int HOTBAR_STEP = 20;
     public static final Identifier HOTBAR = Identifier.ofVanilla("hud/hotbar");
     private static final TextFitCache FIT_CACHE = new TextFitCache();
+    private static final String[] NUMBERS = new String[1024];
     private static final java.util.Map<net.minecraft.item.Item, ItemStack> DEFAULT_STACKS = new java.util.IdentityHashMap<>();
     private static final java.util.Map<net.minecraft.item.Item, String> ITEM_NAMES = new java.util.IdentityHashMap<>();
     private static final java.util.Map<StatusEffect, String> EFFECT_NAMES = new java.util.IdentityHashMap<>();
@@ -89,10 +90,18 @@ public final class HudKit implements QuickImports {
     public static final String CLOCK_COMPACT = "\uE003";
     public static final int TEXT_BRAND = 0xFFEDF2FC;
 
+    public static boolean canGroupChatWidget(AbstractDraggable widget) {
+        return canBatchWidget(widget) || widget instanceof Armor || widget instanceof ArmorPiece || widget instanceof Inventory;
+    }
+
+    public static boolean canBatchWidget(AbstractDraggable widget) {
+        return widget instanceof Watermark || widget instanceof HotKeys || widget instanceof StaffList
+                || widget instanceof Potions || widget instanceof CoolDowns || widget instanceof HudReadouts;
+    }
+
     public static void drawWidget(AbstractDraggable widget, DrawContext context) {
         // Only batch widgets whose text never sits behind another layer.
-        if (!(widget instanceof Watermark || widget instanceof HotKeys || widget instanceof StaffList
-                || widget instanceof Potions || widget instanceof CoolDowns || widget instanceof HudReadouts)) {
+        if (!canBatchWidget(widget)) {
             widget.drawDraggable(context);
             return;
         }
@@ -108,13 +117,19 @@ public final class HudKit implements QuickImports {
     private HudKit() {
     }
 
+    static String number(int value) {
+        if (value < 0 || value >= NUMBERS.length) return Integer.toString(value);
+        String text = NUMBERS[value];
+        if (text == null) NUMBERS[value] = text = Integer.toString(value);
+        return text;
+    }
+
     public static int accent() {
         return HudStyle.accent();
     }
 
     public static boolean isHud2() {
-        ru.recoin.implement.features.modules.render.Hud hud = ru.recoin.implement.features.modules.render.Hud.getInstance();
-        return hud != null && hud.isHud2();
+        return true;
     }
 
     public static FontRenderer font(int size) {
@@ -175,9 +190,7 @@ public final class HudKit implements QuickImports {
                              int outline, float thickness) {
         float resolvedRadius = ru.recoin.implement.features.modules.render.Hud.getInstance()
                 .resolveHudRadius(radius, width, height);
-        blur.render(ShapeProperties.create(matrix, x, y, width, height)
-                .round(resolvedRadius).softness(5).thickness(0.0F).quality(50)
-                .outlineColor(0x00000000).color(BACKGROUND).build());
+        HudStyle.panelBlur(matrix, x, y, width, height, resolvedRadius);
         rect(matrix, x, y, width, height, resolvedRadius, HudStyle.background(isHud2() ? PANEL_FILL_V2 : PANEL_FILL));
         if (outline != 0) {
             HudStyle.outlined(matrix, x, y, width, height, resolvedRadius, 0x00000000, outline, thickness);
@@ -213,11 +226,11 @@ public final class HudKit implements QuickImports {
     }
 
     public static float textRight(MatrixStack matrix, FontRenderer font, int size, String text, float right, float top, int color) {
-        return text(matrix, font, size, text, right - width(font, text), top, color);
+        return font.drawAligned(text, right, HudStyle.textY(font, text, top, lineHeight(size)), 1.0F, color);
     }
 
     public static float textCenter(MatrixStack matrix, FontRenderer font, int size, String text, float centerX, float top, int color) {
-        return text(matrix, font, size, text, centerX - width(font, text) * 0.5F, top, color);
+        return font.drawAligned(text, centerX, HudStyle.textY(font, text, top, lineHeight(size)), 0.5F, color);
     }
 
     public static String fit(FontRenderer font, String text, float maxWidth) {

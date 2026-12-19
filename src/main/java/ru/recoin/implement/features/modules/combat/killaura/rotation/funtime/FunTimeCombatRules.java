@@ -3,6 +3,15 @@ package ru.recoin.implement.features.modules.combat.killaura.rotation.funtime;
 public final class FunTimeCombatRules {
     private FunTimeCombatRules() {}
 
+    public static int ticksUntilDescent(double velocity, double gravity, int limit) {
+        int ticks = 1;
+        while (velocity >= 0.0 && ticks < limit) {
+            velocity = (velocity - gravity) * 0.98;
+            ticks++;
+        }
+        return ticks;
+    }
+
     public record CriticalState(boolean onlyCritical, boolean smartCritical, boolean water, boolean web,
                                 boolean restrictedEffect, boolean onGround, boolean jumpPressed, boolean inputJump,
                                 boolean mace, boolean smashReady, float cooldown, double fallDistance,

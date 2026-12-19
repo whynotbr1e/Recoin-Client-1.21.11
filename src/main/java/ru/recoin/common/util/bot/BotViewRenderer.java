@@ -55,7 +55,10 @@ public final class BotViewRenderer {
     }
 
     public static List<BotSession> sessions() {
-        return BotSessions.sessions().stream().filter(session -> !session.isActive()).toList();
+        List<BotSession> sessions = BotSessions.sessions();
+        if (sessions.isEmpty()) return List.of();
+        if (sessions.size() == 1) return sessions.getFirst().isActive() ? List.of() : sessions;
+        return sessions.stream().filter(session -> !session.isActive()).toList();
     }
 
     public static Framebuffer frame(BotSession session) {

@@ -189,8 +189,8 @@ public abstract class MinecraftClientMixin implements QuickImports {
     private void recoin$medkaPotBreaking(boolean breaking, CallbackInfo ci) {
         var medka = ru.recoin.implement.features.modules.misc.AutoMedka.getInstance();
         if (medka != null && medka.controlsPotBreaking()) ci.cancel();
-        var appleFarm = ru.recoin.implement.features.modules.misc.AppleFarm.getInstance();
-        if (appleFarm != null && appleFarm.controlsBlockBreaking()) ci.cancel();
+        var appleFarmer = ru.recoin.implement.features.modules.misc.AppleFarmer.getInstance();
+        if (appleFarmer != null && appleFarmer.controlsBlockBreaking()) ci.cancel();
         var autoMine = ru.recoin.implement.features.modules.misc.AutoMine.getInstance();
         if (autoMine != null && autoMine.controlsBlockBreaking()) ci.cancel();
         var ancient = ru.recoin.implement.features.modules.misc.AncientBot.getInstance();

@@ -16,6 +16,7 @@ import ru.recoin.common.util.logger.LoggerUtil;
 import ru.recoin.core.Main;
 import ru.recoin.implement.features.modules.combat.killaura.rotation.RotationController;
 import ru.recoin.implement.features.modules.misc.WardenFly;
+import ru.recoin.implement.features.modules.misc.AppleFarmer;
 import ru.recoin.implement.features.modules.misc.AutoWarden;
 import ru.recoin.implement.features.modules.misc.AutoMine;
 import ru.recoin.implement.features.modules.misc.BaseFinder;
@@ -30,6 +31,7 @@ final class BotBrain {
 
     static {
         MODULES.put("WardenFly", () -> new WardenFly(true));
+        MODULES.put("AppleFarmer", () -> new AppleFarmer(true));
         MODULES.put("AutoWarden", AutoWarden::new);
         MODULES.put("AutoMine", AutoMine::new);
         MODULES.put("BaseFinder", BaseFinder::new);
@@ -46,6 +48,10 @@ final class BotBrain {
         rotation = new RotationController();
         Main.getInstance().getEventManager().unregister(rotation);
         bus.register(rotation);
+    }
+
+    AppleFarmer appleFarmer() {
+        return (AppleFarmer) modules.get("AppleFarmer");
     }
 
     WardenFly wardenFly() {

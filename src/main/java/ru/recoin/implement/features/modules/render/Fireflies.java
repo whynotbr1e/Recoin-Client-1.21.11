@@ -60,7 +60,8 @@ public final class Fireflies extends Module {
 
     private final List<Firefly> fireflies = new ArrayList<>();
     private final BlockPos.Mutable block = new BlockPos.Mutable();
-    private final Vec3d[] trailOffsets = new Vec3d[TRAIL_SAMPLES];
+    private final double[] trailOffsets = new double[TRAIL_SAMPLES * 3];
+    private final Vec3d[] trailPoints = new Vec3d[TRAIL_SAMPLES];
     private ClientWorld world;
     private long lastFrame;
     private float visibility;
@@ -102,6 +103,8 @@ public final class Fireflies extends Module {
         try {
             Vec3d camera = Fx3D.camera();
             int first = primary.getColor(), second = secondary.getColor();
+            float flightSpeed = speed.getValue() / 10;
+            boolean showSparks = sparks.isValue(), showGround = groundLight.isValue();
             for (Firefly fly : fireflies) {
                 float age = seconds(now - fly.birth);
                 boolean initial = fly.position == null;
@@ -110,7 +113,7 @@ public final class Fireflies extends Module {
                     age = seconds(now - fly.birth);
                 }
                 if (age < 0) continue;
-                updateFlight(fly, center, radius, age, dt, speed.getValue() / 10, now);
+                updateFlight(fly, center, radius, age, dt, flightSpeed, now);
                 float fade = MathHelper.clamp(age / .9f, 0, 1)
                         * MathHelper.clamp((fly.life - age) / 1.3f, 0, 1) * visibility;
                 if (fade < .004f) continue;
@@ -119,8 +122,8 @@ public final class Fireflies extends Module {
                 float light = fade * pulse;
                 int tint = Fx3D.mix(first, second, fly.tint);
                 drawTrail(fly, camera, now, light, tint, second);
-                if (sparks.isValue()) drawSparks(fly, now, fade, tint);
-                if (groundLight.isValue()) drawGroundLight(fly, light, tint);
+                if (showSparks) drawSparks(fly, now, fade, tint);
+                if (showGround) drawGroundLight(fly, light, tint);
                 Vec3d p = fly.orb;
                 Fx3D.billboard(p.x, p.y, p.z, fly.size * 13 * (.8f + .2f * pulse), tint, fade * (.45f + .55f * pulse));
             }
@@ -224,37 +227,53 @@ public final class Fireflies extends Module {
         return world.getBlockState(pos).getCollisionShape(world, pos).isEmpty();
     }
 
+    private final float[] trailFade = new float[TRAIL_SAMPLES];
+    private final int[] trailCore = new int[TRAIL_SAMPLES];
+
     private void drawTrail(Firefly fly, Vec3d camera, long now, float light, int tint, int tailColor) {
         int size = 0;
         while (size < fly.trailCount && trailAge(fly, now, size) < 1) size++;
         if (size < 2) return;
         for (int i = 0; i < size; i++) {
             Vec3d point = fly.trail[trailIndex(fly, i)];
-            Vec3d tangent = fly.trail[trailIndex(fly, Math.min(size - 1, i + 1))]
-                    .subtract(fly.trail[trailIndex(fly, Math.max(0, i - 1))]);
-            trailOffsets[i] = tangent.crossProduct(point.subtract(camera)).normalize();
+            trailPoints[i] = point;
+            Vec3d next = fly.trail[trailIndex(fly, Math.min(size - 1, i + 1))];
+            Vec3d prev = fly.trail[trailIndex(fly, Math.max(0, i - 1))];
+            double dx = next.x - prev.x, dy = next.y - prev.y, dz = next.z - prev.z;
+            double vx = point.x - camera.x, vy = point.y - camera.y, vz = point.z - camera.z;
+            double x = dy * vz - dz * vy, y = dz * vx - dx * vz, z = dx * vy - dy * vx;
+            double length = Math.sqrt(x * x + y * y + z * z);
+            // Match Vec3d.normalize's float epsilon and division order.
+            int k = i * 3;
+            trailOffsets[k] = length < 1E-5F ? 0 : x / length;
+            trailOffsets[k + 1] = length < 1E-5F ? 0 : y / length;
+            trailOffsets[k + 2] = length < 1E-5F ? 0 : z / length;
+            float age = trailAge(fly, now, i);
+            float fraction = 1 - age;
+            trailFade[i] = fraction * fraction * (3 - 2 * fraction);
+            trailCore[i] = age < .15f ? Fx3D.mix(0xffffff, tint, age / .15f * .7f + .3f)
+                    : Fx3D.mix(tint, tailColor, (age - .15f) / .85f * .5f);
         }
         for (int i = 0; i < size - 1; i++) {
-            trailVertex(fly, now, light, tint, tailColor, i, -1, false);
-            trailVertex(fly, now, light, tint, tailColor, i, 1, false);
-            trailVertex(fly, now, light, tint, tailColor, i + 1, 1, false);
-            trailVertex(fly, now, light, tint, tailColor, i + 1, -1, false);
-            trailVertex(fly, now, light, tint, tailColor, i, -1, true);
-            trailVertex(fly, now, light, tint, tailColor, i, 1, true);
-            trailVertex(fly, now, light, tint, tailColor, i + 1, 1, true);
-            trailVertex(fly, now, light, tint, tailColor, i + 1, -1, true);
+            trailVertex(fly, light, tint, i, -1, false);
+            trailVertex(fly, light, tint, i, 1, false);
+            trailVertex(fly, light, tint, i + 1, 1, false);
+            trailVertex(fly, light, tint, i + 1, -1, false);
+            trailVertex(fly, light, tint, i, -1, true);
+            trailVertex(fly, light, tint, i, 1, true);
+            trailVertex(fly, light, tint, i + 1, 1, true);
+            trailVertex(fly, light, tint, i + 1, -1, true);
         }
     }
 
-    private void trailVertex(Firefly fly, long now, float light, int tint, int tailColor, int sample, int side, boolean core) {
-        float age = trailAge(fly, now, sample);
-        float fraction = 1 - age;
-        float fade = fraction * fraction * (3 - 2 * fraction);
+    private void trailVertex(Firefly fly, float light, int tint, int sample, int side, boolean core) {
+        float fade = trailFade[sample];
         float width = fly.size * (core ? .22f * (.3f + .7f * fade) : 1.3f * (.35f + .65f * fade));
-        Vec3d p = fly.trail[trailIndex(fly, sample)].add(trailOffsets[sample].multiply(width * side));
-        int color = !core ? tint : age < .15f ? Fx3D.mix(0xffffff, tint, age / .15f * .7f + .3f)
-                : Fx3D.mix(tint, tailColor, (age - .15f) / .85f * .5f);
-        Fx3D.vertex(p.x, p.y, p.z, 0, (core ? 4 : 2) + (side > 0 ? 1 : 0),
+        Vec3d p = trailPoints[sample];
+        int k = sample * 3;
+        float scale = width * side;
+        int color = core ? trailCore[sample] : tint;
+        Fx3D.vertex(p.x + trailOffsets[k] * scale, p.y + trailOffsets[k + 1] * scale, p.z + trailOffsets[k + 2] * scale, 0, (core ? 4 : 2) + (side > 0 ? 1 : 0),
                 color, light * fade * (core ? fade * .85f : .4f));
     }
 
@@ -276,18 +295,21 @@ public final class Fireflies extends Module {
             float progress = age / fly.sparkLife[i];
             float remaining = 1 - progress;
             double travel = (1 - Math.exp(-age * 2.2)) / 2.2;
-            Vec3d p = fly.sparkOrigin[i].add(fly.sparkVelocity[i].multiply(travel)).add(0, -.45 * age * age, 0);
+            Vec3d origin = fly.sparkOrigin[i], velocity = fly.sparkVelocity[i];
+            double x = origin.x + velocity.x * travel, y = origin.y + velocity.y * travel - .45 * age * age;
+            double z = origin.z + velocity.z * travel;
             float size = fly.size * (1.9f - .9f * progress);
             float flicker = .65f + .35f * MathHelper.sin(age * 23 + i * 2.4f + fly.phase);
-            var matrix = Fx3D.at(p.x, p.y, p.z).rotate(mc.gameRenderer.getCamera().getRotation());
+            var matrix = Fx3D.at(x, y, z).rotate(mc.gameRenderer.getCamera().getRotation());
             Fx3D.quad(matrix, size, size, 0, 6, 1, 7, Fx3D.mix(tint, 0xffffff, .35f * remaining),
                     fade * remaining * remaining * flicker);
         }
     }
 
     private void drawGroundLight(Firefly fly, float light, int tint) {
-        BlockPos position = BlockPos.ofFloored(fly.orb);
-        if (!position.equals(fly.groundBlock)) {
+        block.set(fly.orb.x, fly.orb.y, fly.orb.z);
+        if (!block.equals(fly.groundBlock)) {
+            BlockPos position = block.toImmutable();
             fly.groundBlock = position;
             fly.groundHeight = Double.NaN;
             for (int y = position.getY(); y >= position.getY() - 6; y--) {

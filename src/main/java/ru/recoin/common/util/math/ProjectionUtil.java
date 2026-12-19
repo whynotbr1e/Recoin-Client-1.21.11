@@ -79,6 +79,17 @@ public class ProjectionUtil implements QuickImports {
         private int scaledWidth;
         private int scaledHeight;
         private float tickProgress;
+        private final Matrix4f cachedView = new Matrix4f();
+        private long epoch;
+        private boolean stable;
+        private Memo[] slots;
+
+        private static final class Memo {
+            long epoch;
+            float x0, y0, z0, x1, y1, z1;
+            final Vector4d bounds = new Vector4d();
+            boolean visible;
+        }
 
         public void begin(float tickProgress) {
             Camera camera = mc.gameRenderer.getCamera();
@@ -92,8 +103,14 @@ public class ProjectionUtil implements QuickImports {
             m10 = viewProj.m10(); m11 = viewProj.m11(); m12 = viewProj.m12(); m13 = viewProj.m13();
             m20 = viewProj.m20(); m21 = viewProj.m21(); m22 = viewProj.m22(); m23 = viewProj.m23();
             m30 = viewProj.m30(); m31 = viewProj.m31(); m32 = viewProj.m32(); m33 = viewProj.m33();
-            scaledWidth = mc.getWindow().getScaledWidth();
-            scaledHeight = mc.getWindow().getScaledHeight();
+            int width = mc.getWindow().getScaledWidth(), height = mc.getWindow().getScaledHeight();
+            stable = scaledWidth == width && scaledHeight == height && cachedView.equals(viewProj);
+            if (!stable) {
+                epoch++;
+                cachedView.set(viewProj);
+            }
+            scaledWidth = width;
+            scaledHeight = height;
             this.tickProgress = tickProgress;
         }
 
@@ -114,18 +131,46 @@ public class ProjectionUtil implements QuickImports {
             float minZ = (float) (box.minZ - z + lerpedZ - 0.1F - camZ);
             float maxZ = (float) (box.maxZ - z + lerpedZ + 0.1F - camZ);
 
+            // The six camera-relative, interpolated floats are the complete inputs
+            // to projectBox for this matrix and viewport. IDs only select a slot.
+            if (stable && rejectLeft) {
+                if (slots == null) slots = new Memo[1024];
+                int index = entity.getId() & (slots.length - 1);
+                Memo memo = slots[index];
+                if (memo == null) slots[index] = memo = new Memo();
+                else if (memo.epoch == epoch && memo.x0 == minX && memo.y0 == minY && memo.z0 == minZ
+                        && memo.x1 == maxX && memo.y1 == maxY && memo.z1 == maxZ) {
+                    if (memo.visible) bounds.set(memo.bounds);
+                    return memo.visible;
+                }
+                memo.epoch = epoch;
+                memo.x0 = minX; memo.y0 = minY; memo.z0 = minZ;
+                memo.x1 = maxX; memo.y1 = maxY; memo.z1 = maxZ;
+                memo.visible = projectBox(bounds, true, minX, minY, minZ, maxX, maxY, maxZ);
+                if (memo.visible) memo.bounds.set(bounds);
+                return memo.visible;
+            }
+            return projectBox(bounds, rejectLeft, minX, minY, minZ, maxX, maxY, maxZ);
+        }
+
+        private boolean projectBox(Vector4d bounds, boolean rejectLeft, float minX, float minY, float minZ,
+                                   float maxX, float maxY, float maxZ) {
             // The corner maximizing clip W bounds all eight corners. Keep the same
             // float operation order as the loop, including for boxes crossing the camera.
             float maxW = m03 * (m03 < 0 ? minX : maxX)
                     + m13 * (m13 < 0 ? minY : maxY)
                     + m23 * (m23 < 0 ? minZ : maxZ) + m33;
             if (maxW <= 0.0F) return false;
-            // Only ESP rejects bounds entirely left of the viewport. Keep near-plane cases exact.
+            // Only ESP rejects bounds entirely left of or above the viewport. Keep near-plane cases exact.
             if (rejectLeft && maxW > 0.001F && scaledWidth > 0) {
                 float maxClipX = m00 * (m00 < 0 ? minX : maxX)
                         + m10 * (m10 < 0 ? minY : maxY)
                         + m20 * (m20 < 0 ? minZ : maxZ) + m30;
                 if (maxClipX < -maxW * 1.0001F) return false;
+                float minClipY = m01 * (m01 < 0 ? maxX : minX)
+                        + m11 * (m11 < 0 ? maxY : minY)
+                        + m21 * (m21 < 0 ? maxZ : minZ) + m31;
+                if (scaledHeight > 0 && minClipY > maxW * 1.0001F) return false;
             }
 
             boolean projected = false;

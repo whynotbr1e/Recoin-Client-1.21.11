@@ -46,8 +46,15 @@ void main() {
 
     float depth = 1.0;
     if (useDepth) {
+        // The minimum cannot recover once the center crosses the near cutoff.
+        depth = texelFetch(DepthSampler, clamp(texel, ivec2(0), maxTexel), 0).x;
+        if (depth < 0.0101) {
+            fragColor = vec4(texture(MainSampler, texCoord).rgb, 1.0);
+            return;
+        }
         for (int x = -1; x <= 1; x++) {
             for (int y = -1; y <= 1; y++) {
+                if (x == 0 && y == 0) continue;
                 depth = min(depth, texelFetch(DepthSampler,
                     clamp(texel + ivec2(x, y), ivec2(0), maxTexel), 0).x);
             }
@@ -61,6 +68,11 @@ void main() {
 
     vec2 velocity = clampLength(texCoord - reproject(vec3(texCoord, depth)).xy) * strength;
 
+    if (all(equal(velocity, vec2(0.0)))) {
+        vec3 c = texture(MainSampler, texCoord).rgb;
+        fragColor = vec4(sqrt(c * c), 1.0);
+        return;
+    }
     int count = clamp(int(ceil(length(velocity * res))), 1, maxSamples);
     vec2 stepUv = velocity / float(count);
     float centerOffset = centered ? -(float(count) * 0.5) : 0.0;

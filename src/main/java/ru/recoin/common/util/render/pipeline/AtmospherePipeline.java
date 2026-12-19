@@ -41,6 +41,8 @@ import java.util.OptionalInt;
 
 public final class AtmospherePipeline implements AutoCloseable {
     private static final Map<String, Program> PROGRAMS = programs();
+    private final Matrix4f inverseViewProjection = new Matrix4f();
+    private final Matrix4f inverseProjection = new Matrix4f();
     private final SystemAtmosphereFrame frame = new SystemAtmosphereFrame();
     private final AtmosphereWorld world = new AtmosphereWorld();
     private final Target scene = new Target();
@@ -194,7 +196,7 @@ public final class AtmospherePipeline implements AutoCloseable {
         ensure();
         scene.ensure(fb.textureWidth, fb.textureHeight, fb.getColorAttachment().getFormat(), false);
         uniforms.clear();
-        uniforms.matrix("InvViewProj", new Matrix4f(rotation).mul(new Matrix4f(projection).invert()));
+        uniforms.matrix("InvViewProj", inverseViewProjection.set(rotation).mul(inverseProjection.set(projection).invert()));
         uniforms.put("CamPos", camera.x, camera.y, camera.z);
         uniforms.put("Resolution", fb.textureWidth, fb.textureHeight);
         uniforms.put("Time", time);

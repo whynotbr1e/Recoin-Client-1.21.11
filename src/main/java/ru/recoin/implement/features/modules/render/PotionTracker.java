@@ -34,10 +34,10 @@ import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+
 
 public class PotionTracker extends Module {
     private static final long HELD_POTION_TTL_MS = 5_000L;
@@ -84,7 +84,7 @@ public class PotionTracker extends Module {
         pendingThrows.entrySet().removeIf(entry -> entry.getValue().isEmpty());
 
         current.clear();
-        for (var entity : mc.world.getEntities()) {
+        for (var entity : RenderEntityIndex.of(mc.world).projectiles) {
             if (!(entity instanceof PotionEntity potion) || mc.player.distanceTo(entity) > 100.0D) continue;
 
             current.add(entity.getId());
@@ -119,12 +119,14 @@ public class PotionTracker extends Module {
                 || reason == net.minecraft.entity.Entity.RemovalReason.DISCARDED;
     }
 
+    private final transient IntOpenHashSet presentPlayers = new IntOpenHashSet();
+
     private void cacheHeldFunTimePotions(long now) {
         for (int slot = 0; slot < mc.player.getInventory().size(); slot++) {
             PotionTrackerUtil.observeDonationColor(mc.player.getInventory().getStack(slot));
         }
 
-        Set<Integer> presentPlayers = new HashSet<>();
+        presentPlayers.clear();
         for (PlayerEntity player : mc.world.getPlayers()) {
             int playerId = player.getId();
             presentPlayers.add(playerId);
@@ -138,7 +140,7 @@ public class PotionTracker extends Module {
             }
 
             if (!current.isEmpty()) {
-                ItemStack copy = current.copy();
+                ItemStack copy = ItemStack.areEqual(previous, current) ? previous : current.copy();
                 heldPotions.put(playerId, new HeldPotion(copy, now));
                 lastHeldPotions.put(playerId, copy);
             } else {

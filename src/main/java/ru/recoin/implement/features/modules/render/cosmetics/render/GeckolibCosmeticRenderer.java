@@ -252,7 +252,7 @@ public class GeckolibCosmeticRenderer {
       return data;
    }
 
-   private Map<Float, float[]> parseKeyframes(JsonElement elem) {
+   private CosmeticTrack parseKeyframes(JsonElement elem) {
       Map<Float, float[]> map = new HashMap<>();
       if (elem.isJsonObject()) {
          JsonObject obj = elem.getAsJsonObject();
@@ -279,7 +279,7 @@ public class GeckolibCosmeticRenderer {
             } catch (NumberFormatException ignored) {}
          }
       }
-      return map;
+      return new CosmeticTrack(map);
    }
 
    private void applyAnimations(GeoModel model, CosmeticAnimationData anim, int id) {
@@ -301,7 +301,11 @@ public class GeckolibCosmeticRenderer {
          for (Map.Entry<String, BoneAnimationData> entry : anim.boneAnimations.entrySet()) {
             String boneName = entry.getKey();
             BoneAnimationData bData = entry.getValue();
-            GeoBone bone = this.findBone(model, boneName);
+            if (bData.owner != model) {
+               bData.target = this.findBone(model, boneName);
+               bData.owner = model;
+            }
+            GeoBone bone = bData.target;
             if (bone != null) {
                float[] base = initTransforms.get(boneName);
                if (base == null) {
@@ -309,21 +313,21 @@ public class GeckolibCosmeticRenderer {
                }
 
                if (!bData.rotationKeyframes.isEmpty()) {
-                  float[] rot = this.interpolateKeyframes(bData.rotationKeyframes, time);
+                  float[] rot = bData.rotationKeyframes.sample(time);
                   bone.setRotationX(base[0] + (float) Math.toRadians(-rot[0]));
                   bone.setRotationY(base[1] + (float) Math.toRadians(-rot[1]));
                   bone.setRotationZ(base[2] + (float) Math.toRadians(rot[2]));
                }
 
                if (!bData.positionKeyframes.isEmpty()) {
-                  float[] pos = this.interpolateKeyframes(bData.positionKeyframes, time);
+                  float[] pos = bData.positionKeyframes.sample(time);
                   bone.setPositionX(base[3] + pos[0]);
                   bone.setPositionY(base[4] + pos[1]);
                   bone.setPositionZ(base[5] + pos[2]);
                }
 
                if (!bData.scaleKeyframes.isEmpty()) {
-                  float[] scl = this.interpolateKeyframes(bData.scaleKeyframes, time);
+                  float[] scl = bData.scaleKeyframes.sample(time);
                   bone.setScaleX(base[6] * scl[0]);
                   bone.setScaleY(base[7] * scl[1]);
                   bone.setScaleZ(base[8] * scl[2]);
@@ -375,50 +379,12 @@ public class GeckolibCosmeticRenderer {
       return null;
    }
 
-   private float[] interpolateKeyframes(Map<Float, float[]> keyframes, float time) {
-      if (keyframes.isEmpty()) {
-         return new float[]{0.0F, 0.0F, 0.0F};
-      }
-
-      Float tPrev = null;
-      Float tNext = null;
-      float[] vPrev = null;
-      float[] vNext = null;
-
-      for (Map.Entry<Float, float[]> entry : keyframes.entrySet()) {
-         float kTime = entry.getKey();
-         if (kTime <= time && (tPrev == null || kTime > tPrev)) {
-            tPrev = kTime;
-            vPrev = entry.getValue();
-         }
-         if (kTime >= time && (tNext == null || kTime < tNext)) {
-            tNext = kTime;
-            vNext = entry.getValue();
-         }
-      }
-
-      if (vPrev == null && vNext == null) {
-         return new float[]{0.0F, 0.0F, 0.0F};
-      }
-      if (vPrev == null) {
-         return vNext;
-      }
-      if (vNext == null || tPrev.equals(tNext)) {
-         return vPrev;
-      }
-
-      float factor = (time - tPrev) / (tNext - tPrev);
-      return new float[]{
-         vPrev[0] + factor * (vNext[0] - vPrev[0]),
-         vPrev[1] + factor * (vNext[1] - vPrev[1]),
-         vPrev[2] + factor * (vNext[2] - vPrev[2])
-      };
-   }
-
    private static class BoneAnimationData {
-      Map<Float, float[]> rotationKeyframes = new HashMap<>();
-      Map<Float, float[]> positionKeyframes = new HashMap<>();
-      Map<Float, float[]> scaleKeyframes = new HashMap<>();
+      GeoModel owner;
+      GeoBone target;
+      CosmeticTrack rotationKeyframes = CosmeticTrack.EMPTY;
+      CosmeticTrack positionKeyframes = CosmeticTrack.EMPTY;
+      CosmeticTrack scaleKeyframes = CosmeticTrack.EMPTY;
    }
 
    private static class CosmeticAnimationData {

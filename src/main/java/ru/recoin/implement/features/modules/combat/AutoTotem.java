@@ -50,6 +50,8 @@ public class AutoTotem extends Module {
             .value("Обычный", "DonutSMP").selected("Обычный");
     ValueSetting healthSetting = new ValueSetting("Max Health", "Maximum health for triggering Auto Totem")
             .setValue(4F).range(0.5F, 20F).step(0.5F);
+    MultiSelectSetting swapTo = new MultiSelectSetting("Swap To", "Prefer selected talismans when Auto Totem triggers")
+            .value("Mraka", "Tirana", "Demona", "Vihrya");
     MultiSelectSetting triggerSetting = new MultiSelectSetting("Triggers", "Select in which case the Totem will be taken")
             .value("Crystal", "Anchor", "TNT", "TNT Minecart", "Fall", "Elytra", "Mace", "Creeper")
             .selected("Crystal", "Anchor", "Mace");
@@ -73,6 +75,8 @@ public class AutoTotem extends Module {
     Map<Integer, Double> fallPeakHeights = new HashMap<>();
     Map<Integer, Integer> maceGroundTicks = new HashMap<>();
     Set<Integer> maceThreatPlayers = new HashSet<>();
+    private static final long MACE_HOLD_NANOS = 200_000_000L;
+    Map<Integer, Long> maceMissingSince = new HashMap<>();
     @NonFinal transient ClientWorld maceTrackingWorld;
     @NonFinal transient PlayerEntity maceTrackingPlayer;
     @NonFinal transient int maceTrackingAge = Integer.MIN_VALUE;
@@ -134,7 +138,7 @@ public class AutoTotem extends Module {
 
     public AutoTotem() {
         super("AutoTotem", "Auto Totem", ModuleCategory.COMBAT);
-        setup(modeSetting, healthSetting, elytraHealthSetting, triggerSetting, TNTRangeSetting, fallHeightSetting,
+        setup(modeSetting, swapTo, healthSetting, elytraHealthSetting, triggerSetting, TNTRangeSetting, fallHeightSetting,
                 maceDistanceSetting, creeperDistanceSetting, tntMinecartRange, dontSwapWhileEating);
     }
     @Override
@@ -200,7 +204,7 @@ public class AutoTotem extends Module {
             int slot = offset == 0 ? selected : offset == 1 ? 8 : offset - 2;
             ItemStack stack = inventory.getStack(slot);
             if (!isTotem(stack) || isCooldown(stack)) continue;
-            if (fallback < 0 || preservationRank(stack) < preservationRank(inventory.getStack(fallback))) fallback = slot;
+            if (fallback < 0 || swapRank(stack) < swapRank(inventory.getStack(fallback))) fallback = slot;
         }
         return fallback;
     }
@@ -212,11 +216,11 @@ public class AutoTotem extends Module {
         if (slot < 0) return false;
         var inventory = mc.player.getInventory();
         Slot best = findReadyTotem();
-        if (best != null && preservationRank(best.getStack()) < preservationRank(inventory.getStack(slot))) return false;
+        if (best != null && swapRank(best.getStack()) < swapRank(inventory.getStack(slot))) return false;
         int selected = inventory.getSelectedSlot();
         ItemStack totem = inventory.getStack(slot);
         ItemStack offHand = mc.player.getOffHandStack();
-        if (!isTotem(offHand) && !offHand.isEmpty() && previousOffhand.isEmpty()) previousOffhand = offHand.copy();
+        rememberOffhand(offHand);
         if (mc.player.isUsingItem()) mc.player.stopUsingItem();
         if (slot != selected) {
             inventory.setSelectedSlot(slot);
@@ -238,7 +242,7 @@ public class AutoTotem extends Module {
         for (int i = 9; i < 36; i++) {
             ItemStack stack = mc.player.getInventory().getStack(i);
             if (!isTotem(stack) || isCooldown(stack)) continue;
-            if (source == -1 || preservationRank(stack) < preservationRank(mc.player.getInventory().getStack(source))) source = i;
+            if (source == -1 || swapRank(stack) < swapRank(mc.player.getInventory().getStack(source))) source = i;
         }
         return source;
     }
@@ -257,6 +261,10 @@ public class AutoTotem extends Module {
         return trigger() && best != null && shouldReplaceOffhand(offHand, best.getStack());
     }
 
+    private int swapRank(ItemStack stack) {
+        return TalismanSelection.matches(stack, swapTo) ? -1 : preservationRank(stack);
+    }
+
     private static int preservationRank(ItemStack stack) {
         return TotemPreservationPriority.rank(stack.getName().getString(), isEnchantedTotem(stack));
     }
@@ -265,12 +273,12 @@ public class AutoTotem extends Module {
         // PlayerInventoryUtil chooses the maximum comparator value.
         return PlayerInventoryUtil.getSlot(
                 s -> isPlayerInventorySlot(s) && isTotem(s.getStack()) && !isCooldown(s.getStack()),
-                Comparator.comparingInt((Slot s) -> preservationRank(s.getStack())).reversed());
+                Comparator.comparingInt((Slot s) -> swapRank(s.getStack())).reversed());
     }
 
     private boolean shouldReplaceOffhand(ItemStack offhand, ItemStack candidate) {
         return !isTotem(offhand) || isCooldown(offhand)
-                || preservationRank(candidate) < preservationRank(offhand);
+                || swapRank(candidate) < swapRank(offhand);
     }
 
     private void refillHotbarTotem() {
@@ -305,9 +313,7 @@ public class AutoTotem extends Module {
                 return;
             }
             if (needSwap && !swapPending) {
-                if (!isTotem(offHandStack) && !offHandStack.isEmpty() && previousOffhand.isEmpty()) {
-                    previousOffhand = offHandStack.copy();
-                }
+                rememberOffhand(offHandStack);
                 swapPending = true;
                 swapPendingUntil = mc.player.age + 20;
                 ScreenWalkInventorySync.deltaSwapHand(slot, Hand.OFF_HAND, true, () -> swapPending = false);
@@ -317,10 +323,15 @@ public class AutoTotem extends Module {
         }
     }
 
+    private void rememberOffhand(ItemStack stack) {
+        if (previousOffhand.isEmpty() && !stack.isEmpty()) previousOffhand = stack.copy();
+    }
+
     private void restorePreviousOffhand() {
         if (previousOffhand.isEmpty() || swapPending || restorePending) return;
         ItemStack offhand = mc.player.getOffHandStack();
-        if (!offhand.isEmpty() && !isTotem(offhand)) {
+        if (ItemStack.areItemsAndComponentsEqual(offhand, previousOffhand)
+                || !offhand.isEmpty() && !isTotem(offhand)) {
             previousOffhand = ItemStack.EMPTY;
             return;
         }
@@ -332,7 +343,8 @@ public class AutoTotem extends Module {
             try {
                 if (!isState() || mc.player != player || mc.world != world || trigger()) return;
                 ItemStack current = player.getOffHandStack();
-                if (!current.isEmpty() && !isTotem(current)) {
+                if (ItemStack.areItemsAndComponentsEqual(current, previousOffhand)
+                        || !current.isEmpty() && !isTotem(current)) {
                     previousOffhand = ItemStack.EMPTY;
                     return;
                 }
@@ -522,6 +534,7 @@ public class AutoTotem extends Module {
         maceTrackingAge = mc.player.age;
         double radius = maceDistanceSetting.getValue();
         double releaseRadius = radius + 0.5D;
+        long now = System.nanoTime();
         Map<Integer, Double> nextFallPeakHeights = new HashMap<>();
         Map<Integer, Integer> nextGroundTicks = new HashMap<>();
         Set<Integer> nextThreatPlayers = new HashSet<>();
@@ -538,13 +551,19 @@ public class AutoTotem extends Module {
                 fallDistance = peak - player.getY();
             }
             boolean threat = maceThreatPlayers.contains(id);
-            if (hasMace && distanceSquared <= radius * radius && height <= 40.0D
+            if (hasMace && !player.isOnGround() && distanceSquared <= radius * radius && height <= 40.0D
                     && (height > 1.5D || fallDistance >= 1.5D && height >= -1.0D)) {
                 threat = true;
             }
             int groundedTicks = hasLanded(player) ? maceGroundTicks.getOrDefault(id, 0) + 1 : 0;
             nextGroundTicks.put(id, groundedTicks);
-            if (!hasMace || groundedTicks >= 3 && height <= 1.5D || distanceSquared > releaseRadius * releaseRadius) {
+            if (hasMace) {
+                maceMissingSince.remove(id);
+            } else if (threat) {
+                long missingSince = maceMissingSince.computeIfAbsent(id, ignored -> now);
+                threat = now - missingSince < MACE_HOLD_NANOS;
+            }
+            if (groundedTicks >= 3 || distanceSquared > releaseRadius * releaseRadius) {
                 threat = false;
             }
             if (threat) nextThreatPlayers.add(id);
@@ -555,9 +574,11 @@ public class AutoTotem extends Module {
         maceGroundTicks.putAll(nextGroundTicks);
         maceThreatPlayers.clear();
         maceThreatPlayers.addAll(nextThreatPlayers);
+        maceMissingSince.keySet().retainAll(nextThreatPlayers);
     }
 
     private void resetMaceTracking() {
+        maceMissingSince.clear();
         fallPeakHeights.clear();
         maceGroundTicks.clear();
         maceThreatPlayers.clear();

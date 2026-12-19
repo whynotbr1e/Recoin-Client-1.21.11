@@ -16,6 +16,7 @@ import ru.recoin.api.system.font.Fonts;
 import ru.recoin.common.QuickImports;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.math.MathUtil;
+import ru.recoin.common.util.other.TextFitCache;
 import ru.recoin.common.util.render.GuiRenderFlusher;
 import ru.recoin.common.util.render.MatrixStackCompat;
 import ru.recoin.common.util.render.Render2DUtil;
@@ -217,15 +218,11 @@ public final class HudEditorOverlay implements QuickImports {
 
     public static void renderClosing(DrawContext context) {
         openedAt = 0L;
-        panels.values().forEach(panel -> panel.open = false);
         lastHovered = null;
         renderInternal(context, -10000, -10000, false);
     }
 
     private static void renderInternal(DrawContext context, int mouseX, int mouseY, boolean editorOpen) {
-        MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
-        FontRenderer font = HudStyle.label();
-
         AbstractDraggable hovered = null;
         if (editorOpen) {
             Hud hud = Hud.getInstance();
@@ -253,14 +250,16 @@ public final class HudEditorOverlay implements QuickImports {
         if (hovered != null) lastHovered = hovered;
         hintAlpha = (float) MathUtil.interpolateSmooth(1.55D, hintAlpha, hovered != null ? 1.0F : 0.0F);
 
-        if (!editorOpen) panels.values().forEach(panel -> panel.open = false);
+        if (panels.isEmpty()) return;
+        MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
+        FontRenderer font = HudStyle.label();
         var iterator = panels.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<AbstractDraggable, PanelState> entry = iterator.next();
             AbstractDraggable draggable = entry.getKey();
             PanelState panel = entry.getValue();
 
-            if (editorOpen && panel.open && !draggable.canDraw(Hud.getInstance(), draggable)) {
+            if (!editorOpen || panel.open && !draggable.canDraw(Hud.getInstance(), draggable)) {
                 panel.open = false;
             }
             updatePanelAlpha(panel);
@@ -269,12 +268,8 @@ public final class HudEditorOverlay implements QuickImports {
                 continue;
             }
 
-            List<Option> options = options(draggable);
-            if (options.isEmpty()) {
-                iterator.remove();
-                continue;
-            }
-            positionPanel(draggable, panel, options);
+            List<Option> options = panel.options(draggable);
+            positionPanel(draggable, panel, options, font);
             drawPanel(context, matrix, font, draggable, panel, options, mouseX, mouseY);
         }
     }
@@ -300,15 +295,17 @@ public final class HudEditorOverlay implements QuickImports {
         float thickness = 1.5F * unit;
         float dash = 6.0F * unit;
         float step = 10.0F * unit;
-        for (float x = left; x < right; x += step) {
-            float length = Math.min(dash, right - x);
-            HudStyle.rect(matrix, x, top, length, thickness, 0.0F, accent);
-            HudStyle.rect(matrix, x, bottom - thickness, length, thickness, 0.0F, accent);
-        }
-        for (float y = top; y < bottom; y += step) {
-            float length = Math.min(dash, bottom - y);
-            HudStyle.rect(matrix, left, y, thickness, length, 0.0F, accent);
-            HudStyle.rect(matrix, right - thickness, y, thickness, length, 0.0F, accent);
+        if (step > 0 && !ShapeShaderRenderer.renderDashedFrame(matrix, left, top, right, bottom, dash, step, thickness, accent)) {
+            for (float x = left; x < right; x += step) {
+                float length = Math.min(dash, right - x);
+                HudStyle.rect(matrix, x, top, length, thickness, 0.0F, accent);
+                HudStyle.rect(matrix, x, bottom - thickness, length, thickness, 0.0F, accent);
+            }
+            for (float y = top; y < bottom; y += step) {
+                float length = Math.min(dash, bottom - y);
+                HudStyle.rect(matrix, left, y, thickness, length, 0.0F, accent);
+                HudStyle.rect(matrix, right - thickness, y, thickness, length, 0.0F, accent);
+            }
         }
         for (int corner = 0; corner < 4; corner++) {
             float x = (corner % 2 == 0 ? left : right) - 4.25F * unit;
@@ -355,22 +352,30 @@ public final class HudEditorOverlay implements QuickImports {
         FontRenderer.flushQueuedText(context);
     }
 
-    private static void positionPanel(AbstractDraggable draggable, PanelState panel, List<Option> options) {
-        FontRenderer font = HudStyle.label();
+    private static void measurePanel(PanelState panel, List<Option> options, FontRenderer font) {
         float widest = 0.0F;
         for (Option option : options) {
             if (!option.scale) widest = Math.max(widest, font.getStringWidth(option.name));
         }
         panel.w = Math.max(PANEL_W, Math.min(170.0F, PAD * 2.0F + 1.0F + widest + HudStyle.ITEM_GAP * 2.0F + 13.0F));
         float y = PAD + 0.5F + HudStyle.LINE + GAP + 0.5F + GAP;
-        panel.rowTops = new float[options.size()];
+        if (panel.rowTops == null || panel.rowTops.length != options.size()) {
+            panel.rowTops = new float[options.size()];
+        }
         for (int i = 0; i < options.size(); i++) {
             panel.rowTops[i] = y;
             y += (options.get(i).scale ? SLIDER_H : HudStyle.LINE) + GAP;
         }
         panel.actionsTop = y + 0.5F + GAP;
         panel.h = panel.actionsTop + BUTTON_H + PAD + 0.5F;
+    }
 
+    private static void positionPanel(AbstractDraggable draggable, PanelState panel, List<Option> options, FontRenderer font) {
+        boolean stable = FontRenderer.isTextStable();
+        if (!stable || panel.measuredFont != font) {
+            measurePanel(panel, options, font);
+            panel.measuredFont = stable ? font : null;
+        }
         float selectedScale = draggable.getRenderedScale();
         float extraWidth = draggable.getWidth() * (selectedScale - 1.0F) / 2.0F;
         float extraHeight = draggable.getHeight() * (selectedScale - 1.0F) / 2.0F;
@@ -430,9 +435,8 @@ public final class HudEditorOverlay implements QuickImports {
                 }
                 HudStyle.text(matrix, font, fitText(option.name, right - left - 13.0F - HudStyle.ITEM_GAP, font),
                         left, top, HudStyle.LINE, HudStyle.TEXT);
-                String animationKey = draggable.getName() + "\u0000" + option.name;
                 HudStyle.toggle(matrix, right - 13.0F, top + HudStyle.LINE / 2.0F,
-                        toggleProgress(animationKey, option.enabled()));
+                        toggleProgress(panel.animationKeys[i], option.enabled()));
             }
 
             float actionsTop = panel.y + panel.actionsTop;
@@ -468,12 +472,16 @@ public final class HudEditorOverlay implements QuickImports {
         return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
     }
 
+    private static final TextFitCache fitted = new TextFitCache();
+
     private static String fitText(String text, float width, FontRenderer font) {
         if (font.getStringWidth(text) <= width) return text;
+        String cached = fitted.get(font, text, width);
+        if (cached != null) return cached;
         String suffix = "…";
         int end = text.length();
         while (end > 0 && font.getStringWidth(text.substring(0, end) + suffix) > width) end--;
-        return end == 0 ? suffix : text.substring(0, end) + suffix;
+        return fitted.put(font, text, width, end == 0 ? suffix : text.substring(0, end) + suffix);
     }
 
     private static void drawScaleSlider(MatrixStack matrix, FontRenderer font, AbstractDraggable draggable,
@@ -502,7 +510,7 @@ public final class HudEditorOverlay implements QuickImports {
             optionAnimations.put(key, animation);
         }
         animation.setDirection(direction);
-        return animation.getOutput().floatValue();
+        return (float) animation.getOutputValue();
     }
 
     private static void drawHint(MatrixStack matrix, FontRenderer font, AbstractDraggable d, float alpha) {
@@ -510,13 +518,12 @@ public final class HudEditorOverlay implements QuickImports {
         String first = ru ? "ЛКМ перемещать" : "LMB to move";
         String second = ru ? "ПКМ действия" : "RMB for options";
         boolean movable = d.canDragX() || d.canDragY();
-        boolean configurable = !options(d).isEmpty();
-        if (!movable && !configurable) return;
-        float width = Math.max(movable ? font.getStringWidth(first) : 0.0F, configurable ? font.getStringWidth(second) : 0.0F);
+        // Every widget has the scale slider, even without module-specific options.
+        float width = Math.max(movable ? font.getStringWidth(first) : 0.0F, font.getStringWidth(second));
         float x = d.getX() + (d.getWidth() - width) / 2.0F;
-        float y = d.getY() - (movable && configurable ? 17.0F : 9.0F) + (1.0F - alpha) * 6.0F;
+        float y = d.getY() - (movable ? 17.0F : 9.0F) + (1.0F - alpha) * 6.0F;
         if (movable) font.drawString(matrix, first, x, y, ColorUtil.getText(alpha));
-        if (configurable) font.drawString(matrix, second, x, y + (movable ? 8.0F : 0.0F), ColorUtil.getText(alpha * 0.75F));
+        font.drawString(matrix, second, x, y + (movable ? 8.0F : 0.0F), ColorUtil.getText(alpha * 0.75F));
     }
 
     public static boolean click(double mouseX, double mouseY, int button) {
@@ -556,7 +563,7 @@ public final class HudEditorOverlay implements QuickImports {
             bringToFront(draggable, panel);
             float left = panel.x + PAD + 0.5F;
             float right = panel.x + panel.w - PAD - 0.5F;
-            List<Option> options = options(draggable);
+            List<Option> options = panel.options(draggable);
             for (int i = 0; i < options.size() && i < panel.rowTops.length; i++) {
                 Option option = options.get(i);
                 float top = panel.y + panel.rowTops[i];
@@ -594,9 +601,7 @@ public final class HudEditorOverlay implements QuickImports {
         }
     }
 
-    private static List<Option> options(AbstractDraggable draggable) {
-        Hud hud = Hud.getInstance();
-        boolean ru = hud.isRussianLanguage();
+    private static List<Option> buildOptions(AbstractDraggable draggable, Hud hud, boolean ru) {
         List<Option> result = new ArrayList<>();
         result.add(Option.scaleAction());
         if (draggable instanceof TargetHud) {
@@ -646,9 +651,11 @@ public final class HudEditorOverlay implements QuickImports {
             result.add(bool(ru ? "По центру сверху" : "Top Center", hud.watermarkCentered));
             result.add(bool(ru ? "Надпись Recoin" : "Recoin Text", hud.watermarkRecoinText));
             result.add(bool(ru ? "Шапка Санты" : "Santa Hat", hud.watermarkSantaHat));
-            result.add(part(ru ? "Логотип" : "Logo", hud.compactWatermarkParts, "Logo"));
-            result.add(part(ru ? "Имя" : "Name", hud.compactWatermarkParts, "Name"));
-            result.add(part(ru ? "Сервер" : "Server", hud.compactWatermarkParts, "Server"));
+            if (hud.isHud2()) {
+                result.add(part(ru ? "Логотип" : "Logo", hud.compactWatermarkParts, "Logo"));
+                result.add(part(ru ? "Имя" : "Name", hud.compactWatermarkParts, "Name"));
+                result.add(part(ru ? "Сервер" : "Server", hud.compactWatermarkParts, "Server"));
+            }
             result.add(part("FPS", hud.watermarkMetrics, "FPS"));
             result.add(part(ru ? "Пинг" : "Ping", hud.watermarkMetrics, "PING"));
             result.add(part(ru ? "Время" : "Time", hud.watermarkMetrics, "TIME"));
@@ -689,6 +696,29 @@ public final class HudEditorOverlay implements QuickImports {
     }
 
     private static final class PanelState {
+        Hud owner;
+        boolean russian, hud2;
+        List<Option> options;
+        String[] animationKeys;
+        FontRenderer measuredFont;
+
+        List<Option> options(AbstractDraggable widget) {
+            Hud hud = Hud.getInstance();
+            boolean ru = hud.isRussianLanguage(), secondStyle = hud.isHud2();
+            if (owner != hud || russian != ru || hud2 != secondStyle) {
+                options = buildOptions(widget, hud, ru);
+                animationKeys = new String[options.size()];
+                for (int i = 0; i < options.size(); i++) {
+                    animationKeys[i] = widget.getName() + "\u0000" + options.get(i).name;
+                }
+                owner = hud;
+                russian = ru;
+                hud2 = secondStyle;
+                measuredFont = null;
+            }
+            return options;
+        }
+
         float x;
         float y;
         float w = PANEL_W;

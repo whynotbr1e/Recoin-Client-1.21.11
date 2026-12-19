@@ -9,7 +9,9 @@ void main() {
     for (int y = 0; y < 16; y++) {
         for (int x = 0; x < 16; x++) {
             vec4 sampleValue = texelFetch(MaskSampler, min(origin + ivec2(x, y), limit), 0);
-#ifdef MASK_RED
+#ifdef MASK_RGB
+            float value = max(sampleValue.r, max(sampleValue.g, sampleValue.b));
+#elif defined(MASK_RED)
             float value = sampleValue.r;
 #else
             float value = sampleValue.a;

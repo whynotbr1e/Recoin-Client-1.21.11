@@ -144,8 +144,9 @@ public class Potions extends AbstractDraggable {
         for (Potion potion : displayed) {
             potion.refresh();
             (beneficial(potion) ? positive : negative).add(potion);
+            potion.chip = chipWidth(font, potion.duration);
             width = Math.max(width, 14.0F + HudKit.width(font, potion.label) + 4.0F
-                    + chipWidth(font, potion.duration) + 6.0F);
+                    + potion.chip + 6.0F);
         }
         setWidth((int) Math.ceil(width));
         float x = getX();
@@ -167,7 +168,7 @@ public class Potions extends AbstractDraggable {
     private float sectionEnd(List<Potion> potions, float top) {
         float rowTop = top + 7.0F;
         float count = 0.0F;
-        for (Potion potion : potions) count += HudStyle.clamp01(potion.anim.getOutput().floatValue());
+        for (Potion potion : potions) count += HudStyle.clamp01((float) potion.anim.getOutputValue());
         return rowTop + Math.max(0.0F, count - 1.0F) * ROW_STEP;
     }
 
@@ -176,11 +177,11 @@ public class Potions extends AbstractDraggable {
         FontRenderer section = HudKit.font(7);
         float right = x + getWidth() - 6.0F;
         HudKit.text(matrix, section, 7, title, x + 6.0F, top, HudKit.SECTION);
-        HudKit.textRight(matrix, section, 7, String.valueOf(potions.size()), right, top, HudKit.SECTION);
+        HudKit.textRight(matrix, section, 7, HudKit.number(potions.size()), right, top, HudKit.SECTION);
         float rowTop = top + 7.0F;
         float last = rowTop;
         for (Potion potion : potions) {
-            float alpha = HudStyle.clamp01(potion.anim.getOutput().floatValue());
+            float alpha = HudStyle.clamp01((float) potion.anim.getOutputValue());
             StatusEffectInstance effect = potion.effect;
             float currentTop = rowTop;
             float warning = expirationBlink(potion);
@@ -190,10 +191,10 @@ public class Potions extends AbstractDraggable {
                 float nameX = x + 14.0F;
                 nameX += HudKit.text(matrix, font, 11, potion.effectName, nameX, currentTop, nameColor);
                 if (effect.getAmplifier() > 0) {
-                    HudKit.text(matrix, font, 11, String.valueOf(effect.getAmplifier() + 1),
+                    HudKit.text(matrix, font, 11, HudKit.number(effect.getAmplifier() + 1),
                             nameX + font.getStringWidth(" "), currentTop, HudKit.accent());
                 }
-                float chip = chipWidth(font, potion.duration);
+                float chip = potion.chip;
                 HudKit.chip(matrix, right - chip, currentTop - 0.5F, chip, 7.5F, 2.5F, HudKit.CHIP, HudKit.CHIP, 0.25F);
                 HudKit.text(matrix, font, 11, potion.duration, right - chip + 2.5F, currentTop,
                         ColorUtil.multAlpha(HudKit.accent(), warning));
@@ -268,6 +269,7 @@ public class Potions extends AbstractDraggable {
         final Animation anim;
         int remaining;
         int displayedSecond = Integer.MIN_VALUE;
+        float chip;
         String effectName, label, duration;
 
         Potion(StatusEffectInstance effect, Animation anim, int ticks) {

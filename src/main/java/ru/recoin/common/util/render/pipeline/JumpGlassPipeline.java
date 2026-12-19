@@ -64,8 +64,7 @@ public final class JumpGlassPipeline {
     private static final int INDICES_PER_BOX = 6 * 6;
     private GpuBufferSlice[] ringUniforms = new GpuBufferSlice[8];
     private ByteBuffer data;
-    private GpuTexture scene;
-    private GpuTextureView sceneView;
+    private ScreenEffectResources.ColorCopy scene;
     private GpuTexture depth;
     private GpuTextureView depthView;
     private int width;
@@ -108,7 +107,7 @@ public final class JumpGlassPipeline {
         ensure(framebuffer.textureWidth, framebuffer.textureHeight, directDepth == null);
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(framebuffer.getColorAttachment(), scene, 0, 0, 0, 0, 0, width, height);
+        encoder.copyTextureToTexture(framebuffer.getColorAttachment(), scene.texture, 0, 0, 0, 0, 0, width, height);
         if (directDepth == null) {
             encoder.copyTextureToTexture(framebuffer.getDepthAttachment(), depth, 0, 0, 0, 0, 0, width, height);
         }
@@ -218,7 +217,7 @@ public final class JumpGlassPipeline {
             pass.disableScissor();
             pass.setVertexBuffer(0, vertices);
             pass.setIndexBuffer(indexBuffer, indices.getIndexType());
-            pass.bindTexture("SceneSampler", sceneView, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+            pass.bindTexture("SceneSampler", scene.view, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
             pass.bindTexture("DepthSampler", sampledDepth, RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("DynamicTransforms", transforms);
@@ -231,13 +230,11 @@ public final class JumpGlassPipeline {
     }
 
     public void close() {
-        if (sceneView != null) sceneView.close();
-        if (scene != null) scene.close();
+        if (scene != null) scene.release();
+        scene = null;
         if (depthView != null) depthView.close();
         if (depth != null) depth.close();
         if (data != null) MemoryUtil.memFree(data);
-        sceneView = null;
-        scene = null;
         depthView = null;
         depth = null;
         data = null;
@@ -248,16 +245,13 @@ public final class JumpGlassPipeline {
     private void ensure(int targetWidth, int targetHeight, boolean copyDepth) {
         if (data == null) data = MemoryUtil.memAlloc(256);
         if (scene != null && width == targetWidth && height == targetHeight && (depthView != null) == copyDepth) return;
-        if (sceneView != null) sceneView.close();
-        if (scene != null) scene.close();
+        if (scene != null) scene.release();
+        scene = null;
         if (depthView != null) depthView.close();
         if (depth != null) depth.close();
-        scene = RenderSystem.getDevice().createTexture(() -> "recoin:jump_glass_scene",
-                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8,
-                targetWidth, targetHeight, 1, 1);
-        sceneView = RenderSystem.getDevice().createTextureView(scene);
         depth = null;
         depthView = null;
+        scene = ScreenEffectResources.ColorCopy.acquire(targetWidth, targetHeight);
         if (copyDepth) {
             depth = RenderSystem.getDevice().createTexture(() -> "recoin:jump_glass_depth",
                     GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.DEPTH32,

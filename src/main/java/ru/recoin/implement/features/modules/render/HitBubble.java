@@ -77,7 +77,7 @@ public final class HitBubble extends Module {
         Camera camera = mc.gameRenderer.getCamera();
         Vec3d cameraPosition = camera.getCameraPos();
         MatrixStack matrices = event.getStack();
-        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        BufferBuilder buffer = null;
         for (Bubble bubble : bubbles) {
             float age = (float) ((now - bubble.started) / bubble.lifetime);
             float expansion = 1.0F - (float) Math.pow(1.0F - age, 3.0F);
@@ -86,6 +86,7 @@ public final class HitBubble extends Module {
                     bubble.position.x, bubble.position.y, bubble.position.z, radius * 1.5 + 0.1)) continue;
             Vec3d position = bubble.position.subtract(cameraPosition);
             if (position.lengthSquared() < 0.01D) continue;
+            if (buffer == null) buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
             position = position.subtract(position.normalize().multiply(0.04D));
             int color = (bubble.color & 0x00FFFFFF) | (Math.round((1.0F - age) * 255.0F) << 24);
             matrices.push();
@@ -101,6 +102,7 @@ public final class HitBubble extends Module {
                 matrices.pop();
             }
         }
+        if (buffer == null) return;
         BuiltBuffer built = buffer.endNullable();
         if (built != null) pipeline.draw(built, distortion.getValue());
     }

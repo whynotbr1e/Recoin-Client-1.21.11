@@ -96,7 +96,9 @@ public final class WinterPipeline {
         data.flip();
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(fb.getColorAttachment(), resources.color, 0, 0, 0, 0, 0, w, h);
+        if (!ScreenPassPair.canConsume(fb, resources.color)) {
+            encoder.copyTextureToTexture(fb.getColorAttachment(), resources.color, 0, 0, 0, 0, 0, w, h);
+        }
         if (directDepth == null && fb.getDepthAttachment() != null) {
             encoder.copyTextureToTexture(fb.getDepthAttachment(), resources.depth, 0, 0, 0, 0, 0, w, h);
         }
@@ -116,6 +118,7 @@ public final class WinterPipeline {
             pass.setUniform("Uniforms", resources.uniform);
             pass.draw(0, 6);
         }
+        ScreenPassPair.consumed();
     }
 
     public void close() {

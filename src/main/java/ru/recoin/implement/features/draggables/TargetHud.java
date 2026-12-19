@@ -199,8 +199,13 @@ public class TargetHud extends AbstractDraggable {
         updateHealth();
         animateFeedback();
         animateEating();
-        drawList(context, matrix);
-        drawEquipment(context);
+        try {
+            drawList(context, matrix);
+            drawEquipment(context);
+        } finally {
+            if (equipmentReady) java.util.Arrays.fill(frameEquipment, null);
+            equipmentReady = false;
+        }
         drawResult(context, matrix);
         drawEnemyCooldowns(context, matrix);
         drawHitParticles(context);
@@ -405,7 +410,7 @@ public class TargetHud extends AbstractDraggable {
             cachedName = lastTarget.getName().getString();
         }
         String name = cachedName;
-        String value = healthKnown ? String.valueOf((int) Math.ceil(shownHealth())) : "Неизвестно";
+        String value = healthKnown ? HudKit.number((int) Math.ceil(shownHealth())) : "Неизвестно";
         String bonusText = healthKnown && textAbsorption > 0.05F ? "+" + (int) Math.ceil(textAbsorption) : null;
         float hpWidth = HudKit.width(font, value) + (healthKnown ? HudKit.width(font, "hp") : 0.0F)
                 + (bonusText != null ? 2.0F + HudKit.width(font, bonusText) : 0.0F);
@@ -469,16 +474,24 @@ public class TargetHud extends AbstractDraggable {
         }
     }
 
+    private final ItemStack[] frameEquipment = new ItemStack[LIST_EQUIPMENT.length];
+    private boolean equipmentReady;
+
     private boolean hasEquipment() {
-        for (EquipmentSlot slot : LIST_EQUIPMENT) if (!safeEquipment(slot).isEmpty()) return true;
-        return false;
+        boolean any = false;
+        for (int i = 0; i < LIST_EQUIPMENT.length; i++) {
+            frameEquipment[i] = safeEquipment(LIST_EQUIPMENT[i]);
+            any |= !frameEquipment[i].isEmpty();
+        }
+        equipmentReady = true;
+        return any;
     }
 
     private void drawEquipment(DrawContext context) {
         if (HudKit.isHud2() && Hud.getInstance().targetHealthStyle.isSelected("Circle") && healthKnown) {
             float x = getX() + 30;
-            for (EquipmentSlot slot : LIST_EQUIPMENT) {
-                ItemStack stack = safeEquipment(slot);
+            for (int i = 0; i < LIST_EQUIPMENT.length; i++) {
+                ItemStack stack = equipmentReady ? frameEquipment[i] : safeEquipment(LIST_EQUIPMENT[i]);
                 if (stack.isEmpty()) continue;
                 HudKit.item(context, renderedStack(stack), x, getY() + 16, LIST_ITEM);
                 x += LIST_ITEM + 1;

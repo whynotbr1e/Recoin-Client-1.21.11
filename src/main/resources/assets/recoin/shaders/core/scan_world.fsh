@@ -41,8 +41,8 @@ void main() {
     vec3 point = reconstruct(texCoord, depth);
     vec3 blockPoint = point + cameraGridOffset.xyz;
     int mode = int(settings.z);
-    float grid = blockGrid(blockPoint);
-    float discontinuity = smoothstep(0.15, 0.60, length(fwidth(point)) / max(1.0, length(point) * 0.04));
+    float grid = (mode == 0 || mode >= 3) ? blockGrid(blockPoint) : 0.0;
+    float discontinuity = mode == 1 ? smoothstep(0.15, 0.60, length(fwidth(point)) / max(1.0, length(point) * 0.04)) : 0.0;
     if (depth >= 1.0 || depth <= 0.0) discard;
 
     vec3 result = vec3(0.0);

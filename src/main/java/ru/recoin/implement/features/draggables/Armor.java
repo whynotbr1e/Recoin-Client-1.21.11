@@ -123,8 +123,8 @@ public class Armor extends AbstractDraggable {
 
     private static String durability(ItemStack stack, float percent) {
         if (Hud.getInstance().armorDurabilityMode.isSelected("Units")) {
-            return stack.isDamageable() ? String.valueOf(stack.getMaxDamage() - stack.getDamage()) : "-";
+            return stack.isDamageable() ? HudKit.number(stack.getMaxDamage() - stack.getDamage()) : "-";
         }
-        return String.valueOf(Math.round(percent * 100.0F));
+        return HudKit.number(Math.round(percent * 100.0F));
     }
 }

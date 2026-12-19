@@ -62,7 +62,7 @@ public final class ItemPhysicsRenderer {
             }
             state.itemRenderState.render(matrices, queue, state.light, OverlayTexture.DEFAULT_UV, state.outlineColor);
             matrices.pop();
-            if (!block) matrices.translate(0.0F, 0.0F, 0.09375F * scaleZ);
+            if (!block && i + 1 < amount) matrices.translate(0.0F, 0.0F, 0.09375F * scaleZ);
         }
         matrices.pop();
         return true;
@@ -71,11 +71,16 @@ public final class ItemPhysicsRenderer {
     public static void update(ItemEntity entity, ItemEntityRenderState state) {
         ItemPhysics module = ItemPhysics.getInstance();
         if (entity == null || module == null) return;
+        boolean blockItem = ((ItemPhysicsState) state).recoin$isBlock();
+        if (entity.isOnGround()) {
+            float pitch = entity.getPitch();
+            if (pitch == 0.0F || blockItem && (pitch == 90.0F || pitch == 180.0F || pitch == 270.0F)) return;
+        }
         float speed = MC.getRenderTickCounter().getFixedDeltaTicks() * 0.25F;
         if (MC.isPaused()) speed = 0.0F;
         Vec3d stuck = entity.movementMultiplier;
         if (stuck != null && stuck.lengthSquared() > 0.0) speed = (float) (speed * (stuck.x * 0.2));
-        if (((ItemPhysicsState) state).recoin$isBlock()) {
+        if (blockItem) {
             if (!entity.isOnGround()) {
                 speed *= 2.0F;
                 Fluid fluid = fluidAt(entity, false);
@@ -98,12 +103,15 @@ public final class ItemPhysicsRenderer {
     }
 
     private static void settleToRightAngle(ItemEntity entity, float speed) {
-        for (int i = 0; i < 4; i++) {
-            double angle = i * 90;
-            if (entity.getPitch() > angle - 5.0 && entity.getPitch() < angle + 5.0) entity.setPitch((float) angle);
-        }
         float pitch = entity.getPitch();
         if (pitch == 0.0F || pitch == 90.0F || pitch == 180.0F || pitch == 270.0F) return;
+        for (int i = 0; i < 4; i++) {
+            double angle = i * 90;
+            if (pitch > angle - 5.0 && pitch < angle + 5.0) {
+                entity.setPitch((float) angle);
+                return;
+            }
+        }
         double to0 = Math.abs(pitch);
         double to90 = Math.abs(pitch - 90.0F);
         double to180 = Math.abs(pitch - 180.0F);

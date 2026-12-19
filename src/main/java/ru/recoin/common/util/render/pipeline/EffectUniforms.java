@@ -6,6 +6,11 @@ import java.nio.ByteBuffer;
 
 public final class EffectUniforms {
     private static DynamicUniformStorage<Upload> storage;
+    private static long frame;
+
+    static long frame() {
+        return frame;
+    }
 
     private static final StableUniformCache panels = new StableUniformCache(128, 256);
 
@@ -24,11 +29,13 @@ public final class EffectUniforms {
     }
 
     public static void beginFrame() {
+        frame++;
         panels.beginFrame();
         if (storage != null) storage.clear();
     }
 
     public static void close() {
+        frame++;
         panels.close();
         if (storage != null) {
             storage.close();

@@ -107,6 +107,9 @@ public class AuctionHelper extends Module {
             .thenComparingInt(AuctionItem::slotId);
     private static final Comparator<AuctionItem> BY_UNIT_PRICE = Comparator.comparingDouble(AuctionItem::unitPrice)
             .thenComparing(BY_LOT_PRICE);
+    private static final Pattern ANARCHY_TITLE = Pattern.compile("(?iu)(?:анархия|anarchy)\\s*[-#№:]?\\s*(\\d{1,3})");
+    private static final Pattern FORMAT_CODES = Pattern.compile("§[0-9a-fk-orxX]");
+    private static final Pattern NON_ASCII_DIGITS = Pattern.compile("[^0-9]");
     static final Pattern AUCTION_WAIT_PATTERN = Pattern.compile(
             "подождите\\D{0,16}(\\d+)\\s*сек",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
@@ -820,7 +823,7 @@ public class AuctionHelper extends Module {
         if (message == null) return 0L;
         int dollar = message.lastIndexOf('$');
         String tail = dollar >= 0 ? message.substring(dollar + 1) : message;
-        String digits = tail.replaceAll("[^0-9]", "");
+        String digits = NON_ASCII_DIGITS.matcher(tail).replaceAll("");
         if (digits.isEmpty()) return 0L;
         try {
             return Long.parseLong(digits);
@@ -856,8 +859,7 @@ public class AuctionHelper extends Module {
         if (sidebar == null) return false;
         String title = Formatting.strip(sidebar.getDisplayName().getString());
         if (title == null) return false;
-        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
-                "(?iu)(?:анархия|anarchy)\\s*[-#№:]?\\s*(\\d{1,3})").matcher(title);
+        java.util.regex.Matcher matcher = ANARCHY_TITLE.matcher(title);
         return matcher.find() && Integer.parseInt(matcher.group(1)) == anarchy;
     }
 
@@ -1169,7 +1171,7 @@ public class AuctionHelper extends Module {
         BlockHitResult nearest = null;
         double maxDistance = mc.player.getBlockInteractionRange();
         double best = maxDistance * maxDistance;
-        for (Direction side : Direction.values()) {
+        for (Direction side : CONTAINER_SIDES) {
             Vec3d point = center.add(side.getOffsetX() * .49, side.getOffsetY() * .49, side.getOffsetZ() * .49);
             BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, point,
                     RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
@@ -1624,7 +1626,7 @@ public class AuctionHelper extends Module {
             if (s.contains("\u043a\u043e\u043b\u0438\u0447")
                     || s.contains("\u043a\u043e\u043b-\u0432\u043e")
                     || s.contains("amount") || s.contains("count") || s.contains("quantity")) {
-                String digits = s.replaceAll("[^0-9]", "");
+                String digits = NON_ASCII_DIGITS.matcher(s).replaceAll("");
                 if (!digits.isEmpty()) {
                     try {
                         int q = Integer.parseInt(digits);
@@ -1719,11 +1721,13 @@ public class AuctionHelper extends Module {
         if (rawName == null || rawName.isBlank()) {
             return "";
         }
-        return rawName.replaceAll("§[0-9a-fk-orxX]", "")
+        return FORMAT_CODES.matcher(rawName).replaceAll("")
                 .replaceAll("[^\\p{L}\\p{N} ]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
     }
+
+    private static final Direction[] CONTAINER_SIDES = Direction.values();
 
     private boolean isTrapPickaxe(ItemStack stack) {
         if (stack == null || stack.isEmpty() || !stack.isOf(Items.NETHERITE_PICKAXE)) {
@@ -1751,7 +1755,7 @@ public class AuctionHelper extends Module {
             if (!isPriceLine(line)) {
                 continue;
             }
-            String digits = line.replaceAll("[^\\d]", "");
+            String digits = NON_ASCII_DIGITS.matcher(line).replaceAll("");
             if (digits.isEmpty()) {
                 continue;
             }
@@ -1914,7 +1918,7 @@ public class AuctionHelper extends Module {
             return "";
         }
 
-        String clearColor = rawName.replaceAll("§[0-9a-fk-orxX]", "");
+        String clearColor = FORMAT_CODES.matcher(rawName).replaceAll("");
         StringBuilder normalized = new StringBuilder(clearColor.length());
         for (int i = 0; i < clearColor.length(); i++) {
             char c = clearColor.charAt(i);
@@ -2167,14 +2171,14 @@ public class AuctionHelper extends Module {
             if (!lower.contains("монет") && !lower.contains("баланс") && !lower.contains("coins") && !lower.contains("money") && !lower.contains("$")) continue;
             Matcher matcher = SCOREBOARD_BALANCE_PATTERN.matcher(line);
             if (matcher.find()) {
-                String digits = matcher.group(1).replaceAll("[^0-9]", "");
+                String digits = NON_ASCII_DIGITS.matcher(matcher.group(1)).replaceAll("");
                 if (!digits.isEmpty()) {
                     try { return Long.parseLong(digits); } catch (NumberFormatException ignored) { }
                 }
             }
             Matcher fallback = SCOREBOARD_DIGITS_PATTERN.matcher(line);
             while (fallback.find()) {
-                String digits = fallback.group().replaceAll("[^0-9]", "");
+                String digits = NON_ASCII_DIGITS.matcher(fallback.group()).replaceAll("");
                 if (!digits.isEmpty()) {
                     try { return Long.parseLong(digits); } catch (NumberFormatException ignored) { }
                 }
@@ -2323,8 +2327,9 @@ public class AuctionHelper extends Module {
                     continue;
                 }
 
+                if (shouldHideStack(stack)) continue;
                 List<Text> tooltip = getItemTooltipLines(stack);
-                if (AuctionListingUtil.isUnavailable(stack, tooltip) || shouldHideItem(stack, tooltip)) {
+                if (AuctionListingUtil.isUnavailable(stack, tooltip) || shouldHidePotion(stack, tooltip)) {
                     continue;
                 }
 
@@ -2400,8 +2405,7 @@ public class AuctionHelper extends Module {
         return stack.getTooltip(Item.TooltipContext.DEFAULT, mc.player, TooltipType.BASIC);
     }
 
-    private boolean shouldHideItem(ItemStack stack, List<Text> tooltip) {
-        Item item = stack.getItem();
+    private boolean shouldHideStack(ItemStack stack) {
 
         if (stack.isDamageable() && minimumDurability.getValue() > 0.0F
                 && (stack.getMaxDamage() - stack.getDamage()) / (float) stack.getMaxDamage()
@@ -2446,7 +2450,11 @@ public class AuctionHelper extends Module {
             return true;
         }
 
-        if (item instanceof PotionItem) {
+        return false;
+    }
+
+    private boolean shouldHidePotion(ItemStack stack, List<Text> tooltip) {
+        if ((noLevel3.isValue() || noCombined.isValue()) && stack.getItem() instanceof PotionItem) {
             List<String> tooltipStrings = tooltip.stream()
                     .map(text -> Formatting.strip(text.getString()).toLowerCase(Locale.ROOT).replace('ё', 'е'))
                     .toList();
@@ -2496,7 +2504,7 @@ public class AuctionHelper extends Module {
             line = line.toLowerCase(Locale.ROOT).replace('ё', 'е').trim();
             if (AuctionPriceParser.isPerItemLine(line)) continue;
             if (isPriceLine(line)) {
-                String priceString = line.replaceAll("[^\\d]", "");
+                String priceString = NON_ASCII_DIGITS.matcher(line).replaceAll("");
                 if (!priceString.isEmpty()) {
                     try {
                         return Long.parseLong(priceString);

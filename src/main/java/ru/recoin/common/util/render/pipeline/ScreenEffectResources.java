@@ -10,9 +10,50 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Render-thread resources owned by one full-screen effect. */
 final class ScreenEffectResources implements AutoCloseable {
+    // Only for synchronous passes that overwrite the whole RGBA8 copy and submit
+    // their draw before another effect starts. Never share a retained history image.
+    private static final Map<Long, ColorCopy> copies = new HashMap<>();
+    private ColorCopy copy;
+
+    static final class ColorCopy {
+        final long key;
+        final GpuTexture texture;
+        final GpuTextureView view;
+        int owners;
+
+        static ColorCopy acquire(int width, int height) {
+            long key = ((long) width << 32) | (height & 0xFFFFFFFFL);
+            ColorCopy copy = copies.computeIfAbsent(key, k -> new ColorCopy(k, width, height));
+            copy.owners++;
+            return copy;
+        }
+
+        void release() {
+            if (--owners != 0) return;
+            copies.remove(key);
+            view.close();
+            texture.close();
+        }
+
+        private ColorCopy(long key, int width, int height) {
+            this.key = key;
+            texture = RenderSystem.getDevice().createTexture(() -> "recoin:screen_copy",
+                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT
+                            | GpuTexture.USAGE_COPY_SRC, TextureFormat.RGBA8, width, height, 1, 1);
+            try {
+                view = RenderSystem.getDevice().createTextureView(texture);
+            } catch (RuntimeException | Error failure) {
+                texture.close();
+                throw failure;
+            }
+        }
+    }
+
     private final String label;
     private final int uniformBytes;
     ByteBuffer data;
@@ -55,9 +96,9 @@ final class ScreenEffectResources implements AutoCloseable {
                 }
             }
             closeTextures();
-            color = RenderSystem.getDevice().createTexture(() -> label + "_copy",
-                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8, width, height, 1, 1);
-            colorView = RenderSystem.getDevice().createTextureView(color);
+            copy = ColorCopy.acquire(width, height);
+            color = copy.texture;
+            colorView = copy.view;
             if (copyDepth) {
                 depth = RenderSystem.getDevice().createTexture(() -> label + "_depth",
                         GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.DEPTH32, width, height, 1, 1);
@@ -71,9 +112,10 @@ final class ScreenEffectResources implements AutoCloseable {
 
     private void closeTextures() {
         if (depthView != null) depthView.close();
-        if (colorView != null) colorView.close();
+
         if (depth != null) depth.close();
-        if (color != null) color.close();
+        if (copy != null) copy.release();
+        copy = null;
         depthView = null;
         colorView = null;
         depth = null;

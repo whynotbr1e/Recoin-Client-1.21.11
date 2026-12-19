@@ -26,7 +26,7 @@ import ru.recoin.implement.features.modules.render.Trails;
 import ru.recoin.implement.features.modules.movement.NoWeb;
 import net.minecraft.block.Blocks;
 
-import java.util.ArrayList;
+import ru.recoin.common.util.render.TimedHistory;
 import java.util.List;
 
 @Mixin(Entity.class)
@@ -63,7 +63,7 @@ public abstract class EntityMixin implements QuickImports, IEntityTrails {
 
     @Override
     public List<Trails.Trail> getTrails() {
-        if (recoin$trails == null) recoin$trails = new ArrayList<>();
+        if (recoin$trails == null) recoin$trails = new TimedHistory<>(Trails.Trail::expiresAt);
         return recoin$trails;
     }
 

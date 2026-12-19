@@ -291,6 +291,8 @@ public class KillEffect extends Module {
         }
     }
 
+    private final List<BoltDraw> bolts = new ArrayList<>();
+
     private void renderLightningEffects(WorldRenderEvent event, List<ActiveKillEffect> effects, long now) {
         Camera camera = mc.gameRenderer.getCamera();
         Vec3d cameraPos = camera.getCameraPos();
@@ -309,7 +311,7 @@ public class KillEffect extends Module {
         LegacyRenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
 
         BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-        List<BoltDraw> bolts = new ArrayList<>();
+        bolts.clear();
 
         for (ActiveKillEffect effect : effects) {
             float progress = (float) (now - effect.startTime) / effect.duration;
@@ -339,10 +341,10 @@ public class KillEffect extends Module {
 
                 if (local < STRIKE_TIME) {
                     float flash = intensity;
-                    Vec3d impact = ground.add(0.0D, 0.7D, 0.0D);
-                    emitBillboard(buffer, matrix, impact.subtract(cameraPos), rightVec, upVec, 2.0F + 5.0F * flash,
+                    Vec3d impact = ground.add(0.0D, 0.7D, 0.0D).subtract(cameraPos);
+                    emitBillboard(buffer, matrix, impact, rightVec, upVec, 2.0F + 5.0F * flash,
                             ColorUtil.replAlpha(color, clamp01(flash * 0.55F)));
-                    emitBillboard(buffer, matrix, impact.subtract(cameraPos), rightVec, upVec, 0.8F + 1.6F * flash,
+                    emitBillboard(buffer, matrix, impact, rightVec, upVec, 0.8F + 1.6F * flash,
                             ColorUtil.replAlpha(0xFFFFFFFF, clamp01(flash)));
                     emitBillboard(buffer, matrix, strike.top.subtract(cameraPos), rightVec, upVec, 16.0F,
                             ColorUtil.replAlpha(bright, clamp01(flash * 0.3F)));
@@ -361,6 +363,7 @@ public class KillEffect extends Module {
         LegacyRenderSystem.disableBlend();
 
         drawBoltLines(event.getStack().peek(), cameraPos, bolts);
+        bolts.clear();
     }
 
     private static float clamp01(float value) {

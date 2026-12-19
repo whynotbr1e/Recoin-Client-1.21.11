@@ -70,6 +70,18 @@ public class ServerUtil implements QuickImports {
         return "Vanilla";
     }
 
+    public boolean isCurrentSpookyTimeConnection() {
+        var connection = mc.getNetworkHandler();
+        if (connection == null || mc.isInSingleplayer()) return false;
+        String brand = connection.getBrand();
+        if (brand != null && "SpookyCore".equalsIgnoreCase(FORMATTING.matcher(brand).replaceAll(""))) return true;
+        var info = connection.getServerInfo();
+        if (info == null || info.address == null) return false;
+        String host = StringUtils.substringBefore(info.address, ":").trim().toLowerCase(java.util.Locale.ROOT);
+        host = StringUtils.removeEnd(host, ".");
+        return host.equals("spookytime.net") || host.endsWith(".spookytime.net");
+    }
+
     public boolean isSpookyTime() {
         if ("SpookyTime".equalsIgnoreCase(server)) return true;
         if (mc.getNetworkHandler() == null && lastServerInfo != null && lastServerInfo.address != null) {

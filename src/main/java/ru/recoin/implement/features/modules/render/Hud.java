@@ -23,8 +23,13 @@ import java.awt.*;
 
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class Hud extends Module {
+    @NonFinal
+    private static volatile Hud instance;
+
     public static Hud getInstance() {
-        return Instance.get(Hud.class);
+        Hud hud = instance;
+        if (hud == null) instance = hud = Instance.get(Hud.class);
+        return hud;
     }
 
     @NonFinal
@@ -310,6 +315,7 @@ public class Hud extends Module {
     public static final float BASE_HUD_SCALE = 0.9F;
 
     public float getHudScale() {
+        if (!isHud2()) return 1.0F;
         return BASE_HUD_SCALE * Math.min(1.0F, 2.0F / (float) window.getScaleFactor());
     }
 

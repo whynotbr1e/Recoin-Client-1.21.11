@@ -294,7 +294,8 @@ public class RotationController implements QuickImports {
     @EventHandler
     public void onTick(GlobalTickEvent e) {
         Aura aura = Aura.getInstance();
-        funTimeMovementTickPending = aura != null && aura.isState() && aura.getAimMode().isSelected("FunTime");
+        funTimeMovementTickPending = aura != null && aura.isState()
+                && (aura.getAimMode().isSelected("FunTime") || aura.isFunTimeModel());
         if (!funTimeMovementTickPending) updateRotations();
     }
 

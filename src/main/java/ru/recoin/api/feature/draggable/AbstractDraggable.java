@@ -214,12 +214,24 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
         return Math.round(Math.clamp(position, extra, viewport - size - extra));
     }
 
+    public void setWidth(int width) {
+        if (width > this.width) ru.recoin.common.util.render.ChatWidgetBatch.onGrowth(this);
+        this.width = width;
+    }
+
+    public void setHeight(int height) {
+        if (height > this.height) ru.recoin.common.util.render.ChatWidgetBatch.onGrowth(this);
+        this.height = height;
+    }
+
     public void setX(int x) {
+        if (x != this.x) ru.recoin.common.util.render.ChatWidgetBatch.onGrowth(this);
         this.x = x;
         this.preferredX = x;
     }
 
     public void setY(int y) {
+        if (y != this.y) ru.recoin.common.util.render.ChatWidgetBatch.onGrowth(this);
         this.y = y;
         this.preferredY = y;
     }
@@ -268,8 +280,10 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
         } else {
             long dt = Math.min(50L, time - lastScaleAnimTime);
             lastScaleAnimTime = time;
-            float factor = (float) (1.0D - Math.exp(-0.018D * dt));
-            animatedElementScale += (elementScale - animatedElementScale) * factor;
+            if (dt != 0 && animatedElementScale != elementScale) {
+                float factor = (float) (1.0D - Math.exp(-0.018D * dt));
+                animatedElementScale += (elementScale - animatedElementScale) * factor;
+            }
         }
         Hud hud = Hud.getInstance();
         return hud.getRenderedHudScale() * animatedElementScale;

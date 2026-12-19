@@ -5,9 +5,9 @@ import ru.recoin.compat.render.BufferRenderer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 import ru.recoin.common.QuickImports;
 import ru.recoin.api.system.shape.Shape;
+import ru.recoin.api.system.shape.ShapeBounds;
 import ru.recoin.api.system.shape.ShapeProperties;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.common.util.render.ShapeShaderRenderer;
@@ -18,11 +18,7 @@ public class Rectangle implements Shape, QuickImports {
     private static final DirectRectPipeline DIRECT_PIPELINE = new DirectRectPipeline();
     private final int[] directColors = new int[4];
     private final float[] directRadii = new float[4];
-    private final Vector3f p1 = new Vector3f();
-    private final Vector3f p2 = new Vector3f();
-    private final Vector3f p3 = new Vector3f();
-    private final Vector3f p4 = new Vector3f();
-    private final Bounds directBounds = new Bounds();
+    private final ShapeBounds directBounds = new ShapeBounds();
 
     public static void beginBatch() {
         DIRECT_PIPELINE.beginBatch();
@@ -56,8 +52,8 @@ public class Rectangle implements Shape, QuickImports {
 
     private boolean renderDirect(ShapeProperties shape) {
         try {
-            Bounds bounds = bounds(shape);
-            if (bounds.width <= 0.0F || bounds.height <= 0.0F) return true;
+            ShapeBounds bounds = directBounds.project(shape);
+            if (bounds.width() <= 0.0F || bounds.height() <= 0.0F) return true;
             directColors[0] = Render2DUtil.applyRenderAlpha(shape.getColor().x);
             directColors[1] = Render2DUtil.applyRenderAlpha(shape.getColor().z);
             directColors[2] = Render2DUtil.applyRenderAlpha(shape.getColor().w);
@@ -69,7 +65,7 @@ public class Rectangle implements Shape, QuickImports {
                 return true;
             }
             float scale = Render2DUtil.hudShapeScale(shape.getMatrix());
-            DIRECT_PIPELINE.drawRect(bounds.x, bounds.y, bounds.width, bounds.height,
+            DIRECT_PIPELINE.drawRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     directColors,
                     remapRadii(shape, scale),
                     shape.getSoftness() * scale);
@@ -85,30 +81,5 @@ public class Rectangle implements Shape, QuickImports {
         directRadii[2] = shape.getRound().w * scale;
         directRadii[3] = shape.getRound().y * scale;
         return directRadii;
-    }
-
-    private Bounds bounds(ShapeProperties shape) {
-        Matrix4f matrix = shape.getMatrix().peek().getPositionMatrix();
-        matrix.transformPosition(shape.getX(), shape.getY(), 0.0F, p1);
-        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY(), 0.0F, p2);
-        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY() + shape.getHeight(), 0.0F, p3);
-        matrix.transformPosition(shape.getX(), shape.getY() + shape.getHeight(), 0.0F, p4);
-        float minX = Math.min(Math.min(p1.x, p2.x), Math.min(p3.x, p4.x));
-        float maxX = Math.max(Math.max(p1.x, p2.x), Math.max(p3.x, p4.x));
-        float minY = Math.min(Math.min(p1.y, p2.y), Math.min(p3.y, p4.y));
-        float maxY = Math.max(Math.max(p1.y, p2.y), Math.max(p3.y, p4.y));
-        directBounds.set(minX, minY, maxX - minX, maxY - minY);
-        return directBounds;
-    }
-
-    private static final class Bounds {
-        private float x, y, width, height;
-
-        private void set(float x, float y, float width, float height) {
-            this.x = x;
-            this.y = y;
-            this.width = width;
-            this.height = height;
-        }
     }
 }

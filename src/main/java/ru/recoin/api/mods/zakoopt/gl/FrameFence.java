@@ -43,6 +43,8 @@ public final class FrameFence implements GpuFence {
 	@Override
 	@SuppressWarnings("resource")
 	public boolean awaitCompletion(long timeout) {
+		// All buffer owners wait for the same immutable GL sync point.
+		if (shared.completed) return true;
 		if (shared.real == null) {
 			shared.real = RealFence.create();
 			GL11C.glFlush();
@@ -50,7 +52,9 @@ public final class FrameFence implements GpuFence {
 				pending = null;
 			}
 		}
-		return shared.real.awaitCompletion(timeout);
+		if (!shared.real.awaitCompletion(timeout)) return false;
+		shared.completed = true;
+		return true;
 	}
 
 	@Override
@@ -67,6 +71,7 @@ public final class FrameFence implements GpuFence {
 	@FieldDefaults(level = AccessLevel.PRIVATE)
 	private static final class Shared {
 		GpuFence real;
+		boolean completed;
 		int refs;
 	}
 }

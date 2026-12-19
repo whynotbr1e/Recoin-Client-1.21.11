@@ -33,17 +33,19 @@ public class DirectRectPipeline {
     private static final Identifier SHADER = Identifier.of("recoin", "core/recoin_direct_rect");
     private static final int BUFFER_SIZE = 256;
     private static final int RECT_BYTES = 12 * 4 * Float.BYTES;
+    private static final int SMALL_BATCH_SIZE = 8;
     private static final int BATCH_SIZE = 64;
     private static final Vector4f COLOR_MODULATOR = new Vector4f(1F, 1F, 1F, 1F);
     private static final Vector3f MODEL_OFFSET = new Vector3f();
     private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
 
-    static final RenderPipeline PIPELINE = pipeline(false);
-    static final RenderPipeline BATCH_PIPELINE = pipeline(true);
+    static final RenderPipeline PIPELINE = pipeline(PIPELINE_ID, 1);
+    static final RenderPipeline SMALL_PIPELINE = pipeline(Identifier.of("recoin", "pipeline/direct_rect_small"), SMALL_BATCH_SIZE);
+    static final RenderPipeline BATCH_PIPELINE = pipeline(Identifier.of("recoin", "pipeline/direct_rect_batch"), BATCH_SIZE);
 
-    private static RenderPipeline pipeline(boolean batched) {
+    private static RenderPipeline pipeline(Identifier location, int capacity) {
         var builder = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
-                    .withLocation(batched ? Identifier.of("recoin", "pipeline/direct_rect_batch") : PIPELINE_ID)
+                    .withLocation(location)
                     .withVertexShader(SHADER)
                     .withFragmentShader(SHADER)
                     .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
@@ -52,7 +54,7 @@ public class DirectRectPipeline {
                     .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                     .withDepthWrite(false)
                     .withCull(false);
-        if (batched) builder.withShaderDefine("RECOIN_RECT_BATCH_SIZE", BATCH_SIZE);
+        if (capacity > 1) builder.withShaderDefine("RECOIN_RECT_BATCH_SIZE", capacity);
         return RenderPipelines.register(builder.build());
     }
 
@@ -63,8 +65,10 @@ public class DirectRectPipeline {
     private boolean scissorActive;
     private boolean batching;
     private int batchCount;
-    private final StableUniformCache singleRects = new StableUniformCache(48, BATCH_SIZE * RECT_BYTES);
+    private final StableUniformCache singleRects = new StableUniformCache(48, RECT_BYTES);
+    private final StableUniformCache smallRects = new StableUniformCache(12, SMALL_BATCH_SIZE * RECT_BYTES);
     private ByteBuffer batchData;
+    private DynamicUniformStorage<BatchUpload> smallUniforms;
     private DynamicUniformStorage<BatchUpload> batchUniforms;
     private final boolean[] batchScissorActive = new boolean[BATCH_SIZE];
     private final int[] batchScissors = new int[BATCH_SIZE * 4];
@@ -82,17 +86,24 @@ public class DirectRectPipeline {
 
     public void beginFrame() {
         singleRects.beginFrame();
+        smallRects.beginFrame();
         RectBatchGate.clear();
         batching = false;
         batchCount = 0;
+        if (smallUniforms != null) smallUniforms.clear();
         if (batchUniforms != null) batchUniforms.clear();
     }
 
     public void close() {
         singleRects.close();
+        smallRects.close();
         RectBatchGate.clear();
         batching = false;
         batchCount = 0;
+        if (smallUniforms != null) {
+            smallUniforms.close();
+            smallUniforms = null;
+        }
         if (batchUniforms != null) {
             batchUniforms.close();
             batchUniforms = null;
@@ -124,15 +135,17 @@ public class DirectRectPipeline {
 
         ensureInitialized();
 
-        prepareUniformData(x, y, width, height, screenWidth, screenHeight,
-                guiScale, innerBlur, to9Colors(colors), radii);
-
         if (batching) {
+            if (batchData == null) batchData = MemoryUtil.memAlloc(BATCH_SIZE * RECT_BYTES);
+            if (batchCount == BATCH_SIZE) flushBatch();
+            batchData.clear().position(batchCount * RECT_BYTES);
+            writeRect(batchData, x, y, width, height, screenWidth, screenHeight, guiScale, innerBlur, colors, radii);
             queueBatch(client);
             return;
         }
 
-        GpuBufferSlice effectUniform1 = EffectUniforms.write(dataBuffer);
+        writeRect(dataBuffer.clear(), x, y, width, height, screenWidth, screenHeight, guiScale, innerBlur, colors, radii);
+        GpuBufferSlice effectUniform1 = EffectUniforms.write(dataBuffer.flip());
         GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
                 .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -161,12 +174,8 @@ public class DirectRectPipeline {
     }
 
     private void queueBatch(MinecraftClient client) {
-        if (batchData == null) batchData = MemoryUtil.memAlloc(BATCH_SIZE * RECT_BYTES);
-        if (batchCount == BATCH_SIZE) flushBatch();
         RectBatchGate.mark(batchFlush);
         int index = batchCount++;
-        batchData.position(index * RECT_BYTES);
-        batchData.put(dataBuffer);
         batchScissorActive[index] = scissorActive;
         if (scissorActive) {
             int scale = (int) client.getWindow().getScaleFactor();
@@ -185,12 +194,30 @@ public class DirectRectPipeline {
         batchCount = 0;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client == null || client.getFramebuffer() == null) return;
-        if (batchUniforms == null) {
-            batchUniforms = new DynamicUniformStorage<>("recoin:direct_rect_batch", BATCH_SIZE * RECT_BYTES, 4);
+        ByteBuffer bytes = batchData.clear().limit(count * RECT_BYTES);
+        GpuBufferSlice rectData;
+        RenderPipeline pipeline;
+        if (count == 1) {
+            // The first batch entry has the same std140 layout as a standalone RectData.
+            pipeline = PIPELINE;
+            rectData = singleRects.lookup(bytes);
+            if (rectData == null) rectData = EffectUniforms.write(bytes);
+        } else if (count <= SMALL_BATCH_SIZE) {
+            pipeline = SMALL_PIPELINE;
+            rectData = smallRects.lookup(bytes);
+            if (rectData == null) {
+                if (smallUniforms == null) {
+                    smallUniforms = new DynamicUniformStorage<>("recoin:direct_rect_small", SMALL_BATCH_SIZE * RECT_BYTES, 8);
+                }
+                rectData = smallUniforms.write(new BatchUpload(bytes));
+            }
+        } else {
+            pipeline = BATCH_PIPELINE;
+            if (batchUniforms == null) {
+                batchUniforms = new DynamicUniformStorage<>("recoin:direct_rect_batch", BATCH_SIZE * RECT_BYTES, 4);
+            }
+            rectData = batchUniforms.write(new BatchUpload(bytes));
         }
-        ByteBuffer bytes = batchData.slice(0, count * RECT_BYTES);
-        GpuBufferSlice rectData = count == 1 ? singleRects.lookup(bytes) : null;
-        if (rectData == null) rectData = batchUniforms.write(new BatchUpload(bytes));
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                 .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -200,7 +227,7 @@ public class DirectRectPipeline {
                 OptionalInt.empty(),
                 client.getFramebuffer().getDepthAttachmentView(),
                 OptionalDouble.empty())) {
-            renderPass.setPipeline(BATCH_PIPELINE);
+            renderPass.setPipeline(pipeline);
             renderPass.setVertexBuffer(0, dummyVertexBuffer);
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("DynamicTransforms", transforms);
@@ -283,38 +310,32 @@ public class DirectRectPipeline {
         }
     }
 
-    private void prepareUniformData(float x, float y, float width, float height,
-                                    float screenWidth, float screenHeight, float guiScale,
-                                    float innerBlur, int[] colors, float[] radii) {
-        dataBuffer.clear();
-        dataBuffer.putFloat(x);
-        dataBuffer.putFloat(y);
-        dataBuffer.putFloat(width);
-        dataBuffer.putFloat(height);
-        dataBuffer.putFloat(screenWidth);
-        dataBuffer.putFloat(screenHeight);
-        dataBuffer.putFloat(guiScale);
-        dataBuffer.putFloat(innerBlur);
-        dataBuffer.putFloat(radii[0]);
-        dataBuffer.putFloat(radii[1]);
-        dataBuffer.putFloat(radii[2]);
-        dataBuffer.putFloat(radii[3]);
-
-        for (int color : colors) {
-            dataBuffer.putFloat(((color >> 16) & 0xFF) / 255.0F);
-            dataBuffer.putFloat(((color >> 8) & 0xFF) / 255.0F);
-            dataBuffer.putFloat((color & 0xFF) / 255.0F);
-            dataBuffer.putFloat(((color >> 24) & 0xFF) / 255.0F);
+    private void writeRect(ByteBuffer target, float x, float y, float width, float height,
+                           float screenWidth, float screenHeight, float guiScale,
+                           float innerBlur, int[] colors, float[] radii) {
+        target.putFloat(x).putFloat(y).putFloat(width).putFloat(height);
+        target.putFloat(screenWidth).putFloat(screenHeight).putFloat(guiScale).putFloat(innerBlur);
+        target.putFloat(radii[0]).putFloat(radii[1]).putFloat(radii[2]).putFloat(radii[3]);
+        if (colors.length == 1 || colors.length == 4 && colors[0] == colors[1]
+                && colors[0] == colors[2] && colors[0] == colors[3]) {
+            int color = colors[0];
+            float r = ((color >> 16) & 255) / 255.0F;
+            float g = ((color >> 8) & 255) / 255.0F;
+            float b = (color & 255) / 255.0F;
+            float a = (color >>> 24) / 255.0F;
+            for (int i = 0; i < 9; i++) target.putFloat(r).putFloat(g).putFloat(b).putFloat(a);
+            return;
         }
-        dataBuffer.flip();
-
+        for (int color : to9Colors(colors)) {
+            target.putFloat(((color >> 16) & 255) / 255.0F);
+            target.putFloat(((color >> 8) & 255) / 255.0F);
+            target.putFloat((color & 255) / 255.0F);
+            target.putFloat((color >>> 24) / 255.0F);
+        }
     }
 
     private int[] to9Colors(int[] colors) {
-        if (colors.length == 1 || colors.length == 4 && colors[0] == colors[1]
-                && colors[0] == colors[2] && colors[0] == colors[3]) {
-            Arrays.fill(nineColors, colors[0]);
-        } else if (colors.length == 4) {
+        if (colors.length == 4) {
             nineColors[0] = colors[0];
             nineColors[1] = blend(colors[0], colors[1]);
             nineColors[2] = colors[1];

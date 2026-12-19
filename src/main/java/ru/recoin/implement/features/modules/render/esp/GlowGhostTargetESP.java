@@ -29,12 +29,14 @@ public final class GlowGhostTargetESP implements QuickImports {
     private static final float SIZE = 0.4F;
     private static final double RADIUS = 0.67D;
     private final Vec3d[] trailPositions = new Vec3d[LENGTH * 3];
+    private final double[] sines = new double[LENGTH], cosines = new double[LENGTH];
     private final Matrix4f billboard = new Matrix4f();
     private LivingEntity lastTarget;
     private ClientWorld lastWorld;
     private long startedAt;
 
     public void reset() {
+        if (lastTarget == null && lastWorld == null) return;
         Arrays.fill(trailPositions, null);
         lastTarget = null;
         lastWorld = null;
@@ -78,13 +80,16 @@ public final class GlowGhostTargetESP implements QuickImports {
         LegacyRenderSystem.setShaderTexture(0, GLOW);
         try {
             BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+            for (int segment = 0; segment < LENGTH; segment++) {
+                double angle = 0.15D * (elapsed * speed - segment * 19.0D) / 45.0D;
+                sines[segment] = Math.sin(angle) * RADIUS;
+                cosines[segment] = Math.cos(angle) * RADIUS;
+            }
             for (int orbit = 0; orbit < 3; orbit++) {
                 int colorOffset = orbit == 0 ? 0 : orbit == 1 ? 120 : 200;
                 for (int segment = 0; segment < LENGTH; segment++) {
                     int alpha = MathHelper.clamp(maxAlpha - segment * 15, 0, maxAlpha);
-                    double angle = 0.15D * (elapsed * speed - segment * 19.0D) / 45.0D;
-                    double sine = Math.sin(angle) * RADIUS;
-                    double cosine = Math.cos(angle) * RADIUS;
+                    double sine = sines[segment], cosine = cosines[segment];
                     double x = orbit == 0 ? sine : -sine;
                     double y = orbit == 0 ? cosine : orbit == 1 ? sine : -sine;
                     double z = orbit == 2 ? cosine : -cosine;

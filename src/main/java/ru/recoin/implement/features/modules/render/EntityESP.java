@@ -90,6 +90,7 @@ import net.minecraft.util.math.Vec3d;
 import ru.recoin.implement.features.modules.combat.AntiBot;
 
 import java.util.*;
+import ru.recoin.common.util.render.ScreenRectIndex;
 
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class EntityESP extends Module {
@@ -121,11 +122,10 @@ public class EntityESP extends Module {
     transient ItemTagEntry[] armorEntries = new ItemTagEntry[6];
     transient ProjectionUtil.EntityProjection projection = new ProjectionUtil.EntityProjection();
     transient List<ProjectedTag> projectedTags = new ArrayList<>();
+    transient TagOrder playerOrder = new TagOrder();
+    transient TagOrder worldOrder = new TagOrder();
     transient List<ProjectedTag> tagPool = new ArrayList<>();
-    @lombok.experimental.NonFinal
-    transient float[] pendingTagRects = new float[64];
-    @lombok.experimental.NonFinal
-    transient int pendingRectFloats;
+    transient ScreenRectIndex pendingTags = new ScreenRectIndex();
     transient Vector3f tagCorner = new Vector3f();
     @lombok.experimental.NonFinal
     transient DrawContext tagContext;
@@ -251,7 +251,7 @@ public class EntityESP extends Module {
         endServerTagPass();
         armorItems.clear();
         clearProjectedTags();
-        pendingRectFloats = 0;
+        pendingTags.clear();
         clearItemColumns();
         nametagCache.clear();
         livingTagCache.clear();
@@ -433,7 +433,7 @@ public class EntityESP extends Module {
         tagContext = context;
         useTagLayers = useLayers;
         hasTagLayers = false;
-        pendingRectFloats = 0;
+        pendingTags.clear();
         prevTextBatchActive = FontRenderer.isMenuTextBatchActive();
         FontRenderer.setMenuTextBatchActive(true);
     }
@@ -443,7 +443,7 @@ public class EntityESP extends Module {
         tagContext = null;
         useTagLayers = false;
         hasTagLayers = false;
-        pendingRectFloats = 0;
+        pendingTags.clear();
     }
 
     private void renderTags(DrawContext context, MatrixStack matrix) {
@@ -466,6 +466,8 @@ public class EntityESP extends Module {
             boolean armor = playerSetting.isSelected("Armor");
             boolean handItems = playerSetting.isSelected("Hand Items");
             boolean effects = playerSetting.isSelected("Effects");
+            boolean prefix = playerSetting.isSelected("Prefix");
+            boolean accessory = showAccessory.isValue();
             FontRenderer effectFont = effects ? Fonts.getSize(12, Fonts.Type.INTER_SEMI) : null;
             boolean showLocalPlayer = showSelf && !mc.options.getPerspective().isFirstPerson();
 
@@ -477,7 +479,7 @@ public class EntityESP extends Module {
                 }
                 addProjectedTag(player, cameraPos);
             }
-            projectedTags.sort(FAR_FIRST);
+            playerOrder.sort(projectedTags, tagPool);
 
             if (flatBox) {
                 for (ProjectedTag projected : projectedTags) {
@@ -491,7 +493,7 @@ public class EntityESP extends Module {
                 PlayerEntity player = (PlayerEntity) projected.entity;
                 Vector4d vec4d = projected.bounds;
                 boolean friend = flatBox ? projected.friend : FriendUtils.isFriend(player);
-                NametagEntry tag = getCachedTag(player, friend, now);
+                NametagEntry tag = getCachedTag(player, friend, now, prefix, accessory);
 
                 double handsBottom = handItems ? drawHands(matrix, player, vec4d) : vec4d.w;
                 float tagCenter = (float) ProjectionUtil.centerX(vec4d);
@@ -511,21 +513,18 @@ public class EntityESP extends Module {
 
         boolean includeLiving = showMobs || showAnimals || showVillagers;
         boolean hasLiving = false;
-        Iterable<? extends Entity> candidates = !includeLiving && !showTnt
-                ? RenderEntityIndex.HUD.itemsFor(mc.world) : RenderEntityIndex.HUD.forWorld(mc.world).targets;
+        RenderEntityIndex index = RenderEntityIndex.of(mc.world);
+        Iterable<? extends Entity> candidates = index.tagTargets(showItems, includeLiving, showTnt);
         for (Entity entity : candidates) {
-            boolean livingSelected = includeLiving && entity instanceof LivingEntity living
-                    && !(living instanceof PlayerEntity)
-                    && shouldShowLiving(living, showMobs, showAnimals, showVillagers);
-            boolean selected = livingSelected
-                    || entity instanceof ItemEntity && showItems
-                    || entity instanceof TntEntity && showTnt;
-            if (selected && addProjectedTag(entity, cameraPos) && livingSelected) {
-                hasLiving = true;
+            if (entity instanceof LivingEntity living) {
+                if (living instanceof PlayerEntity || !shouldShowLiving(living, showMobs, showAnimals, showVillagers)) continue;
+                if (addProjectedTag(living, cameraPos)) hasLiving = true;
+            } else {
+                addProjectedTag(entity, cameraPos);
             }
         }
         if (projectedTags.isEmpty()) return;
-        projectedTags.sort(FAR_FIRST);
+        worldOrder.sort(projectedTags, tagPool);
         long livingNow = System.currentTimeMillis();
         boolean itemTagPanels = usesItemColumns();
         boolean stackItemTags = itemTagPanels && stackDroppedItems.isValue();
@@ -558,13 +557,62 @@ public class EntityESP extends Module {
         double distance = cameraPos.squaredDistanceTo(entity.getX(), entity.getY(), entity.getZ());
         if (distance < 1.0D) return false;
         int index = projectedTags.size();
-        if (index == tagPool.size()) tagPool.add(new ProjectedTag());
+        if (index == tagPool.size()) tagPool.add(new ProjectedTag(index));
         ProjectedTag tag = tagPool.get(index);
         if (!projection.project(entity, tag.bounds, true) || ProjectionUtil.cantSee(tag.bounds)) return false;
         tag.entity = entity;
         tag.distance = distance;
         projectedTags.add(tag);
         return true;
+    }
+
+    // Each pass has its own previous permutation. Never reuse stale distances:
+    // validate against this frame, including stable encounter order on ties.
+    private static final class TagOrder {
+        private int[] previous = new int[0];
+        private int count;
+
+        void sort(List<ProjectedTag> tags, List<ProjectedTag> pool) {
+            int n = tags.size();
+            if (n < 2) return;
+            if (n >= 16 && n == count) {
+                if (repairOrder(pool)) {
+                    for (int i = 0; i < n; i++) tags.set(i, pool.get(previous[i]));
+                    return;
+                }
+                count = 0;
+            }
+            for (int i = 1; i < n; i++) {
+                if (FAR_FIRST.compare(tags.get(i - 1), tags.get(i)) <= 0) continue;
+                tags.sort(FAR_FIRST);
+                if (n >= 16) {
+                    if (previous.length < n) previous = new int[java.lang.Math.max(n, previous.length * 2)];
+                    count = n;
+                    for (int j = 0; j < n; j++) previous[j] = tags.get(j).slot;
+                }
+                break;
+            }
+        }
+
+        private boolean repairOrder(List<ProjectedTag> pool) {
+            // A camera move typically swaps a few neighbours. Limit shifts to
+            // one per entry on average, then fall back to the untouched input.
+            int budget = count;
+            for (int i = 1; i < count; i++) {
+                int next = previous[i];
+                ProjectedTag tag = pool.get(next);
+                int j = i;
+                while (j > 0) {
+                    int last = previous[j - 1];
+                    int order = FAR_FIRST.compare(pool.get(last), tag);
+                    if (order < 0 || order == 0 && last < next) break;
+                    if (budget-- == 0) return false;
+                    previous[j--] = last;
+                }
+                if (j != i) previous[j] = next;
+            }
+            return true;
+        }
     }
 
     private void clearProjectedTags() {
@@ -577,6 +625,8 @@ public class EntityESP extends Module {
     }
 
     private static final class ProjectedTag {
+        final int slot;
+        ProjectedTag(int slot) { this.slot = slot; }
         final Vector4d bounds = new Vector4d();
         Entity entity;
         double distance;
@@ -605,20 +655,8 @@ public class EntityESP extends Module {
             right = java.lang.Math.max(x1, tagCorner.x);
             bottom = java.lang.Math.max(y1, tagCorner.y);
         }
-        for (int i = 0; i < pendingRectFloats; i += 4) {
-            if (top < pendingTagRects[i + 3] && bottom > pendingTagRects[i + 1]
-                    && left < pendingTagRects[i + 2] && right > pendingTagRects[i]) {
-                splitTagBatch();
-                break;
-            }
-        }
-        if (pendingRectFloats == pendingTagRects.length) {
-            pendingTagRects = Arrays.copyOf(pendingTagRects, pendingRectFloats * 2);
-        }
-        pendingTagRects[pendingRectFloats++] = left;
-        pendingTagRects[pendingRectFloats++] = top;
-        pendingTagRects[pendingRectFloats++] = right;
-        pendingTagRects[pendingRectFloats++] = bottom;
+        if (pendingTags.overlaps(left, top, right, bottom)) splitTagBatch();
+        pendingTags.add(left, top, right, bottom);
     }
 
     private void splitTagBatch() {
@@ -629,7 +667,7 @@ public class EntityESP extends Module {
         } else {
             GuiRenderFlusher.flush();
         }
-        pendingRectFloats = 0;
+        pendingTags.clear();
     }
 
     private void submitTagElements() {
@@ -1002,12 +1040,11 @@ public class EntityESP extends Module {
                 entry.armorRenderName = armorStack.getItem().getName().toString();
             }
         }
-        matrices.pushMatrix();
-        matrices.translate(x + 1.0F, y + 1.0F);
-        matrices.scale(scale, scale);
+        // GUI state owns its transform. Only overlays need the live stack changed.
+        Matrix3x2f iconMatrix = new Matrix3x2f(matrices).translate(x + 1.0F, y + 1.0F).scale(scale, scale);
         guiState.addItem(new ItemGuiElementRenderState(
                 entry.armorRenderName,
-                new Matrix3x2f(matrices),
+                iconMatrix,
                 entry.armorRenderState,
                 0,
                 0,
@@ -1016,9 +1053,14 @@ public class EntityESP extends Module {
         if (armorStack.getCount() != 1
                 || armorStack.isItemBarVisible()
                 || (cooldownManager != null && cooldownManager.isCoolingDown(armorStack))) {
-            context.drawStackOverlay(mc.textRenderer, armorStack, 0, 0);
+            matrices.pushMatrix();
+            try {
+                matrices.set(iconMatrix);
+                context.drawStackOverlay(mc.textRenderer, armorStack, 0, 0);
+            } finally {
+                matrices.popMatrix();
+            }
         }
-        matrices.popMatrix();
     }
 
     private double drawHands(MatrixStack matrix, PlayerEntity player, Vector4d vec) {
@@ -1367,6 +1409,8 @@ public class EntityESP extends Module {
         column.width = java.lang.Math.max(column.width, ITEM_NAME_X + tag.width() + ITEM_COLUMN_PADDING);
         column.height += tag.height();
         projected.itemTag = tag;
+        if (!column.unsorted && !column.rows.isEmpty()
+                && column.rows.getLast().entity.getId() > projected.entity.getId()) column.unsorted = true;
         column.rows.add(projected);
     }
 
@@ -1374,6 +1418,7 @@ public class EntityESP extends Module {
         for (int i = 0; i < itemColumnCount; i++) {
             DroppedItemColumn column = itemColumnPool.get(i);
             column.rows.clear();
+            column.unsorted = false;
             column.width = column.height = 0.0F;
             column.bounds = null;
         }
@@ -1388,7 +1433,7 @@ public class EntityESP extends Module {
         int viewportWidth = context.getScaledWindowWidth();
         for (int i = 0; i < itemColumnCount; i++) {
             DroppedItemColumn column = itemColumnPool.get(i);
-            if (column.rows.size() > 1) column.rows.sort(ITEM_ROW_ORDER);
+            if (column.unsorted) column.rows.sort(ITEM_ROW_ORDER);
             float height = column.height;
             float width = column.width;
             Vector4d bounds = column.bounds;
@@ -1426,6 +1471,7 @@ public class EntityESP extends Module {
     }
 
     private static final class DroppedItemColumn {
+        private boolean unsorted;
         private Vector4d bounds;
         private float width;
         private float height;
@@ -1800,11 +1846,10 @@ public class EntityESP extends Module {
         }
     }
 
-    private NametagEntry getCachedTag(PlayerEntity player, boolean friend, long now) {
+    private NametagEntry getCachedTag(PlayerEntity player, boolean friend, long now,
+                                      boolean prefixVisible, boolean accessoryVisible) {
         NametagEntry entry = nametagCache.getAndMoveToLast(player.getId());
-        boolean accessoryVisible = showAccessory.isValue();
-        boolean prefixVisible = playerSetting.isSelected("Prefix");
-        boolean bot = AntiBot.getInstance().isBot(player);
+        boolean bot = AntiBot.isBot(player);
         net.minecraft.scoreboard.AbstractTeam team = player.getScoreboardTeam();
         ItemStack mainHand = player.getMainHandStack();
         ItemStack offHand = player.getOffHandStack();
@@ -1821,7 +1866,7 @@ public class EntityESP extends Module {
             nametagCache.put(player.getId(), entry);
         }
         FontRenderer font = Fonts.getSize(TAG_FONT_SIZE);
-        updateTag(entry, font, getTextPlayer(player, friend, entry), player);
+        updateTag(entry, font, getTextPlayer(player, friend, entry, bot, prefixVisible, accessoryVisible), player);
         entry.friend = friend;
         entry.accessoryVisible = accessoryVisible;
         entry.prefixVisible = prefixVisible;
@@ -1903,14 +1948,16 @@ public class EntityESP extends Module {
     }
 
     private MutableText getTextPlayer(PlayerEntity player, boolean friend) {
-        return getTextPlayer(player, friend, null);
+        return getTextPlayer(player, friend, null, AntiBot.isBot(player),
+                playerSetting.isSelected("Prefix"), showAccessory.isValue());
     }
 
-    private MutableText getTextPlayer(PlayerEntity player, boolean friend, NametagEntry cache) {
+    private MutableText getTextPlayer(PlayerEntity player, boolean friend, NametagEntry cache,
+                                      boolean bot, boolean prefixVisible, boolean accessoryVisible) {
 
         MutableText text = Text.empty();
         if (friend) text.append(Text.literal("[F]").formatted(Formatting.GREEN)).append(" ");
-        if (AntiBot.getInstance().isBot(player)) {
+        if (bot) {
             text.append(Text.literal("[BOT]").formatted(Formatting.DARK_RED)).append(" ");
         }
 
@@ -1930,7 +1977,7 @@ public class EntityESP extends Module {
             }
         }
 
-        if (playerSetting.isSelected("Prefix")) {
+        if (prefixVisible) {
             text.append(getVanillaNametag(player, profileName, profileNameLower));
         } else {
             Formatting nameColor = player.getScoreboardTeam() != null
@@ -1940,7 +1987,7 @@ public class EntityESP extends Module {
             text.append(Text.literal(profileName).formatted(nameColor));
         }
 
-        if (showAccessory.isValue()) {
+        if (accessoryVisible) {
             ItemStack accessory = player.getOffHandStack();
             String name = accessoryName(accessory);
             if (name.isEmpty()) {

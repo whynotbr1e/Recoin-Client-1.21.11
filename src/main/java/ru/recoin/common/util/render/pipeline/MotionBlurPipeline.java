@@ -72,7 +72,9 @@ public final class MotionBlurPipeline {
         data.flip();
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(fb.getColorAttachment(), resources.color, 0, 0, 0, 0, 0, w, h);
+        if (!ScreenPassPair.canConsume(fb, resources.color)) {
+            encoder.copyTextureToTexture(fb.getColorAttachment(), resources.color, 0, 0, 0, 0, 0, w, h);
+        }
         encoder.writeToBuffer(resources.uniform.slice(), data);
 
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
@@ -99,6 +101,7 @@ public final class MotionBlurPipeline {
             pass.setUniform("MotionBlurData", resources.uniform);
             pass.draw(0, 6);
         }
+        ScreenPassPair.consumed();
     }
 
     public void close() {

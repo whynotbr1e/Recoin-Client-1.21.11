@@ -118,6 +118,7 @@ public class TargetESP extends Module {
     private final GarlandTargetESP garlandTargetESP = new GarlandTargetESP();
     private final SakuraTargetESP sakuraTargetESP = SakuraTargetESP.sakura();
     private final SakuraTargetESP roseTargetESP = SakuraTargetESP.roses();
+    private final TargetFx[] registeredEffects;
     private final Map<String, TargetFx> effects = new LinkedHashMap<>();
 
     {
@@ -150,6 +151,7 @@ public class TargetESP extends Module {
         super("TargetESP", "Target ESP", ModuleCategory.RENDER);
         this.customTargetESP = customTargetESP;
         effects.put(CUSTOM_MODE, customTargetESP);
+        registeredEffects = effects.values().toArray(TargetFx[]::new);
         ButtonSetting chooseCustomImage = new ButtonSetting("Фотография", "Выбрать файл PNG или JPEG")
                 .setButtonName("Выбрать").setRunnable(() -> customTargetESP.chooseImage(customImage::setText))
                 .visible(this::isCustom);
@@ -259,7 +261,7 @@ public class TargetESP extends Module {
             return;
         }
         TargetFx effect = effects.get(mode.getSelected());
-        for (TargetFx other : effects.values()) {
+        for (TargetFx other : registeredEffects) {
             if (other != effect && !other.isIdle()) other.reset();
         }
         if (effect != null) {

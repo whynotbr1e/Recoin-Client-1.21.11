@@ -21,6 +21,7 @@ import net.minecraft.client.texture.TextureSetup;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import ru.recoin.api.system.shape.ShapeBounds;
 import ru.recoin.api.system.shape.ShapeProperties;
 import ru.recoin.common.util.color.ColorUtil;
 import ru.recoin.core.Main;
@@ -32,10 +33,7 @@ import java.util.List;
 
 public final class ShapeShaderRenderer {
     private static Framebuffer liquidGlassSource;
-    private static final Vector3f BOUNDS_P1 = new Vector3f();
-    private static final Vector3f BOUNDS_P2 = new Vector3f();
-    private static final Vector3f BOUNDS_P3 = new Vector3f();
-    private static final Vector3f BOUNDS_P4 = new Vector3f();
+    private static final ShapeBounds PROJECTED = new ShapeBounds();
     private static final Vector3f ICON_P0 = new Vector3f();
     private static final Vector3f ICON_P1 = new Vector3f();
     private static final Vector3f ICON_P2 = new Vector3f();
@@ -131,17 +129,9 @@ public final class ShapeShaderRenderer {
         if (context == null) return false;
         if (!hasVisibleRoundColor(shape)) return true;
 
-        Matrix4f matrix = shape.getMatrix().peek().getPositionMatrix();
-        matrix.transformPosition(shape.getX(), shape.getY(), 0.0F, BOUNDS_P1);
-        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY(), 0.0F, BOUNDS_P2);
-        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY() + shape.getHeight(), 0.0F, BOUNDS_P3);
-        matrix.transformPosition(shape.getX(), shape.getY() + shape.getHeight(), 0.0F, BOUNDS_P4);
-        float minX = Math.min(Math.min(BOUNDS_P1.x, BOUNDS_P2.x), Math.min(BOUNDS_P3.x, BOUNDS_P4.x));
-        float maxX = Math.max(Math.max(BOUNDS_P1.x, BOUNDS_P2.x), Math.max(BOUNDS_P3.x, BOUNDS_P4.x));
-        float minY = Math.min(Math.min(BOUNDS_P1.y, BOUNDS_P2.y), Math.min(BOUNDS_P3.y, BOUNDS_P4.y));
-        float maxY = Math.max(Math.max(BOUNDS_P1.y, BOUNDS_P2.y), Math.max(BOUNDS_P3.y, BOUNDS_P4.y));
-        float bw = maxX - minX;
-        float bh = maxY - minY;
+        PROJECTED.project(shape);
+        float minX = PROJECTED.x(), minY = PROJECTED.y();
+        float bw = PROJECTED.width(), bh = PROJECTED.height();
         if (bw <= 0.0F || bh <= 0.0F) return true;
 
         float shapeScale = shapeScale(shape, bw, bh);
@@ -151,7 +141,8 @@ public final class ShapeShaderRenderer {
         float rTL = Math.min(Math.max(0.0F, shape.getRound().z * shapeScale), maxCornerRadius);
         float rBL = Math.min(Math.max(0.0F, shape.getRound().w * shapeScale), maxCornerRadius);
 
-        ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new RoundGuiElement(
+        var roundState = ((DrawContextAccessor) context).recoin$getState();
+        roundState.addSimpleElement(((RoundOwner) roundState).recoin$roundPool().borrow().set(
                 ROUND_PIPELINE,
                 minX,
                 minY,
@@ -202,7 +193,8 @@ public final class ShapeShaderRenderer {
 
         float shapeScale = Math.max(0.01F, Math.min(sx, sy));
         float maxCornerRadius = Math.min(bw, bh) * 0.5F;
-        ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new RoundGuiElement(
+        var roundState = ((DrawContextAccessor) context).recoin$getState();
+        roundState.addSimpleElement(((RoundOwner) roundState).recoin$roundPool().borrow().set(
                 ROUND_PIPELINE,
                 x * sx + m.m30(),
                 y * sy + m.m31(),
@@ -219,6 +211,22 @@ public final class ShapeShaderRenderer {
                 br,
                 currentScissor()
         ));
+        return true;
+    }
+
+    /** A selection border is contiguous in its own GUI layer and uses one tint and scissor. */
+    public static boolean renderDashedFrame(net.minecraft.client.util.math.MatrixStack matrix,
+                                            float left, float top, float right, float bottom,
+                                            float dash, float step, float thickness, int color) {
+        DrawContext context = Render2DUtil.getActiveContext();
+        if (context == null || !Render2DUtil.isQueuedShapeActive()) return false;
+        Matrix4f m = matrix.peek().getPositionMatrix();
+        if (m.m00() != 1 || m.m11() != 1 || m.m01() != 0 || m.m10() != 0 || m.m30() != 0 || m.m31() != 0)
+            return false;
+        if (step <= 0 || thickness <= 0 || Render2DUtil.getRenderAlpha() <= 0) return true;
+        var state = ((DrawContextAccessor) context).recoin$getState();
+        state.addSimpleElement(new DashedFrame(left, top, right, bottom, dash, step, thickness,
+                Render2DUtil.applyRenderAlpha(color), currentScissor(), paddedBounds(left, top, right - left, bottom - top)));
         return true;
     }
 
@@ -269,17 +277,9 @@ public final class ShapeShaderRenderer {
     public static boolean renderDarkTag(ShapeProperties shape, double shimmerCycle) {
         DrawContext context = Render2DUtil.getActiveContext();
         if (context == null) return false;
-        Matrix4f matrix = shape.getMatrix().peek().getPositionMatrix();
-        matrix.transformPosition(shape.getX(), shape.getY(), 0.0F, BOUNDS_P1);
-        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY(), 0.0F, BOUNDS_P2);
-        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY() + shape.getHeight(), 0.0F, BOUNDS_P3);
-        matrix.transformPosition(shape.getX(), shape.getY() + shape.getHeight(), 0.0F, BOUNDS_P4);
-        float minX = Math.min(Math.min(BOUNDS_P1.x, BOUNDS_P2.x), Math.min(BOUNDS_P3.x, BOUNDS_P4.x));
-        float maxX = Math.max(Math.max(BOUNDS_P1.x, BOUNDS_P2.x), Math.max(BOUNDS_P3.x, BOUNDS_P4.x));
-        float minY = Math.min(Math.min(BOUNDS_P1.y, BOUNDS_P2.y), Math.min(BOUNDS_P3.y, BOUNDS_P4.y));
-        float maxY = Math.max(Math.max(BOUNDS_P1.y, BOUNDS_P2.y), Math.max(BOUNDS_P3.y, BOUNDS_P4.y));
-        float width = maxX - minX;
-        float height = maxY - minY;
+        PROJECTED.project(shape);
+        float minX = PROJECTED.x(), minY = PROJECTED.y();
+        float width = PROJECTED.width(), height = PROJECTED.height();
         if (width <= 0.0F || height <= 0.0F) return true;
 
         float radius = shape.getRound().x * shapeScale(shape, width, height);
@@ -302,16 +302,9 @@ public final class ShapeShaderRenderer {
             return submitDarkTag(context, x * sx + m.m30(), y * sy + m.m31(), width * sx, height * sy,
                     scaledRadius, color, shimmerCycle);
         }
-        m.transformPosition(x, y, 0.0F, BOUNDS_P1);
-        m.transformPosition(x + width, y, 0.0F, BOUNDS_P2);
-        m.transformPosition(x + width, y + height, 0.0F, BOUNDS_P3);
-        m.transformPosition(x, y + height, 0.0F, BOUNDS_P4);
-        float minX = Math.min(Math.min(BOUNDS_P1.x, BOUNDS_P2.x), Math.min(BOUNDS_P3.x, BOUNDS_P4.x));
-        float maxX = Math.max(Math.max(BOUNDS_P1.x, BOUNDS_P2.x), Math.max(BOUNDS_P3.x, BOUNDS_P4.x));
-        float minY = Math.min(Math.min(BOUNDS_P1.y, BOUNDS_P2.y), Math.min(BOUNDS_P3.y, BOUNDS_P4.y));
-        float maxY = Math.max(Math.max(BOUNDS_P1.y, BOUNDS_P2.y), Math.max(BOUNDS_P3.y, BOUNDS_P4.y));
-        float bw = maxX - minX;
-        float bh = maxY - minY;
+        PROJECTED.project(m, x, y, width, height);
+        float minX = PROJECTED.x(), minY = PROJECTED.y();
+        float bw = PROJECTED.width(), bh = PROJECTED.height();
         if (bw <= 0.0F || bh <= 0.0F) return true;
         float scale = Math.max(0.01F, Math.min(bw / Math.max(0.001F, width), bh / Math.max(0.001F, height)));
         return submitDarkTag(context, minX, minY, bw, bh, radius * scale, color, shimmerCycle);
@@ -325,7 +318,8 @@ public final class ShapeShaderRenderer {
         float span = extent + SHIMMER_HALF_WIDTH;
         float progress = Math.min(1.0F, phase * (2.6F / 1.8F));
         float offset = (progress * 2.0F - 1.0F) * span;
-        ((DrawContextAccessor) context).recoin$getState().addSimpleElement(new RoundGuiElement(
+        var roundState = ((DrawContextAccessor) context).recoin$getState();
+        roundState.addSimpleElement(((RoundOwner) roundState).recoin$roundPool().borrow().set(
                 DARK_TAG_PIPELINE, minX, minY, width, height, radius, radius, radius, radius,
                 offset, color, color, color, color, currentScissor()));
         return true;
@@ -376,7 +370,7 @@ public final class ShapeShaderRenderer {
             if (Math.abs(offset) >= surface.extent() + SHIMMER_HALF_WIDTH) continue;
             int color = ColorUtil.multAlpha(tint, surface.opacity());
             Bounds r = surface.rect();
-            state.addSimpleElement(new RoundGuiElement(HUD_SHIMMER_PIPELINE, r.x(), r.y(), r.width(), r.height(),
+            state.addSimpleElement(((RoundOwner) state).recoin$roundPool().borrow().set(HUD_SHIMMER_PIPELINE, r.x(), r.y(), r.width(), r.height(),
                     surface.radiusTL(), surface.radiusTR(), surface.radiusBL(), surface.radiusBR(),
                     offset, color, color, color, color, surface.scissor()));
         }
@@ -720,20 +714,8 @@ public final class ShapeShaderRenderer {
     }
 
     private static Bounds bounds(ShapeProperties shape) {
-        Matrix4f matrix = shape.getMatrix().peek().getPositionMatrix();
-        matrix.transformPosition(shape.getX(), shape.getY(), 0.0F, BOUNDS_P1);
-        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY(), 0.0F, BOUNDS_P2);
-        matrix.transformPosition(shape.getX() + shape.getWidth(), shape.getY() + shape.getHeight(), 0.0F, BOUNDS_P3);
-        matrix.transformPosition(shape.getX(), shape.getY() + shape.getHeight(), 0.0F, BOUNDS_P4);
-        Vector3f p1 = BOUNDS_P1;
-        Vector3f p2 = BOUNDS_P2;
-        Vector3f p3 = BOUNDS_P3;
-        Vector3f p4 = BOUNDS_P4;
-        float minX = Math.min(Math.min(p1.x, p2.x), Math.min(p3.x, p4.x));
-        float maxX = Math.max(Math.max(p1.x, p2.x), Math.max(p3.x, p4.x));
-        float minY = Math.min(Math.min(p1.y, p2.y), Math.min(p3.y, p4.y));
-        float maxY = Math.max(Math.max(p1.y, p2.y), Math.max(p3.y, p4.y));
-        return new Bounds(minX, minY, maxX - minX, maxY - minY);
+        PROJECTED.project(shape);
+        return new Bounds(PROJECTED.x(), PROJECTED.y(), PROJECTED.width(), PROJECTED.height());
     }
 
     private record ShimmerSurface(Bounds rect, float radiusTL, float radiusTR, float radiusBL, float radiusBR,
@@ -749,29 +731,90 @@ public final class ShapeShaderRenderer {
                 (int) Math.ceil(y + height + 0.75F) - top);
     }
 
-    private record RoundGuiElement(RenderPipeline pipeline, float x, float y, float width, float height,
-                                   float radiusTL, float radiusTR, float radiusBL, float radiusBR,
-                                   float thickness, int colorTopLeft, int colorBottomLeft, int colorTopRight,
-                                   int colorBottomRight, ScreenRect scissor, ScreenRect bounds)
-            implements SimpleGuiElementRenderState {
-        private RoundGuiElement(RenderPipeline pipeline, float x, float y, float width, float height,
-                                float radiusTL, float radiusTR, float radiusBL, float radiusBR,
-                                float thickness, int tl, int bl, int tr, int br, ScreenRect scissor) {
-            this(pipeline, x, y, width, height, radiusTL, radiusTR, radiusBL, radiusBR,
-                    thickness, tl, bl, tr, br, scissor, paddedBounds(x, y, width, height));
+    public interface RoundOwner {
+        RoundPool recoin$roundPool();
+    }
+
+    /** Slots belong to one GUI state and remain live until its queued layers have been consumed. */
+    public static final class RoundPool {
+        private final RoundGuiElement[] slots = new RoundGuiElement[512];
+        private int used;
+
+        private RoundGuiElement borrow() {
+            if (used == slots.length) return new RoundGuiElement();
+            if (slots[used] == null) slots[used] = new RoundGuiElement();
+            return slots[used++];
+        }
+
+        public void reset() {
+            used = 0;
+        }
+    }
+
+    private static final class RoundGuiElement implements SimpleGuiElementRenderState {
+        private RenderPipeline pipeline;
+        private float x, y, width, height, radiusTL, radiusTR, radiusBL, radiusBR, thickness;
+        private int colorTopLeft, colorBottomLeft, colorTopRight, colorBottomRight;
+        private ScreenRect scissor, bounds;
+
+        private RoundGuiElement set(RenderPipeline pipeline, float x, float y, float width, float height,
+                                    float radiusTL, float radiusTR, float radiusBL, float radiusBR,
+                                    float thickness, int tl, int bl, int tr, int br, ScreenRect scissor) {
+            if (bounds == null || this.x != x || this.y != y || this.width != width || this.height != height) {
+                bounds = paddedBounds(x, y, width, height);
+            }
+            this.pipeline = pipeline;
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+            this.radiusTL = radiusTL;
+            this.radiusTR = radiusTR;
+            this.radiusBL = radiusBL;
+            this.radiusBR = radiusBR;
+            this.thickness = thickness;
+            colorTopLeft = tl;
+            colorBottomLeft = bl;
+            colorTopRight = tr;
+            colorBottomRight = br;
+            this.scissor = scissor;
+            return this;
+        }
+
+        @Override
+        public RenderPipeline pipeline() {
+            return pipeline;
+        }
+
+        @Override
+        public ScreenRect bounds() {
+            return bounds;
         }
 
         @Override
         public void setupVertices(VertexConsumer vertexConsumer) {
-            float x0 = x;
-            float y0 = y;
-            float x1 = x + width;
-            float y1 = y + height;
-
             float radiusLimit = Math.min(width, height) * 0.5F;
-            int packedTopLeftTopRight = packRadiiByte(radiusTL, radiusTR, radiusLimit);
-            int packedBottomLeftBottomRight = packRadiiByte(radiusBL, radiusBR, radiusLimit);
+            int packedTopLeftTopRight;
+            int packedBottomLeftBottomRight;
+            if (radiusTL == radiusTR && radiusTL == radiusBL && radiusTL == radiusBR) {
+                // Every tag panel uses the same radius at all four corners.
+                float precision = 255.0F / Math.max(radiusLimit, 0.001F);
+                int radius = Math.max(0, Math.min(255, Math.round(radiusTL * precision)));
+                packedTopLeftTopRight = packedBottomLeftBottomRight = radius * 0x101;
+            } else {
+                packedTopLeftTopRight = packRadiiByte(radiusTL, radiusTR, radiusLimit);
+                packedBottomLeftBottomRight = packRadiiByte(radiusBL, radiusBR, radiusLimit);
+            }
 
+            emit(vertexConsumer, x, y, width, height, thickness, colorTopLeft, colorBottomLeft,
+                    colorTopRight, colorBottomRight, packedTopLeftTopRight, packedBottomLeftBottomRight);
+        }
+
+        private static void emit(VertexConsumer vertexConsumer, float x0, float y0, float width, float height,
+                                 float thickness, int colorTopLeft, int colorBottomLeft, int colorTopRight,
+                                 int colorBottomRight, int packedTopLeftTopRight, int packedBottomLeftBottomRight) {
+            float x1 = x0 + width;
+            float y1 = y0 + height;
             float halfW = width * 0.5F;
             float halfH = height * 0.5F;
 
@@ -796,6 +839,33 @@ public final class ShapeShaderRenderer {
         @Override
         public ScreenRect scissorArea() {
             return scissor;
+        }
+    }
+
+    private record DashedFrame(float left, float top, float right, float bottom, float dash, float step,
+                               float thickness, int color, ScreenRect scissorArea, ScreenRect bounds)
+            implements SimpleGuiElementRenderState {
+        @Override public RenderPipeline pipeline() { return ROUND_PIPELINE; }
+        @Override public TextureSetup textureSetup() { return TextureSetup.empty(); }
+
+        @Override public void setupVertices(VertexConsumer vertices) {
+            for (float x = left; x < right; x += step) {
+                float length = Math.min(dash, right - x);
+                segment(vertices, x, top, length, thickness);
+                segment(vertices, x, bottom - thickness, length, thickness);
+            }
+            for (float y = top; y < bottom; y += step) {
+                float length = Math.min(dash, bottom - y);
+                segment(vertices, left, y, thickness, length);
+                segment(vertices, right - thickness, y, thickness, length);
+            }
+        }
+
+        private void segment(VertexConsumer vertices, float x, float y, float w, float h) {
+            // Match renderRound's transformed corner subtraction, including float rounding.
+            float width = (x + w) - x, height = (y + h) - y;
+            if (width > 0 && height > 0)
+                RoundGuiElement.emit(vertices, x, y, width, height, 0, color, color, color, color, 0, 0);
         }
     }
 

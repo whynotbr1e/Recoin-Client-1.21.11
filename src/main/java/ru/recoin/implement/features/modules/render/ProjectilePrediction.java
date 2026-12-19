@@ -87,7 +87,7 @@ public class ProjectilePrediction extends Module {
     private final ObjectOpenHashSet<UUID> activeTags = new ObjectOpenHashSet<>();
     private final List<Vec3d> worldPath = new ArrayList<>(128);
     private final List<Vec3d> handPath = new ArrayList<>(128);
-    private Vec3d[] glowPoints = new Vec3d[0], glowSides = new Vec3d[0];
+    private Vec3d[] glowPoints = new Vec3d[0], glowSides = new Vec3d[0], hazeSides = new Vec3d[0];
     private int[] hazeColors = new int[0], glowColors = new int[0];
     private Object tagWorld;
     private double tagSmoothing = 1.0D;
@@ -123,6 +123,15 @@ public class ProjectilePrediction extends Module {
     private final BooleanSetting glow = new BooleanSetting("Свечение", "Светящаяся траектория и маркер").setValue(false);
     private final BooleanSetting splashRadius = new BooleanSetting("Радиус зелий",
             "Показывает круг зоны действия донки в месте её приземления").setValue(true);
+    private static final class PathBuffer {
+        final List<Vec3d> vertices = new ArrayList<>();
+        final IntArrayList colors = new IntArrayList();
+    }
+
+    private final List<PathBuffer> pathBuffers = new ArrayList<>();
+    private int usedPaths;
+    private final BlockPos.Mutable fluidPos = new BlockPos.Mutable();
+    private boolean fluidKnown, cachedWater;
     private final List<GlowLine> glowLines = new ArrayList<>();
 
     public ProjectilePrediction() {
@@ -190,6 +199,7 @@ public class ProjectilePrediction extends Module {
             lastHandFrameNanos = 0L;
         }
         if (mc.player == null || mc.world == null) return;
+        fluidKnown = false;
         points.clear();
         splashRings.clear();
         handPathIndex = 0;
@@ -216,7 +226,7 @@ public class ProjectilePrediction extends Module {
                 ru.recoin.common.util.entity.EntityCompat.getHandItems(mc.player),
                 angle
         );
-        for (Entity entity : RenderEntityIndex.WORLD.forWorld(mc.world).trajectories) {
+        for (Entity entity : RenderEntityIndex.of(mc.world).trajectories) {
             if (visible(entity)) continue;
             Vec3d motion = entity.getVelocity();
             Vec3d pos = MathUtil.interpolate(entity);
@@ -224,29 +234,31 @@ public class ProjectilePrediction extends Module {
             List<Vec3d> path = worldPath;
             path.clear();
             path.add(pos);
+            Entity owner = entity instanceof ProjectileEntity projectile ? projectile.getOwner() : null;
+            float tickProgress = tickCounter.getTickProgress(false);
             for (int i = 0; i < 300; i++) {
                 prevPos = pos;
                 pos = pos.add(motion);
-                motion = calculateMotion(entity, prevPos, motion);
-                HitResult result = RaytracingUtil.raycast(prevPos, pos, RaycastContext.ShapeType.COLLIDER, entity);
+                HitResult result = blockHit(prevPos, pos, entity);
                 if (entity instanceof ProjectileEntity) {
-                    result = closestHit(prevPos, raycastLivingEntities(prevPos, pos, entity), result);
+                    result = closestHit(prevPos, collisionIndex.raycast(mc.world, tickProgress, prevPos, pos, owner), result);
                 }
 
-                if (!result.getType().equals(HitResult.Type.MISS)) {
+                if (result != null && result.getType() != HitResult.Type.MISS) {
                     pos = result.getPos();
                 }
                 path.add(pos);
 
-                if (!result.getType().equals(HitResult.Type.MISS) || pos.y < -128 || i == 299) {
+                if (result != null && result.getType() != HitResult.Type.MISS || pos.y < -128 || i == 299) {
                     drawTrajectory(path);
-                    if (result.getType().equals(HitResult.Type.MISS) && pos.y >= -128) break;
-                    if (entity instanceof PotionEntity && result.getType() != HitResult.Type.MISS) {
+                    if ((result == null || result.getType() == HitResult.Type.MISS) && pos.y >= -128) break;
+                    if (entity instanceof PotionEntity && result != null && result.getType() != HitResult.Type.MISS) {
                         splashRings.add(new SplashRing(pos, false));
                     }
                     BreakingBad(entity, pos, i);
                     break;
                 }
+                motion = renderMotion(entity, prevPos, motion);
             }
         }
         worldPath.clear();
@@ -260,6 +272,7 @@ public class ProjectilePrediction extends Module {
     }
 
     public void drawPredictionInHand(MatrixStack matrix, Iterable<ItemStack> stacks, Angle angle) {
+        fluidKnown = false;
         int firstRing = splashRings.size();
         predictInHand(matrix, stacks, angle);
         for (int i = firstRing; i < splashRings.size(); i++) renderSplashRadius(splashRings.get(i));
@@ -289,10 +302,10 @@ public class ProjectilePrediction extends Module {
             boolean crossbowPrediction = stack.getItem() instanceof CrossbowItem;
             currentHandCrossbow = crossbowPrediction;
             List<HitResult> results = switch (stack.getItem()) {
-                case ExperienceBottleItem item -> new ArrayList<>(Collections.singleton(renderAndCheckTrajectory(
-                        throwVector(angle, -20.0F), new ExperienceBottleEntity(mc.world, mc.player, stack), 0.7)));
-                case SplashPotionItem item -> new ArrayList<>(Collections.singleton(renderAndCheckTrajectory(
-                        throwVector(angle, -20.0F), new SplashPotionEntity(mc.world, mc.player, stack), 0.5)));
+                case ExperienceBottleItem item -> singleResult(renderAndCheckTrajectory(
+                        throwVector(angle, -20.0F), new ExperienceBottleEntity(mc.world, mc.player, stack), 0.7));
+                case SplashPotionItem item -> singleResult(renderAndCheckTrajectory(
+                        throwVector(angle, -20.0F), new SplashPotionEntity(mc.world, mc.player, stack), 0.5));
                 case TridentItem item when item.equals(activeItem) && mc.player.getItemUseTime() >= 10 -> renderAndCheckTrajectory(new TridentEntity(mc.world, mc.player, stack), 2.5, angle);
                 case SnowballItem item -> renderAndCheckTrajectory(new SnowballEntity(mc.world, mc.player, stack), 1.5, angle);
                 case EggItem item -> renderAndCheckTrajectory(new EggEntity(mc.world, mc.player, stack), 1.5, angle);
@@ -300,7 +313,7 @@ public class ProjectilePrediction extends Module {
                 case BowItem item when item.equals(activeItem) && mc.player.isUsingItem() -> renderAndCheckTrajectory(new ArrowEntity(mc.world, mc.player, stack, stack), 3 * bowPull(mc.player.getItemUseTime() + tickCounter.getTickProgress(false)), angle);
                 case CrossbowItem item when CrossbowItem.isCharged(stack) -> {
                     ChargedProjectilesComponent component = stack.get(DataComponentTypes.CHARGED_PROJECTILES);
-                    List<HitResult> list = new ArrayList<>();
+                    List<HitResult> list = new ArrayList<>(3);
                     if (component != null && !component.isEmpty()) {
                         List<ItemStack> projectiles = component.getProjectiles();
                         ItemStack first = projectiles.get(0);
@@ -317,15 +330,15 @@ public class ProjectilePrediction extends Module {
                                     crossbowEntity(stack, third), velocity, false));
                         }
                     }
+                    list.removeIf(Objects::isNull);
                     yield list;
                 }
                 default -> PotionTrackerUtil.isSplashLikePotion(stack)
-                        ? new ArrayList<>(Collections.singleton(renderAndCheckTrajectory(
-                                throwVector(angle, -20.0F), new SplashPotionEntity(mc.world, mc.player, stack), 0.5)))
+                        ? singleResult(renderAndCheckTrajectory(
+                                throwVector(angle, -20.0F), new SplashPotionEntity(mc.world, mc.player, stack), 0.5))
                         : null;
             };
             if (results != null) {
-                results = results.stream().filter(Objects::nonNull).toList();
                 if (!results.isEmpty()) {
                     renderProjectileResults(matrix, results, crossbowPrediction);
                     if (PotionTrackerUtil.isSplashLikePotion(stack)) {
@@ -344,8 +357,12 @@ public class ProjectilePrediction extends Module {
         predictedHandItem = null;
     }
 
+    private static List<HitResult> singleResult(HitResult result) {
+        return result == null ? List.of() : List.of(result);
+    }
+
     private List<HitResult> renderAndCheckTrajectory(ProjectileEntity entity, double velocity, Angle angle) {
-        return new ArrayList<>(Collections.singleton(renderAndCheckTrajectory(angle.toVector(), entity, velocity)));
+        return singleResult(renderAndCheckTrajectory(angle.toVector(), entity, velocity));
     }
 
     private HitResult renderAndCheckTrajectory(Vec3d lookVec, ProjectileEntity entity, double velocity) {
@@ -359,6 +376,8 @@ public class ProjectilePrediction extends Module {
         Vec3d pos = playerSpawnPos(entity);
         Vec3d motion = lookVec.multiply(velocity / sqrt).add(carryMotion);
         Vec3d prevPos;
+        Entity owner = entity.getOwner();
+        float tickProgress = tickCounter.getTickProgress(false);
         List<Vec3d> path = handPath;
         path.clear();
         path.add(pos);
@@ -366,19 +385,18 @@ public class ProjectilePrediction extends Module {
         for (int i = 0; i < 300; i++) {
             prevPos = pos;
             pos = pos.add(motion);
-            motion = calculateMotion(entity, prevPos, motion);
-
-            HitResult entityResult = raycastLivingEntities(prevPos, pos, entity);
-            HitResult blockResult = RaytracingUtil.raycast(prevPos, pos, RaycastContext.ShapeType.COLLIDER, entity);
+            HitResult entityResult = collisionIndex.raycast(mc.world, tickProgress, prevPos, pos, owner);
+            HitResult blockResult = blockHit(prevPos, pos, entity);
             HitResult result = closestHit(prevPos, entityResult, blockResult);
-            path.add(result.getType().equals(HitResult.Type.MISS) ? pos : result.getPos());
+            path.add((result == null || result.getType() == HitResult.Type.MISS) ? pos : result.getPos());
 
-            if (!result.getType().equals(HitResult.Type.MISS)) {
+            if (result != null && result.getType() != HitResult.Type.MISS) {
                 renderSmoothedHandPath(path);
                 return result;
             }
 
             if (pos.y < -128) break;
+            motion = renderMotion(entity, prevPos, motion);
         }
 
         Vec3d landingPos = pos;
@@ -415,22 +433,29 @@ public class ProjectilePrediction extends Module {
         if (path.size() < 2) return;
         if (isLight()) {
             Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
-            List<Vec3d> points = new ArrayList<>(path.size() * 2);
-            IntArrayList colors = new IntArrayList(path.size() * 2);
+            // Glow lines retain both arrays until the deferred glow pass finishes.
+            if (usedPaths == pathBuffers.size()) pathBuffers.add(new PathBuffer());
+            PathBuffer buffer = pathBuffers.get(usedPaths++);
+            List<Vec3d> points = buffer.vertices;
+            IntArrayList colors = buffer.colors;
+            colors.clear();
+            double previousDistance = 0.0;
             for (int i = 0; i < path.size(); i++) {
                 Vec3d point = path.get(i);
+                double distance = point.distanceTo(camera);
                 if (i > 0) {
                     Vec3d previous = path.get(i - 1);
-                    boolean near = Math.min(previous.distanceTo(camera), point.distanceTo(camera)) < GLOW_FADE_END + 1.0D;
+                    boolean near = Math.min(previousDistance, distance) < GLOW_FADE_END + 1.0D;
                     int steps = near ? MathHelper.clamp((int) Math.ceil(previous.distanceTo(point) / 0.25D), 1, 32) : 1;
                     for (int step = 1; step < steps; step++) {
                         Vec3d inner = previous.lerp(point, step / (double) steps);
                         points.add(inner);
-                        colors.add(glowTrajectoryColor(i - 1, inner, camera));
+                        colors.add(glowTrajectoryColor(i - 1, inner.distanceTo(camera)));
                     }
                 }
                 points.add(point);
-                colors.add(glowTrajectoryColor(i, point, camera));
+                colors.add(glowTrajectoryColor(i, distance));
+                previousDistance = distance;
             }
             glowLines.add(new GlowLine(points, colors.elements(), false, 1.0F, null));
             return;
@@ -440,8 +465,8 @@ public class ProjectilePrediction extends Module {
         }
     }
 
-    private static int glowTrajectoryColor(int index, Vec3d point, Vec3d camera) {
-        float t = MathHelper.clamp((float) ((point.distanceTo(camera) - GLOW_FADE_START) / (GLOW_FADE_END - GLOW_FADE_START)), 0.0F, 1.0F);
+    private static int glowTrajectoryColor(int index, double distance) {
+        float t = MathHelper.clamp((float) ((distance - GLOW_FADE_START) / (GLOW_FADE_END - GLOW_FADE_START)), 0.0F, 1.0F);
         return ColorUtil.replAlpha(ColorUtil.fade(index), t * t * (3.0F - 2.0F * t));
     }
 
@@ -467,6 +492,7 @@ public class ProjectilePrediction extends Module {
                 int capacity = Math.max(size, Math.max(128, glowPoints.length * 2));
                 glowPoints = new Vec3d[capacity];
                 glowSides = new Vec3d[capacity];
+                hazeSides = new Vec3d[capacity];
                 hazeColors = new int[capacity];
                 glowColors = new int[capacity];
             }
@@ -476,10 +502,13 @@ public class ProjectilePrediction extends Module {
                 hazeColors[i] = ColorUtil.multAlpha(color, 0.38F);
                 glowColors[i] = ColorUtil.multAlpha(color, 1.0F);
             }
-            glowStrip(buffer, position, glowPoints, glowSides, size, hazeColors, GLOW_HAZE_WIDTH * line.widthScale(), line.closed(), line.planeNormal());
-            glowStrip(buffer, position, glowPoints, glowSides, size, glowColors, GLOW_WIDTH * line.widthScale(), line.closed(), line.planeNormal());
+            float hazeWidth = GLOW_HAZE_WIDTH * line.widthScale(), glowWidth = GLOW_WIDTH * line.widthScale();
+            prepareStrips(size, hazeWidth, glowWidth, line.closed(), line.planeNormal());
+            glowStrip(buffer, position, glowPoints, hazeSides, size, hazeColors, hazeWidth, line.closed());
+            glowStrip(buffer, position, glowPoints, glowSides, size, glowColors, glowWidth, line.closed());
             Arrays.fill(glowPoints, 0, size, null);
             Arrays.fill(glowSides, 0, size, null);
+            Arrays.fill(hazeSides, 0, size, null);
         }
         BufferRenderer.drawWithGlobalProgram(buffer.end());
         LegacyRenderSystem.enableCull();
@@ -488,35 +517,51 @@ public class ProjectilePrediction extends Module {
         LegacyRenderSystem.defaultBlendFunc();
         LegacyRenderSystem.disableBlend();
         glowLines.clear();
+        for (int i = 0; i < usedPaths; i++) pathBuffers.get(i).vertices.clear();
+        usedPaths = 0;
     }
 
-    private static void glowStrip(BufferBuilder buffer, Matrix4f matrix, Vec3d[] points, Vec3d[] sides,
-                                  int size, int[] colors, float halfWidth, boolean closed, Vec3d planeNormal) {
-        if (size < 2) return;
-        Vec3d fallback = new Vec3d(0, halfWidth, 0);
+    private void prepareStrips(int size, float hazeWidth, float glowWidth, boolean closed, Vec3d planeNormal) {
         for (int i = 0; i < size; i++) {
-            Vec3d next = points[closed ? (i + 1) % size : Math.min(i + 1, size - 1)];
-            Vec3d prev = points[closed ? (i - 1 + size) % size : Math.max(i - 1, 0)];
+            Vec3d next = glowPoints[closed ? (i + 1) % size : Math.min(i + 1, size - 1)];
+            Vec3d prev = glowPoints[closed ? (i - 1 + size) % size : Math.max(i - 1, 0)];
             Vec3d tangent = next.subtract(prev);
             if (planeNormal != null) {
                 Vec3d flat = tangent.crossProduct(planeNormal);
-                sides[i] = flat.lengthSquared() < 1.0E-12D ? (i > 0 ? sides[i - 1] : fallback) : flat.normalize().multiply(halfWidth);
-                continue;
+                if (flat.lengthSquared() >= 1.0E-12D) {
+                    Vec3d unit = flat.normalize();
+                    hazeSides[i] = unit.multiply(hazeWidth);
+                    glowSides[i] = unit.multiply(glowWidth);
+                    continue;
+                }
+            } else {
+                Vec3d view = glowPoints[i].multiply(-1.0D);
+                Vec3d side = tangent.crossProduct(view);
+                double sideLength = side.length();
+                double tangentView = tangent.length() * view.length();
+                float edgeOn = tangentView < 1.0E-9D ? 0.0F : (float) MathHelper.clamp((sideLength / tangentView - 0.015D) / 0.045D, 0.0D, 1.0D);
+                float alpha = edgeOn * edgeOn * (3.0F - 2.0F * edgeOn);
+                hazeColors[i] = ColorUtil.multAlpha(hazeColors[i], alpha);
+                glowColors[i] = ColorUtil.multAlpha(glowColors[i], alpha);
+                if (sideLength >= 1.0E-9D) {
+                    // Preserve both rounding and the sign test for each width.
+                    hazeSides[i] = orient(side.multiply(hazeWidth / sideLength), hazeSides, i);
+                    glowSides[i] = orient(side.multiply(glowWidth / sideLength), glowSides, i);
+                    continue;
+                }
             }
-            Vec3d view = points[i].multiply(-1.0D);
-            Vec3d side = tangent.crossProduct(view);
-            double sideLength = side.length();
-            double tangentView = tangent.length() * view.length();
-            float edgeOn = tangentView < 1.0E-9D ? 0.0F : (float) MathHelper.clamp((sideLength / tangentView - 0.015D) / 0.045D, 0.0D, 1.0D);
-            colors[i] = ColorUtil.multAlpha(colors[i], edgeOn * edgeOn * (3.0F - 2.0F * edgeOn));
-            if (sideLength < 1.0E-9D) {
-                sides[i] = i > 0 ? sides[i - 1] : fallback;
-                continue;
-            }
-            side = side.multiply(halfWidth / sideLength);
-            if (i > 0 && side.dotProduct(sides[i - 1]) < 0.0D) side = side.multiply(-1.0D);
-            sides[i] = side;
+            hazeSides[i] = i > 0 ? hazeSides[i - 1] : new Vec3d(0, hazeWidth, 0);
+            glowSides[i] = i > 0 ? glowSides[i - 1] : new Vec3d(0, glowWidth, 0);
         }
+    }
+
+    private static Vec3d orient(Vec3d side, Vec3d[] sides, int i) {
+        return i > 0 && side.dotProduct(sides[i - 1]) < 0.0D ? side.multiply(-1.0D) : side;
+    }
+
+    private static void glowStrip(BufferBuilder buffer, Matrix4f matrix, Vec3d[] points, Vec3d[] sides,
+                                  int size, int[] colors, float halfWidth, boolean closed) {
+        if (size < 2) return;
         int segments = closed ? size : size - 1;
         for (int i = 0; i < segments; i++) {
             int j = (i + 1) % size;
@@ -622,8 +667,8 @@ public class ProjectilePrediction extends Module {
             pos = pos.add(motion);
             motion = calculateMotion(entity, prevPos, motion);
 
-            HitResult result = RaytracingUtil.raycast(prevPos, pos, RaycastContext.ShapeType.COLLIDER, entity);
-            if (!result.getType().equals(HitResult.Type.MISS)) {
+            HitResult result = blockHit(prevPos, pos, entity);
+            if (result != null && result.getType() != HitResult.Type.MISS) {
                 return result;
             }
 
@@ -638,11 +683,30 @@ public class ProjectilePrediction extends Module {
     }
 
     public Vec3d calculateMotion(Entity entity, Vec3d prevPos, Vec3d motion) {
+        return updateMotion(entity, BlockPos.ofFloored(prevPos), motion);
+    }
+
+    private Vec3d renderMotion(Entity entity, Vec3d prevPos, Vec3d motion) {
+        int x = MathHelper.floor(prevPos.x), y = MathHelper.floor(prevPos.y), z = MathHelper.floor(prevPos.z);
+        if (entity instanceof TridentEntity) return applyDrag(entity, motion, false);
+        if (entity instanceof FireworkRocketEntity rocket && rocket.wasShotAtAngle()) return motion;
+        if (!fluidKnown || fluidPos.getX() != x || fluidPos.getY() != y || fluidPos.getZ() != z) {
+            cachedWater = mc.world.getFluidState(fluidPos.set(x, y, z)).isIn(FluidTags.WATER);
+            fluidKnown = true;
+        }
+        return applyDrag(entity, motion, cachedWater);
+    }
+
+    private Vec3d updateMotion(Entity entity, BlockPos position, Vec3d motion) {
         if (entity instanceof FireworkRocketEntity firework && firework.wasShotAtAngle()) {
             return motion;
         }
         boolean isInWater = !(entity instanceof TridentEntity)
-                && mc.world.getFluidState(BlockPos.ofFloored(prevPos)).isIn(FluidTags.WATER);
+                && mc.world.getFluidState(position).isIn(FluidTags.WATER);
+        return applyDrag(entity, motion, isInWater);
+    }
+
+    private static Vec3d applyDrag(Entity entity, Vec3d motion, boolean isInWater) {
         double multiply = switch (entity) {
             case PersistentProjectileEntity persistent when isInWater -> 0.6;
             default -> isInWater ? 0.8 : 0.99;
@@ -742,6 +806,8 @@ public class ProjectilePrediction extends Module {
         lastHandFrameNanos = 0L;
         splashRings.clear();
         glowLines.clear();
+        pathBuffers.clear();
+        usedPaths = 0;
         smoothedHandPaths.clear();
         predictedHandItem = null;
         lastHandFrameNanos = 0L;
@@ -796,11 +862,33 @@ public class ProjectilePrediction extends Module {
         return collisionIndex.raycast(mc.world, tickCounter.getTickProgress(false), from, to, owner);
     }
 
+    // Vanilla extends the segment by 1e-7 of its length. Both ends must be
+    // strictly inside the same empty 16-cube, including that extension.
+    private HitResult blockHit(Vec3d from, Vec3d to, Entity entity) {
+        int x = MathHelper.floor(from.x) >> 4;
+        int y = MathHelper.floor(from.y) >> 4;
+        int z = MathHelper.floor(from.z) >> 4;
+        if (interior(from.x, to.x, x) && interior(from.y, to.y, y) && interior(from.z, to.z, z)) {
+            var chunk = mc.world.getChunkManager().getWorldChunk(x, z);
+            if (chunk != null) {
+                int index = y - (mc.world.getBottomY() >> 4);
+                var sections = chunk.getSectionArray();
+                if (index >= 0 && index < sections.length && sections[index].isEmpty()) return null;
+            }
+        }
+        return RaytracingUtil.raycast(from, to, RaycastContext.ShapeType.COLLIDER, entity);
+    }
+
+    private static boolean interior(double from, double to, int section) {
+        double base = section * 16.0;
+        return Math.min(from, to) > base + 0.00001 && Math.max(from, to) < base + 15.99999;
+    }
+
     private HitResult closestHit(Vec3d from, HitResult first, HitResult second) {
         if (first == null || first.getType().equals(HitResult.Type.MISS)) {
             return second;
         }
-        if (second.getType().equals(HitResult.Type.MISS)) {
+        if (second == null || second.getType().equals(HitResult.Type.MISS)) {
             return first;
         }
         return from.squaredDistanceTo(first.getPos()) <= from.squaredDistanceTo(second.getPos()) ? first : second;

@@ -52,7 +52,9 @@ void main() {
     vec2 gradient = vec2(0.0);
     float fill = 0.0;
     float total = 0.0;
-    for (int ring = 1; ring <= 4; ring++) {
+    // Without refraction, rim light or waves, the 32 mask taps cannot affect color.
+    bool needShape = screen.z != 0.0 || params.y != 0.0 || extra.x != 0.0;
+    if (needShape) for (int ring = 1; ring <= 4; ring++) {
         float radius = float(ring * ring) * 1.6 * max(scale, 0.5);
         float w = 1.0 / float(ring);
         for (int i = 0; i < 8; i++) {
@@ -62,34 +64,42 @@ void main() {
             total += w;
         }
     }
-    float depthIn = fill / total;
+    float depthIn = needShape ? fill / total : 1.0;
     float edge = clamp(1.0 - depthIn, 0.0, 1.0);
     vec2 normal = length(gradient) > 0.0001 ? -normalize(gradient) : vec2(0.0);
     float bulge = pow(edge, 1.4);
 
-    vec2 wave = vec2(sin(texCoord.y * 46.0 + time * 2.1) + sin(texCoord.x * 31.0 - time * 1.3),
+    vec2 wave = vec2(0.0);
+    if (extra.x != 0.0) wave = vec2(sin(texCoord.y * 46.0 + time * 2.1) + sin(texCoord.x * 31.0 - time * 1.3),
                      cos(texCoord.x * 41.0 + time * 1.7) + cos(texCoord.y * 27.0 + time * 1.1));
     vec2 offset = -normal * bulge * 0.022 * screen.z
             + wave * 0.0016 * extra.x * (0.35 + depthIn);
 
     float chroma = params.z * 0.006 * (0.4 + bulge);
     float blur = params.x * 3.0 * max(scale, 0.6);
-    vec3 col = scene(texCoord + offset, blur, texel);
+    vec2 centerUv = texCoord + offset;
+    vec3 col = scene(centerUv, blur, texel);
     if (chroma != 0.0 && any(notEqual(offset, vec2(0.0)))) {
-        col.r = scene(texCoord + offset * (1.0 + chroma * 40.0), blur, texel).r;
-        col.b = scene(texCoord + offset * (1.0 - chroma * 40.0), blur, texel).b;
+        vec2 redUv = texCoord + offset * (1.0 + chroma * 40.0);
+        vec2 blueUv = texCoord + offset * (1.0 - chroma * 40.0);
+        if (any(notEqual(redUv, centerUv))) col.r = scene(redUv, blur, texel).r;
+        if (any(notEqual(blueUv, centerUv))) col.b = scene(blueUv, blur, texel).b;
     }
 
     col = mix(col, col * tint.rgb * 1.25 + tint.rgb * 0.12, tint.a);
     col = mix(col, col * 1.08 + 0.03, 0.5);
 
-    vec2 lightDir = normalize(vec2(-0.55, 0.83));
-    float spec = pow(max(dot(normal, lightDir), 0.0), 5.0) * bulge;
-    float rim = smoothstep(0.25, 0.9, edge);
-    float caustic = 0.5 + 0.5 * sin((texCoord.x + texCoord.y) * 60.0 + time * 2.4 + depthIn * 8.0);
-    col += rim * params.y * mix(vec3(1.0), tint.rgb, 0.35) * 0.45;
-    col += spec * params.y * 0.9;
-    col += caustic * depthIn * 0.035 * extra.x * tint.rgb;
+    if (params.y != 0.0 && edge != 0.0) {
+        vec2 lightDir = normalize(vec2(-0.55, 0.83));
+        float spec = pow(max(dot(normal, lightDir), 0.0), 5.0) * bulge;
+        float rim = smoothstep(0.25, 0.9, edge);
+        col += rim * params.y * mix(vec3(1.0), tint.rgb, 0.35) * 0.45;
+        col += spec * params.y * 0.9;
+    }
+    if (extra.x != 0.0) {
+        float caustic = 0.5 + 0.5 * sin((texCoord.x + texCoord.y) * 60.0 + time * 2.4 + depthIn * 8.0);
+        col += caustic * depthIn * 0.035 * extra.x * tint.rgb;
+    }
 
     float alpha = clamp(params.w, 0.0, 1.0);
     fragColor = vec4(clamp(col, 0.0, 1.0), alpha);

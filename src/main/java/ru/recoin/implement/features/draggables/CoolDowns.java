@@ -144,10 +144,16 @@ public class CoolDowns extends AbstractDraggable {
         FontRenderer valueFont = HudKit.font(10);
         float width = MIN_WIDTH;
         float count = 0.0F;
+        int index = 0;
         for (CoolDown coolDown : displayed) {
-            width = Math.max(width, 14.5F + HudKit.width(font, name(font, coolDown)) + 2.5F
-                    + chipWidth(valueFont, remaining(coolDown)) + 6.0F);
-            count += HudStyle.clamp01(coolDown.anim.getOutput().floatValue());
+            if (index == labels.size()) labels.add(new Label());
+            Label label = labels.get(index++);
+            label.updateName(font, coolDown);
+            label.nameWidth = HudKit.width(font, label.name);
+            label.timer = remaining(coolDown);
+            label.chip = chipWidth(valueFont, label.timer);
+            width = Math.max(width, 14.5F + label.nameWidth + 2.5F + label.chip + 6.0F);
+            count += HudStyle.clamp01((float) coolDown.anim.getOutputValue());
         }
         setWidth((int) Math.ceil(width));
         setHeight((int) Math.ceil(16.0F + Math.max(1.0F, count) * ROW_STEP));
@@ -160,27 +166,31 @@ public class CoolDowns extends AbstractDraggable {
         HudKit.iconRight(context, HudKit.CLOCK, right, y + 4.0F + 8.0F * 0.5F, HudKit.HEADER_ICON, HudKit.accent());
 
         float top = y + 14.0F;
+        int rowIndex = 0;
         for (CoolDown coolDown : displayed) {
-            float alpha = HudStyle.clamp01(coolDown.anim.getOutput().floatValue());
+            Label label = labels.get(rowIndex++);
+            float alpha = HudStyle.clamp01((float) coolDown.anim.getOutputValue());
             float rowTop = top;
             String value = remaining(coolDown);
             float warning = warning(coolDown);
             HudStyle.withAlpha(alpha, () -> {
                 HudKit.item(context, coolDown.stack, x + 6.0F, rowTop + 1.5F, 6.0F);
-                float chip = chipWidth(valueFont, value);
+                float chip = value.equals(label.timer) ? label.chip : chipWidth(valueFont, value);
                 float nameWidth = right - chip - 2.5F - (x + 14.5F);
-                String name = name(font, coolDown);
-                if (HudKit.width(font, name) > nameWidth) {
+                String name = label.name;
+                if (label.nameWidth > nameWidth) {
                     name = font.trimToWidth(name, (int) (nameWidth - HudKit.width(font, "…"))) + "…";
                 }
                 HudStyle.text(matrix, font, name, x + 14.5F, rowTop, 9.0F, HudKit.TEXT);
                 HudKit.chip(matrix, right - chip, rowTop, chip, 9.0F, 2.5F, HudKit.CHIP, HudKit.CHIP_OUTLINE, 0.35F);
-                HudStyle.text(matrix, valueFont, value, right - chip * 0.5F - HudKit.width(valueFont, value) * 0.5F,
-                        rowTop, 9.0F, ColorUtil.multAlpha(HudKit.accent(), warning));
+                valueFont.drawAligned(value, right - chip * 0.5F, HudStyle.textY(valueFont, value, rowTop, 9.0F),
+                        0.5F, ColorUtil.multAlpha(HudKit.accent(), warning));
             });
             top += alpha * ROW_STEP;
         }
     }
+
+    private static final String[] TENTHS = new String[1201];
 
     private static String remaining(CoolDown coolDown) {
         long millis = remainingMillis(coolDown);
@@ -188,7 +198,10 @@ public class CoolDowns extends AbstractDraggable {
             return String.format(Locale.ROOT, "%.1fs", millis / 1000.0F);
         }
         long tenths = (millis + 50L) / 100L;
-        return (tenths / 10L) + "." + (tenths % 10L) + "s";
+        if (tenths < TENTHS.length && TENTHS[(int) tenths] != null) return TENTHS[(int) tenths];
+        String label = (tenths / 10L) + "." + (tenths % 10L) + "s";
+        if (tenths < TENTHS.length) TENTHS[(int) tenths] = label;
+        return label;
     }
 
     private static float warning(CoolDown coolDown) {
@@ -235,15 +248,21 @@ public class CoolDowns extends AbstractDraggable {
         net.minecraft.util.Language language;
         long seconds = -1;
         boolean russian;
-        String name, time;
+        String name, time, timer;
+        float nameWidth, chip;
 
-        void update(FontRenderer font, CoolDown entry, boolean ru) {
+        // The packet handler replaces the row with a new stack copy on every update.
+        void updateName(FontRenderer font, CoolDown entry) {
             var currentLanguage = net.minecraft.util.Language.getInstance();
             if (source != entry || currentLanguage != language) {
                 source = entry;
                 language = currentLanguage;
                 name = name(font, entry);
             }
+        }
+
+        void update(FontRenderer font, CoolDown entry, boolean ru) {
+            updateName(font, entry);
             long left = (remainingMillis(entry) + 999L) / 1000L;
             if (left != seconds || ru != russian) {
                 seconds = left;

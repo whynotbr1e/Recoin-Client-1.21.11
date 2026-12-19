@@ -167,23 +167,26 @@ public class Trails extends Module implements IParticleModule {
         }
     }
 
-    private static BodyPart capturePart(ModelPart part, MatrixStack matrices, Vec3d camera,
+    private final transient Vector3f partScratch = new Vector3f();
+
+    private BodyPart capturePart(ModelPart part, MatrixStack matrices, Vec3d camera,
                                         float top, float bottom, float halfWidth) {
         matrices.push();
         try {
             part.applyTransform(matrices);
             Matrix4f pose = matrices.peek().getPositionMatrix();
-            Vector3f side = pose.transformDirection(1.0F, 0.0F, 0.0F, new Vector3f());
-            return new BodyPart(worldPoint(pose, camera, bottom), worldPoint(pose, camera, top),
-                    new Vec3d(side.x, side.y, side.z), halfWidth / 16.0);
+            Vector3f side = pose.transformDirection(1.0F, 0.0F, 0.0F, partScratch);
+            Vec3d direction = new Vec3d(side.x, side.y, side.z);
+            return new BodyPart(worldPoint(pose, camera, bottom, side), worldPoint(pose, camera, top, side),
+                    direction, halfWidth / 16.0);
         } finally {
             matrices.pop();
         }
     }
 
-    private static Vec3d worldPoint(Matrix4f pose, Vec3d camera, float modelY) {
+    private static Vec3d worldPoint(Matrix4f pose, Vec3d camera, float modelY, Vector3f scratch) {
         // Player model coordinates are in sixteenths of a block, with +Z at the back.
-        Vector3f point = pose.transformPosition(0.0F, modelY / 16.0F, 2.0F / 16.0F, new Vector3f());
+        Vector3f point = pose.transformPosition(0.0F, modelY / 16.0F, 2.0F / 16.0F, scratch);
         return camera.add(point.x, point.y, point.z);
     }
 
@@ -302,16 +305,18 @@ public class Trails extends Module implements IParticleModule {
         Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
         double maxRenderDistSq = 64 * 64;
 
+        boolean threads = players.isSelected("Нити");
+        boolean drawOutline = outline.isValue();
         for (PlayerEntity player : mc.world.getPlayers()) {
             if (!shouldRenderFor(player) || player.squaredDistanceTo(cameraPos) > maxRenderDistSq) continue;
             List<Trail> list = ((IEntityTrails) player).getTrails();
             if (list.isEmpty()) continue;
-            if (players.isSelected("Нити")) {
+            if (threads) {
                 TrailRenderer.queueThreads(stack, list, this);
                 continue;
             }
             TrailRenderer.queueTrails(stack, list, this);
-            if (outline.isValue()) {
+            if (drawOutline) {
                 TrailRenderer.queueOutline(list);
             }
         }
@@ -341,7 +346,9 @@ public class Trails extends Module implements IParticleModule {
     private void cleanupExpiredTrails() {
         long now = System.currentTimeMillis();
         for (PlayerEntity player : mc.world.getPlayers()) {
-            ((IEntityTrails) player).getTrails().removeIf(trail -> now - trail.creationTime >= trail.maxLifetime);
+            List<Trail> trails = ((IEntityTrails) player).getTrails();
+            if (trails instanceof ru.recoin.common.util.render.TimedHistory<?> ring) ring.expire(now);
+            else if (!trails.isEmpty()) trails.removeIf(trail -> now >= trail.expiresAt());
         }
     }
 
@@ -373,6 +380,8 @@ public class Trails extends Module implements IParticleModule {
         public Anchor anchor() { return anchor; }
 
         public long creationTime() { return creationTime; }
+
+        public long expiresAt() { return creationTime + maxLifetime; }
 
         public float progress(long now) {
             return Math.clamp((float) (now - creationTime) / maxLifetime, 0.0F, 1.0F);

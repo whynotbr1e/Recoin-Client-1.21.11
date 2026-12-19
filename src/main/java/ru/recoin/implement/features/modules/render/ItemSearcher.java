@@ -301,27 +301,28 @@ public class ItemSearcher extends Module {
     private void collectContainers() {
         List<BlockPos> containers = new ArrayList<>();
         BlockPos center = mc.player.getBlockPos();
-        BlockPos.Mutable mutable = new BlockPos.Mutable();
-        for (int x = -SEARCH_RADIUS; x <= SEARCH_RADIUS; x++) {
-            for (int y = -SEARCH_RADIUS; y <= SEARCH_RADIUS; y++) {
-                for (int z = -SEARCH_RADIUS; z <= SEARCH_RADIUS; z++) {
-                    mutable.set(center.getX() + x, center.getY() + y, center.getZ() + z);
-                    BlockPos pos = mutable.toImmutable();
-                    if (!isInSearchRadius(pos)) {
-                        continue;
-                    }
-
-                    BlockEntity blockEntity = mc.world.getBlockEntity(pos);
-                    if (blockEntity instanceof Inventory && queuedContainers.add(pos)) {
+        int minX = (center.getX() - SEARCH_RADIUS) >> 4, maxX = (center.getX() + SEARCH_RADIUS) >> 4;
+        int minZ = (center.getZ() - SEARCH_RADIUS) >> 4, maxZ = (center.getZ() + SEARCH_RADIUS) >> 4;
+        for (int cx = minX; cx <= maxX; cx++) {
+            for (int cz = minZ; cz <= maxZ; cz++) {
+                var chunk = mc.world.getChunkManager().getWorldChunk(cx, cz);
+                if (chunk == null) continue;
+                // Includes pending block entities that are not instantiated yet.
+                for (BlockPos pos : chunk.getBlockEntityPositions()) {
+                    if (Math.abs(pos.getX() - center.getX()) > SEARCH_RADIUS
+                            || Math.abs(pos.getY() - center.getY()) > SEARCH_RADIUS
+                            || Math.abs(pos.getZ() - center.getZ()) > SEARCH_RADIUS
+                            || !isInSearchRadius(pos)) continue;
+                    if (mc.world.getBlockEntity(pos) instanceof Inventory && queuedContainers.add(pos)) {
                         containers.add(pos);
                     }
                 }
             }
         }
-
-        containers.stream()
-                .sorted(Comparator.comparingDouble(pos -> pos.getSquaredDistance(mc.player.getBlockPos())))
-                .forEach(containerQueue::offer);
+        // Reproduce the old x/y/z traversal order even for equidistant containers.
+        containers.sort(Comparator.comparingDouble((BlockPos pos) -> pos.getSquaredDistance(center))
+                .thenComparingInt(BlockPos::getX).thenComparingInt(BlockPos::getY).thenComparingInt(BlockPos::getZ));
+        containerQueue.addAll(containers);
     }
 
     private BlockPos pollNextContainer() {
@@ -444,18 +445,21 @@ public class ItemSearcher extends Module {
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
 
+        BlockPos player = mc.player.getBlockPos();
+        double eye = mc.player.getEyeHeight(mc.player.getPose());
+        BlockPos.Mutable candidate = new BlockPos.Mutable();
         for (int x = -WALK_SEARCH_RADIUS; x <= WALK_SEARCH_RADIUS; x++) {
             for (int y = -WALK_SEARCH_Y; y <= WALK_SEARCH_Y; y++) {
                 for (int z = -WALK_SEARCH_RADIUS; z <= WALK_SEARCH_RADIUS; z++) {
-                    BlockPos candidate = container.add(x, y, z);
-                    if (candidate.equals(container) || !canStandAt(candidate) || !canOpenFrom(candidate, container)) {
-                        continue;
-                    }
-
-                    double distance = candidate.getSquaredDistance(mc.player.getBlockPos());
-                    if (distance < bestDistance) {
+                    if (x == 0 && y == 0 && z == 0) continue;
+                    candidate.set(container.getX() + x, container.getY() + y, container.getZ() + z);
+                    double distance = candidate.getSquaredDistance(player);
+                    if (distance >= bestDistance) continue;
+                    double dy = (candidate.getY() + 0.5D + eye) - (container.getY() + 0.5D);
+                    if (x * x + dy * dy + z * z > OPEN_DISTANCE * OPEN_DISTANCE) continue;
+                    if (canStandAt(candidate)) {
                         bestDistance = distance;
-                        best = candidate;
+                        best = candidate.toImmutable();
                     }
                 }
             }
@@ -474,14 +478,6 @@ public class ItemSearcher extends Module {
                 && !mc.world.getBlockState(pos.down()).isAir();
     }
 
-    private boolean canOpenFrom(BlockPos walkPos, BlockPos container) {
-        if (mc.player == null) {
-            return false;
-        }
-
-        return walkPos.toCenterPos().add(0, mc.player.getEyeHeight(mc.player.getPose()), 0)
-                .squaredDistanceTo(container.toCenterPos()) <= OPEN_DISTANCE * OPEN_DISTANCE;
-    }
 
     private boolean isContainerFloor(BlockPos walkPos) {
         return mc.world != null && mc.world.getBlockEntity(walkPos.down()) instanceof Inventory;
