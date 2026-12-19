@@ -33,6 +33,7 @@ public final class RecoinMainMenuScreen extends Screen implements QuickImports, 
     private long lastFrameNanos;
     private long closingAt;
     private boolean animationStarted;
+    private boolean introLogo;
     private Runnable pendingAction;
 
     public RecoinMainMenuScreen() {
@@ -43,6 +44,10 @@ public final class RecoinMainMenuScreen extends Screen implements QuickImports, 
         return screen instanceof RecoinMainMenuScreen || screen instanceof AltManagerScreen || screen instanceof StatsScreen;
     }
 
+    public void acceptIntroLogo() {
+        introLogo = true;
+    }
+
     @Override
     protected void init() {
         AltAccountStore.restoreLastAccount();
@@ -50,6 +55,7 @@ public final class RecoinMainMenuScreen extends Screen implements QuickImports, 
         lastFrameNanos = System.nanoTime();
         closingAt = 0L;
         animationStarted = false;
+        introLogo = false;
         pendingAction = null;
         for (MenuMotion motion : hover) motion.reset(0.0F);
         for (MenuMotion motion : buttonAppear) motion.reset(0.0F);
@@ -90,11 +96,13 @@ public final class RecoinMainMenuScreen extends Screen implements QuickImports, 
             MenuKit kit = new MenuKit(width, height);
             MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
             float previousAlpha = Render2DUtil.getRenderAlpha();
-            Render2DUtil.setRenderAlpha(previousAlpha * introAnimation());
+            float menuAlpha = previousAlpha * introAnimation();
+            Render2DUtil.setRenderAlpha(introLogo && pendingAction == null ? previousAlpha : menuAlpha);
             context.getMatrices().pushMatrix();
             try {
                 logo.draw(context, kit.x(922.0F), kit.y(178.0F), kit.s(75.0F), kit.s(38.0F),
                         Render2DUtil.applyRenderAlpha(MenuKit.ACCENT), mouseX, mouseY);
+                Render2DUtil.setRenderAlpha(menuAlpha);
                 kit.heading(context, "Welcome to ", MenuKit.RECOIN_SCRIPT, kit.y(351.0F));
                 kit.textCenter(matrix, kit.medium(18.0F), "Your comfort and advantage in every game",
                         kit.x(960.0F), kit.y(391.0F), kit.line(18.0F), MenuKit.MUTED);
@@ -105,7 +113,8 @@ public final class RecoinMainMenuScreen extends Screen implements QuickImports, 
                     ButtonLayout button = buttons.get(index);
                     boolean hovered = MenuKit.inside(mouseX, mouseY, button.x(), button.y(), button.width(), button.height());
                     float hoverValue = hover[index].update(hovered ? 1.0F : 0.0F, 1.15F, frameSeconds);
-                    float buttonIntro = buttonAppear[index].update(elapsedMs >= index * 20.0F ? 1.0F : 0.0F, 0.75F, frameSeconds);
+                    float delay = introLogo ? 60F + index * 52F : index * 20F;
+                    float buttonIntro = buttonAppear[index].update(elapsedMs >= delay ? 1F : 0F, 0.75F, frameSeconds);
                     float buttonAlpha = Render2DUtil.getRenderAlpha();
                     Render2DUtil.setRenderAlpha(buttonAlpha * buttonIntro);
                     drawButton(context, matrix, kit, button, index, hoverValue);

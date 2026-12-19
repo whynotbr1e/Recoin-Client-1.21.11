@@ -233,7 +233,7 @@ public class Aura extends Module {
         randomizeHits.lockWhen(spooky, true);
         maxDamage.lockWhen(spooky, false);
         sprintResetMode.lockWhen(spooky, "Legit");
-        otvodka.lockWhen(spooky, true);
+        otvodka.lockWhen(spooky, false);
 
         priority.setVisible(() -> !aimMode.isSelected("FunTime") && !aimMode.isSelected("FunTime 1"));
         extraAimDistance.setVisible(() -> !aimMode.isSelected("FunTime 1"));

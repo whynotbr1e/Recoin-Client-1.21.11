@@ -24,6 +24,7 @@ import ru.recoin.api.system.font.FontAtlas;
 import ru.recoin.api.system.font.FontPipeline;
 import ru.recoin.api.system.font.FontRenderer;
 import ru.recoin.common.util.color.ColorUtil;
+import ru.recoin.common.util.render.pipeline.LaunchIntroPipeline;
 import ru.recoin.implement.features.modules.render.Hud;
 import ru.recoin.core.Main;
 import ru.recoin.mixins.DrawContextAccessor;
@@ -64,8 +65,61 @@ public final class LoadingScreenRenderer {
     private static FontRenderer titleFont;
     private static boolean backgroundReady;
     private static boolean menuAssetsTried;
+    private static boolean introReady;
+    private static boolean introFailed;
 
     private LoadingScreenRenderer() {
+    }
+
+    public static boolean prepareIntro() {
+        if (introReady || introFailed) return introReady;
+        try {
+            LaunchIntroPipeline.prepare();
+            MinecraftClient.getInstance().getTextureManager().registerTexture(LaunchIntroPipeline.LOGO,
+                    classpathTexture("/assets/recoin/textures/gui/launch_strokes.png", "recoin_intro_logo"));
+            introReady = true;
+        } catch (IOException | RuntimeException ex) {
+            introFailed = true;
+            LoggerFactory.getLogger(LoadingScreenRenderer.class).warn("Using standard loading screen", ex);
+        }
+        return introReady;
+    }
+
+    public static void drawIntro(DrawContext context, float seconds, float opacity, boolean reducedSamples) {
+        int w = context.getScaledWindowWidth(), h = context.getScaledWindowHeight();
+        if ((opacity <= 0 && seconds <= 10.5F) || w <= 0 || h <= 0) return;
+        Hud hud = Main.getInstance() == null ? null : Hud.getInstance();
+        int first = hud == null ? 0x6C9AFD : hud.themeGradientStart();
+        int last = hud == null ? 0x8C7FFF : hud.themeGradientEnd();
+        LaunchIntroPipeline.draw(context, w, h, seconds, opacity, first, last, reducedSamples);
+        opacity *= 1F - Math.clamp((seconds - 10.5F) * 4F, 0F, 1F);
+        if (opacity <= 0) return;
+
+        float reveal = Math.clamp((seconds - 8.64F) / .72F, 0F, 1F);
+        float show = reveal * reveal * (3F - 2F * reveal);
+        if (show <= 0 || titleAtlas == null) return;
+        DrawContext previous = Render2DUtil.getActiveContext();
+        Render2DUtil.setActiveContext(context);
+        try {
+            if (titleFont == null) titleFont = new FontRenderer(titleAtlas, 32F, 64F);
+            MatrixStack matrix = MatrixStackCompat.from(context.getMatrices());
+            drawFitted(context, matrix, titleFont, "Recoin Client", w * .5F, h * (.635F - .016F * show),
+                    h * .034F, false, Math.round(255 * show * opacity) << 24 | 0xFFFFFF);
+            float caption = Math.clamp((seconds - 9.06F) / .62F, 0F, 1F);
+            if (textAtlas != null && caption > 0) {
+                if (textFont == null) textFont = new FontRenderer(textAtlas, 32F, 64F);
+                drawFitted(context, matrix, textFont, "B U I L D    /    3.0", w * .5F, h * .67F,
+                        h * .011F, false, Math.round(148 * caption * opacity) << 24 | 0xFFFFFF);
+                var profile = Main.getInstance() == null ? null : Main.getInstance().getClientInfoProvider();
+                String name = profile == null ? null : profile.userName();
+                if (name == null || name.isBlank()) name = MinecraftClient.getInstance().getSession().getUsername();
+                drawFitted(context, matrix, textFont, "Welcome back, " + name, w * .5F, h * .728F,
+                        h * .016F, false, Math.round(222 * caption * opacity) << 24 | 0xFFFFFF);
+            }
+            FontRenderer.flushQueuedText(context);
+        } finally {
+            Render2DUtil.setActiveContext(previous);
+        }
     }
 
     public static boolean prepare() {
